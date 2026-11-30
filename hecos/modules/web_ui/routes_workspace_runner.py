@@ -165,7 +165,7 @@ def init_workspace_runner_routes(app, cfg_mgr, logger):
                 pass
         try:
             from hecos.core.i18n.translator import get_translator
-            from hecos.core.utils.version import get_version_string
+            from hecos.core.system.version import get_version_string
 
             translations = get_translator().get_translations()
             version = get_version_string()
