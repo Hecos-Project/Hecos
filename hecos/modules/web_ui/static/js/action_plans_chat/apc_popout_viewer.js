@@ -73,11 +73,11 @@
   }
 
   function _stepIcon(st) {
-    if (st === 'done') return '<span style="color:#10b981;">✓</span>';
-    if (st === 'running') return '<i class="fas fa-circle-notch fa-spin" style="color:#38bdf8;"></i>';
-    if (st === 'failed') return '<span style="color:#ef4444;">✗</span>';
-    if (st === 'skipped') return '<span style="color:#94a3b8;">−</span>';
-    return '<span style="color:#64748b;">○</span>';
+    if (st === 'done') return '<span style="color:var(--state-ok);">✓</span>';
+    if (st === 'running') return '<i class="fas fa-circle-notch fa-spin" style="color:var(--state-active);"></i>';
+    if (st === 'failed') return '<span style="color:var(--state-err);">✗</span>';
+    if (st === 'skipped') return '<span style="color:var(--muted);">−</span>';
+    return '<span style="color:var(--muted);opacity:0.75;">○</span>';
   }
 
   function _statusLabel(st, planMode) {
@@ -153,6 +153,9 @@
 
   function _renderMarkdownSafe(md) {
     const src = String(md || '');
+    if (typeof window.renderMarkdown === 'function') {
+      return window.renderMarkdown(src);
+    }
     let html = '';
     if (window.marked && typeof window.marked.parse === 'function') {
       html = window.marked.parse(src);
@@ -375,6 +378,7 @@
     const st = String(plan.status || 'running').toLowerCase();
     const isConfirm = st === 'awaiting_approval' || st === 'draft';
     const isCompleted = st === 'completed';
+    const isFailed = st === 'failed';
     const isLaunching = Boolean(_launchingPlanId && _launchingPlanId === plan.plan_id);
     const isRunningActive = isLaunching || (st === 'running' && _isStreaming);
     const steps = plan.steps;
@@ -416,12 +420,12 @@
       const isStepDone = String(s.status || '').toLowerCase() === 'done';
       const checked = !_checkedIdxSet || _checkedIdxSet.has(idx);
       const checkControl = isConfirm
-        ? `<input type="checkbox" class="ap-confirm-step-cb" data-idx="${idx}"${checked ? ' checked' : ''} style="margin-top:2px;accent-color:#10b981;">`
+        ? `<input type="checkbox" class="ap-confirm-step-cb" data-idx="${idx}"${checked ? ' checked' : ''} style="margin-top:2px;accent-color:var(--accent);">`
         : `<button type="button" class="ap-step-toggle-btn" data-step-index="${stepNum}" title="${stepToggleTitle}">${_stepIcon(s.status)}</button>`;
       const manualDoneBtn = isConfirm
         ? `<button type="button" class="ap-step-manual-done-btn${isStepDone ? ' is-done' : ''}" data-step-index="${stepNum}" title="${stepToggleTitle}" aria-label="${stepToggleTitle}">${isStepDone ? '✓' : '○'}</button>`
         : '';
-      const note = s.notes ? `<span style="color:#94a3b8;margin-left:6px;">— ${_esc(s.notes)}</span>` : '';
+      const note = s.notes ? `<span style="color:var(--muted);margin-left:6px;">— ${_esc(s.notes)}</span>` : '';
       const filesChips = (Array.isArray(s.files) && s.files.length)
         ? `<div class="ap-step-files">${s.files.slice(0, 6).map(_renderFileChip).join('')}</div>`
         : '';
@@ -502,6 +506,7 @@
       isConfirm ? 'is-confirm' : '',
       isRunningActive ? 'is-running' : '',
       isCompleted ? 'is-completed' : '',
+      isFailed ? 'is-failed' : '',
     ].filter(Boolean).join(' ');
 
     root.innerHTML = `
@@ -853,7 +858,30 @@
     }
   }
 
+  function _syncViewerTheme() {
+    if (!document.body) return;
+    document.body.classList.remove(
+      'theme-cyberpunk', 'theme-turquoise', 'theme-pirate', 'theme-elegant',
+      'theme-light', 'theme-rose', 'theme-solarpunk', 'theme-corporate', 'theme-native'
+    );
+    try {
+      const autoTheme = localStorage.getItem('hecos-ui-auto-theme') === 'true';
+      const theme = autoTheme ? 'native' : (localStorage.getItem('hecos-ui-theme') || 'cyberpunk');
+      if (theme && theme !== 'default') {
+        document.body.classList.add('theme-' + theme);
+      }
+    } catch (_) {
+      document.body.classList.add('theme-cyberpunk');
+    }
+  }
+
   function bootstrap() {
+    _syncViewerTheme();
+    window.addEventListener('storage', (ev) => {
+      if (!ev || !ev.key || ev.key === 'hecos-ui-theme' || ev.key === 'hecos-ui-auto-theme') {
+        _syncViewerTheme();
+      }
+    });
     _initChannel();
     render();
 

@@ -39,9 +39,11 @@ async function initAll(attempt = 1) {
     }
 
     renderConfigHub(viewMode);
-    // Only call showTab if there's an active tab to restore (not 'welcome')
+    // Only call showTab if there's an active tab to restore (not 'welcome').
+    // When deep-linking via explicit URL #hash (e.g. #packages, #widgets, #calendar), do NOT skip scroll!
     if (activeTab && activeTab !== 'welcome') {
-        showTab(activeTab, true);
+        const hasExplicitHash = !!(window.location.hash && window.location.hash.length > 1);
+        showTab(activeTab, !hasExplicitHash);
     }
     console.log('[Init] Phase 0: Hub rendered immediately.');
 
@@ -249,15 +251,20 @@ function mergeHubPanels(panels) {
         const rawIcon = p.icon || '';
         const iconHtml = rawIcon.includes('<') ? rawIcon : `<i class="fas ${rawIcon || 'fa-puzzle-piece'}"></i>`;
 
+        const resolvedType = p.type || 'plugin';
+        const normCat = (typeof window.normalizeHubCategory === 'function')
+            ? window.normalizeHubCategory(p.category || (existing && existing.cat), panelId, resolvedType)
+            : (p.category || (existing && existing.cat) || 'SYSTEM');
+
         if (existing) {
             // Overwrite generic registry data with specific HPM package data
             existing.id = panelId;
             existing.label = p.name || panelId;
             existing.icon = iconHtml;
-            existing.cat = p.category || existing.cat || 'CONNETTIVITÀ';
+            existing.cat = normCat;
             existing.pluginTag = p.plugin_tag || panelId.toUpperCase();
             existing.isHpm = true;
-            existing.moduleType = p.type || 'plugin';
+            existing.moduleType = resolvedType;
             existing.description = p.description || existing.description || '';
             existing.version = p.version || existing.version || '';
             added++;
@@ -266,10 +273,10 @@ function mergeHubPanels(panels) {
                 id:          panelId,
                 label:       p.name || panelId,
                 icon:        iconHtml,
-                cat:         p.category || 'CONNETTIVITÀ',
+                cat:         normCat,
                 pluginTag:   p.plugin_tag || panelId.toUpperCase(),
                 isHpm:       true,
-                moduleType:  p.type || 'plugin',
+                moduleType:  resolvedType,
                 description: p.description || '',
                 version:     p.version || ''
             });
@@ -309,17 +316,26 @@ function mergeHubPanels(panels) {
             const jsPrefix = jsPath.startsWith('hpm_plugin/') ? '/' : '/static/';
             const fullSrc  = `${jsPrefix}${jsPath}?v=${window.VERSION || Date.now()}`;
 
-            // Skip if already injected
-            if (document.querySelector(`script[src^="${jsPrefix}${jsPath}"]`)) {
-                _loadScriptSequential(files, index + 1);
+            // Skip if already injected; if still in-flight, wait for its onload before advancing
+            const existingScript = document.querySelector(`script[src^="${jsPrefix}${jsPath}"]`);
+            if (existingScript) {
+                if (existingScript.dataset.hpmLoaded === '1') {
+                    _loadScriptSequential(files, index + 1);
+                } else {
+                    existingScript.addEventListener('load', () => _loadScriptSequential(files, index + 1), { once: true });
+                }
                 return;
             }
 
             const script = document.createElement('script');
             script.src = fullSrc;
             script.defer = true;
-            script.onload  = () => _loadScriptSequential(files, index + 1);
+            script.onload  = () => {
+                script.dataset.hpmLoaded = '1';
+                _loadScriptSequential(files, index + 1);
+            };
             script.onerror = () => {
+                script.dataset.hpmLoaded = '1';
                 console.error(`[HPM AssetLoader] Failed to load JS: ${jsPath}`);
                 _loadScriptSequential(files, index + 1);
             };

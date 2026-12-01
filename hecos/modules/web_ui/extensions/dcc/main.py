@@ -12,55 +12,73 @@ from hecos.core.logging import logger
 # ── plugin_tag → Hub category (mirrors config_manifest.js CONFIG_HUB.modules) ──
 # Keys are uppercase plugin_tag values from the command registry.
 _TAG_TO_HUB_CAT = {
-    # INTELLIGENZA
-    "MODELS":       "INTELLIGENZA",
-    "MEMORY":       "INTELLIGENZA",
-    "PERSONALITY":  "INTELLIGENZA",
-    "HDCS":         "INTELLIGENZA",
-    "EXECUTOR":     "INTELLIGENZA",
-    "AGENT":        "INTELLIGENZA",
+    # INTELLIGENCE
+    "MODELS":         "INTELLIGENCE",
+    "MEMORY":         "INTELLIGENCE",
+    "PERSONALITY":    "INTELLIGENCE",
+    "AGENT":          "INTELLIGENCE",
 
     # MULTIMEDIA
-    "IMAGE_GEN":    "MULTIMEDIA",
-    "WEBCAM":       "MULTIMEDIA",
-    "AUDIO":        "MULTIMEDIA",
-    "VOICE":        "MULTIMEDIA",
-    "VIDEO":        "MULTIMEDIA",
+    "IMAGE_GEN":      "MULTIMEDIA",
+    "WEBCAM":         "MULTIMEDIA",
+    "AUDIO":          "MULTIMEDIA",
+    "VOICE":          "MULTIMEDIA",
+    "VOICE_FORGE":    "MULTIMEDIA",
+    "VIDEO":          "MULTIMEDIA",
+    "PRESENTER":      "MULTIMEDIA",
+    "PLAYBOOKS":      "MULTIMEDIA",
 
-    # CONNETTIVITÀ
-    "BROWSER":      "CONNETTIVITÀ",
-    "SEARCH":       "CONNETTIVITÀ",
-    "MESSENGER":    "CONNETTIVITÀ",
-    "CONTACTS":     "CONNETTIVITÀ",
-    "REMOTE":       "CONNETTIVITÀ",
-    "MAIL":         "CONNETTIVITÀ",
+    # CONNECTIVITY
+    "BROWSER":            "CONNECTIVITY",
+    "BROWSER_AUTOMATION": "CONNECTIVITY",
+    "SEARCH":             "CONNECTIVITY",
+    "NETSEARCH":          "CONNECTIVITY",
+    "MESSENGER":          "CONNECTIVITY",
+    "CONTACTS":           "CONNECTIVITY",
+    "REMOTE":             "CONNECTIVITY",
+    "MAIL":               "CONNECTIVITY",
+    "SYS_NET":            "CONNECTIVITY",
+    "MCP_BRIDGE":         "CONNECTIVITY",
 
-    # RISORSE
-    "DRIVE":        "RISORSE",
-    "DRIVE_EDITOR": "RISORSE",
-    "DOCS":         "RISORSE",
-    "FILES":        "RISORSE",
-    "CODE":         "RISORSE",
-    "CALENDAR":     "RISORSE",
-    "REMINDER":     "RISORSE",
+    # RESOURCES
+    "DRIVE":           "RESOURCES",
+    "DRIVE_EDITOR":    "RESOURCES",
+    "DOCS":            "RESOURCES",
+    "DOCUMENT_MAKER":  "RESOURCES",
+    "DOCUMENT_READER": "RESOURCES",
+    "FILES":           "RESOURCES",
+    "CALENDAR":        "RESOURCES",
+    "REMINDER":        "RESOURCES",
+    "LISTS":           "RESOURCES",
+    "TEMPLATES":       "RESOURCES",
 
-    # SISTEMA
-    "AUTOMATION":   "SISTEMA",
-    "UTILS":        "SISTEMA",
-    "SYSTEM":       "SISTEMA",
-    "BUILDER":      "SISTEMA",
-    "NOTIFICATIONS":"CONNETTIVITÀ",
-    "USERS":        "SISTEMA",
-    "DOCUMENT_MAKER":"RISORSE",
+    # AUTOMATION
+    "AUTOMATION":     "AUTOMATION",
+    "PC_AUTOMATION":  "AUTOMATION",
+    "FLOWS":          "AUTOMATION",
+    "EXECUTOR":       "AUTOMATION",
+    "ACTION_PLANS":   "AUTOMATION",
+    "HDCS":           "AUTOMATION",
+    "CODE":           "AUTOMATION",
+    "CODER":          "AUTOMATION",
+    "BUILDER":        "AUTOMATION",
+
+    # SYSTEM
+    "UTILS":          "SYSTEM",
+    "SYSTEM":         "SYSTEM",
+    "GLOBAL_BACKUP":  "SYSTEM",
+    "NOTIFICATIONS":  "SYSTEM",
+    "USERS":          "SYSTEM",
 }
 
-# Hub category display metadata
+# Hub category display metadata (English reference)
 _HUB_CATS = {
-    "INTELLIGENZA": {"id": "intelligenza", "label": "Intelligence", "icon": "fas fa-brain",        "color": "#66fcf1", "order": 1},
-    "MULTIMEDIA":   {"id": "multimedia",   "label": "Multimedia",   "icon": "fas fa-compact-disc", "color": "#ec4899", "order": 2},
-    "CONNETTIVITÀ": {"id": "connettivita", "label": "Connectivity", "icon": "fas fa-network-wired","color": "#3b82f6", "order": 3},
-    "RISORSE":      {"id": "risorse",      "label": "Resources",    "icon": "fas fa-folder-open",  "color": "#f59e0b", "order": 4},
-    "SISTEMA":      {"id": "sistema",      "label": "System",       "icon": "fas fa-cogs",         "color": "#45a29e", "order": 5},
+    "INTELLIGENCE": {"id": "intelligence", "label": "Intelligence", "icon": "fas fa-brain",       "color": "#66fcf1", "order": 1},
+    "MULTIMEDIA":   {"id": "multimedia",   "label": "Multimedia",   "icon": "fas fa-photo-film",  "color": "#ec4899", "order": 2},
+    "CONNECTIVITY": {"id": "connectivity", "label": "Connectivity", "icon": "fas fa-globe",       "color": "#3b82f6", "order": 3},
+    "RESOURCES":    {"id": "resources",    "label": "Resources",    "icon": "fas fa-folder-open", "color": "#f59e0b", "order": 4},
+    "AUTOMATION":   {"id": "automation",   "label": "Automation",   "icon": "fas fa-gears",       "color": "#a78bfa", "order": 5},
+    "SYSTEM":       {"id": "system",       "label": "System",       "icon": "fas fa-sliders",     "color": "#45a29e", "order": 6},
 }
 
 # Display metadata per plugin_tag (module-level chip)
@@ -91,7 +109,7 @@ _TAG_META = {
     "HDCS":         {"label": "Commands",   "icon": "fas fa-terminal",      "action": "/help", "short": "Commands", "prompt": "Show me all available commands"},
     "EXECUTOR":     {"label": "Executor",   "icon": "fas fa-bolt",          "action": None, "short": "Run code",      "prompt": "Run this code snippet for me..."},
     "AGENT":        {"label": "Agent",      "icon": "fas fa-robot",         "action": None, "short": "Analyze",       "prompt": "Analyze my project and suggest improvements"},
-    "PERSONALITY":  {"label": "Persona",    "icon": "fas fa-user-astronaut","action": "/souls", "short": "Persona", "prompt": "Show me available personalities"},
+    "PERSONALITY":  {"label": "Persona",    "icon": "fas fa-masks-theater", "action": "/souls", "short": "Persona", "prompt": "Show me available personalities"},
 }
 
 
@@ -163,12 +181,12 @@ def _build_hierarchy(config: dict) -> list:
         }
 
     for tag, cmds in tag_groups.items():
-        hub_cat = _TAG_TO_HUB_CAT.get(tag, "SISTEMA")
+        hub_cat = _TAG_TO_HUB_CAT.get(tag, "SYSTEM")
         if hub_cat in cat_modules:
             cat_modules[hub_cat].append(_module_from_tag(tag, cmds))
 
     if core_cmds:
-        cat_modules["SISTEMA"].insert(0, {
+        cat_modules["SYSTEM"].insert(0, {
             "id":     "core",
             "label":  "System Core",
             "icon":   "fas fa-desktop",
@@ -178,17 +196,17 @@ def _build_hierarchy(config: dict) -> list:
         })
 
     if persona_unique:
-        cat_modules["INTELLIGENZA"].insert(0, {
+        cat_modules["INTELLIGENCE"].insert(0, {
             "id":     "persona",
             "label":  "Persona",
-            "icon":   "fas fa-user-astronaut",
+            "icon":   "fas fa-masks-theater",
             "short":  "Change Soul",
             "prompt": "Change your personality...",
             "action": "/souls"
         })
 
     if hpm_cmds:
-        cat_modules["SISTEMA"].append({
+        cat_modules["SYSTEM"].append({
             "id":     "hpm",
             "label":  "Packages",
             "icon":   "fas fa-box",
@@ -273,7 +291,9 @@ def _build_hierarchy(config: dict) -> list:
                     pass
 
     # Source 2: packages.db (installed_at / updated_at)
-    db_path = os.path.join(hecos_root, "config", "data", "packages.db")
+    db_path = os.path.join(hecos_root, "data", "packages.db")
+    if not os.path.isfile(db_path):
+        db_path = os.path.join(hecos_root, "config", "data", "packages.db")
     if os.path.isfile(db_path):
         try:
             conn = sqlite3.connect(db_path, check_same_thread=False)

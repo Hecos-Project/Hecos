@@ -6,10 +6,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
   <title>Hecos — {{ t('webui_chat_title') }}</title>
   <link rel="icon" type="image/png" href="/assets/Hecos_Logo_SQR_NBG_LogoOnly.png?v={{ version }}">
-  <link rel="stylesheet" href="/assets/css/core/variables.css?v={{ version }}&t=20260922">
-  <link rel="stylesheet" href="/assets/css/chat.css?v={{ version }}&t=20261115_tooltip2">
+  <link rel="stylesheet" href="/assets/css/core/variables.css?v={{ version }}&t=20261201_cyber1">
+  <link rel="stylesheet" href="/assets/css/core/prose.css?v={{ version }}&t=20261201_cyber1">
+  <link rel="stylesheet" href="/assets/css/chat.css?v={{ version }}&t=20261201_cyber1">
+  <link rel="stylesheet" href="/assets/css/chat_agent_frames.css?v={{ version }}&t=20261201_cyber1">
   <link rel="stylesheet" href="/static/css/welcome_screen.css?v={{ version }}&t=20261106_mob_ws2">
-  <link rel="stylesheet" href="/assets/css/core/components.css?v={{ version }}&t=20261120_tt1">
+  <link rel="stylesheet" href="/assets/css/core/components.css?v={{ version }}&t=20261127_icons1">
   <!-- GridStack.js — Widget Grid Library -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10/dist/gridstack.min.css">
   <!-- Control Room Module A -->
@@ -37,7 +39,7 @@
   <link rel="stylesheet" href="/ext/hbs_common/static/css/hbs_base.css?v={{ version }}">
   <link rel="stylesheet" href="/ext/presenter/static/css/presenter.css?v={{ version }}&t=20261107_mob_v2">
   <!-- WEB_UI DCC Extension -->
-  <link rel="stylesheet" href="/ext/dcc/static/css/dcc.css?v={{ version }}&t=20261120_5chips_kb1">
+  <link rel="stylesheet" href="/ext/dcc/static/css/dcc.css?v={{ version }}&t=20261127_4chips1">
   <!-- Hecos Unified Progress Component -->
   <link rel="stylesheet" href="/static/css/hecos_progress.css?v={{ version }}-purple">
   <!-- CRITICAL: inline mobile overrides - cache-proof -->
@@ -402,7 +404,7 @@
       }
     };
   </script>
-  <script src="/static/js/config_manifest.js?v={{ version }}&t=20261120_hpmcard2"></script>
+  <script src="/static/js/config_manifest.js?v={{ version }}&t=20261127_icons1"></script>
   <script src="/static/js/chat_extensions.js"></script>
   <script src="/static/vendor/marked.min.js"></script>
   <link rel="stylesheet" href="/static/css/chat_media_preview.css?v={{ version }}&t=20261116_fit2">
@@ -410,14 +412,12 @@
   <script src="/static/js/workspace_console.js?v={{ version }}&t=20261118_wr3"></script>
   <script src="/static/js/workspace_modal.js?v={{ version }}&t=20261118_wr3"></script>
   <script src="/static/js/workspace_runner.js?v={{ version }}&t=20261118_wr3"></script>
-  <link rel="stylesheet" href="/static/css/agent_resume.css?v={{ version }}">
   <script src="/static/js/agent_resume/ar_api.js?v={{ version }}"></script>
   <script src="/static/js/agent_resume/ar_banner.js?v={{ version }}"></script>
   <script src="/static/js/agent_resume/ar_bootstrap.js?v={{ version }}"></script>
-  <link rel="stylesheet" href="/static/css/action_plans.css?v={{ version }}&t=20261119_agnostic1">
   <script src="/static/js/action_plans_chat/apc_api.js?v={{ version }}&t=20261119_mdexport1"></script>
   <script src="/static/js/action_plans_chat/apc_detach.js?v={{ version }}&t=20261119_agnostic1"></script>
-  <script src="/static/js/action_plans_chat/apc_widget.js?v={{ version }}&t=20261119_mdexport2"></script>
+  <script src="/static/js/action_plans_chat/apc_widget.js?v={{ version }}&t=20261201_cyber1"></script>
   <script src="/static/js/action_plans_chat/apc_bootstrap.js?v={{ version }}&t=20261119_mdexport2"></script>
   <script src="/static/js/chat_media_processor.js?v={{ version }}&t=20261116_fixblink1"></script>
   <script src="/netsearch_static/js/search/search_chat_card.js?v={{ version }}&t=20261031_v2"></script>
@@ -438,25 +438,24 @@
   <script src="/static/js/audio_bus.js?v={{ version }}&t=20261116_led1"></script>
   <script src="/static/js/chat_status_tracker.js?v={{ version }}&t=20261116_led1"></script>
   <script src="/static/js/chat_audio_player.js?v={{ version }}&t=20261116_led1"></script>
-  <script src="/static/js/chat_renderer.js?v={{ version }}&t=20261115_tooltip2"></script>
+  <script src="/static/js/chat_renderer.js?v={{ version }}&t=20261201_cyber1"></script>
   <link rel="stylesheet" href="/static/css/doc_preview.css?v={{ version }}">
   <script src="/static/js/doc_preview.js?v={{ version }}&t=20261115_bg1"></script>
-  <link rel="stylesheet" href="/static/css/agent_traces.css?v={{ version }}&t=20261108_notimer">
   <script src="/static/js/agent/agent_traces.js?v={{ version }}&t=20261108_notimer"></script>
   <!-- DCC — Dynamic Capability Chips (must load before welcome_screen) -->
-  <script src="/ext/dcc/static/js/dcc_render.js?v={{ version }}&t=20261120_5chips_kb1"></script>
-  <script src="/ext/dcc/static/js/dcc_core.js?v={{ version }}&t=20261106_mob_ws1"></script>
+  <script src="/ext/dcc/static/js/dcc_render.js?v={{ version }}&t=20261127_4chips1"></script>
+  <script src="/ext/dcc/static/js/dcc_core.js?v={{ version }}&t=20261127_wmode1"></script>
   <!-- Welcome Screen Module (modular replacement for chat_welcome.js) -->
-  <script src="/static/js/hecos_tooltip.js?v={{ version }}&t=20261120_tt1"></script>
+  <script src="/static/js/hecos_tooltip.js?v={{ version }}&t=20261127_icons1"></script>
   <script src="/static/js/welcome_screen/ws_chips.js?v={{ version }}&t=20261106_mob_ws1"></script>
-  <script src="/static/js/welcome_screen/ws_main.js?v={{ version }}&t=20261106_mob_ws1"></script>
+  <script src="/static/js/welcome_screen/ws_main.js?v={{ version }}&t=20261127_wmode1"></script>
   <script src="/static/js/welcome_screen/ws_avatar.js?v={{ version }}&t=20261106_mob_ws1"></script>
-  <script src="/static/js/welcome_screen/ws_hybrid.js?v={{ version }}&t=20261106_mob_ws1"></script>
-  <script src="/static/js/welcome_screen/ws_core.js?v={{ version }}&t=20261106_mob_ws1"></script>
-  <script src="/static/js/chat_ui.js?v={{ version }}&t=20261120_toolpill"></script>
-  <script src="/static/js/chat_api.js?v={{ version }}&t=20261119_agnostic1"></script>
+  <script src="/static/js/welcome_screen/ws_hybrid.js?v={{ version }}&t=20261127_wmode1"></script>
+  <script src="/static/js/welcome_screen/ws_core.js?v={{ version }}&t=20261127_wmode1"></script>
+  <script src="/static/js/chat_ui.js?v={{ version }}&t=20261127_icons1"></script>
+  <script src="/static/js/chat_api.js?v={{ version }}&t=20261201_cyber1"></script>
   <script src="/static/js/hecos_progress.js?v={{ version }}-purple"></script>
-  <script src="/static/js/chat_events.js?v={{ version }}&t=20261116_led1"></script>
+  <script src="/static/js/chat_events.js?v={{ version }}&t=20261127_wmode1"></script>
   <script src="/static/js/hecos_wheel_picker.js?v={{ version }}"></script>
   <script src="/static/js/audio_controls.js?v={{ version }}"></script>
   <script src="/static/js/chat_message_actions.js?v={{ version }}&t=20261119_pf3"></script>
@@ -472,7 +471,7 @@
   <script src="/static/js/pull_to_refresh.js?v={{ version }}"></script>
   <script src="/static/js/chat_history/ch_state.js?v={{ version }}&t=20261120_priv2"></script>
   <script src="/static/js/chat_history/ch_modes.js?v={{ version }}&t=20261120_priv2"></script>
-  <script src="/static/js/chat_history/ch_render.js?v={{ version }}&t=20261120_priv2"></script>
+  <script src="/static/js/chat_history/ch_render.js?v={{ version }}&t=20261127_icons1"></script>
   <script src="/static/js/chat_history/ch_restore.js?v={{ version }}"></script>
   <script src="/static/js/chat_history/ch_actions.js?v={{ version }}&t=20261120_cs1"></script>
   <!-- WEB_UI Sidebar Widget Extensions -->
@@ -509,11 +508,11 @@
   <script src="/static/js/commands/hecos_cmd_palette.js?v={{ version }}"></script>
 
   <!-- ⚡ Preset Manager -->
-  <link rel="stylesheet" href="/static/css/global_presets.css?v={{ version }}&t=20261120_kb1">
+  <link rel="stylesheet" href="/static/css/global_presets.css?v={{ version }}&t=20261127_icons1">
   {% include 'modules/chat_global_presets.html' %}
-  <script src="/static/js/global_presets/gp_state.js?v={{ version }}&t=20261120_kb1"></script>
-  <script src="/static/js/global_presets/gp_ui.js?v={{ version }}&t=20261120_f2free"></script>
-  <script src="/static/js/global_presets/gp_actions.js?v={{ version }}&t=20261119_basecfg1"></script>
+  <script src="/static/js/global_presets/gp_state.js?v={{ version }}&t=20261127_icons1"></script>
+  <script src="/static/js/global_presets/gp_ui.js?v={{ version }}&t=20261127_icons1"></script>
+  <script src="/static/js/global_presets/gp_actions.js?v={{ version }}&t=20261127_icons1"></script>
   <script src="/static/js/global_presets/gp_xtts.js?v={{ version }}&t=20261106_mob_sf1"></script>
   <script src="/static/js/global_presets/gp_fish.js?v={{ version }}&t=20261106_mob_sf1"></script>
   <script src="/static/js/global_presets/gp_kokoro.js?v={{ version }}&t=20261106_mob_sf1"></script>
@@ -529,11 +528,11 @@
   <link rel="stylesheet" href="/static/css/keyboard_shortcuts.css?v={{ version }}">
   <script src="/static/js/keyboard_shortcuts/hks_core.js?v={{ version }}"></script>
   <script src="/static/js/keyboard_shortcuts/hks_bindings.js?v={{ version }}&t=20261120_f2free"></script>
-  <script src="/static/js/keyboard_shortcuts/hks_actions.js?v={{ version }}&t=20261120_f2free"></script>
+  <script src="/static/js/keyboard_shortcuts/hks_actions.js?v={{ version }}&t=20261127_f1pkg"></script>
   <script src="/static/js/keyboard_shortcuts/hks_overlay.js?v={{ version }}"></script>
   <script src="/static/js/keyboard_shortcuts/hks_recorder.js?v={{ version }}"></script>
   <script src="/static/js/chat_toast_unified/chat_toast_unified.js?v={{ version }}"></script>
-  <script src="/static/js/keyboard_shortcuts/hks_tooltips.js?v={{ version }}&t=20261120_cs2"></script>
+  <script src="/static/js/keyboard_shortcuts/hks_tooltips.js?v={{ version }}&t=20261127_icons1"></script>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
       if (window.HKS) {

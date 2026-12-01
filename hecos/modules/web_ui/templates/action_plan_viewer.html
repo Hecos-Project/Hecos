@@ -5,11 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hecos — Action Plan Viewer</title>
   <link rel="icon" type="image/png" href="/assets/Hecos_Logo_SQR_NBG_LogoOnly.png?v={{ version }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/static/css/action_plans.css?v={{ version }}&t=20261119_agnostic1">
+  <link rel="stylesheet" href="/assets/css/core/variables.css?v={{ version }}&t=20261201_cyber1">
+  <link rel="stylesheet" href="/assets/css/core/prose.css?v={{ version }}&t=20261201_cyber1">
+  <link rel="stylesheet" href="/assets/css/chat_agent_frames.css?v={{ version }}&t=20261201_cyber1">
   <script src="/static/vendor/marked.min.js"></script>
 </head>
 <body class="ap-viewer-body">
+  <script>
+    (function () {
+      try {
+        var autoTheme = localStorage.getItem('hecos-ui-auto-theme') === 'true';
+        var savedTheme = autoTheme ? 'native' : (localStorage.getItem('hecos-ui-theme') || 'cyberpunk');
+        if (savedTheme && savedTheme !== 'default') {
+          document.body.classList.add('theme-' + savedTheme);
+        }
+      } catch (_) {
+        document.body.classList.add('theme-cyberpunk');
+      }
+    })();
+  </script>
   <div id="ap-viewer-root" class="ap-viewer-shell"></div>
 
   <script>
@@ -20,7 +38,8 @@
       version: {{ version | tojson }}
     };
   </script>
+  <script src="/static/js/chat_renderer.js?v={{ version }}&t=20261201_cyber1"></script>
   <script src="/static/js/action_plans_chat/apc_api.js?v={{ version }}&t=20261119_mdexport1"></script>
-  <script src="/static/js/action_plans_chat/apc_popout_viewer.js?v={{ version }}&t=20261119_mdexport2"></script>
+  <script src="/static/js/action_plans_chat/apc_popout_viewer.js?v={{ version }}&t=20261201_cyber1"></script>
 </body>
 </html>

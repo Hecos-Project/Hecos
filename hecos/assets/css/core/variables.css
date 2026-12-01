@@ -22,8 +22,9 @@
   --yellow-rgb: 251, 191, 36;
 
   /* ── Text ── */
-  --text:      #e2e8f0;
-  --muted:     #6b7280;
+  --text:        #e2e8f0;
+  --text-strong: #f8fafc;
+  --muted:       #8b95a8;
 
   /* ── UI Tokens ── */
   --border:     #252b46;
@@ -308,8 +309,35 @@
     --bg3:         #e2e8f0;
     --bg3-rgb:     226, 232, 240;
     --text:        #0f172a;
+    --text-strong: #020617;
     --muted:       #64748b;
     --border:      #cbd5e1;
     --bg-blur:     rgba(248, 250, 252, 0.93);
   }
+}
+
+.theme-light,
+.theme-corporate,
+.theme-solarpunk {
+  --text-strong: #090d16;
+}
+
+/* ── Unified Execution, Multistep & Response Frame Tokens ──────────────────
+ * Re-evaluated on every theme class so CSS custom properties always track
+ * the active cyber/light palette instead of inheriting stale :root values.
+ * ─────────────────────────────────────────────────────────────────────────── */
+:root,
+[class*="theme-"] {
+  --state-active:     var(--accent);
+  --state-active-rgb: var(--accent-rgb);
+  --state-synth:      var(--accent2);
+  --state-synth-rgb:  var(--accent2-rgb);
+  --state-warn:       var(--yellow);
+  --state-warn-rgb:   var(--yellow-rgb);
+  --state-ok:         var(--green);
+  --state-ok-rgb:     var(--green-rgb);
+  --state-err:        var(--red);
+  --state-err-rgb:    var(--red-rgb);
+  --frame-radius:     11px;
+  --frame-border-l:   3px;
 }

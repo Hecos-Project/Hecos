@@ -28,17 +28,16 @@
   function _badge(status) {
     const st = String(status || '').toLowerCase();
     const map = {
-      completed: '#10b981',
-      done: '#10b981',
-      running: '#38bdf8',
-      awaiting_approval: '#f59e0b',
-      interrupted: '#f59e0b',
-      failed: '#ef4444',
-      cancelled: '#94a3b8',
-      dismissed: '#94a3b8',
+      completed: { fg: 'var(--state-ok)', bg: 'rgba(var(--state-ok-rgb), 0.14)', bd: 'rgba(var(--state-ok-rgb), 0.42)' },
+      done: { fg: 'var(--state-ok)', bg: 'rgba(var(--state-ok-rgb), 0.14)', bd: 'rgba(var(--state-ok-rgb), 0.42)' },
+      running: { fg: 'var(--state-active)', bg: 'rgba(var(--state-active-rgb), 0.14)', bd: 'rgba(var(--state-active-rgb), 0.42)' },
+      awaiting_approval: { fg: 'var(--state-warn)', bg: 'rgba(var(--state-warn-rgb), 0.14)', bd: 'rgba(var(--state-warn-rgb), 0.42)' },
+      interrupted: { fg: 'var(--state-warn)', bg: 'rgba(var(--state-warn-rgb), 0.14)', bd: 'rgba(var(--state-warn-rgb), 0.42)' },
+      paused: { fg: 'var(--state-warn)', bg: 'rgba(var(--state-warn-rgb), 0.14)', bd: 'rgba(var(--state-warn-rgb), 0.42)' },
+      failed: { fg: 'var(--state-err)', bg: 'rgba(var(--state-err-rgb), 0.14)', bd: 'rgba(var(--state-err-rgb), 0.42)' },
     };
-    const color = map[st] || '#94a3b8';
-    return `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;background:${color}22;border:1px solid ${color}66;color:${color};text-transform:uppercase;">${_esc(st)}</span>`;
+    const tok = map[st] || { fg: 'var(--muted)', bg: 'rgba(var(--border-rgb), 0.45)', bd: 'var(--border)' };
+    return `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;background:${tok.bg};border:1px solid ${tok.bd};color:${tok.fg};text-transform:uppercase;letter-spacing:0.04em;">${_esc(st)}</span>`;
   }
 
   function populateConfig(cfg) {
@@ -46,8 +45,9 @@
     const setCk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
     const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
 
-    setVal('ap-plan-mode', c.plan_mode || 'auto');
+    setVal('ap-plan-mode', c.plan_mode || 'manual');
     setVal('ap-min-steps', c.auto_plan_min_steps_hint ?? 3);
+    setVal('ap-planning-directive', c.planning_directive || '');
     setCk('ap-expose-presets', c.expose_tools_in_custom_presets !== false);
     setVal('ap-approval-timeout', c.approval_timeout_seconds ?? 300);
 
@@ -69,9 +69,11 @@
       return Number.isFinite(n) ? n : defVal;
     };
     const modeEl = document.getElementById('ap-plan-mode');
+    const dirEl = document.getElementById('ap-planning-directive');
     return {
-      plan_mode: modeEl ? modeEl.value : 'auto',
+      plan_mode: modeEl ? modeEl.value : 'manual',
       auto_plan_min_steps_hint: getNum('ap-min-steps', 3),
+      planning_directive: dirEl ? String(dirEl.value || '').trim() : '',
       expose_tools_in_custom_presets: getCk('ap-expose-presets', true),
       approval_timeout_seconds: getNum('ap-approval-timeout', 300),
       checkpoint_enabled: getCk('ap-ckpt-enabled', true),

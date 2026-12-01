@@ -158,8 +158,22 @@ def handle_active_engine_switch(prev_engine: str, new_engine: str, cfg: dict = N
                     local_cfg = get_audio_config()
 
                 if prev_norm != new_norm and prev_norm in ("kokoro", "xtts2", "fish_speech"):
-                    logger.info("TTS_MANAGER", f"Active engine switched '{prev_norm}' -> '{new_norm}': unloading '{prev_norm}'...")
-                    _get_engine_instance(prev_norm).unload()
+                    skip_unload = False
+                    if prev_norm == "fish_speech":
+                        try:
+                            from hecos.core.audio.tts.fish_speech_daemon import FishSpeechDaemon
+                            daemon = FishSpeechDaemon.get_instance()
+                            if daemon.is_standalone_pinned() or daemon.is_busy():
+                                skip_unload = True
+                                logger.info(
+                                    "TTS_MANAGER",
+                                    f"Active engine switched '{prev_norm}' -> '{new_norm}': keeping Fish Speech daemon online (standalone/Voice Forge active).",
+                                )
+                        except Exception:
+                            pass
+                    if not skip_unload:
+                        logger.info("TTS_MANAGER", f"Active engine switched '{prev_norm}' -> '{new_norm}': unloading '{prev_norm}'...")
+                        _get_engine_instance(prev_norm).unload()
 
                 if _is_engine_autostart_enabled(new_norm, local_cfg):
                     eng = _get_engine_instance(new_norm)
@@ -346,6 +360,7 @@ def perform_engine_action(engine_name: str, action: str) -> Tuple[bool, str]:
         ok_pre, pre_msg = daemon.check_preconditions()
         if not ok_pre:
             return False, pre_msg
+        daemon.set_standalone_pinned(True)
         t = daemon.preload(delay=0.0)
         if isinstance(t, threading.Thread):
             t.join(timeout=1.5)
@@ -385,13 +400,13 @@ class TTSManager:
                     logger.error("TTS_MANAGER", f"Fallback Piper speak error: {e2}")
 
     @classmethod
-    def generate_wav(cls, text: str, filepath: str, session_overrides=None) -> bool:
-        text = sanitize_text(text)
+    def generate_wav(cls, text: str, filepath: str, session_overrides=None, bypass_cache: bool = False) -> bool:
+        engine_name = session_overrides.get("tts_engine") if session_overrides else None
+        text = sanitize_text(text, engine=engine_name)
         if not text:
             return False
 
         # Fast TTSCache lookup
-        engine_name = session_overrides.get("tts_engine") if session_overrides else None
         if not engine_name:
             try:
                 from hecos.core.audio.device_manager import get_audio_config
@@ -401,23 +416,27 @@ class TTSManager:
 
         cls._last_used_engine = engine_name
 
-        try:
-            from hecos.core.audio.tts_cache import TTSCache
-            if TTSCache.get_instance().get_to_file(text, engine=engine_name, out_filepath=filepath, session_overrides=session_overrides):
-                return True
-        except Exception as _c_err:
-            logger.debug("TTS_MANAGER", f"TTSCache check notice: {_c_err}")
+        if not bypass_cache:
+            try:
+                from hecos.core.audio.tts_cache import TTSCache
+                if TTSCache.get_instance().get_to_file(text, engine=engine_name, out_filepath=filepath, session_overrides=session_overrides):
+                    return True
+            except Exception as _c_err:
+                logger.debug("TTS_MANAGER", f"TTSCache check notice: {_c_err}")
 
         engine = get_engine_for_session(session_overrides)
         try:
-            success = engine.generate_wav(text, filepath, session_overrides=session_overrides)
+            try:
+                success = engine.generate_wav(text, filepath, session_overrides=session_overrides, bypass_cache=bypass_cache)
+            except TypeError:
+                success = engine.generate_wav(text, filepath, session_overrides=session_overrides)
             if not success and not getattr(engine, "_stop_flag", False) and not isinstance(engine, type(get_piper())):
                 logger.warning("TTS_MANAGER", "Falling back to Piper.")
                 success = get_piper().generate_wav(text, filepath, session_overrides=session_overrides)
                 engine_name = "piper"
                 cls._last_used_engine = "piper"
 
-            if success:
+            if success and not bypass_cache:
                 try:
                     from hecos.core.audio.tts_cache import TTSCache
                     TTSCache.get_instance().put_from_file(text, engine=engine_name, source_filepath=filepath, session_overrides=session_overrides)
@@ -433,7 +452,7 @@ class TTSManager:
             return False
 
     @classmethod
-    def generate_wav_chunked(cls, text: str, filepath: str, progress_callback=None, on_chunk_ready=None, session_overrides=None) -> bool:
+    def generate_wav_chunked(cls, text: str, filepath: str, progress_callback=None, on_chunk_ready=None, session_overrides=None, bypass_cache: bool = False) -> bool:
         engine = get_engine_for_session(session_overrides)
         engine_name = session_overrides.get("tts_engine") if session_overrides else None
         text = sanitize_text(text, engine=engine_name)
@@ -449,31 +468,40 @@ class TTSManager:
 
         cls._last_used_engine = engine_name
 
-        # Fast TTSCache lookup
-        try:
-            from hecos.core.audio.tts_cache import TTSCache
-            if TTSCache.get_instance().get_to_file(text, engine=engine_name, out_filepath=filepath, session_overrides=session_overrides):
-                if progress_callback:
-                    try:
-                        progress_callback(1, 1)
-                    except TypeError:
-                        progress_callback(100)
-                if on_chunk_ready:
-                    try:
-                        with open(filepath, "rb") as _f:
-                            _cb = _f.read()
-                        on_chunk_ready(0, 1, filepath, _cb)
-                    except Exception:
-                        pass
-                return True
-        except Exception as _c_err:
-            logger.debug("TTS_MANAGER", f"TTSCache chunked check notice: {_c_err}")
+        # Fast TTSCache lookup (honors bypass_cache=True)
+        if not bypass_cache:
+            try:
+                from hecos.core.audio.tts_cache import TTSCache
+                if TTSCache.get_instance().get_to_file(text, engine=engine_name, out_filepath=filepath, session_overrides=session_overrides):
+                    if progress_callback:
+                        try:
+                            progress_callback(1, 1)
+                        except TypeError:
+                            progress_callback(100)
+                    if on_chunk_ready:
+                        try:
+                            with open(filepath, "rb") as _f:
+                                _cb = _f.read()
+                            on_chunk_ready(0, 1, filepath, _cb)
+                        except Exception:
+                            pass
+                    return True
+            except Exception as _c_err:
+                logger.debug("TTS_MANAGER", f"TTSCache chunked check notice: {_c_err}")
 
         try:
             try:
-                success = engine.generate_wav_chunked(text, filepath, progress_callback, on_chunk_ready=on_chunk_ready, session_overrides=session_overrides)
+                success = engine.generate_wav_chunked(
+                    text, filepath, progress_callback,
+                    on_chunk_ready=on_chunk_ready,
+                    session_overrides=session_overrides,
+                    bypass_cache=bypass_cache,
+                )
             except TypeError:
-                success = engine.generate_wav_chunked(text, filepath, progress_callback, session_overrides=session_overrides)
+                try:
+                    success = engine.generate_wav_chunked(text, filepath, progress_callback, on_chunk_ready=on_chunk_ready, session_overrides=session_overrides)
+                except TypeError:
+                    success = engine.generate_wav_chunked(text, filepath, progress_callback, session_overrides=session_overrides)
 
             if not success and not getattr(engine, "_stop_flag", False) and not isinstance(engine, type(get_piper())):
                 logger.warning("TTS_MANAGER", "Falling back to Piper.")
@@ -484,7 +512,7 @@ class TTSManager:
                 engine_name = "piper"
                 cls._last_used_engine = "piper"
 
-            if success:
+            if success and not bypass_cache:
                 try:
                     from hecos.core.audio.tts_cache import TTSCache
                     TTSCache.get_instance().put_from_file(text, engine=engine_name, source_filepath=filepath, session_overrides=session_overrides)

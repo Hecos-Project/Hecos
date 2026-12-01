@@ -45,10 +45,15 @@ _PANEL_MAP = {
 _PANELS_NEEDING_OPTIONS = {'backend', 'voice', 'ia', 'igen', 'media'}
 
 _HPM_PANEL_CACHE: dict = {}
+_CONFIG_UI_CACHE: dict = {}
 
 def clear_hpm_panel_cache():
     """Clears the HPM panel cache (called after a package install/uninstall)."""
     _HPM_PANEL_CACHE.clear()
+
+def clear_config_ui_cache():
+    """Clears the rendered /hecos/config/ui shell cache (called after config save/reload)."""
+    _CONFIG_UI_CACHE.clear()
 
 def _discover_hpm_panel(panel_id: str) -> str | None:
     """Auto-discovers a config panel HTML template for HPM-installed packages."""
@@ -110,8 +115,6 @@ def _discover_hpm_panel(panel_id: str) -> str | None:
 
 def register_config_ui_routes(app, cfg_mgr, get_sm=None):
     """Register frontend rendering endpoints for configuration."""
-    
-    _ui_cache: dict = {}
 
     @app.route("/hecos/config/ui")
     def config_ui():
@@ -125,7 +128,7 @@ def register_config_ui_routes(app, cfg_mgr, get_sm=None):
             cache_key = f"{lang}:{user_id}"
             now_ts   = time.monotonic()
 
-            cached = _ui_cache.get(cache_key)
+            cached = _CONFIG_UI_CACHE.get(cache_key)
             if cached and (now_ts - cached[0]) < 10.0:
                 return cached[1]
 
@@ -142,10 +145,10 @@ def register_config_ui_routes(app, cfg_mgr, get_sm=None):
                 version=ver_tag,
                 core_version=_get_version(),
             )
-            _ui_cache[cache_key] = (now_ts, rendered)
-            if len(_ui_cache) > 10:
-                oldest_key = min(_ui_cache, key=lambda k: _ui_cache[k][0])
-                _ui_cache.pop(oldest_key, None)
+            _CONFIG_UI_CACHE[cache_key] = (now_ts, rendered)
+            if len(_CONFIG_UI_CACHE) > 10:
+                oldest_key = min(_CONFIG_UI_CACHE, key=lambda k: _CONFIG_UI_CACHE[k][0])
+                _CONFIG_UI_CACHE.pop(oldest_key, None)
             resp = make_response(rendered)
             resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
             resp.headers["Pragma"] = "no-cache"
@@ -214,6 +217,72 @@ def register_config_ui_routes(app, cfg_mgr, get_sm=None):
             reg      = PackageRegistry(data_dir)
             packages = reg.list_all()
 
+            _CAT_ALIASES = {
+                "INTELLIGENCE": "INTELLIGENCE",
+                "INTELLIGENZA": "INTELLIGENCE",
+                "MULTIMEDIA":   "MULTIMEDIA",
+                "CONNECTIVITY": "CONNECTIVITY",
+                "CONNETTIVITÀ": "CONNECTIVITY",
+                "CONNETTIVITA": "CONNECTIVITY",
+                "RESOURCES":    "RESOURCES",
+                "RISORSE":      "RESOURCES",
+                "DOCUMENTS":    "RESOURCES",
+                "AUTOMATION":   "AUTOMATION",
+                "AUTOMAZIONE":  "AUTOMATION",
+                "SYSTEM":       "SYSTEM",
+                "SISTEMA":      "SYSTEM",
+            }
+            _CANONICAL_PKG_CAT = {
+                "voice_forge":        "MULTIMEDIA",
+                "image_gen":          "MULTIMEDIA",
+                "media_player":       "MULTIMEDIA",
+                "playbooks":          "MULTIMEDIA",
+                "themes_pack":        "MULTIMEDIA",
+                "webcam":             "MULTIMEDIA",
+                "net_search":         "CONNECTIVITY",
+                "browser_automation": "CONNECTIVITY",
+                "sys_net":            "CONNECTIVITY",
+                "mcp_bridge":         "CONNECTIVITY",
+                "mail":               "CONNECTIVITY",
+                "messenger":          "CONNECTIVITY",
+                "contacts":           "CONNECTIVITY",
+                "remote_triggers":    "CONNECTIVITY",
+                "remote_access_pro":  "CONNECTIVITY",
+                "weather_pro":        "CONNECTIVITY",
+                "map":                "CONNECTIVITY",
+                "drive":              "RESOURCES",
+                "document_reader":    "RESOURCES",
+                "document_maker":     "RESOURCES",
+                "templates":          "RESOURCES",
+                "calendar":           "RESOURCES",
+                "reminder":           "RESOURCES",
+                "lists":              "RESOURCES",
+                "flows":              "AUTOMATION",
+                "pc_automation":      "AUTOMATION",
+                "coder":              "AUTOMATION",
+                "builder_studio":     "AUTOMATION",
+                "global_backup":      "SYSTEM",
+                "notifications":      "SYSTEM",
+            }
+
+            def _resolve_hub_cat(pid: str, raw_cat: str, pkg_type: str) -> str:
+                pid_clean = (pid or "").strip().lower()
+                if pid_clean in _CANONICAL_PKG_CAT:
+                    return _CANONICAL_PKG_CAT[pid_clean]
+                up = (raw_cat or "").strip().upper()
+                if up in _CAT_ALIASES:
+                    return _CAT_ALIASES[up]
+                pt = (pkg_type or "").strip().lower()
+                if pt == "library":
+                    return "RESOURCES"
+                if pt in ("theme", "playbook"):
+                    return "MULTIMEDIA"
+                if pt == "persona":
+                    return "INTELLIGENCE"
+                if pt == "skill_pack":
+                    return "AUTOMATION"
+                return "SYSTEM"
+
             panels = []
             for pkg in packages:
                 if pkg.get("status") == "disabled":
@@ -250,15 +319,16 @@ def register_config_ui_routes(app, cfg_mgr, get_sm=None):
                 # Legacy single js_file for backward-compat with older consumers
                 js_url_legacy = js_urls[0] if js_urls else None
                 css_url = _to_url(css_file_raw)
+                pkg_type = pkg.get("type") or manifest.get("type", "plugin")
 
                 panels.append({
                     "id":          tab_id,
                     "name":        pkg.get("name") or manifest.get("name", pkg["id"]),
                     "icon":        cp.get("tab_icon", ""),
-                    "category":    cp.get("category", "CONNETTIV\u00c0"),
+                    "category":    _resolve_hub_cat(plugin_id, cp.get("category", ""), pkg_type),
                     "plugin_tag":  manifest.get("tag", pkg["id"].upper()),
                     "version":     pkg.get("version", ""),
-                    "type":        pkg.get("type") or manifest.get("type", "plugin"),
+                    "type":        pkg_type,
                     "description": pkg.get("description") or manifest.get("description", ""),
                     "js_file":     js_url_legacy,   # legacy — kept for compat
                     "js_files":    js_urls,          # NEW: full ordered list
@@ -287,21 +357,33 @@ def register_config_ui_routes(app, cfg_mgr, get_sm=None):
             os.path.join(hecos_root, "hpm", "libraries", plugin_id),
             os.path.join(hecos_root, "hpm", "plugins", plugin_id),
             os.path.join(hecos_root, "plugins", plugin_id),
+            os.path.join(hecos_root, "modules", "web_ui", "extensions", plugin_id),
+            os.path.join(hecos_root, "personas", plugin_id),
         ]
+        alt_filenames = [filename]
+        if filename == "preview.png":
+            alt_filenames.append("preview_1.png")
+
         plugin_base = None
         safe_path = None
         for cand in candidate_bases:
             if not os.path.isdir(cand):
                 continue
             cand_abs = os.path.abspath(cand)
-            target = os.path.abspath(os.path.join(cand_abs, filename))
-            if target.startswith(cand_abs) and os.path.isfile(target):
-                plugin_base = cand_abs
-                safe_path = target
+            for fn in alt_filenames:
+                target = os.path.abspath(os.path.join(cand_abs, fn))
+                if target.startswith(cand_abs) and os.path.isfile(target):
+                    plugin_base = cand_abs
+                    safe_path = target
+                    break
+            if safe_path:
                 break
 
         if not plugin_base or not safe_path:
-            logger.warning(f"[WebUI] hpm_plugin_static: file not found for {plugin_id}/{filename}")
+            if filename == "preview.png":
+                logger.debug(f"[WebUI] hpm_plugin_static: optional preview not found for {plugin_id}/{filename}")
+            else:
+                logger.warning(f"[WebUI] hpm_plugin_static: file not found for {plugin_id}/{filename}")
             abort(404)
 
         try:
