@@ -23,41 +23,50 @@ _TAG_TO_HUB_CAT = {
     "WEBCAM":         "MULTIMEDIA",
     "AUDIO":          "MULTIMEDIA",
     "VOICE":          "MULTIMEDIA",
+    "VOICE_FORGE":    "MULTIMEDIA",
     "VIDEO":          "MULTIMEDIA",
     "PRESENTER":      "MULTIMEDIA",
+    "PLAYBOOKS":      "MULTIMEDIA",
 
     # CONNECTIVITY
-    "BROWSER":        "CONNECTIVITY",
-    "SEARCH":         "CONNECTIVITY",
-    "NETSEARCH":      "CONNECTIVITY",
-    "MESSENGER":      "CONNECTIVITY",
-    "CONTACTS":       "CONNECTIVITY",
-    "REMOTE":         "CONNECTIVITY",
-    "MAIL":           "CONNECTIVITY",
+    "BROWSER":            "CONNECTIVITY",
+    "BROWSER_AUTOMATION": "CONNECTIVITY",
+    "SEARCH":             "CONNECTIVITY",
+    "NETSEARCH":          "CONNECTIVITY",
+    "MESSENGER":          "CONNECTIVITY",
+    "CONTACTS":           "CONNECTIVITY",
+    "REMOTE":             "CONNECTIVITY",
+    "MAIL":               "CONNECTIVITY",
+    "SYS_NET":            "CONNECTIVITY",
+    "MCP_BRIDGE":         "CONNECTIVITY",
 
     # RESOURCES
-    "DRIVE":          "RESOURCES",
-    "DRIVE_EDITOR":   "RESOURCES",
-    "DOCS":           "RESOURCES",
-    "DOCUMENT_MAKER": "RESOURCES",
-    "FILES":          "RESOURCES",
-    "CALENDAR":       "RESOURCES",
-    "REMINDER":       "RESOURCES",
-    "LISTS":          "RESOURCES",
-    "TEMPLATES":      "RESOURCES",
+    "DRIVE":           "RESOURCES",
+    "DRIVE_EDITOR":    "RESOURCES",
+    "DOCS":            "RESOURCES",
+    "DOCUMENT_MAKER":  "RESOURCES",
+    "DOCUMENT_READER": "RESOURCES",
+    "FILES":           "RESOURCES",
+    "CALENDAR":        "RESOURCES",
+    "REMINDER":        "RESOURCES",
+    "LISTS":           "RESOURCES",
+    "TEMPLATES":       "RESOURCES",
 
     # AUTOMATION
     "AUTOMATION":     "AUTOMATION",
+    "PC_AUTOMATION":  "AUTOMATION",
     "FLOWS":          "AUTOMATION",
     "EXECUTOR":       "AUTOMATION",
     "ACTION_PLANS":   "AUTOMATION",
     "HDCS":           "AUTOMATION",
     "CODE":           "AUTOMATION",
+    "CODER":          "AUTOMATION",
     "BUILDER":        "AUTOMATION",
 
     # SYSTEM
     "UTILS":          "SYSTEM",
     "SYSTEM":         "SYSTEM",
+    "GLOBAL_BACKUP":  "SYSTEM",
     "NOTIFICATIONS":  "SYSTEM",
     "USERS":          "SYSTEM",
 }
@@ -172,12 +181,12 @@ def _build_hierarchy(config: dict) -> list:
         }
 
     for tag, cmds in tag_groups.items():
-        hub_cat = _TAG_TO_HUB_CAT.get(tag, "SISTEMA")
+        hub_cat = _TAG_TO_HUB_CAT.get(tag, "SYSTEM")
         if hub_cat in cat_modules:
             cat_modules[hub_cat].append(_module_from_tag(tag, cmds))
 
     if core_cmds:
-        cat_modules["SISTEMA"].insert(0, {
+        cat_modules["SYSTEM"].insert(0, {
             "id":     "core",
             "label":  "System Core",
             "icon":   "fas fa-desktop",
@@ -187,7 +196,7 @@ def _build_hierarchy(config: dict) -> list:
         })
 
     if persona_unique:
-        cat_modules["INTELLIGENZA"].insert(0, {
+        cat_modules["INTELLIGENCE"].insert(0, {
             "id":     "persona",
             "label":  "Persona",
             "icon":   "fas fa-masks-theater",
@@ -197,7 +206,7 @@ def _build_hierarchy(config: dict) -> list:
         })
 
     if hpm_cmds:
-        cat_modules["SISTEMA"].append({
+        cat_modules["SYSTEM"].append({
             "id":     "hpm",
             "label":  "Packages",
             "icon":   "fas fa-box",
@@ -282,7 +291,9 @@ def _build_hierarchy(config: dict) -> list:
                     pass
 
     # Source 2: packages.db (installed_at / updated_at)
-    db_path = os.path.join(hecos_root, "config", "data", "packages.db")
+    db_path = os.path.join(hecos_root, "data", "packages.db")
+    if not os.path.isfile(db_path):
+        db_path = os.path.join(hecos_root, "config", "data", "packages.db")
     if os.path.isfile(db_path):
         try:
             conn = sqlite3.connect(db_path, check_same_thread=False)

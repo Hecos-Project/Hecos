@@ -357,21 +357,33 @@ def register_config_ui_routes(app, cfg_mgr, get_sm=None):
             os.path.join(hecos_root, "hpm", "libraries", plugin_id),
             os.path.join(hecos_root, "hpm", "plugins", plugin_id),
             os.path.join(hecos_root, "plugins", plugin_id),
+            os.path.join(hecos_root, "modules", "web_ui", "extensions", plugin_id),
+            os.path.join(hecos_root, "personas", plugin_id),
         ]
+        alt_filenames = [filename]
+        if filename == "preview.png":
+            alt_filenames.append("preview_1.png")
+
         plugin_base = None
         safe_path = None
         for cand in candidate_bases:
             if not os.path.isdir(cand):
                 continue
             cand_abs = os.path.abspath(cand)
-            target = os.path.abspath(os.path.join(cand_abs, filename))
-            if target.startswith(cand_abs) and os.path.isfile(target):
-                plugin_base = cand_abs
-                safe_path = target
+            for fn in alt_filenames:
+                target = os.path.abspath(os.path.join(cand_abs, fn))
+                if target.startswith(cand_abs) and os.path.isfile(target):
+                    plugin_base = cand_abs
+                    safe_path = target
+                    break
+            if safe_path:
                 break
 
         if not plugin_base or not safe_path:
-            logger.warning(f"[WebUI] hpm_plugin_static: file not found for {plugin_id}/{filename}")
+            if filename == "preview.png":
+                logger.debug(f"[WebUI] hpm_plugin_static: optional preview not found for {plugin_id}/{filename}")
+            else:
+                logger.warning(f"[WebUI] hpm_plugin_static: file not found for {plugin_id}/{filename}")
             abort(404)
 
         try:

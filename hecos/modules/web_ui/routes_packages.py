@@ -103,8 +103,24 @@ def init_package_routes(app, hecos_root: str, cfg_mgr, _log=None):
 
                 if os.path.isfile(abs_route_path):
                     import importlib.util
-                    spec = importlib.util.spec_from_file_location(f"plugin_routes_{plugin_id}", abs_route_path)
+                    import types
+                    route_dir = os.path.dirname(os.path.abspath(abs_route_path))
+                    mod_stem = os.path.splitext(os.path.basename(abs_route_path))[0]
+                    pkg_ns = f"_hpm_routes_pkg_{plugin_id.replace('-', '_')}"
+                    pkg_mod = _sys.modules.get(pkg_ns)
+                    if pkg_mod is None:
+                        pkg_mod = types.ModuleType(pkg_ns)
+                        pkg_mod.__path__ = [route_dir]
+                        pkg_mod.__package__ = pkg_ns
+                        _sys.modules[pkg_ns] = pkg_mod
+                    elif route_dir not in getattr(pkg_mod, "__path__", []):
+                        pkg_mod.__path__.append(route_dir)
+
+                    full_mod_name = f"{pkg_ns}.{mod_stem}"
+                    spec = importlib.util.spec_from_file_location(full_mod_name, abs_route_path)
                     mod = importlib.util.module_from_spec(spec)
+                    mod.__package__ = pkg_ns
+                    _sys.modules[full_mod_name] = mod
                     spec.loader.exec_module(mod)
                     if hasattr(mod, 'init_plugin_routes'):
                         try:
