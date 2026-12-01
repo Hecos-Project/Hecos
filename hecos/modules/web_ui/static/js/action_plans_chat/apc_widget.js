@@ -227,11 +227,11 @@
   }
 
   function _stepIcon(st) {
-    if (st === 'done') return '<span style="color:#10b981;">✓</span>';
-    if (st === 'running') return '<i class="fas fa-circle-notch fa-spin" style="color:#38bdf8;"></i>';
-    if (st === 'failed') return '<span style="color:#ef4444;">✗</span>';
-    if (st === 'skipped') return '<span style="color:#94a3b8;">−</span>';
-    return '<span style="color:#64748b;">○</span>';
+    if (st === 'done') return '<span style="color:var(--state-ok);">✓</span>';
+    if (st === 'running') return '<i class="fas fa-circle-notch fa-spin" style="color:var(--state-active);"></i>';
+    if (st === 'failed') return '<span style="color:var(--state-err);">✗</span>';
+    if (st === 'skipped') return '<span style="color:var(--muted);">−</span>';
+    return '<span style="color:var(--muted);opacity:0.75;">○</span>';
   }
 
   function _statusLabel(st, planMode) {
@@ -463,10 +463,11 @@
 
   function _renderMarkdownSafe(md) {
     const src = String(md || '');
-    let html = '';
     if (typeof window.renderMarkdown === 'function') {
-      html = window.renderMarkdown(src);
-    } else if (window.marked && typeof window.marked.parse === 'function') {
+      return window.renderMarkdown(src);
+    }
+    let html = '';
+    if (window.marked && typeof window.marked.parse === 'function') {
       html = window.marked.parse(src);
     } else {
       html = `<pre style="white-space:pre-wrap;margin:0;">${_esc(src)}</pre>`;
@@ -681,6 +682,7 @@
       isConfirm,
       isRunningActive,
       isCompleted,
+      isFailed,
     } = opts;
 
     const modeBadgeLbl = mode === 'popout'
@@ -699,6 +701,7 @@
       isConfirm ? 'is-confirm' : '',
       isRunningActive ? 'is-running' : '',
       isCompleted ? 'is-completed' : '',
+      isFailed ? 'is-failed' : '',
       mode === 'popout' ? 'is-popout' : 'is-floating',
     ].filter(Boolean).join(' ');
 
@@ -794,6 +797,7 @@
     const st = String(plan.status || 'running').toLowerCase();
     const isConfirm = st === 'awaiting_approval' || st === 'draft';
     const isCompleted = st === 'completed';
+    const isFailed = st === 'failed';
     if (prevPlanId !== plan.plan_id) {
       // Collapse already-completed plans into a compact header bar by default so they remain accessible
       _collapsed = isCompleted;
@@ -834,6 +838,7 @@
         isConfirm,
         isRunningActive,
         isCompleted,
+        isFailed,
       });
       if (detachMode === 'popout') {
         if (ns.detach && typeof ns.detach.removeFloatingHost === 'function') {
@@ -854,6 +859,7 @@
       isConfirm ? 'is-confirm' : '',
       isRunningActive ? 'is-running' : '',
       isCompleted ? 'is-completed' : '',
+      isFailed ? 'is-failed' : '',
       detachMode === 'floating' ? 'is-floating-card' : '',
       _collapsed ? 'is-collapsed' : '',
     ].filter(Boolean).join(' ');
@@ -863,7 +869,7 @@
       const stepNum = Number(s.index || idx + 1);
       const isStepDone = String(s.status || '').toLowerCase() === 'done';
       const checkControl = isConfirm
-        ? `<input type="checkbox" class="ap-confirm-step-cb" data-idx="${idx}" checked style="margin-top:2px;accent-color:#10b981;">`
+        ? `<input type="checkbox" class="ap-confirm-step-cb" data-idx="${idx}" checked style="margin-top:2px;accent-color:var(--accent);">`
         : `<button type="button" class="ap-step-toggle-btn" data-step-index="${stepNum}" title="${stepToggleTitle}">${_stepIcon(s.status)}</button>`;
       const manualDoneBtn = isConfirm
         ? `<button type="button" class="ap-step-manual-done-btn${isStepDone ? ' is-done' : ''}" data-step-index="${stepNum}" title="${stepToggleTitle}" aria-label="${stepToggleTitle}">${isStepDone ? '✓' : '○'}</button>`

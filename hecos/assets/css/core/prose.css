@@ -1,0 +1,370 @@
+/* ============================================================================
+ * hecos/assets/css/core/prose.css
+ * Centralized Hecos Cyber Typography & Markdown Prose Engine
+ * Shared across AI Chat Responses (.msg-bubble), Action Plan Blueprints
+ * (.ap-modal-markdown), Documentation Previews, Copilot, and HPM Modals.
+ * ============================================================================ */
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) {
+  font-family: var(--font-sans, 'Inter', -apple-system, sans-serif);
+  font-size: var(--font-size-base, 14px);
+  line-height: 1.65;
+  color: var(--text);
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* ── Vertical Rhythm & Paragraphs ─────────────────────────────────────────── */
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) p {
+  margin: 0 0 0.72em 0;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) > :first-child {
+  margin-top: 0 !important;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) > :last-child {
+  margin-bottom: 0 !important;
+}
+
+/* ── Headings Hierarchy (Clean Technical / IDE Style) ─────────────────────── */
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) h1,
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) h2,
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) h3,
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) h4 {
+  color: var(--text-strong, var(--text));
+  line-height: 1.32;
+  letter-spacing: -0.01em;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) h1 {
+  font-size: 1.24em;
+  font-weight: 700;
+  margin: 1em 0 0.55em 0;
+  padding-bottom: 0.35em;
+  border-bottom: 1px solid var(--border);
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) h2 {
+  font-size: 1.1em;
+  font-weight: 650;
+  margin: 1.05em 0 0.45em 0;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid rgba(var(--accent-rgb), 0.16);
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) h3 {
+  font-size: 0.99em;
+  font-weight: 600;
+  color: var(--accent);
+  margin: 0.9em 0 0.35em 0;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) h4 {
+  font-size: 0.88em;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 0.85em 0 0.3em 0;
+}
+
+/* ── Inline Emphasis & Keycaps ────────────────────────────────────────────── */
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) strong {
+  font-weight: 600;
+  color: var(--text-strong, var(--text));
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) em {
+  font-style: italic;
+  opacity: 0.94;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) kbd {
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 -1px 0 var(--border);
+  color: var(--text);
+}
+
+/* ── Ordered & Unordered Lists (Tabular 1..999+ Gutter, Zero Clipping) ────── */
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) ul,
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) ol {
+  margin: 0.55em 0 0.78em 0;
+  list-style-position: outside;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) ul {
+  list-style-type: disc;
+  padding-left: 1.55em;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) ol {
+  list-style-type: decimal;
+  /* Dynamically scales with --ol-digits (default 2 digits, comfortably fits up to 999.) */
+  padding-left: calc(1.35em + var(--ol-digits, 2) * 0.65em);
+  font-variant-numeric: tabular-nums;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) li {
+  margin: 0.28em 0;
+  padding-left: 0.22em;
+  line-height: 1.58;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) li > p {
+  margin-bottom: 0.32em;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) li > p:last-child {
+  margin-bottom: 0;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) ul > li::marker {
+  color: rgba(var(--accent-rgb), 0.78);
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) ol > li::marker {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 0.86em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+/* Nested lists: subtle timeline-style vertical guide rail */
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) ul ul,
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) ul ol,
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) ol ul,
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) ol ol {
+  margin: 0.32em 0 0.38em 0.1em;
+  border-left: 1px solid rgba(var(--accent-rgb), 0.18);
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) ul ul,
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) ol ul {
+  list-style-type: circle;
+  padding-left: 1.45em;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) li input[type="checkbox"] {
+  accent-color: var(--accent);
+  margin-right: 6px;
+  transform: translateY(1px);
+}
+
+/* ── Inline Code & Cyber Code Blocks ──────────────────────────────────────── */
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) code {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 0.85em;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(var(--accent-rgb), 0.10);
+  border: 1px solid rgba(var(--accent-rgb), 0.20);
+  color: var(--accent);
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) pre {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 12.5px;
+  line-height: 1.55;
+  background: rgba(var(--bg-rgb), 0.82);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 11px 14px;
+  margin: 0.72em 0;
+  overflow-x: auto;
+  color: var(--text);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) pre code {
+  background: none !important;
+  border: none !important;
+  padding: 0 !important;
+  color: inherit !important;
+  font-size: inherit;
+}
+
+.hecos-code-block {
+  margin: 0.75em 0;
+  border: 1px solid var(--border);
+  border-left: 2px solid rgba(var(--accent-rgb), 0.55);
+  border-radius: 9px;
+  background: rgba(var(--bg-rgb), 0.85);
+  overflow: hidden;
+}
+
+.hecos-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px 4px 12px;
+  background: rgba(var(--bg2-rgb), 0.92);
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+
+.hecos-code-lang {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.hecos-code-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.hecos-code-copy-btn:hover {
+  background: var(--glass-b);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.hecos-code-copy-btn.is-copied {
+  color: var(--state-ok);
+  border-color: rgba(var(--state-ok-rgb), 0.35);
+  background: rgba(var(--state-ok-rgb), 0.08);
+}
+
+.hecos-code-block > pre {
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+/* ── Tables (Responsive Cyber Data Grid) ──────────────────────────────────── */
+.hecos-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 0.78em 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: rgba(var(--bg2-rgb), 0.55);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.48;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) > table {
+  margin: 0.78em 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) thead th {
+  background: rgba(var(--accent-rgb), 0.08);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) tbody td {
+  padding: 7px 12px;
+  border-bottom: 1px solid rgba(var(--border-rgb), 0.65);
+  color: var(--text);
+  vertical-align: top;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) tbody tr:last-child td {
+  border-bottom: none;
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) tbody tr:hover {
+  background: var(--glass);
+}
+
+/* ── Blockquotes / Callouts & Dividers ────────────────────────────────────── */
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) blockquote {
+  margin: 0.75em 0;
+  padding: 8px 14px;
+  border-left: 3px solid var(--state-synth, var(--accent2));
+  background: var(--glass);
+  border-radius: 0 8px 8px 0;
+  color: var(--text);
+}
+
+:where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) hr {
+  border: none;
+  height: 1px;
+  margin: 1em 0;
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.35), var(--border) 65%, transparent);
+}
+
+/* ── Unified Plan / Diff Action Badges ([NEW], [MODIFY], [DELETE], [TEST]) ── */
+.ap-md-badge {
+  display: inline-block;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+.ap-md-new {
+  background: rgba(var(--state-ok-rgb), 0.16);
+  border: 1px solid rgba(var(--state-ok-rgb), 0.48);
+  color: var(--state-ok);
+}
+
+.ap-md-modify {
+  background: rgba(var(--state-warn-rgb), 0.16);
+  border: 1px solid rgba(var(--state-warn-rgb), 0.48);
+  color: var(--state-warn);
+}
+
+.ap-md-delete {
+  background: rgba(var(--state-err-rgb), 0.16);
+  border: 1px solid rgba(var(--state-err-rgb), 0.48);
+  color: var(--state-err);
+}
+
+.ap-md-info {
+  background: rgba(var(--state-active-rgb), 0.16);
+  border: 1px solid rgba(var(--state-active-rgb), 0.48);
+  color: var(--state-active);
+}
+
+.ap-md-test {
+  background: rgba(var(--state-synth-rgb), 0.16);
+  border: 1px solid rgba(var(--state-synth-rgb), 0.48);
+  color: var(--state-synth);
+}

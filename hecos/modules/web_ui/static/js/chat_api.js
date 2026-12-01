@@ -33,6 +33,12 @@ function _extractHSearchTokens(rawText) {
 
 function _renderBubbleWithHSearch(aiBubble, aiText, cursor, isFinal, fallbackErrorText) {
     const sourceText = aiText || (fallbackErrorText ? ('❌ ' + fallbackErrorText) : '');
+    if (typeof window.syncBubbleVisualState === 'function') {
+        window.syncBubbleVisualState(aiBubble, sourceText, {
+            streaming: !isFinal,
+            isError: Boolean(fallbackErrorText)
+        });
+    }
     const tokens = _extractHSearchTokens(sourceText);
     const existingCards = aiBubble.querySelectorAll('.hsearch-chat-card');
 
@@ -381,10 +387,17 @@ function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
 
     const existingBadge = aiBubble.querySelector('.audio-badge');
     if (!aiText) {
-      aiBubble.textContent = '❌ ' + (window.I18N?.err_connected || 'Connection error') + ' - Reconnecting...';
+      const connErr = '❌ ' + (window.I18N?.err_connected || 'Connection error') + ' - Reconnecting...';
+      aiBubble.textContent = connErr;
+      if (typeof window.syncBubbleVisualState === 'function') {
+        window.syncBubbleVisualState(aiBubble, connErr, { isError: true });
+      }
     } else {
+      if (typeof window.syncBubbleVisualState === 'function') {
+        window.syncBubbleVisualState(aiBubble, aiText, { streaming: false });
+      }
       if (!aiBubble._chunksFinished && (!aiBubble._audioChunks || aiBubble._audioChunks.length === 0) && !aiBubble._isCurrentlyPlaying) {
-        aiBubble.innerHTML = window.renderMarkdown(aiText) + '<br><br><span style="color:#f39c12;font-size:0.9em;opacity:0.8;">⚠️ Connection lost. Waiting for Hecos to restart...</span>';
+        aiBubble.innerHTML = window.renderMarkdown(aiText) + '<br><br><span style="color:var(--state-warn);font-size:0.9em;opacity:0.88;">⚠️ Connection lost. Waiting for Hecos to restart...</span>';
         if (existingBadge) aiBubble.appendChild(existingBadge);
       }
     }
@@ -527,7 +540,7 @@ window.sendMessage = async function() {
 
   window.chatHistory.push({role:'assistant', content:''});
   const pendingSid = window.chatHistoryState?.activeSessionId || null;
-  const { bubble: aiBubble } = window.addBubble('ai', '', 'ai-'+Date.now(), { persona_name: window.HecosPersonaName || null });
+  const { bubble: aiBubble } = window.addBubble('ai', '', 'ai-'+Date.now(), { persona_name: window.HecosPersonaName || null, streaming: true });
   const cursor = document.createElement('span');
   cursor.className = 'cursor';
   aiBubble.appendChild(cursor);
@@ -569,7 +582,11 @@ window.sendMessage = async function() {
     if (data.intercepted) {
       cursor.remove();
       const msg = window.I18N?.flows_input_sent || "Response sent to flow.";
-      aiBubble.innerHTML = window.renderMarkdown(`✅ *${msg}*`);
+      const flowAck = `✅ *${msg}*`;
+      aiBubble.innerHTML = window.renderMarkdown(flowAck);
+      if (typeof window.syncBubbleVisualState === 'function') {
+        window.syncBubbleVisualState(aiBubble, flowAck, { streaming: false });
+      }
       if (window.HecosChatStatus && streamSessionId) {
         window.HecosChatStatus.markStreamEnd(streamSessionId, 'done');
       } else {
@@ -589,7 +606,11 @@ window.sendMessage = async function() {
     _attachChatStreamListeners({ evtSrc, sessionId: streamSessionId, aiBubble, cursor });
   } catch(err) {
     cursor.remove();
-    aiBubble.textContent = '❌ ' + (window.I18N?.err_general || 'Error') + ': ' + err.message;
+    const errMsg = '❌ ' + (window.I18N?.err_general || 'Error') + ': ' + err.message;
+    aiBubble.textContent = errMsg;
+    if (typeof window.syncBubbleVisualState === 'function') {
+      window.syncBubbleVisualState(aiBubble, errMsg, { isError: true });
+    }
     if (window.HecosChatStatus && pendingSid) {
       window.HecosChatStatus.markStreamEnd(pendingSid, 'error');
     } else {
@@ -628,7 +649,7 @@ window.sendInternalMessage = async function(text, opts = {}) {
   
   window.chatHistory.push({role:'assistant', content:''});
   const pendingSid = window.chatHistoryState?.activeSessionId || null;
-  const { bubble: aiBubble } = window.addBubble('ai', '', 'ai-'+Date.now(), { persona_name: window.HecosPersonaName || null });
+  const { bubble: aiBubble } = window.addBubble('ai', '', 'ai-'+Date.now(), { persona_name: window.HecosPersonaName || null, streaming: true });
   const cursor = document.createElement('span');
   cursor.className = 'cursor';
   aiBubble.appendChild(cursor);
@@ -679,7 +700,11 @@ window.sendInternalMessage = async function(text, opts = {}) {
     if (data.intercepted) {
       cursor.remove();
       const msg = window.I18N?.flows_input_sent || "Response sent to flow.";
-      aiBubble.innerHTML = window.renderMarkdown(`✅ *${msg}*`);
+      const flowAck = `✅ *${msg}*`;
+      aiBubble.innerHTML = window.renderMarkdown(flowAck);
+      if (typeof window.syncBubbleVisualState === 'function') {
+        window.syncBubbleVisualState(aiBubble, flowAck, { streaming: false });
+      }
       if (window.HecosChatStatus && streamSessionId) {
         window.HecosChatStatus.markStreamEnd(streamSessionId, 'done');
       } else {
@@ -698,7 +723,11 @@ window.sendInternalMessage = async function(text, opts = {}) {
     _attachChatStreamListeners({ evtSrc, sessionId: streamSessionId, aiBubble, cursor });
   } catch(err) {
     cursor.remove();
-    aiBubble.textContent = '❌ ' + (window.I18N?.err_general || 'Error') + ': ' + err.message;
+    const errMsg = '❌ ' + (window.I18N?.err_general || 'Error') + ': ' + err.message;
+    aiBubble.textContent = errMsg;
+    if (typeof window.syncBubbleVisualState === 'function') {
+      window.syncBubbleVisualState(aiBubble, errMsg, { isError: true });
+    }
     if (window.HecosChatStatus && pendingSid) {
       window.HecosChatStatus.markStreamEnd(pendingSid, 'error');
     } else {

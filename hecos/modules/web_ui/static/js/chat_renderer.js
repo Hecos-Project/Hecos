@@ -104,6 +104,9 @@ function addBubble(role, text, id, opts) {
           msg.classList.add('has-pdf');
       }
   }
+  if (!isUser && typeof window.syncBubbleVisualState === 'function') {
+      window.syncBubbleVisualState(bubble, text, opts);
+  }
   
   wrapper.appendChild(bubble);
   msg.appendChild(avatar);
@@ -191,12 +194,92 @@ function _makeSafeExternalLink(href, titleText) {
   return a;
 }
 
+const _PLAN_BADGE_MAP = {
+  NEW: 'ap-md-new',
+  MODIFY: 'ap-md-modify',
+  DELETE: 'ap-md-delete',
+  RENAME: 'ap-md-info',
+  TEST: 'ap-md-test'
+};
+
+function _createPlanBadgeEl(tag) {
+  const upper = String(tag || '').toUpperCase();
+  const cls = _PLAN_BADGE_MAP[upper];
+  if (!cls) return null;
+  const span = document.createElement('span');
+  span.className = `ap-md-badge ${cls}`;
+  span.textContent = upper;
+  return span;
+}
+
+window.syncBubbleVisualState = function(bubbleEl, rawText, opts = {}) {
+  if (!bubbleEl || !bubbleEl.classList) return;
+  const msgEl = bubbleEl.closest ? bubbleEl.closest('.msg') : null;
+  if (msgEl && msgEl.classList.contains('user')) return;
+
+  bubbleEl.classList.remove('is-streaming', 'is-error', 'is-system-ok');
+  const txt = String(rawText || '');
+
+  if (opts && opts.streaming) {
+    bubbleEl.classList.add('is-streaming');
+    return;
+  }
+  if ((opts && opts.isError) || /^\s*(?:❌|⚠️\s*\*\*(?:Error|Errore))/i.test(txt)) {
+    bubbleEl.classList.add('is-error');
+    return;
+  }
+  if (/^\s*✅/.test(txt) && txt.length < 300) {
+    bubbleEl.classList.add('is-system-ok');
+  }
+};
+
+window.hecosCopyCodeBlock = function(btn) {
+  if (!btn || !btn.closest) return;
+  const block = btn.closest('.hecos-code-block');
+  const pre = block ? block.querySelector('pre') : null;
+  if (!pre) return;
+  const codeText = pre.textContent || '';
+
+  const showCopied = () => {
+    btn.classList.add('is-copied');
+    btn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> <span>Copied</span>';
+    clearTimeout(btn._copyResetTimer);
+    btn._copyResetTimer = setTimeout(() => {
+      btn.classList.remove('is-copied');
+      btn.innerHTML = '<i class="fas fa-copy" aria-hidden="true"></i> <span>Copy</span>';
+    }, 1600);
+  };
+
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(codeText).then(showCopied).catch(() => {
+      _fallbackCopyText(codeText, showCopied);
+    });
+  } else {
+    _fallbackCopyText(codeText, showCopied);
+  }
+};
+
+function _fallbackCopyText(text, onDone) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    if (typeof onDone === 'function') onDone();
+  } catch (_) {}
+}
+
 function _normalizeLinksInHtml(rawHtml) {
   if (!rawHtml || typeof document === 'undefined') return rawHtml || '';
   const tmp = document.createElement('div');
   tmp.innerHTML = rawHtml;
 
-  // 1. Convert inline `http://...` code spans (not inside <pre> or <a>) into clickable links
+  // 1. Convert inline `http://...` code spans into clickable links & decorate inline `[MODIFY] path` badges
   tmp.querySelectorAll('code').forEach((codeEl) => {
     if (codeEl.closest('pre') || codeEl.closest('a')) return;
     const raw = (codeEl.textContent || '').trim();
@@ -205,38 +288,60 @@ function _normalizeLinksInHtml(rawHtml) {
       const link = _makeSafeExternalLink(cleanHref, cleanHref);
       codeEl.parentNode.insertBefore(link, codeEl);
       link.appendChild(codeEl);
+      return;
+    }
+    const badgeMatch = raw.match(/^\[(NEW|MODIFY|DELETE|RENAME|TEST)\]\s+(.+)$/i);
+    if (badgeMatch) {
+      const badgeEl = _createPlanBadgeEl(badgeMatch[1]);
+      if (badgeEl) {
+        codeEl.textContent = '';
+        codeEl.appendChild(badgeEl);
+        codeEl.appendChild(document.createTextNode(' ' + badgeMatch[2]));
+      }
     }
   });
 
-  // 2. Linkify any bare http(s):// URLs remaining in text nodes outside links/code
+  // 2. Linkify bare http(s):// URLs and convert [NEW]/[MODIFY]/[DELETE]/[RENAME]/[TEST] badges in prose text nodes
   if (typeof document.createTreeWalker === 'function' && typeof NodeFilter !== 'undefined') {
     const walker = document.createTreeWalker(tmp, NodeFilter.SHOW_TEXT, null);
     const textNodes = [];
     let node;
     while ((node = walker.nextNode())) {
       const parentEl = node.parentElement;
-      if (!parentEl || parentEl.closest('a, pre, code, script, style, textarea')) continue;
-      if (/https?:\/\//i.test(node.nodeValue || '')) textNodes.push(node);
+      if (!parentEl || parentEl.closest('a, pre, code, script, style, textarea, .ap-md-badge')) continue;
+      const nv = node.nodeValue || '';
+      if (/https?:\/\/|\[(NEW|MODIFY|DELETE|RENAME|TEST)\]/i.test(nv)) {
+        textNodes.push(node);
+      }
     }
-    const urlRe = /(https?:\/\/[^\s<>"'`\]]+)/gi;
+    const tokenRe = /(https?:\/\/[^\s<>"'`\]]+)|\[(NEW|MODIFY|DELETE|RENAME|TEST)\]/gi;
     textNodes.forEach((tn) => {
       const val = tn.nodeValue || '';
-      urlRe.lastIndex = 0;
+      tokenRe.lastIndex = 0;
       let lastIdx = 0;
       let match;
       const frag = document.createDocumentFragment();
-      while ((match = urlRe.exec(val)) !== null) {
+      while ((match = tokenRe.exec(val)) !== null) {
         if (match.index > lastIdx) {
           frag.appendChild(document.createTextNode(val.slice(lastIdx, match.index)));
         }
-        const rawUrl = match[1];
-        const cleanUrl = rawUrl.replace(/[.,;:!?)]+$/, '');
-        const trailing = rawUrl.slice(cleanUrl.length);
-        const link = _makeSafeExternalLink(cleanUrl, cleanUrl);
-        link.textContent = cleanUrl;
-        frag.appendChild(link);
-        if (trailing) frag.appendChild(document.createTextNode(trailing));
-        lastIdx = match.index + rawUrl.length;
+        if (match[1]) {
+          const rawUrl = match[1];
+          const cleanUrl = rawUrl.replace(/[.,;:!?)]+$/, '');
+          const trailing = rawUrl.slice(cleanUrl.length);
+          const link = _makeSafeExternalLink(cleanUrl, cleanUrl);
+          link.textContent = cleanUrl;
+          frag.appendChild(link);
+          if (trailing) frag.appendChild(document.createTextNode(trailing));
+        } else if (match[2]) {
+          const badgeEl = _createPlanBadgeEl(match[2]);
+          if (badgeEl) {
+            frag.appendChild(badgeEl);
+          } else {
+            frag.appendChild(document.createTextNode(match[0]));
+          }
+        }
+        lastIdx = match.index + match[0].length;
       }
       if (lastIdx > 0) {
         if (lastIdx < val.length) frag.appendChild(document.createTextNode(val.slice(lastIdx)));
@@ -259,6 +364,70 @@ function _normalizeLinksInHtml(rawHtml) {
       }
     }
   });
+
+  // 4. Dynamic ordered-list gutter (--ol-digits) so 1..9, 10..99, 100..9999+ never clip or overflow
+  tmp.querySelectorAll('ol').forEach((ol) => {
+    const startAttr = parseInt(ol.getAttribute('start') || '1', 10);
+    const startNum = Number.isFinite(startAttr) ? startAttr : 1;
+    let directCount = 0;
+    let maxExplicitVal = startNum;
+    for (let i = 0; i < ol.children.length; i++) {
+      const ch = ol.children[i];
+      if (ch && ch.tagName === 'LI') {
+        directCount++;
+        const liVal = parseInt(ch.getAttribute('value') || '', 10);
+        if (Number.isFinite(liVal) && liVal > maxExplicitVal) {
+          maxExplicitVal = liVal;
+        }
+      }
+    }
+    const maxNum = Math.max(maxExplicitVal, startNum + Math.max(0, directCount - 1));
+    const digits = Math.max(2, String(Math.abs(maxNum)).length + (maxNum < 0 ? 1 : 0));
+    ol.style.setProperty('--ol-digits', String(digits));
+  });
+
+  // 5. Wrap standalone Markdown tables in horizontal scroll container (.hecos-table-wrap)
+  tmp.querySelectorAll('table').forEach((table) => {
+    if (table.closest('.hecos-table-wrap')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'hecos-table-wrap';
+    table.parentNode.insertBefore(wrap, table);
+    wrap.appendChild(table);
+  });
+
+  // 6. Wrap <pre> code blocks in modern cyber frame (.hecos-code-block) with language pill & copy button
+  tmp.querySelectorAll('pre').forEach((pre) => {
+    if (pre.closest('.hecos-code-block')) return;
+    const codeEl = pre.querySelector('code');
+    let lang = 'code';
+    if (codeEl && codeEl.className) {
+      const m = codeEl.className.match(/\b(?:language|lang)-([a-z0-9_+#.-]+)/i);
+      if (m && m[1]) lang = m[1].toLowerCase();
+    }
+    const block = document.createElement('div');
+    block.className = 'hecos-code-block';
+
+    const header = document.createElement('div');
+    header.className = 'hecos-code-header';
+
+    const langSpan = document.createElement('span');
+    langSpan.className = 'hecos-code-lang';
+    langSpan.textContent = lang;
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'hecos-code-copy-btn';
+    copyBtn.setAttribute('title', 'Copy code');
+    copyBtn.setAttribute('onclick', 'window.hecosCopyCodeBlock(this)');
+    copyBtn.innerHTML = '<i class="fas fa-copy" aria-hidden="true"></i> <span>Copy</span>';
+
+    header.appendChild(langSpan);
+    header.appendChild(copyBtn);
+    pre.parentNode.insertBefore(block, pre);
+    block.appendChild(header);
+    block.appendChild(pre);
+  });
+
   return tmp.innerHTML;
 }
 
@@ -337,8 +506,8 @@ function renderMarkdown(text) {
     html = marked.parse(text, { breaks: true });
 
   } else {
-    html = text
-      .replace(/```(\w+)?\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+    html = (text || '')
+      .replace(/```(\w+)?\n([\s\S]*?)```/g, (_, lang, code) => `<pre><code${lang ? ` class="language-${lang}"` : ''}>${code}</code></pre>`)
       .replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.+?)\*/g, '<em>$1</em>')
