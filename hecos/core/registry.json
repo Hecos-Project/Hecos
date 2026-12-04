@@ -840,10 +840,11 @@
         "slash_commands": []
     },
     "DOCUMENT_READER": {
-        "description": "Universal document reader with TTS. Fullscreen reading mode, visual PDF canvas rendering, text selection reading, word-by-word highlighting, audiobook-style controls.",
+        "description": "Universal document, Markdown, DOCX, source code, and system-wide text reader with TTS, direct Monaco link, floating Always-on-Top Mini-Player, and global OS hotkeys.",
         "commands": {
-            "list_documents": "List all documents (PDF, TXT, MD, HTML, DOCX) available in the documents library.",
-            "read_document": "Open a document in the fullscreen reader with TTS capabilities. Accepts filename, partial name, or full path.",
+            "list_documents": "List readable documents, Markdown, DOCX, and source code files available in the library.",
+            "read_document": "Open any document, Markdown, DOCX, source code, or text file in the Document Reader with TTS.",
+            "read_text": "Read arbitrary text aloud using the Document Reader TTS engine and Floating Mini-Player.",
             "stop_reading": "Stop the current TTS reading session."
         },
         "status": "ONLINE (DORMANT)",
@@ -864,13 +865,28 @@
                     "/leggi_documento"
                 ],
                 "category": "DOCUMENTS",
-                "description": "Apre e legge un documento con voce sintetizzata nel Document Reader",
-                "example": "/read fotoromanzo",
+                "description": "Apre e legge un documento, Markdown o codice nel Document Reader",
+                "example": "/read README.md",
                 "icon": "📖",
                 "id": "read",
                 "method": "read_document",
                 "requires_args": false,
                 "usage": "/read [percorso o nome file]"
+            },
+            {
+                "aliases": [
+                    "/read_text",
+                    "/speak_text",
+                    "/leggi_testo"
+                ],
+                "category": "DOCUMENTS",
+                "description": "Legge ad alta voce un testo qualsiasi tramite il TTS del Document Reader",
+                "example": "/read_text Benvenuto in Hecos.",
+                "icon": "🎧",
+                "id": "read_text",
+                "method": "read_text",
+                "requires_args": true,
+                "usage": "/read_text <testo>"
             },
             {
                 "aliases": [
@@ -880,7 +896,7 @@
                     "/stop_reader"
                 ],
                 "category": "DOCUMENTS",
-                "description": "Interrompe la lettura vocale attiva nel Document Reader",
+                "description": "Interrompe la lettura vocale attiva nel Document Reader o Mini-Player",
                 "example": "/stop_reading",
                 "icon": "⏹️",
                 "id": "stop_reading",
