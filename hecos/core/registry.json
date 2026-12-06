@@ -1601,35 +1601,50 @@
         ]
     },
     "WEATHER_PRO": {
-        "description": "Hybrid weather module: AI plugin (current weather + 7-day forecast via Open-Meteo) + sidebar/Control Room widget with live data and daily forecast cards. Fully autonomous package with its own TOML configuration.",
+        "description": "Real-time weather, rich daily & hourly forecasts (7–14 days), and smart address/profile location resolution.",
         "commands": {
-            "get_current_weather": "Get current weather for a city or user's location.",
-            "get_weather_forecast": "Get 7-day daily weather forecast for a city."
+            "get_current_weather": "Get current weather conditions for a specific city or address.",
+            "get_weather_forecast": "Get a multi-day weather forecast (up to 14 days) for a city or address."
         },
-        "status": "ONLINE (DORMANT)",
+        "status": "ONLINE",
         "example": "",
         "routing_instructions": "",
         "is_class_based": true,
-        "is_lazy": true,
-        "icon": "fa-cloud-sun",
+        "icon": "",
         "category": "PLUGINS",
-        "module_type": "hpm",
         "slash_commands": [
             {
-                "command": "/weather",
-                "description": "Show current weather (optionally for a city: /weather Rome)",
+                "id": "weather",
+                "aliases": [
+                    "/weather",
+                    "/meteo",
+                    "/che_tempo_fa"
+                ],
+                "description": "Show current weather conditions (optional: /weather <city or address>)",
+                "usage": "/weather [city or address]",
+                "example": "/weather",
+                "icon": "⛅",
                 "method": "get_current_weather",
                 "args_schema": {
                     "city": "str?"
-                }
+                },
+                "requires_args": false
             },
             {
-                "command": "/forecast",
-                "description": "Show 7-day forecast (optionally for a city: /forecast Milan)",
+                "id": "forecast",
+                "aliases": [
+                    "/forecast",
+                    "/previsioni"
+                ],
+                "description": "Show multi-day weather forecast (optional: /forecast <city or address>)",
+                "usage": "/forecast [city or address]",
+                "example": "/forecast Rome",
+                "icon": "📅",
                 "method": "get_weather_forecast",
                 "args_schema": {
                     "city": "str?"
-                }
+                },
+                "requires_args": false
             }
         ]
     },

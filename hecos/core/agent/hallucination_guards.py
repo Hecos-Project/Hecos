@@ -786,4 +786,64 @@ def evaluate_plain_text_guards(
                     None,
                 )
 
+    # Weather Pro anti-hallucination guard: reads transparent toggle & prompt from weather_pro config.
+    if iteration < max_iterations and retries_state.get("weather_pro", 0) < 1:
+        u_clean = (user_text or "").strip()
+        ans = (extracted_text or "").strip()
+        is_store_req = bool(re.search(r'\b(?:installa|modulo|pacchetto|estensione|plugin|store|cerca\s+modulo)\b', u_clean, re.IGNORECASE))
+        weather_user_re = re.compile(
+            r'\b(?:meteo|che\s+tempo\s+fa|previsioni(?:\s+del\s+tempo)?|temperatura|piove(?:rà)?|piovera|pioggia|'
+            r'weather|forecast|temperature|rain(?:ing)?|uv\s+index|alba\s+e\s+tramonto|sunrise|sunset)\b',
+            re.IGNORECASE,
+        )
+        ran_weather = any(
+            (
+                str(r.get("tag", "")).upper() == "WEATHER_PRO"
+                and not str(r.get("output", "")).strip().lower().startswith("error:")
+            )
+            or (
+                str(r.get("tag", "")).upper() == "SLASH_COMMAND"
+                and any(
+                    k in str(r.get("output", ""))
+                    for k in ("Current weather in", "-day forecast for", "🌡️ Temperature:")
+                )
+            )
+            for r in (accumulated_tool_results or [])
+        )
+        wp_enabled = True
+        wp_guard_enabled = True
+        wp_guard_prompt = ""
+        if isinstance(current_cfg, dict):
+            if current_cfg.get("disable_tools", False):
+                wp_enabled = False
+            elif (current_cfg.get("plugins") or {}).get("WEATHER_PRO", {}).get("enabled", True) is False:
+                wp_enabled = False
+        try:
+            from hecos.hpm.weather_pro.weather_pro_config.config_manager import get_weather_pro_config
+            from hecos.hpm.weather_pro.defaults import DEFAULT_WEATHER_PRO_ANTI_HALLUCINATION_PROMPT
+            wcfg = get_weather_pro_config() or {}
+            wp_guard_enabled = bool(wcfg.get("anti_hallucination_guard_enabled", True))
+            wp_guard_prompt = str(wcfg.get("anti_hallucination_prompt") or DEFAULT_WEATHER_PRO_ANTI_HALLUCINATION_PROMPT).strip()
+        except Exception:
+            wp_guard_prompt = (
+                "[SYSTEM GUARD — WEATHER PRO]: Call `WEATHER_PRO__get_current_weather` or "
+                "`WEATHER_PRO__get_weather_forecast` (or `/weather` / `/forecast`) NOW. Do not guess weather data."
+            )
+
+        if wp_enabled and wp_guard_enabled and not is_store_req and u_clean and not u_clean.startswith("/") and len(ans) >= 10 and weather_user_re.search(u_clean) and not ran_weather:
+            try:
+                from hecos.core.system.module_loader import get_active_tags
+                active_tags = {str(t).upper() for t in (get_active_tags() or [])}
+                is_wp_installed = ("WEATHER_PRO" in active_tags) if active_tags else False
+            except Exception:
+                is_wp_installed = False
+            if is_wp_installed:
+                retries_state["weather_pro"] = retries_state.get("weather_pro", 0) + 1
+                logger.warning("[AGENT] Caught unexecuted Weather Pro request — forcing WEATHER_PRO tool or /weather retry.")
+                return (
+                    wp_guard_prompt,
+                    tr("Meteo non interrogato — richiamo WEATHER_PRO", "Weather check skipped — invoking WEATHER_PRO"),
+                    None,
+                )
+
     return None, None, unverified_file_notice

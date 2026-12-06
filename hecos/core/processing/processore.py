@@ -154,6 +154,7 @@ _EXECUTED_SLASH_CMD_RE = (
     r'ip|public_ip|mio_ip|net_info|rete|ipconfig|proxy_status|stato_proxy|ping|lan_scan|arp_scan|speedtest|internet_speed|'
     r'reminder|reminder_simple|reminder_interactive|reminder_cancel|reminder_snooze|reminders|ricorda|ricorda_simple|ricorda_interactive|promemoria|promemoria_list|sveglia|cancella_reminder|posticipa_reminder|'
     r'list|lists|liste|list_show|mostra_lista|vedi_lista|list_new|nuova_lista|crea_lista|list_add|aggiungi_lista|list_done|spunta_lista|list_remove|rimuovi_lista|list_clear_done|pulisci_lista|list_delete|elimina_lista|cancella_lista|list_delete_all|list_clear_all|cancella_tutte_le_liste|elimina_tutte_le_liste|'
+    r'weather|meteo|che_tempo_fa|forecast|previsioni|'
     r'pdf|makepdf|documento|generate_pdf|DOCS__generate_pdf|modify_document|DOCS__modify_document|'
     r'list_documents|DOCS__list_documents|optimize_layout|DOCS__optimize_layout)\b[^\r\n]*(?:\r?\n)?'
 )

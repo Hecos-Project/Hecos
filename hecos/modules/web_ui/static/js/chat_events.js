@@ -288,6 +288,8 @@ window.initEvents = function() {
         window.listsWidget.refresh();
       } else if (ev.type === 'widgets_refresh' && extId === 'reminder' && window.reminderWidget && typeof window.reminderWidget.refresh === 'function') {
         window.reminderWidget.refresh();
+      } else if (ev.type === 'widgets_refresh' && extId === 'weather_pro_widget' && window.weatherProWidget && typeof window.weatherProWidget.refresh === 'function') {
+        window.weatherProWidget.refresh();
       } else if (typeof window.refreshSidebarWidgets === 'function') {
         // Full sidebar re-render (package changes or generic refresh)
         window.refreshSidebarWidgets();
