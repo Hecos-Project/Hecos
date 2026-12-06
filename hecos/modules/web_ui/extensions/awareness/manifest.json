@@ -1,0 +1,10 @@
+{
+    "extension_id": "awareness",
+    "parent_plugin": "WEB_UI",
+    "display_name": "Ecosystem Self-Awareness",
+    "version": "1.0.0",
+    "description": "Central Hub panel, Multi-Repository radar, and Global Preset integration for Hecos Ecosystem Self-Awareness.",
+    "sidebar_widget": false,
+    "eager_load": true,
+    "config_schema": {}
+}

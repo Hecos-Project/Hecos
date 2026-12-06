@@ -281,9 +281,15 @@ window.initEvents = function() {
       document.dispatchEvent(new CustomEvent('hpmProgressUpdate', { detail: payload }));
       if (window.HecosProgress) window.HecosProgress.handleSSE(payload);
     } else if (ev.type === 'widgets_refresh' || ev.type === 'hpm:package_uninstalled' || ev.type === 'hpm:package_installed' || ev.type === 'hpm:package_status_changed') {
-      console.log(`[WIDGETS/HPM] SSE refresh signal received: ${ev.type}`);
-      // 1. Sidebar refresh
-      if (typeof window.refreshSidebarWidgets === 'function') {
+      console.log(`[WIDGETS/HPM] SSE refresh signal received: ${ev.type}`, ev);
+      const extId = ev.ext_id || (ev.data && ev.data.ext_id) || '';
+      if (ev.type === 'widgets_refresh' && extId === 'lists' && window.listsWidget && typeof window.listsWidget.refresh === 'function') {
+        // Fast path: refresh lists widget in-place immediately (<30ms, preserves collapse state)
+        window.listsWidget.refresh();
+      } else if (ev.type === 'widgets_refresh' && extId === 'reminder' && window.reminderWidget && typeof window.reminderWidget.refresh === 'function') {
+        window.reminderWidget.refresh();
+      } else if (typeof window.refreshSidebarWidgets === 'function') {
+        // Full sidebar re-render (package changes or generic refresh)
         window.refreshSidebarWidgets();
       }
       // 2. Control Room refresh (Panel Mode)

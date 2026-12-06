@@ -41,10 +41,16 @@ def execute_system_tool(
             )
             card = build_card(module_id.strip().lower(), introspect=introspect)
             if card is None:
+                try:
+                    from hecos.core.agent.module_awareness.tools import ModuleAwarenessTools
+                    store_info = ModuleAwarenessTools().inspect_package(module_id.strip().lower())
+                    if not store_info.startswith("❌"):
+                        return store_info
+                except Exception:
+                    pass
                 return (
                     f"Module '{module_id}' is not installed or not found. "
-                    f"Known packages: webcam, webcam_feed, calendar, reminder, lists, "
-                    f"weather_pro, map, image_gen, voice_visualizer, quick_links."
+                    f"Use `AWARENESS__search_capability` or `AWARENESS__list_ecosystem` to inspect available HPM packages."
                 )
             return (
                 f"Module: {card.name} (id={card.id}) v{card.version}\n"
@@ -470,11 +476,25 @@ def build_missing_plugin_result(
         )
         return {"id": call_id, "output": missing_out, "tag": "IMAGE_GEN"}, new_done
 
+    smart_hint = None
+    try:
+        from hecos.core.agent.module_awareness import build_smart_missing_module_hint
+        smart_hint = build_smart_missing_module_hint(mod_upper)
+    except Exception:
+        smart_hint = None
+
+    if smart_hint:
+        return {
+            "id": call_id,
+            "output": smart_hint,
+            "tag": mod_upper,
+        }, images_already_done
+
     return {
         "id": call_id,
         "output": (
             f"[SYSTEM ERROR: The plugin/module '{mod_upper}' is NOT installed or not active in Hecos. "
-            f"Do NOT call '{mod_upper}' again. Inform the user that the '{mod_upper.lower()}' package is not installed.]"
+            f"Call `AWARENESS__search_capability` to check if a repository package provides it, or inform the user.]"
         ),
         "tag": mod_upper,
     }, images_already_done

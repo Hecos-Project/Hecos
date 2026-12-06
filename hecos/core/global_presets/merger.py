@@ -78,6 +78,12 @@ def merge_soul_into_config(global_config: Dict[str, Any], soul: SoulProfile) -> 
         if getattr(soul.payload, 'enable_thinking', None) is not None:
             merged['payload_control']['enable_thinking'] = soul.payload.enable_thinking
 
+    # -- Ecosystem Self-Awareness Layer --
+    if hasattr(soul, 'awareness') and soul.awareness:
+        aw_dump = soul.awareness.model_dump(exclude_none=True)
+        if aw_dump:
+            merged.setdefault('awareness', {}).update(aw_dump)
+
     # -- Model Layer --
     if soul.model.backend_type:
         if 'backend' not in merged: merged['backend'] = {}

@@ -159,7 +159,7 @@ class LegacyTagParser:
         # /api/images/... or /snapshots/... are never mistaken for slash commands.
         if masked_text:
             slash_matches = re.findall(
-                r'^\s*(?:(?:\d{1,2}[\.\)]|[-*•])\s+)?(/[a-zA-Z0-9_]+(?:\s+[^\r\n]*)?)(?:\r?\n|$)',
+                r'^\s*(?:(?:\d{1,2}[\.\)]|[-*•])\s+)?(/[a-zA-Z0-9_]+(?:[ \t]+[^\r\n]*)?)(?:\r?\n|$)',
                 masked_text,
                 flags=re.MULTILINE,
             )

@@ -169,6 +169,41 @@
       },
       "verification_step": "Verify folder 'memory/vaults/[username]' is created after user registration.",
       "notes": "Ensures privacy in multi-user environments."
+    },
+    {
+      "id": "module_awareness",
+      "description": "Ecosystem & Multi-Repository HPM Self-Awareness. Allows Hecos to inspect installed, disabled, and store-available packages across all configured repositories, match missing capabilities, and autonomously install or hot-enable packages mid-turn according to user consent policies.",
+      "risk": "medium",
+      "available_in": ["cli", "web", "ai"],
+      "implementation": {
+        "core_files": [
+          "hecos/core/agent/module_awareness/repo_aggregator.py",
+          "hecos/core/agent/module_awareness/capability_matcher.py",
+          "hecos/core/agent/module_awareness/hot_installer.py",
+          "hecos/core/agent/module_awareness/slash_commands.py",
+          "hecos/core/agent/module_awareness/guards.py",
+          "hecos/core/agent/module_awareness/tools.py",
+          "hecos/modules/module_awareness/main.py",
+          "hecos/modules/web_ui/extensions/awareness/main.py"
+        ],
+        "entry_points": [
+          "AWARENESS__list_ecosystem | /store | /ecosystem | /pacchetti",
+          "AWARENESS__search_capability | /find_pkg | /store_search",
+          "AWARENESS__inspect_package | /pkg_info | /store_info",
+          "AWARENESS__acquire_package | /pkg_install | /acquire_pkg",
+          "AWARENESS__refresh_repositories | /store_sync",
+          "/hpm repos | /hpm search | /hpm install",
+          "GET/POST /api/ext/awareness/config"
+        ],
+        "config_keys": [
+          "awareness.enabled",
+          "awareness.acquisition_mode",
+          "awareness.auto_enable_disabled_packages",
+          "awareness.trusted_repositories"
+        ]
+      },
+      "verification_step": "Ask AI which packages are available in the store but not yet installed, or ask for a capability provided by an uninstalled package (e.g. weather_pro) and verify AWARENESS__search_capability discovers it.",
+      "notes": "Supports Global Presets overrides (SoulAwareness) and mid-turn hot-loading of newly installed Python tools."
     }
 
   ]

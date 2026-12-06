@@ -233,15 +233,90 @@ def get_all_widgets(config: dict = None) -> list:
     # Sort: widgets with an explicit order index first, then by discovery order
     result.sort(key=lambda m: (m["order_index"] is None, m["order_index"] or 0))
     logger.debug("EXT_LOADER", f"get_all_widgets -> {len(result)} widgets found")
+    # Ensure Flask Jinja loader includes any newly hot-installed widget template dirs
+    sync_jinja_extension_loaders()
     return result
+
+
+def sync_jinja_extension_loaders(webui_module_dir: str = None, app=None) -> int:
+    """
+    Synchronizes `app.jinja_loader` with every `extensions/<ext>/templates/` folder
+    present on disk so hot-installed HPM widgets render immediately without restart.
+    Returns number of new template directories added.
+    """
+    try:
+        import sys
+        from jinja2 import ChoiceLoader, FileSystemLoader
+
+        target_app = app or getattr(sys, "hecos_flask_app", None)
+        if target_app is None or not hasattr(target_app, "jinja_loader"):
+            return 0
+
+        if not webui_module_dir:
+            from hecos.core.constants import HECOS_DIR
+            webui_module_dir = os.path.join(HECOS_DIR, "modules", "web_ui")
+
+        ext_root = os.path.join(webui_module_dir, "extensions")
+        if not os.path.isdir(ext_root):
+            return 0
+
+        desired_dirs = []
+        for ext_name in os.listdir(ext_root):
+            if ext_name.startswith((".", "__")) or ext_name.endswith((".bak", ".old", ".disabled")):
+                continue
+            ext_tpl = os.path.normpath(os.path.join(ext_root, ext_name, "templates"))
+            if os.path.isdir(ext_tpl):
+                desired_dirs.append(ext_tpl)
+
+        loader = target_app.jinja_loader
+        if not isinstance(loader, ChoiceLoader):
+            loader = ChoiceLoader([loader] if loader is not None else [])
+            target_app.jinja_loader = loader
+
+        existing_paths = set()
+        kept_loaders = []
+        for l in list(loader.loaders):
+            if isinstance(l, FileSystemLoader):
+                sp = [os.path.normpath(p) for p in (l.searchpath or [])]
+                # Keep core non-extension loaders and still-existing extension loaders
+                is_ext = any(
+                    os.path.normpath(ext_root).lower() in p.lower()
+                    for p in sp
+                )
+                if is_ext and not all(os.path.isdir(p) for p in sp):
+                    continue
+                for p in sp:
+                    existing_paths.add(p.lower())
+            kept_loaders.append(l)
+
+        added = 0
+        for d in desired_dirs:
+            if d.lower() not in existing_paths:
+                kept_loaders.append(FileSystemLoader(d))
+                existing_paths.add(d.lower())
+                added += 1
+
+        if added > 0 or len(kept_loaders) != len(loader.loaders):
+            loader.loaders = kept_loaders
+            if hasattr(target_app, "jinja_env") and getattr(target_app.jinja_env, "cache", None):
+                try:
+                    target_app.jinja_env.cache.clear()
+                except Exception:
+                    pass
+            logger.debug("EXT_LOADER", f"Synced Jinja extension template loaders (+{added} added).")
+        return added
+    except Exception as exc:
+        logger.debug(f"[EXT_LOADER] Jinja extension loader sync skipped: {exc}")
+        return 0
 
 
 def discover_webui_extensions(webui_module_dir: str):
     """
     Scans modules/web_ui/extensions/ and registers found extensions under
-    the synthetic 'WEB_UI' parent tag.  Called once during server boot.
+    the synthetic 'WEB_UI' parent tag.  Called at boot and during HPM hot-reload.
     """
     discover_extensions("WEB_UI", webui_module_dir)
+    sync_jinja_extension_loaders(webui_module_dir=webui_module_dir)
 
 
 def purge_extension(ext_id: str, plugin_tag: str = "WEB_UI") -> bool:

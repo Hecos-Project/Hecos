@@ -58,15 +58,22 @@ def get_plugin_module(tag, legacy=False):
         try:
             plugin_dir = os.path.basename(os.path.dirname(main_file))
             parent_dir_name = os.path.basename(os.path.dirname(os.path.dirname(main_file)))
+            if plugin_dir in ("core_logic", "plugin"):
+                sub_pkg = plugin_dir
+                plugin_dir = parent_dir_name
+                parent_dir_name = os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(main_file))))
+                leaf_suffix = f"{plugin_dir}.{sub_pkg}.main"
+            else:
+                leaf_suffix = f"{plugin_dir}.main"
             
             if parent_dir_name == "modules":
-                module_name = f"hecos.modules.{plugin_dir}.main"
+                module_name = f"hecos.modules.{leaf_suffix}"
             elif parent_dir_name == "hpm":
-                module_name = f"hecos.hpm.{plugin_dir}.main"
+                module_name = f"hecos.hpm.{leaf_suffix}"
             elif parent_dir_name == "plugins":
-                module_name = f"hecos.plugins.{plugin_dir}.main"
+                module_name = f"hecos.plugins.{leaf_suffix}"
             else:
-                module_name = f"plugins.{plugin_dir}.main"
+                module_name = f"plugins.{leaf_suffix}"
             
             spec = importlib.util.spec_from_file_location(module_name, main_file)
             if spec:

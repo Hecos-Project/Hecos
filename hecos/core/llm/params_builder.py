@@ -539,7 +539,7 @@ def inject_local_tool_hints(
     if is_native:
         tool_hint = (
             "\n### ACTIONS & TOOL EXECUTION RULES ###\n"
-            "Action modules can be invoked via tool calls when requested by the user.\n"
+            "Action modules can be invoked via native tool calls or by emitting their registered `Slash:` command on its own line when requested by the user.\n"
         )
         messages[0]["content"] += tool_hint
     else:

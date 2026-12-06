@@ -141,6 +141,12 @@ def update_capability_registry(config=None, debug_log=True):
 
         for plugin_dir in plugin_dirs:
             main_file = os.path.join(plugins_dir, plugin_dir, "main.py")
+            if not os.path.exists(main_file) and module_type == "hpm":
+                for _alt_sub in ("core_logic", "plugin"):
+                    _alt_main = os.path.join(plugins_dir, plugin_dir, _alt_sub, "main.py")
+                    if os.path.exists(_alt_main):
+                        main_file = _alt_main
+                        break
             manifest_file = os.path.join(plugins_dir, plugin_dir, "manifest.json")
             runner_file = os.path.join(plugins_dir, plugin_dir, "runner.py")
             venv_dir = os.path.join(plugins_dir, plugin_dir, "venv")
@@ -233,7 +239,10 @@ def update_capability_registry(config=None, debug_log=True):
                         
                         is_lazy = config.get('plugins', {}).get(tag, {}).get('lazy_load', manifest_data.get("lazy_load", False))
                         
-                        if is_lazy:
+                        # For HPM packages whose manifest has empty commands/tool_schema (e.g. sys_net),
+                        # fall through to eager introspection so class methods in core_logic/main.py are discovered.
+                        has_manifest_tools = bool(manifest_data.get("commands") or manifest_data.get("tool_schema"))
+                        if is_lazy and (has_manifest_tools or module_type != "hpm"):
                             lazy_schemas = manifest_data.get("tool_schema", []) or []
                             lazy_commands = dict(manifest_data.get("commands") or {})
                             if not lazy_commands and lazy_schemas:

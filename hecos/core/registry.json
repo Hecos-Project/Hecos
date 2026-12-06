@@ -366,6 +366,137 @@
         "module_type": "core_module",
         "slash_commands": []
     },
+    "AWARENESS": {
+        "description": "Ecosystem & Multi-Repository Self-Awareness: inspect installed, disabled, and available HPM packages across all configured repositories, search capabilities, and install or hot-enable missing modules.",
+        "commands": {
+            "acquire_package": "Installs an available package from configured HPM repositories (or re-enables a disabled local package)",
+            "inspect_package": "Returns full details, description, unlocked tools, dependencies, signature status,",
+            "list_ecosystem": "Lists Hecos packages and configured repositories across the entire ecosystem.",
+            "refresh_repositories": "Forces an immediate live refresh of package catalogs across ALL configured HPM repositories",
+            "search_capability": "Searches across ALL configured repositories, disabled modules, and installed packages",
+            "slash_acquire_package": "Direct command `/pkg_install <package_id> [auto|install|enable|update]`.",
+            "slash_inspect_package": "Direct command `/pkg_info <package_id>`.",
+            "slash_list_ecosystem": "Direct command `/store [available|installed|disabled|updates|all] [repo]`.",
+            "slash_refresh_repositories": "Direct command `/store_sync`.",
+            "slash_search_capability": "Direct command `/find_pkg <capability or keyword>`."
+        },
+        "status": "ONLINE (Core Ecosystem Awareness)",
+        "example": "",
+        "routing_instructions": "",
+        "is_class_based": true,
+        "icon": "fas fa-compass",
+        "category": "INTELLIGENCE",
+        "slash_commands": [
+            {
+                "id": "store_list",
+                "aliases": [
+                    "/store",
+                    "/ecosystem",
+                    "/pacchetti",
+                    "/packages"
+                ],
+                "description": "List HPM packages across all configured repositories (available, installed, disabled, updates).",
+                "usage": "/store [available|installed|disabled|updates|all] [repo]",
+                "example": "/store available",
+                "icon": "🧭",
+                "category": "CORE",
+                "plugin_tag": "AWARENESS",
+                "method": "slash_list_ecosystem",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "any",
+                "requires_args": false,
+                "output_target": "chat"
+            },
+            {
+                "id": "find_pkg",
+                "aliases": [
+                    "/find_pkg",
+                    "/store_search",
+                    "/cerca_pacchetto",
+                    "/capability"
+                ],
+                "description": "Search all configured HPM repositories and disabled local packages for a capability or feature.",
+                "usage": "/find_pkg <capability or keyword>",
+                "example": "/find_pkg email",
+                "icon": "🔍",
+                "category": "CORE",
+                "plugin_tag": "AWARENESS",
+                "method": "slash_search_capability",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "any",
+                "requires_args": true,
+                "output_target": "chat"
+            },
+            {
+                "id": "pkg_info",
+                "aliases": [
+                    "/pkg_info",
+                    "/store_info",
+                    "/info_pacchetto"
+                ],
+                "description": "Inspect full details, tools, dependencies, and repository of any installed or store package.",
+                "usage": "/pkg_info <package_id>",
+                "example": "/pkg_info mail",
+                "icon": "📦",
+                "category": "CORE",
+                "plugin_tag": "AWARENESS",
+                "method": "slash_inspect_package",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "any",
+                "requires_args": true,
+                "output_target": "chat"
+            },
+            {
+                "id": "pkg_install",
+                "aliases": [
+                    "/pkg_install",
+                    "/acquire_pkg",
+                    "/installa_pacchetto",
+                    "/pkg_enable"
+                ],
+                "description": "Install a package from configured HPM repositories or enable a disabled package with hot-reload.",
+                "usage": "/pkg_install <package_id> [auto|install|enable|update]",
+                "example": "/pkg_install mail",
+                "icon": "⚡",
+                "category": "CORE",
+                "plugin_tag": "AWARENESS",
+                "method": "slash_acquire_package",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "admin",
+                "requires_args": true,
+                "output_target": "chat"
+            },
+            {
+                "id": "store_sync",
+                "aliases": [
+                    "/store_sync",
+                    "/repo_sync",
+                    "/aggiorna_store"
+                ],
+                "description": "Force-refresh package catalogs across all configured HPM repositories.",
+                "usage": "/store_sync",
+                "example": "/store_sync",
+                "icon": "🔄",
+                "category": "CORE",
+                "plugin_tag": "AWARENESS",
+                "method": "slash_refresh_repositories",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "any",
+                "requires_args": false,
+                "output_target": "chat"
+            }
+        ]
+    },
     "NETSEARCH": {
         "description": "Net Search: Multi-engine Web, Tor DarkWeb (.onion), OSINT, Media and Deep File Intelligence.",
         "commands": {
@@ -974,83 +1105,181 @@
         "slash_commands": []
     },
     "LISTS": {
-        "description": "Create and manage multiple lists (e.g. groceries, todos) with Hecos. Supports custom colors, archived lists, item states, and LLM autonomous management.",
+        "description": "Universal List Manager plugin",
         "commands": {
-            "create_list": "Creates a new empty list.",
-            "list_lists": "Shows all active lists with the count of items.",
-            "show_list": "Shows all items of a specific list.",
-            "add_to_list": "Adds one or more items to a list. Creates the list if it doesn't exist.",
-            "check_item": "Marks an item as completed in a list.",
-            "uncheck_item": "Restores an item as to-do.",
-            "remove_from_list": "Permanently deletes an item from a list.",
+            "add_to_list": "Adds one or more items to a list (separated by comma or newline, or list of strings).",
+            "archive_list": "Archives a list so it doesn't show up in normal views.",
+            "check_item": "Marks an item as completed.",
             "clear_done": "Removes all completed items from a list.",
+            "create_list": "Creates a new list, optionally adding initial items right away.",
+            "delete_all_lists": "Deletes all active lists (and optionally archived ones) from the Lists Manager.",
             "delete_list": "Deletes an entire list.",
-            "archive_list": "Archives a list (hides it from the main view)."
+            "export_list": "Exports a list to a file on disk.",
+            "import_list": "Imports one or more lists from a file (YAML, TXT, or Markdown checklist).",
+            "list_lists": "Returns all active lists.",
+            "remove_from_list": "Deletes an item from a list.",
+            "show_list": "Shows the content of a specific list.",
+            "slash_add_to_list": "Direct slash handler for /list_add <list_name> | <items> or /list_add <list_name> <items>.",
+            "slash_check_item": "Direct slash handler for /list_done <list_name> | <item>.",
+            "slash_clear_done": "Direct slash handler for /list_clear_done <list_name>.",
+            "slash_create_list": "Direct slash handler for /list_new <name> (optionally '<name> | <item1, item2>').",
+            "slash_delete_list": "Direct slash handler for /list_delete <list_name> (also accepts 'all'/'tutte').",
+            "slash_remove_from_list": "Direct slash handler for /list_remove <list_name> | <item>.",
+            "slash_show_list": "Direct slash handler for /list_show <list_name>.",
+            "uncheck_item": "Marks an item as pending."
         },
-        "status": "ONLINE (DORMANT)",
+        "status": "ONLINE",
         "example": "",
         "routing_instructions": "",
         "is_class_based": true,
-        "is_lazy": true,
-        "icon": "fa-list-check",
+        "icon": "",
         "category": "PLUGINS",
-        "module_type": "hpm",
         "slash_commands": [
             {
                 "id": "lists",
-                "manifest_version": "1",
                 "aliases": [
                     "/list",
                     "/lists",
                     "/liste"
                 ],
-                "description": "Shows all lists",
+                "description": "Mostra tutte le liste attive",
                 "usage": "/list",
                 "example": "/list",
                 "icon": "📋",
                 "method": "list_lists",
+                "args_schema": {},
                 "requires_args": false
             },
             {
                 "id": "list_show",
-                "manifest_version": "1",
                 "aliases": [
-                    "/lista"
+                    "/list_show",
+                    "/mostra_lista",
+                    "/vedi_lista"
                 ],
-                "description": "Shows a list",
-                "usage": "/lista <nome>",
-                "example": "/lista Spesa",
+                "description": "Mostra il contenuto di una lista",
+                "usage": "/list_show <nome_lista>",
+                "example": "/list_show Spesa",
                 "icon": "🔍",
-                "method": "show_list",
+                "method": "slash_show_list",
+                "args_schema": {
+                    "query": "str"
+                },
+                "requires_args": true
+            },
+            {
+                "id": "list_new",
+                "aliases": [
+                    "/list_new",
+                    "/nuova_lista",
+                    "/crea_lista"
+                ],
+                "description": "Crea una nuova lista",
+                "usage": "/list_new <nome_lista>",
+                "example": "/list_new Spesa",
+                "icon": "📝",
+                "method": "slash_create_list",
+                "args_schema": {
+                    "name": "str"
+                },
                 "requires_args": true
             },
             {
                 "id": "list_add",
-                "manifest_version": "1",
                 "aliases": [
-                    "/list add",
-                    "/lista aggiungi"
+                    "/list_add",
+                    "/aggiungi_lista"
                 ],
-                "description": "Adds item",
-                "usage": "/list add <lista> <elemento>",
-                "example": "/list add Spesa Uova",
+                "description": "Aggiunge uno o piu elementi a una lista",
+                "usage": "/list_add <nome_lista> | <elemento1, elemento2>",
+                "example": "/list_add Spesa | Uova, Latte",
                 "icon": "➕",
-                "method": "add_to_list",
+                "method": "slash_add_to_list",
+                "args_schema": {
+                    "raw": "str"
+                },
                 "requires_args": true
             },
             {
                 "id": "list_done",
-                "manifest_version": "1",
                 "aliases": [
-                    "/list done",
-                    "/lista spunta"
+                    "/list_done",
+                    "/spunta_lista"
                 ],
-                "description": "Checks item",
-                "usage": "/list done <lista> <elemento>",
-                "example": "/list done Spesa Uova",
+                "description": "Segna un elemento come completato",
+                "usage": "/list_done <nome_lista> | <elemento>",
+                "example": "/list_done Spesa | Uova",
                 "icon": "✅",
-                "method": "check_item",
+                "method": "slash_check_item",
+                "args_schema": {
+                    "raw": "str"
+                },
                 "requires_args": true
+            },
+            {
+                "id": "list_remove",
+                "aliases": [
+                    "/list_remove",
+                    "/rimuovi_lista"
+                ],
+                "description": "Rimuove un elemento da una lista",
+                "usage": "/list_remove <nome_lista> | <elemento>",
+                "example": "/list_remove Spesa | Uova",
+                "icon": "🗑️",
+                "method": "slash_remove_from_list",
+                "args_schema": {
+                    "raw": "str"
+                },
+                "requires_args": true
+            },
+            {
+                "id": "list_clear_done",
+                "aliases": [
+                    "/list_clear_done",
+                    "/pulisci_lista"
+                ],
+                "description": "Rimuove gli elementi completati da una lista",
+                "usage": "/list_clear_done <nome_lista>",
+                "example": "/list_clear_done Spesa",
+                "icon": "🧹",
+                "method": "slash_clear_done",
+                "args_schema": {
+                    "list_name": "str"
+                },
+                "requires_args": true
+            },
+            {
+                "id": "list_delete",
+                "aliases": [
+                    "/list_delete",
+                    "/elimina_lista",
+                    "/cancella_lista"
+                ],
+                "description": "Elimina definitivamente una lista",
+                "usage": "/list_delete <nome_lista>",
+                "example": "/list_delete Spesa",
+                "icon": "🗑️",
+                "method": "slash_delete_list",
+                "args_schema": {
+                    "list_name": "str"
+                },
+                "requires_args": true
+            },
+            {
+                "id": "list_delete_all",
+                "aliases": [
+                    "/list_delete_all",
+                    "/list_clear_all",
+                    "/cancella_tutte_le_liste",
+                    "/elimina_tutte_le_liste"
+                ],
+                "description": "Elimina definitivamente tutte le liste attive",
+                "usage": "/list_delete_all",
+                "example": "/list_delete_all",
+                "icon": "💥",
+                "method": "delete_all_lists",
+                "args_schema": {},
+                "requires_args": false
             }
         ]
     },
@@ -1079,65 +1308,330 @@
         "slash_commands": []
     },
     "REMINDER": {
-        "description": "Schedule time-based reminders with TTS alerts and WebUI notifications. Supports natural language and recurring CRON expressions.",
+        "description": "Manage personal reminders with native push notifications, interactive alerts and text-to-speech.",
         "commands": {
-            "cancel_reminder": "Cancels an active reminder by ID.",
+            "cancel_reminder": "Cancels an active reminder by its ID (full or first-8-chars prefix).",
             "list_reminders": "Lists all active reminders with their scheduled time and ID.",
-            "set_reminder": "Creates a reminder. Fires TTS + WebUI alert at the specified time.",
-            "snooze_reminder": "Postpones a reminder by N minutes from now."
+            "parse_and_set_reminder": "Helper for HDCS (Direct Commands). Parses natural language strings like",
+            "parse_and_set_reminder_interactive": "Direct command `/reminder_interactive <titolo> tra <tempo>` forcing INTERACTIVE mode.",
+            "parse_and_set_reminder_simple": "Direct command `/reminder_simple <titolo> tra <tempo>` forcing SIMPLE mode.",
+            "set_reminder": "Creates a new reminder. Fires a TTS alert and WebUI notification when due.",
+            "slash_snooze_reminder": "Direct command `/reminder_snooze <id> [minuti]`.",
+            "snooze_reminder": "Postpones a reminder by the specified number of minutes from now.",
+            "stop_audio": "Signals the notifier to stop any currently playing or looping audio."
+        },
+        "status": "ONLINE",
+        "example": "",
+        "routing_instructions": "REMINDER RULES: When the user asks to set, list, snooze, or cancel a reminder/alarm/promemoria (e.g. 'metti un reminder fra 5 minuti', 'ricordami alle 18'), ALWAYS call `REMINDER__set_reminder` (passing `interactive=True` for interactive loop+Snooze/Stop or `interactive=False` for simple alert) OR emit `/reminder <titolo> tra <tempo> [--simple|--interactive]` (or `/reminder_simple` / `/reminder_interactive`) on its own line. NEVER use `EXECUTOR` scripts (`write_file`, `run_aider_task`, `reminder.js`) or `MESSENGER` to fake a reminder!",
+        "is_class_based": true,
+        "icon": "",
+        "category": "PLUGINS",
+        "slash_commands": [
+            {
+                "id": "reminder",
+                "aliases": [
+                    "/reminder",
+                    "/ricorda",
+                    "/promemoria"
+                ],
+                "description": "Imposta un nuovo promemoria (supporta --simple o --interactive)",
+                "usage": "/reminder <titolo> [tra|fra|alle <tempo>] [--simple|--interactive]",
+                "example": "/reminder Controllare il forno tra 5 minuti --interactive",
+                "icon": "⏰",
+                "method": "parse_and_set_reminder",
+                "args_schema": {
+                    "query": "str"
+                },
+                "requires_args": true
+            },
+            {
+                "id": "reminder_simple",
+                "aliases": [
+                    "/reminder_simple",
+                    "/ricorda_simple"
+                ],
+                "description": "Imposta un promemoria in modalità SIMPLE (avviso singolo)",
+                "usage": "/reminder_simple <titolo> [tra|fra|alle <tempo>]",
+                "example": "/reminder_simple Bere acqua tra 5 minuti",
+                "icon": "🔔",
+                "method": "parse_and_set_reminder_simple",
+                "args_schema": {
+                    "query": "str"
+                },
+                "requires_args": true
+            },
+            {
+                "id": "reminder_interactive",
+                "aliases": [
+                    "/reminder_interactive",
+                    "/ricorda_interactive",
+                    "/sveglia"
+                ],
+                "description": "Imposta un promemoria in modalità INTERACTIVE (loop + Snooze/Stop)",
+                "usage": "/reminder_interactive <titolo> [tra|fra|alle <tempo>]",
+                "example": "/reminder_interactive Riunione tra 5 minuti",
+                "icon": "🚨",
+                "method": "parse_and_set_reminder_interactive",
+                "args_schema": {
+                    "query": "str"
+                },
+                "requires_args": true
+            },
+            {
+                "id": "reminders",
+                "aliases": [
+                    "/reminders",
+                    "/promemoria_list"
+                ],
+                "description": "Elenca tutti i promemoria attivi",
+                "usage": "/reminders",
+                "example": "/reminders",
+                "icon": "📋",
+                "method": "list_reminders",
+                "args_schema": {},
+                "requires_args": false
+            },
+            {
+                "id": "reminder_cancel",
+                "aliases": [
+                    "/reminder_cancel",
+                    "/cancella_reminder"
+                ],
+                "description": "Cancella un promemoria attivo tramite ID",
+                "usage": "/reminder_cancel <id>",
+                "example": "/reminder_cancel a1b2c3d4",
+                "icon": "🗑️",
+                "method": "cancel_reminder",
+                "args_schema": {
+                    "reminder_id": "str"
+                },
+                "requires_args": true
+            },
+            {
+                "id": "reminder_snooze",
+                "aliases": [
+                    "/reminder_snooze",
+                    "/posticipa_reminder"
+                ],
+                "description": "Posticipa un promemoria attivo di N minuti",
+                "usage": "/reminder_snooze <id> [minuti]",
+                "example": "/reminder_snooze a1b2c3d4 10",
+                "icon": "💤",
+                "method": "slash_snooze_reminder",
+                "args_schema": {
+                    "raw_args": "str"
+                },
+                "requires_args": true
+            }
+        ]
+    },
+    "SYS_NET": {
+        "description": "Advanced network tools: public IP check, local IPv4/DNS/gateway info, proxy status, ping, traceroute, LAN ARP scan, and internet speed test.",
+        "commands": {
+            "get_public_ip": "Get current public outbound IPv4/IPv6 address.",
+            "get_network_info": "Get local network adapter IPv4, Subnet, Gateway, and DNS servers.",
+            "get_proxy_status": "Check Hecos proxy configuration status and live outgoing IP.",
+            "ping_test": "Ping a target domain or IP address.",
+            "scan_local_network": "Run an ARP scan to list active devices on the local LAN.",
+            "traceroute": "Trace network hops and latency to a host.",
+            "check_internet_speed": "Run an internet download/upload speed test.",
+            "set_dns_servers": "Set primary and secondary IPv4 DNS servers (requires Admin).",
+            "reset_dns": "Reset DNS configuration back to automatic DHCP (requires Admin)."
+        },
+        "status": "ONLINE (DORMANT)",
+        "example": "",
+        "routing_instructions": "When the user asks for their public IP, local IP/DNS/gateway, proxy status, ping, LAN devices, or internet speed, invoke SYS_NET tools or emit the direct command (/ip, /net_info, /proxy_status, /ping <host>, /lan_scan, /speedtest) on its own line.",
+        "is_class_based": true,
+        "is_lazy": true,
+        "icon": "🌐",
+        "category": "PLUGINS",
+        "module_type": "hpm",
+        "slash_commands": [
+            {
+                "id": "ip",
+                "aliases": [
+                    "/ip",
+                    "/public_ip",
+                    "/mio_ip"
+                ],
+                "description": "Check current public outbound IP address.",
+                "usage": "/ip",
+                "example": "/ip",
+                "icon": "🌐",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_ip",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "any",
+                "requires_args": false,
+                "output_target": "chat"
+            },
+            {
+                "id": "net_info",
+                "aliases": [
+                    "/net_info",
+                    "/rete",
+                    "/ipconfig"
+                ],
+                "description": "Show local IPv4, Subnet, Gateway, DNS, and Hecos proxy configuration.",
+                "usage": "/net_info",
+                "example": "/net_info",
+                "icon": "🖧",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_net_info",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "any",
+                "requires_args": false,
+                "output_target": "chat"
+            },
+            {
+                "id": "proxy_status",
+                "aliases": [
+                    "/proxy_status",
+                    "/stato_proxy"
+                ],
+                "description": "Check Hecos proxy status and verify outgoing IP.",
+                "usage": "/proxy_status",
+                "example": "/proxy_status",
+                "icon": "🛡️",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_proxy_status",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "any",
+                "requires_args": false,
+                "output_target": "chat"
+            },
+            {
+                "id": "ping",
+                "aliases": [
+                    "/ping"
+                ],
+                "description": "Run a network ping test to a domain or IP address.",
+                "usage": "/ping <host>",
+                "example": "/ping google.com",
+                "icon": "📡",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_ping",
+                "args_schema": {
+                    "target": "str"
+                },
+                "requires_auth": "any",
+                "requires_args": true,
+                "output_target": "chat"
+            },
+            {
+                "id": "lan_scan",
+                "aliases": [
+                    "/lan_scan",
+                    "/arp_scan"
+                ],
+                "description": "Scan the local LAN via ARP to list connected devices.",
+                "usage": "/lan_scan",
+                "example": "/lan_scan",
+                "icon": "🔎",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_lan_scan",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "any",
+                "requires_args": false,
+                "output_target": "chat"
+            },
+            {
+                "id": "speedtest",
+                "aliases": [
+                    "/speedtest",
+                    "/internet_speed"
+                ],
+                "description": "Measure current internet download/upload speed.",
+                "usage": "/speedtest",
+                "example": "/speedtest",
+                "icon": "🚀",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_speedtest",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "any",
+                "requires_args": false,
+                "output_target": "chat"
+            }
+        ]
+    },
+    "VOICE_FORGE": {
+        "description": "Acoustic Vocal Timbre Sculpting & Forging Studio for Fish Speech S2-Pro.",
+        "commands": {
+            "bake_preset": "Bakes a preset by ID and registers it immediately into Fish Speech.",
+            "list_presets": "Returns a formatted list of all available voice presets in Voice Forge catalog."
+        },
+        "status": "ONLINE",
+        "example": "",
+        "routing_instructions": "",
+        "is_class_based": true,
+        "icon": "",
+        "category": "PLUGINS",
+        "slash_commands": [
+            {
+                "id": "voiceforge",
+                "aliases": [
+                    "/voiceforge",
+                    "/forge",
+                    "/timbri"
+                ],
+                "description": "Elenca o forgia timbri vocali originali per Fish Speech",
+                "usage": "/voiceforge",
+                "example": "/voiceforge",
+                "icon": "🎙️",
+                "method": "list_presets",
+                "args_schema": {},
+                "requires_args": false
+            }
+        ]
+    },
+    "WEATHER_PRO": {
+        "description": "Hybrid weather module: AI plugin (current weather + 7-day forecast via Open-Meteo) + sidebar/Control Room widget with live data and daily forecast cards. Fully autonomous package with its own TOML configuration.",
+        "commands": {
+            "get_current_weather": "Get current weather for a city or user's location.",
+            "get_weather_forecast": "Get 7-day daily weather forecast for a city."
         },
         "status": "ONLINE (DORMANT)",
         "example": "",
         "routing_instructions": "",
         "is_class_based": true,
         "is_lazy": true,
-        "icon": "fa-clock",
+        "icon": "fa-cloud-sun",
         "category": "PLUGINS",
         "module_type": "hpm",
         "slash_commands": [
             {
-                "aliases": [
-                    "/reminder",
-                    "/ricorda",
-                    "/promemoria"
-                ],
-                "description": "Imposta un nuovo promemoria",
-                "example": "/reminder chiamata Marco alle 15:30",
-                "icon": "⏱",
-                "id": "reminder",
-                "manifest_version": "1",
-                "method": "set_reminder",
-                "requires_args": true,
-                "usage": "/reminder <titolo> alle <ora>"
+                "command": "/weather",
+                "description": "Show current weather (optionally for a city: /weather Rome)",
+                "method": "get_current_weather",
+                "args_schema": {
+                    "city": "str?"
+                }
             },
             {
-                "aliases": [
-                    "/reminders",
-                    "/promemoria list"
-                ],
-                "description": "Lists all active reminders",
-                "example": "/reminders",
-                "icon": "📋",
-                "id": "reminders",
-                "manifest_version": "1",
-                "method": "list_reminders",
-                "requires_args": false,
-                "usage": "/reminders"
+                "command": "/forecast",
+                "description": "Show 7-day forecast (optionally for a city: /forecast Milan)",
+                "method": "get_weather_forecast",
+                "args_schema": {
+                    "city": "str?"
+                }
             }
         ]
-    },
-    "VOICE_FORGE": {
-        "description": "Vocal Timbre Sculpting & Forging Studio for Fish Speech S2-Pro. Crafts custom, original acoustic voice profiles via WORLD vocoder analysis-synthesis, pitch, formant warping, aperiodicity and spectral morphing without using existing human voices.",
-        "commands": {},
-        "status": "ONLINE (DORMANT)",
-        "example": "",
-        "routing_instructions": "",
-        "is_class_based": true,
-        "is_lazy": true,
-        "icon": "<i class=\"fas fa-wave-square\"></i>",
-        "category": "MULTIMEDIA",
-        "module_type": "hpm",
-        "slash_commands": []
     },
     "WEBCAM": {
         "description": "Access to PC or Client optical vision to take snapshots. Can use the local server webcam OR trigger the user's own device camera (phone/browser).",

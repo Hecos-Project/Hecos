@@ -745,6 +745,15 @@ def get_tools_schema(payload_control=None, config=None):
         if not _plugins_cfg.get(tag, {}).get("llm_callable", True):
             continue
 
+        # Ecosystem Self-Awareness gate: respect awareness.yaml / Global Preset enabled toggle
+        if tag == "AWARENESS":
+            try:
+                from hecos.core.agent.module_awareness.config import resolve_effective_awareness_config
+                if not resolve_effective_awareness_config(config).enabled:
+                    continue
+            except Exception:
+                pass
+
         # Action Plans gate: in 'manual' or 'off' mode, do not advertise ACTION_PLANS__*
         # during normal chat turns unless explicitly invoked (/plan, Plan First, Execute Plan)
         # or there is an active/pending plan in the current session.

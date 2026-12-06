@@ -636,4 +636,154 @@ def evaluate_plain_text_guards(
                 f"> ⚠️ **Messenger Notice:** The message was **not** sent (`{last_err[:180]}`)."
             )
 
+    try:
+        from hecos.core.agent.module_awareness.guards import evaluate_ecosystem_and_live_action_guards
+        aw_guard_msg, aw_trace_preview = evaluate_ecosystem_and_live_action_guards(
+            user_text=user_text,
+            extracted_text=extracted_text,
+            accumulated_tool_results=accumulated_tool_results,
+            current_cfg=current_cfg,
+            iteration=iteration,
+            max_iterations=max_iterations,
+            retries_state=retries_state,
+        )
+        if aw_guard_msg:
+            return aw_guard_msg, aw_trace_preview, None
+    except Exception as _awg_err:
+        logger.debug(f"[AGENT] Awareness guard check skipped: {_awg_err}")
+
+    # Reminder anti-hallucination guard: catch when user asks to set a reminder/timer
+    # while REMINDER is active, yet no REMINDER / /reminder call succeeded.
+    if iteration < max_iterations and retries_state.get("reminder", 0) < 1:
+        u_clean = (user_text or "").strip()
+        ans = (extracted_text or "").strip()
+        rem_user_re = re.compile(
+            r'\b(?:metti(?:mi)?|imposta(?:mi)?|crea(?:mi)?|setta(?:mi)?|aggiungi|fammi|ricorda(?:mi)?|'
+            r'set|create|add|schedule)\b.{0,45}\b(?:reminder|promemoria|sveglia|timer|alarm)\b'
+            r'|\b(?:metti|imposta|setta)\s+un\s+(?:reminder|promemoria)\b',
+            re.IGNORECASE,
+        )
+        ran_reminder = any(
+            str(r.get("tag", "")).upper() in ("REMINDER", "SLASH_COMMAND")
+            and any(k in str(r.get("output", "")) for k in ("ID:", "✅", "⏰", "Promemoria", "Reminder"))
+            for r in (accumulated_tool_results or [])
+        )
+        rem_enabled = True
+        if isinstance(current_cfg, dict):
+            if current_cfg.get("disable_tools", False):
+                rem_enabled = False
+            elif (current_cfg.get("plugins") or {}).get("REMINDER", {}).get("enabled", True) is False:
+                rem_enabled = False
+        if rem_enabled and u_clean and not u_clean.startswith("/") and len(ans) >= 10 and rem_user_re.search(u_clean) and not ran_reminder:
+            try:
+                from hecos.core.system.module_loader import get_active_tags
+                active_tags = {str(t).upper() for t in (get_active_tags() or [])}
+                is_rem_installed = (not active_tags) or ("REMINDER" in active_tags)
+            except Exception:
+                is_rem_installed = True
+            if is_rem_installed:
+                retries_state["reminder"] = retries_state.get("reminder", 0) + 1
+                logger.warning("[AGENT] Caught unexecuted Reminder request — forcing REMINDER tool or /reminder retry.")
+                return (
+                    "[SYSTEM GUARD — REMINDER]: The user asked you to set a reminder, "
+                    "but NO `REMINDER` tool or `/reminder` command was executed — so nothing appears in the Reminder widget! "
+                    "Do NOT use `EXECUTOR` or pretend you set it in plain text. "
+                    "Call `REMINDER__set_reminder(title='<concise title>', when='<time expression>')` "
+                    "(optionally passing `interactive=True` or `interactive=False`) OR emit `/reminder <title> <time>` "
+                    "(or `/reminder_simple` / `/reminder_interactive`) on its own line NOW.",
+                    tr("Promemoria non salvato — richiamo REMINDER", "Reminder skipped — invoking REMINDER"),
+                    None,
+                )
+
+    # Lists Manager anti-hallucination guard: reads transparent toggle & prompt from lists plugin config.
+    if iteration < max_iterations and retries_state.get("lists", 0) < 1:
+        u_clean = (user_text or "").strip()
+        ans = (extracted_text or "").strip()
+        lists_user_re = re.compile(
+            r'\b(?:list\s*manager|gestore\s+liste|tutte\s+le\s+liste|all\s+lists|le\s+mie\s+liste|my\s+lists|'
+            r'lista\s+(?:della\s+)?spesa|shopping\s+list|to-?do\s+list|altr[ao]\s+list[ae]?|nuov[ao]\s+list[ae]?)\b'
+            r'|\b(?:fai|famm[ie]|fare|crea(?:mi)?|prepara(?:mi)?|imposta(?:mi)?|apri(?:mi)?|genera(?:mi)?|inizia|'
+            r'nuov[ao]|altr[ao]|cancella(?:mi)?|elimina(?:mi)?|svuota|rimuovi|togli|mostra(?:mi)?|vedi|elenca|leggi|controlla|'
+            r'aggiungi(?:mi)?|metti(?:mi)?|inserisci|segna|spunta|pulisci|archivia|'
+            r'make|create|new|another|open|start|delete|clear|remove|add|put|insert|show|list|check|uncheck|archive)\b'
+            r'.{0,55}\b(?:list[ae]?|lists|spesa)\b'
+            r'|\b(?:chiamal[ao]|chiamandola|nominandola|col\s+nome|named|called|mettici|aggiungici|inseriscici|spuntaci|toglici|cancellal[ao]|eliminal[ao]|svuotal[ao]|puliscil[ao])\b',
+            re.IGNORECASE,
+        )
+        lists_topic_re = re.compile(r'\b(?:list[ae]?|lists|spesa|to-?do|list\s*manager|gestore\s+liste)\b', re.IGNORECASE)
+        lists_claim_re = re.compile(
+            r'\b(?:ho\s+(?:gi[aà]\s+)?(?:creato|sbloccato|aggiunto|messo|rimesso|inserito|eliminato|cancellato|rimosso|spuntato|svuotato|aperto|battezzato|preparato)|'
+            r'(?:è|e\')\s+(?:stata\s+)?(?:creata|eliminata|cancellata|svuotata|pronta)|'
+            r'(?:creato|sbloccato|aggiunto|eliminato)\s+[^\n.]{0,40}(?:contenitore|lista)|'
+            r'c[\'’]è\s+(?:il\s+tuo|la\s+tua|già)|'
+            r'i(?:\s+have|\'ve)?\s+(?:created|added|deleted|removed|cleared))\b',
+            re.IGNORECASE,
+        )
+        is_lists_intent = bool(
+            (lists_topic_re.search(u_clean) and lists_user_re.search(u_clean))
+            or re.search(r'\b(?:list\s*manager|gestore\s+liste|tutte\s+le\s+liste|all\s+lists|le\s+mie\s+liste|lista\s+(?:della\s+)?spesa|shopping\s+list)\b', u_clean, re.IGNORECASE)
+            or (lists_topic_re.search(u_clean) and lists_claim_re.search(ans))
+        )
+        ran_lists = any(
+            (
+                str(r.get("tag", "")).upper() == "LISTS"
+                and not str(r.get("output", "")).strip().lower().startswith("error:")
+            )
+            or (
+                str(r.get("tag", "")).upper() == "SLASH_COMMAND"
+                and any(
+                    k in str(r.get("output", ""))
+                    for k in ("📋", "📭 Non ci sono liste", "🗑️ Eliminate", "🗑️ Lista", "🗑️ Rimosso", "✅ Lista", "✅ Aggiunti", "✅ Completato", "🧹 Rimossi", "🔄 Ripristinato")
+                )
+            )
+            for r in (accumulated_tool_results or [])
+        )
+        # If the user specifically asked to add items AND only an empty create_list ran without adding items, require add_to_list
+        if ran_lists and re.search(r'\b(?:aggiung\w*|metti(?:ci|mi)?|inserisc\w*|add)\b', u_clean, re.IGNORECASE):
+            has_add_output = any(
+                str(r.get("tag", "")).upper() in ("LISTS", "SLASH_COMMAND")
+                and ("Aggiunt" in str(r.get("output", "")) or "Nessun elemento" in str(r.get("output", "")))
+                for r in (accumulated_tool_results or [])
+            )
+            if not has_add_output:
+                ran_lists = False
+                logger.warning("[AGENT] User requested adding items, but only list creation ran — forcing add_to_list.")
+        lists_enabled = True
+        guard_enabled = True
+        guard_prompt = ""
+        if isinstance(current_cfg, dict):
+            if current_cfg.get("disable_tools", False):
+                lists_enabled = False
+            elif (current_cfg.get("plugins") or {}).get("LISTS", {}).get("enabled", True) is False:
+                lists_enabled = False
+        try:
+            from hecos.hpm.lists.lists_config.config_manager import get_lists_config
+            from hecos.hpm.lists.defaults import DEFAULT_LISTS_ANTI_HALLUCINATION_PROMPT
+            lcfg = get_lists_config() or {}
+            guard_enabled = bool(lcfg.get("anti_hallucination_guard_enabled", True))
+            guard_prompt = str(lcfg.get("anti_hallucination_prompt") or DEFAULT_LISTS_ANTI_HALLUCINATION_PROMPT).strip()
+        except Exception:
+            guard_prompt = (
+                "[SYSTEM GUARD — LISTS MANAGER]: Execute the requested Lists operation using "
+                "`LISTS__*` native tools or `/list*` direct commands (`LISTS__delete_all_lists`, "
+                "`LISTS__create_list`, `LISTS__add_to_list`, `LISTS__list_lists`, etc.). "
+                "Do NOT use `EXECUTOR` or claim it was done in plain text."
+            )
+
+        if lists_enabled and guard_enabled and u_clean and not u_clean.startswith("/") and len(ans) >= 10 and is_lists_intent and not ran_lists:
+            try:
+                from hecos.core.system.module_loader import get_active_tags
+                active_tags = {str(t).upper() for t in (get_active_tags() or [])}
+                is_lists_installed = (not active_tags) or ("LISTS" in active_tags)
+            except Exception:
+                is_lists_installed = True
+            if is_lists_installed:
+                retries_state["lists"] = retries_state.get("lists", 0) + 1
+                logger.warning("[AGENT] Caught unexecuted Lists Manager request — forcing LISTS tool or /list* retry.")
+                return (
+                    guard_prompt,
+                    tr("Operazione Liste non eseguita — richiamo LISTS", "Lists action skipped — invoking LISTS"),
+                    None,
+                )
+
     return None, None, unverified_file_notice

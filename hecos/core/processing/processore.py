@@ -148,6 +148,12 @@ _EXECUTED_SLASH_CMD_RE = (
     r'media|find_media|videos|video|cerca_video|images|immagini|foto_web|cerca_immagini|'
     r'files|file|cerca_file|fetch|read_url|osint|whois_user|'
     r'streams|live|tv|iptv|radio|fm|webcam|cam|canale|channel|remote|canali|channels|lista|'
+    r'store|ecosystem|pacchetti|packages|find_pkg|store_search|cerca_pacchetto|capability|'
+    r'pkg_info|store_info|info_pacchetto|pkg_install|acquire_pkg|installa_pacchetto|pkg_enable|'
+    r'store_sync|repo_sync|aggiorna_store|hpm|'
+    r'ip|public_ip|mio_ip|net_info|rete|ipconfig|proxy_status|stato_proxy|ping|lan_scan|arp_scan|speedtest|internet_speed|'
+    r'reminder|reminder_simple|reminder_interactive|reminder_cancel|reminder_snooze|reminders|ricorda|ricorda_simple|ricorda_interactive|promemoria|promemoria_list|sveglia|cancella_reminder|posticipa_reminder|'
+    r'list|lists|liste|list_show|mostra_lista|vedi_lista|list_new|nuova_lista|crea_lista|list_add|aggiungi_lista|list_done|spunta_lista|list_remove|rimuovi_lista|list_clear_done|pulisci_lista|list_delete|elimina_lista|cancella_lista|list_delete_all|list_clear_all|cancella_tutte_le_liste|elimina_tutte_le_liste|'
     r'pdf|makepdf|documento|generate_pdf|DOCS__generate_pdf|modify_document|DOCS__modify_document|'
     r'list_documents|DOCS__list_documents|optimize_layout|DOCS__optimize_layout)\b[^\r\n]*(?:\r?\n)?'
 )
