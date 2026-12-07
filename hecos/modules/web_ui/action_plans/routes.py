@@ -55,6 +55,13 @@ def init_action_plans_routes(app, cfg_mgr, logger) -> None:
         except Exception:
             ver_tag = "1"
 
+        mermaid_enabled = False
+        try:
+            from hecos.core.package_manager import is_mermaid_enabled
+            mermaid_enabled = is_mermaid_enabled()
+        except Exception:
+            pass
+
         zcfg = dict(getattr(cfg_mgr, "config", {}) or {})
         resp = make_response(render_template(
             "action_plan_viewer.html",
@@ -63,6 +70,7 @@ def init_action_plans_routes(app, cfg_mgr, logger) -> None:
             version=ver_tag,
             plan_id=plan_id,
             sid=sid,
+            mermaid_enabled=mermaid_enabled,
         ))
         resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         resp.headers["Pragma"] = "no-cache"

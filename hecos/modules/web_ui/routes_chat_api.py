@@ -79,6 +79,13 @@ def init_chat_api_routes(app, cfg_mgr, logger):
             except Exception:
                 pass
 
+            mermaid_enabled = False
+            try:
+                from hecos.core.package_manager import is_mermaid_enabled
+                mermaid_enabled = is_mermaid_enabled()
+            except Exception:
+                pass
+
             resp = make_response(render_template(
                 "chat.html",
                 profile=profile,
@@ -89,6 +96,7 @@ def init_chat_api_routes(app, cfg_mgr, logger):
                 active_avatar_url=active_avatar_url,
                 active_avatar_type=active_avatar_type,
                 active_preset_name=active_preset_name,
+                mermaid_enabled=mermaid_enabled,
             ))
             resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
             resp.headers["Pragma"] = "no-cache"

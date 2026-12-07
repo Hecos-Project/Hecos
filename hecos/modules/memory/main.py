@@ -167,6 +167,75 @@ class MemoryTools:
         except Exception as e:
             return f"rag_ingest_file error: {e}"
 
+    # ── Chat Post & Conversation Export tools ────────────────────────────────
+
+    def save_post(
+        self,
+        format: str = "",
+        title: str = "",
+        filename: str = "",
+        text: str = "",
+    ) -> str:
+        """
+        Save the latest AI response/research report from the active chat (or explicit `text`)
+        to a formatted file on disk (.md, .html, .txt, .json) and return a clickable link.
+        Leave `text` empty when the user asks to save the previous answer or search report.
+
+        :param format: Output format: 'md', 'html', 'txt', or 'json' (omit for configured default).
+        :param title: Optional document title for the saved post.
+        :param filename: Optional filename or path (omit for automatic dated filename).
+        :param text: Optional explicit text/Markdown to save instead of the previous assistant message.
+        """
+        try:
+            from hecos.modules.web_ui.chat_export_utils import (
+                format_export_result_message,
+                save_chat_export_to_disk,
+            )
+
+            res = save_chat_export_to_disk(
+                scope="message",
+                fmt=format,
+                title=title,
+                filename=filename,
+                text=text,
+            )
+            return format_export_result_message(res)
+        except Exception as e:
+            return f"save_post error: {e}"
+
+    def export_conversation(
+        self,
+        format: str = "",
+        title: str = "",
+        filename: str = "",
+        ai_only: bool = False,
+    ) -> str:
+        """
+        Export the entire active conversation (including Deep Search results, metadata, and optional trace)
+        to disk as .md, .html, .txt, or .json and return a clickable file link.
+
+        :param format: Output format: 'md', 'html', 'txt', or 'json' (omit for configured default).
+        :param title: Optional document title for the exported conversation.
+        :param filename: Optional filename or path (omit for automatic dated filename).
+        :param ai_only: Set True to include only assistant responses instead of both User and AI turns.
+        """
+        try:
+            from hecos.modules.web_ui.chat_export_utils import (
+                format_export_result_message,
+                save_chat_export_to_disk,
+            )
+
+            res = save_chat_export_to_disk(
+                scope="conversation",
+                fmt=format,
+                title=title,
+                filename=filename,
+                ai_only=bool(ai_only),
+            )
+            return format_export_result_message(res)
+        except Exception as e:
+            return f"export_conversation error: {e}"
+
 # Publicly instantiate the tool for exporting to Core
 tools = MemoryTools()
 
@@ -176,3 +245,7 @@ def info():
 
 def status():
     return tools.status
+
+
+def get_plugin():
+    return tools

@@ -190,6 +190,9 @@ window.initEvents = function() {
       
       if (window._liveBackendAiBubble) {
         window._liveBackendAiBubble.innerHTML = aiText ? window.renderMarkdown(aiText) : displayText;
+        if (aiText && window.HecosMermaid && typeof window.HecosMermaid.renderInContainer === 'function') {
+          window.HecosMermaid.renderInContainer(window._liveBackendAiBubble, { streaming: false });
+        }
         window._liveBackendAiBubble = null;
       } else {
         if (window.hideWelcome) window.hideWelcome();
@@ -305,6 +308,9 @@ window.initEvents = function() {
     } else if (ev.type === 'chat_ui_config_updated') {
       if (window.HecosWelcome && typeof window.HecosWelcome.applyConfigUpdate === 'function') {
         window.HecosWelcome.applyConfigUpdate({ ...ev, persisted: true });
+      }
+      if (window.HecosChatExport && typeof window.HecosChatExport.applyConfigUpdate === 'function') {
+        window.HecosChatExport.applyConfigUpdate({ ...ev, persisted: true });
       }
     }
   };

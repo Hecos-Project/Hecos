@@ -374,3 +374,12 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
 
             return jsonify({"error": str(exc)}), 500
 
+    @app.route("/api/mermaid/status", methods=["GET"])
+    def get_mermaid_status():
+        try:
+            from hecos.core.package_manager import is_mermaid_enabled
+            enabled = is_mermaid_enabled()
+        except Exception:
+            enabled = False
+        return jsonify({"ok": True, "enabled": enabled, "version": "11.17.2"})
+

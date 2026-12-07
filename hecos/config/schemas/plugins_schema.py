@@ -1,81 +1,178 @@
-"""
-MODULE: Plugins & Extensions Config Schema
-DESCRIPTION: Pydantic v2 models for config/plugins.yaml
-             Contains all plugin configurations (CORE + PLUGIN + EXT)
-             and the extensions block for advanced plugin settings.
-"""
-
-from __future__ import annotations
-from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-
-
-# ─── PLUGIN CLASSES ───────────────────────────────────────────────────────────
-
-class PluginDashboard(BaseModel):
-    enabled: bool = True
-    lazy_load: bool = False
-    console_telemetry_enabled: bool = True
-    console_telemetry_cpu: bool = False
-    console_telemetry_ram: bool = False
-    console_telemetry_vram: bool = False
-
-
-
-
-
-class PluginHelp(BaseModel):
-    enabled: bool = True
-    lazy_load: bool = True
-    show_disabled: bool = False
-
-
-
-class PluginSystem(BaseModel):
-    enabled: bool = True
-    lazy_load: bool = False
-    enable_config_set: bool = True
-    shell_command_timeout: int = 15
-    shell_command_whitelist: List[str] = []
-    explorer_mappings: Dict[str, str] = {}
-    programs: Dict[str, str] = {}
-
-
-
-
-class PluginWebUI(BaseModel):
-    model_config = ConfigDict(extra="allow")
-    enabled: bool = True
-    lazy_load: bool = False
-    port: int = 7070
-    api_port: int = 5000
-    auto_open_browser: bool = False
-    https_enabled: bool = False
-    force_login: bool = True
-    cert_file: str = "certs/cert.pem"
-    key_file: str = "certs/key.pem"
-    control_room_panel: bool = True
-    control_room_home: bool = True
-    chatui_welcome_mode: str = "hybrid"
-    dcc_new_first: bool = True
-    dcc_new_highlight_hours: int = 72
-
-    @field_validator("chatui_welcome_mode", mode="before")
-    @classmethod
-    def _validate_welcome_mode(cls, v):
-        val = str(v or "").strip().lower()
-        return val if val in ("classic", "avatar", "hybrid") else "hybrid"
-
-    @field_validator("dcc_new_highlight_hours", mode="before")
-    @classmethod
-    def _validate_dcc_hours(cls, v):
-        try:
-            hours = int(v)
-            return hours if hours > 0 else 72
-        except (TypeError, ValueError):
-            return 72
-
-
+"""
+
+MODULE: Plugins & Extensions Config Schema
+
+DESCRIPTION: Pydantic v2 models for config/plugins.yaml
+
+             Contains all plugin configurations (CORE + PLUGIN + EXT)
+
+             and the extensions block for advanced plugin settings.
+
+"""
+
+
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+
+
+
+# ─── PLUGIN CLASSES ───────────────────────────────────────────────────────────
+
+
+
+class PluginDashboard(BaseModel):
+
+    enabled: bool = True
+
+    lazy_load: bool = False
+
+    console_telemetry_enabled: bool = True
+
+    console_telemetry_cpu: bool = False
+
+    console_telemetry_ram: bool = False
+
+    console_telemetry_vram: bool = False
+
+
+
+
+
+
+
+
+
+
+
+class PluginHelp(BaseModel):
+
+    enabled: bool = True
+
+    lazy_load: bool = True
+
+    show_disabled: bool = False
+
+
+
+
+
+
+
+class PluginSystem(BaseModel):
+
+    enabled: bool = True
+
+    lazy_load: bool = False
+
+    enable_config_set: bool = True
+
+    shell_command_timeout: int = 15
+
+    shell_command_whitelist: List[str] = []
+
+    explorer_mappings: Dict[str, str] = {}
+
+    programs: Dict[str, str] = {}
+
+
+
+
+
+
+
+
+
+class PluginWebUI(BaseModel):
+
+    model_config = ConfigDict(extra="allow")
+
+    enabled: bool = True
+
+    lazy_load: bool = False
+
+    port: int = 7070
+
+    api_port: int = 5000
+
+    auto_open_browser: bool = False
+
+    https_enabled: bool = False
+
+    force_login: bool = True
+
+    cert_file: str = "certs/cert.pem"
+
+    key_file: str = "certs/key.pem"
+
+    control_room_panel: bool = True
+
+    control_room_home: bool = True
+
+    chatui_welcome_mode: str = "hybrid"
+
+    dcc_new_first: bool = True
+
+    dcc_new_highlight_hours: int = 72
+    chatui_show_msg_save_btn: bool = True
+    chatui_show_topbar_export_btn: bool = True
+    chatui_export_default_format: str = "md"
+    chatui_export_quick_save: bool = False
+    chatui_export_include_meta: bool = True
+    chatui_export_include_trace: bool = True
+    chatui_export_include_thinking: bool = False
+    chatui_export_default_dir: str = ""
+
+    @field_validator("chatui_export_default_format", mode="before")
+    @classmethod
+    def _validate_export_format(cls, v):
+        val = str(v or "").strip().lower().lstrip(".")
+        return val if val in ("md", "html", "txt", "json") else "md"
+
+    @field_validator("chatui_export_default_dir", mode="before")
+    @classmethod
+    def _validate_export_dir(cls, v):
+        return str(v or "").strip()
+
+
+
+    @field_validator("chatui_welcome_mode", mode="before")
+
+    @classmethod
+
+    def _validate_welcome_mode(cls, v):
+
+        val = str(v or "").strip().lower()
+
+        return val if val in ("classic", "avatar", "hybrid") else "hybrid"
+
+
+
+    @field_validator("dcc_new_highlight_hours", mode="before")
+
+    @classmethod
+
+    def _validate_dcc_hours(cls, v):
+
+        try:
+
+            hours = int(v)
+
+            return hours if hours > 0 else 72
+
+        except (TypeError, ValueError):
+
+            return 72
+
+
+
+
+
 DEFAULT_EXECUTOR_ANTI_HALLUCINATION_DIRECTIVE = (
     "CRITICAL EXECUTOR ANTI-HALLUCINATION DIRECTIVE:\n"
     "1. NEVER claim, imply, or announce that files or apps were created, edited, fixed, verified, "
@@ -92,14 +189,22 @@ DEFAULT_EXECUTOR_ANTI_HALLUCINATION_DIRECTIVE = (
 )
 
 
-class PluginExecutor(BaseModel):
-    enabled: bool = True
-    lazy_load: bool = False  # EXECUTOR is eager: must be callable via function-calling from turn-1
-    timeout_seconds: int = 10
-    enable_shell_commands: bool = True
-    shell_timeout: int = 15
-    max_read_lines: int = 200
-    workspace_dir: str = "media/sandbox"
+class PluginExecutor(BaseModel):
+
+    enabled: bool = True
+
+    lazy_load: bool = False  # EXECUTOR is eager: must be callable via function-calling from turn-1
+
+    timeout_seconds: int = 10
+
+    enable_shell_commands: bool = True
+
+    shell_timeout: int = 15
+
+    max_read_lines: int = 200
+
+    workspace_dir: str = "media/sandbox"
+
     important_paths: Dict[str, str] = {}
     coding_enabled: bool = False
     auto_verify_syntax_on_write: bool = True
@@ -115,79 +220,152 @@ class PluginExecutor(BaseModel):
     aider_auto_lint: bool = True
     enable_anti_hallucination_guard: bool = True
     anti_hallucination_directive: str = DEFAULT_EXECUTOR_ANTI_HALLUCINATION_DIRECTIVE
-    model_directive_override: str = ""
-
-
-# PluginDrive removed — Drive is now an HPM system_app (type='app').
-# It manages its own config independently and is NOT part of plugins.yaml.
-
-
-
-
-
-
-
-# PluginFlows removed — Flows is now an HPM system_app (type='app').
-# It manages its own config independently in config/data/flows.toml.
-
-class PluginAutomation(BaseModel):
-    model_config = ConfigDict(extra='allow')
-    enabled: bool = True
-    move_duration: float = 0.15
-    type_interval: float = 0.02
-    allow_window_control: bool = True
-
-
-class PluginBrowserSearchTor(BaseModel):
-    model_config = ConfigDict(extra='allow')
-    enabled: bool = False
-    socks_port: int = 9055
-    control_port: int = 9056
-    use_system_tor_if_available: bool = True
-    auto_start: bool = True
-    custom_proxy_url: str = ""
-
-
-class PluginBrowserSearchSearxng(BaseModel):
-    model_config = ConfigDict(extra='allow')
-    enabled: bool = False
-    url: str = "http://localhost:8080"
-    custom_engines: str = ""
-
-
-class PluginBrowserSearch(BaseModel):
-    model_config = ConfigDict(extra='allow')
-    enabled: bool = True
-    default_mode: str = "clear"
-    default_limit: int = 15
-    safe_search: bool = False
-    auto_fallback_tor: bool = True
-    tor: PluginBrowserSearchTor = Field(default_factory=PluginBrowserSearchTor)
-    searxng: PluginBrowserSearchSearxng = Field(default_factory=PluginBrowserSearchSearxng)
-    engines: Dict[str, bool] = Field(default_factory=dict)
-    max_concurrent_engines: int = 6
-    request_timeout_sec: float = 12.0
-
-
-class PluginBrowser(BaseModel):
-    model_config = ConfigDict(extra='allow')
-    enabled: bool = True
-    lazy_load: bool = True
-    headless: bool = False
-    block_ads: bool = True
-    startup_url: str = "http://localhost:7070"
-    browser_type: str = "chromium"
-    browser_engine_mode: str = "cdp_mode"
-    cdp_port: int = 9222
-    thread_timeout: float = 60.0
-    nav_timeout: float = 30.0
-    wait_timeout: float = 8.0
-    action_timeout: float = 5.0
-    search: PluginBrowserSearch = Field(default_factory=PluginBrowserSearch)
-
-
-# ─── PLUGINS COLLECTION ───────────────────────────────────────────────────────
-
+    model_directive_override: str = ""
+
+
+
+
+
+# PluginDrive removed — Drive is now an HPM system_app (type='app').
+
+# It manages its own config independently and is NOT part of plugins.yaml.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# PluginFlows removed — Flows is now an HPM system_app (type='app').
+
+# It manages its own config independently in config/data/flows.toml.
+
+
+
+class PluginAutomation(BaseModel):
+
+    model_config = ConfigDict(extra='allow')
+
+    enabled: bool = True
+
+    move_duration: float = 0.15
+
+    type_interval: float = 0.02
+
+    allow_window_control: bool = True
+
+
+
+
+
+class PluginBrowserSearchTor(BaseModel):
+
+    model_config = ConfigDict(extra='allow')
+
+    enabled: bool = False
+
+    socks_port: int = 9055
+
+    control_port: int = 9056
+
+    use_system_tor_if_available: bool = True
+
+    auto_start: bool = True
+
+    custom_proxy_url: str = ""
+
+
+
+
+
+class PluginBrowserSearchSearxng(BaseModel):
+
+    model_config = ConfigDict(extra='allow')
+
+    enabled: bool = False
+
+    url: str = "http://localhost:8080"
+
+    custom_engines: str = ""
+
+
+
+
+
+class PluginBrowserSearch(BaseModel):
+
+    model_config = ConfigDict(extra='allow')
+
+    enabled: bool = True
+
+    default_mode: str = "clear"
+
+    default_limit: int = 15
+
+    safe_search: bool = False
+
+    auto_fallback_tor: bool = True
+
+    tor: PluginBrowserSearchTor = Field(default_factory=PluginBrowserSearchTor)
+
+    searxng: PluginBrowserSearchSearxng = Field(default_factory=PluginBrowserSearchSearxng)
+
+    engines: Dict[str, bool] = Field(default_factory=dict)
+
+    max_concurrent_engines: int = 6
+
+    request_timeout_sec: float = 12.0
+
+
+
+
+
+class PluginBrowser(BaseModel):
+
+    model_config = ConfigDict(extra='allow')
+
+    enabled: bool = True
+
+    lazy_load: bool = True
+
+    headless: bool = False
+
+    block_ads: bool = True
+
+    startup_url: str = "http://localhost:7070"
+
+    browser_type: str = "chromium"
+
+    browser_engine_mode: str = "cdp_mode"
+
+    cdp_port: int = 9222
+
+    thread_timeout: float = 60.0
+
+    nav_timeout: float = 30.0
+
+    wait_timeout: float = 8.0
+
+    action_timeout: float = 5.0
+
+    search: PluginBrowserSearch = Field(default_factory=PluginBrowserSearch)
+
+
+
+
+
+# ─── PLUGINS COLLECTION ───────────────────────────────────────────────────────
+
+
+
 class PluginActionPlans(BaseModel):
     model_config = ConfigDict(extra='allow')
     enabled: bool = True
@@ -205,30 +383,56 @@ class PluginActionPlans(BaseModel):
     approval_timeout_seconds: int = 300
 
 
-class PluginsConfig(BaseModel):
-    model_config = ConfigDict(extra='allow')
-    DASHBOARD: PluginDashboard = Field(default_factory=PluginDashboard)
-    HELP: PluginHelp = Field(default_factory=PluginHelp)
-    SYSTEM: PluginSystem = Field(default_factory=PluginSystem)
-    WEB_UI: PluginWebUI = Field(default_factory=PluginWebUI)
+class PluginsConfig(BaseModel):
+
+    model_config = ConfigDict(extra='allow')
+
+    DASHBOARD: PluginDashboard = Field(default_factory=PluginDashboard)
+
+    HELP: PluginHelp = Field(default_factory=PluginHelp)
+
+    SYSTEM: PluginSystem = Field(default_factory=PluginSystem)
+
+    WEB_UI: PluginWebUI = Field(default_factory=PluginWebUI)
+
     EXECUTOR: PluginExecutor = Field(default_factory=PluginExecutor)
-    ACTION_PLANS: PluginActionPlans = Field(default_factory=PluginActionPlans)
-    BROWSER: Optional[PluginBrowser] = Field(default_factory=PluginBrowser)
-    AUTOMATION: Optional[PluginAutomation] = Field(default_factory=PluginAutomation)
-    extra_dirs: List[str] = []
-
-
-# ─── EXTENSIONS ───────────────────────────────────────────────────────────────
-
-class ExtensionsConfig(BaseModel):
-    model_config = ConfigDict(extra='allow')
-
-
-# ─── ROOT SCHEMA FOR plugins.yaml ─────────────────────────────────────────────
-
-class PluginsFileConfig(BaseModel):
-    """Root schema for config/plugins.yaml"""
-    model_config = ConfigDict(extra='allow')
-    plugins: PluginsConfig = Field(default_factory=PluginsConfig)
-    extensions: ExtensionsConfig = Field(default_factory=ExtensionsConfig)
-
+    ACTION_PLANS: PluginActionPlans = Field(default_factory=PluginActionPlans)
+
+    BROWSER: Optional[PluginBrowser] = Field(default_factory=PluginBrowser)
+
+    AUTOMATION: Optional[PluginAutomation] = Field(default_factory=PluginAutomation)
+
+    extra_dirs: List[str] = []
+
+
+
+
+
+# ─── EXTENSIONS ───────────────────────────────────────────────────────────────
+
+
+
+class ExtensionsConfig(BaseModel):
+
+    model_config = ConfigDict(extra='allow')
+
+
+
+
+
+# ─── ROOT SCHEMA FOR plugins.yaml ─────────────────────────────────────────────
+
+
+
+class PluginsFileConfig(BaseModel):
+
+    """Root schema for config/plugins.yaml"""
+
+    model_config = ConfigDict(extra='allow')
+
+    plugins: PluginsConfig = Field(default_factory=PluginsConfig)
+
+    extensions: ExtensionsConfig = Field(default_factory=ExtensionsConfig)
+
+
+

@@ -47,6 +47,9 @@ function _renderBubbleWithHSearch(aiBubble, aiText, cursor, isFinal, fallbackErr
             aiBubble.innerHTML = window.renderMarkdown(sourceText);
             aiBubble.dataset.renderedText = sourceText;
         }
+        if (window.HecosMermaid && typeof window.HecosMermaid.renderInContainer === 'function') {
+            window.HecosMermaid.renderInContainer(aiBubble, { streaming: !isFinal });
+        }
         _syncPdfPreviewClasses(aiBubble);
         if (!isFinal && cursor) aiBubble.appendChild(cursor);
         return;
@@ -67,6 +70,9 @@ function _renderBubbleWithHSearch(aiBubble, aiText, cursor, isFinal, fallbackErr
         }
     }
     textEl.innerHTML = window.renderMarkdown(textPart);
+    if (window.HecosMermaid && typeof window.HecosMermaid.renderInContainer === 'function') {
+        window.HecosMermaid.renderInContainer(textEl, { streaming: !isFinal });
+    }
 
     tokens.forEach(({ sid, isMedia }) => {
         if (aiBubble.querySelector(`.hsearch-chat-card[data-session-id="${sid}"]`)) return;
@@ -264,6 +270,12 @@ function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
       if (ev.model_info && typeof window.attachModelInfoTooltip === 'function') {
         window.attachModelInfoTooltip(aiBubble, ev.model_info);
       }
+      if (ev.model_info && aiBubble) {
+        const msgBox = aiBubble.closest('.msg');
+        if (msgBox) {
+          msgBox.dataset.modelInfo = typeof ev.model_info === 'string' ? ev.model_info : JSON.stringify(ev.model_info);
+        }
+      }
 
       if (ev.persona_name) {
         const personaTitle = ev.persona_name.replace(/_/g, ' ').replace(/\.yaml$/i, '');
@@ -343,6 +355,10 @@ function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
       cursor.remove();
       const existingBadge = aiBubble.querySelector('.audio-badge');
       _renderBubbleWithHSearch(aiBubble, aiText, null, true, ev.type === 'error' ? ev.text : null);
+      const aiMsgContainer = aiBubble.closest('.msg');
+      if (aiMsgContainer && aiText) {
+        aiMsgContainer.dataset.rawContent = aiText;
+      }
       if (existingBadge && !aiBubble.contains(existingBadge)) {
         aiBubble.appendChild(existingBadge);
       }
@@ -505,6 +521,9 @@ window.sendMessage = async function() {
   const { bubble: userBubble, msg: userMsg } = window.addBubble('user', '');
   if (userMsg) userMsg.dataset.rawContent = fullMessage;
   userBubble.innerHTML = renderedContent;
+  if (window.HecosMermaid && typeof window.HecosMermaid.renderInContainer === 'function') {
+      window.HecosMermaid.renderInContainer(userBubble, { streaming: false });
+  }
   _syncPdfPreviewClasses(userBubble);
   if (typeof window.attachActionsToBubble === 'function') window.attachActionsToBubble(userBubble);
   if (typeof window.docReaderScanCards === 'function') {
@@ -644,6 +663,9 @@ window.sendInternalMessage = async function(text, opts = {}) {
     uBubble.innerHTML = typeof window.renderMarkdown === 'function'
       ? window.renderMarkdown(opts.visibleUserBubble)
       : opts.visibleUserBubble;
+    if (window.HecosMermaid && typeof window.HecosMermaid.renderInContainer === 'function') {
+        window.HecosMermaid.renderInContainer(uBubble, { streaming: false });
+    }
     if (typeof window.attachActionsToBubble === 'function') window.attachActionsToBubble(uBubble);
   }
   

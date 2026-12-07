@@ -108,6 +108,10 @@
     <button id="topbar-runner-btn" type="button" class="topbar-link" onclick="window.WorkspaceRunner && window.WorkspaceRunner.openModal()" title="Workspace Runner — Run, test, and monitor generated scripts &amp; apps" style="cursor:pointer;{% if not _show_workspace_btn %} display:none;{% endif %}" data-coding-enabled="{{ '1' if _show_workspace_btn else '0' }}">
       <i class="fas fa-terminal"></i> <span>Workspace</span> <span id="topbar-runner-badge" class="wr-topbar-badge">0</span>
     </button>
+    {% set _show_topbar_export = (_wui_exp_cfg.get('chatui_show_topbar_export_btn', True) if _wui_exp_cfg is defined else (zconfig.get('plugins', {}).get('WEB_UI', {}).get('chatui_show_topbar_export_btn', True) if zconfig else True)) %}
+    <button id="topbar-export-btn" type="button" class="topbar-link" onclick="window.HecosChatExport && window.HecosChatExport.exportCurrentConversation()" title="{{ t('chat_btn_export_chat_tooltip') if t('chat_btn_export_chat_tooltip') != 'chat_btn_export_chat_tooltip' else 'Export entire conversation (.md, .html, .txt, .json)' }}" style="cursor:pointer;{% if not _show_topbar_export %} display:none;{% endif %}">
+      <i class="fas fa-file-export"></i> <span>{{ t('chat_btn_export_chat') if t('chat_btn_export_chat') != 'chat_btn_export_chat' else 'Export' }}</span>
+    </button>
     <a id="topbar-hub-link" href="/hecos/config/ui" target="_blank" class="topbar-link"><i class="fas fa-cog"></i> <span>Hub</span></a>
     {% if is_hpm_installed('drive') %}
     <a id="topbar-drive-link" href="/drive" target="_blank" class="topbar-link"><i class="fas fa-hdd"></i> <span>Drive</span></a>

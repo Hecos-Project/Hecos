@@ -407,6 +407,14 @@
   <script src="/static/js/config_manifest.js?v={{ version }}&t=20261127_icons1"></script>
   <script src="/static/js/chat_extensions.js"></script>
   <script src="/static/vendor/marked.min.js"></script>
+  {% if mermaid_enabled %}
+  <link rel="stylesheet" href="/assets/vendor/mermaid/hecos_mermaid.css?v={{ version }}&t=20261207_mm1">
+  <script>window.HECOS_MERMAID_AVAILABLE = true;</script>
+  <script src="/assets/vendor/mermaid/mermaid.min.js?v=11.17.2"></script>
+  <script src="/assets/vendor/mermaid/hecos_mermaid.js?v={{ version }}&t=20261207_mm1"></script>
+  {% else %}
+  <script>window.HECOS_MERMAID_AVAILABLE = false;</script>
+  {% endif %}
   <link rel="stylesheet" href="/static/css/chat_media_preview.css?v={{ version }}&t=20261116_fit2">
   <script src="/static/js/chat_media_zoom.js?v={{ version }}&t=20261116_fit1"></script>
   <script src="/static/js/workspace_console.js?v={{ version }}&t=20261118_wr3"></script>
@@ -458,6 +466,7 @@
   <script src="/static/js/chat_events.js?v={{ version }}&t=20261127_wmode1"></script>
   <script src="/static/js/hecos_wheel_picker.js?v={{ version }}"></script>
   <script src="/static/js/audio_controls.js?v={{ version }}"></script>
+  <script src="/static/js/chat_export.js?v={{ version }}&t=20261206_exp1"></script>
   <script src="/static/js/chat_message_actions.js?v={{ version }}&t=20261119_pf3"></script>
   <script src="/static/js/chat_input_toolbar.js?v={{ version }}&t=20261107_media1"></script>
   <script src="/static/js/modules/hecos_gallery.js?v={{ version }}"></script>

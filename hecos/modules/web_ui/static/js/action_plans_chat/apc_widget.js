@@ -589,6 +589,11 @@
       </div>
     `;
 
+    const mdPreviewEl = overlay.querySelector('#ap-modal-md-preview');
+    if (mdPreviewEl && window.HecosMermaid && typeof window.HecosMermaid.renderInContainer === 'function') {
+      window.HecosMermaid.renderInContainer(mdPreviewEl, { streaming: false });
+    }
+
     overlay.onclick = (e) => {
       if (e.target === overlay) closePlanModal();
     };

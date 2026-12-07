@@ -752,6 +752,11 @@ hecos/modules/web_ui/static/css/voice_forge.css
 hecos/modules/web_ui/static/js/vf_*.js
 hecos/modules/web_ui/static/sampling/
 
+# Mermaid Diagrams (HPM Extension)
+hecos/hpm/mermaid_diagrams/
+hecos/assets/vendor/mermaid/
+hecos/config/data/mermaid_diagrams.toml
+
 # Voice Clones (Privacy - User cloned voices, companion transcripts, metadata)
 hecos/assets/voice_clones/*
 !hecos/assets/voice_clones/README.md

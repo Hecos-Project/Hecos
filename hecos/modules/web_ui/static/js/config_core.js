@@ -90,10 +90,26 @@ function broadcastChatUiConfig(opts = {}) {
     const modeEl = document.getElementById('chatui-welcome-mode');
     const newFirstEl = document.getElementById('wui-dcc-new-first');
     const hoursEl = document.getElementById('wui-dcc-highlight-hours');
+    const msgSaveEl = document.getElementById('wui-show-msg-save-btn');
+    const topExpEl = document.getElementById('wui-show-topbar-export-btn');
+    const expFmtEl = document.getElementById('wui-export-default-format');
+    const expQuickEl = document.getElementById('wui-export-quick-save');
+    const expMetaEl = document.getElementById('wui-export-include-meta');
+    const expTraceEl = document.getElementById('wui-export-include-trace');
+    const expThinkEl = document.getElementById('wui-export-include-thinking');
+    const expDirEl = document.getElementById('wui-export-default-dir');
 
     const welcomeMode = opts.chatui_welcome_mode ?? (modeEl ? modeEl.value : (wui.chatui_welcome_mode || 'hybrid'));
     const dccNewFirst = opts.dcc_new_first ?? (newFirstEl ? newFirstEl.checked : (wui.dcc_new_first ?? true));
     const dccHours = opts.dcc_new_highlight_hours ?? (hoursEl ? (parseInt(hoursEl.value, 10) || 72) : (parseInt(wui.dcc_new_highlight_hours, 10) || 72));
+    const showMsgSaveBtn = opts.chatui_show_msg_save_btn ?? (msgSaveEl ? msgSaveEl.checked : (wui.chatui_show_msg_save_btn ?? true));
+    const showTopbarExportBtn = opts.chatui_show_topbar_export_btn ?? (topExpEl ? topExpEl.checked : (wui.chatui_show_topbar_export_btn ?? true));
+    const exportDefaultFormat = opts.chatui_export_default_format ?? (expFmtEl ? expFmtEl.value : (wui.chatui_export_default_format || 'md'));
+    const exportQuickSave = opts.chatui_export_quick_save ?? (expQuickEl ? expQuickEl.checked : (wui.chatui_export_quick_save ?? false));
+    const exportIncludeMeta = opts.chatui_export_include_meta ?? (expMetaEl ? expMetaEl.checked : (wui.chatui_export_include_meta ?? true));
+    const exportIncludeTrace = opts.chatui_export_include_trace ?? (expTraceEl ? expTraceEl.checked : (wui.chatui_export_include_trace ?? true));
+    const exportIncludeThinking = opts.chatui_export_include_thinking ?? (expThinkEl ? expThinkEl.checked : (wui.chatui_export_include_thinking ?? false));
+    const exportDefaultDir = opts.chatui_export_default_dir ?? (expDirEl ? expDirEl.value.trim() : (wui.chatui_export_default_dir || ''));
 
     // Keep in-memory window.cfg immediately synchronized so Phase 2 populateUI won't revert it
     window.cfg = window.cfg || {};
@@ -101,7 +117,15 @@ function broadcastChatUiConfig(opts = {}) {
     window.cfg.plugins.WEB_UI = Object.assign(window.cfg.plugins.WEB_UI || {}, {
         chatui_welcome_mode: welcomeMode,
         dcc_new_first: dccNewFirst,
-        dcc_new_highlight_hours: dccHours
+        dcc_new_highlight_hours: dccHours,
+        chatui_show_msg_save_btn: showMsgSaveBtn,
+        chatui_show_topbar_export_btn: showTopbarExportBtn,
+        chatui_export_default_format: exportDefaultFormat,
+        chatui_export_quick_save: exportQuickSave,
+        chatui_export_include_meta: exportIncludeMeta,
+        chatui_export_include_trace: exportIncludeTrace,
+        chatui_export_include_thinking: exportIncludeThinking,
+        chatui_export_default_dir: exportDefaultDir
     });
 
     const payload = {
@@ -109,6 +133,14 @@ function broadcastChatUiConfig(opts = {}) {
         chatui_welcome_mode: welcomeMode,
         dcc_new_first: dccNewFirst,
         dcc_new_highlight_hours: dccHours,
+        chatui_show_msg_save_btn: showMsgSaveBtn,
+        chatui_show_topbar_export_btn: showTopbarExportBtn,
+        chatui_export_default_format: exportDefaultFormat,
+        chatui_export_quick_save: exportQuickSave,
+        chatui_export_include_meta: exportIncludeMeta,
+        chatui_export_include_trace: exportIncludeTrace,
+        chatui_export_include_thinking: exportIncludeThinking,
+        chatui_export_default_dir: exportDefaultDir,
         persisted: opts.persisted !== false,
         ts: Date.now()
     };
@@ -158,8 +190,21 @@ document.addEventListener('change', (e) => {
        if (typeof stopVoice === 'function') stopVoice();
     }
 
-    // Instant live sync for Chat Interface settings (Welcome Mode & DCC highlights)
-    if (e.target.id === 'chatui-welcome-mode' || e.target.id === 'wui-dcc-new-first' || e.target.id === 'wui-dcc-highlight-hours') {
+    // Instant live sync for Chat Interface settings (Welcome Mode, DCC & Export defaults)
+    const chatUiControlIds = new Set([
+        'chatui-welcome-mode',
+        'wui-dcc-new-first',
+        'wui-dcc-highlight-hours',
+        'wui-show-msg-save-btn',
+        'wui-show-topbar-export-btn',
+        'wui-export-default-format',
+        'wui-export-quick-save',
+        'wui-export-include-meta',
+        'wui-export-include-trace',
+        'wui-export-include-thinking',
+        'wui-export-default-dir'
+    ]);
+    if (chatUiControlIds.has(e.target.id)) {
         if (e.target.id === 'chatui-welcome-mode') {
             _updateWelcomeModeDesc(e.target.value);
         }
@@ -174,7 +219,15 @@ document.addEventListener('change', (e) => {
                         WEB_UI: {
                             chatui_welcome_mode: snap.chatui_welcome_mode,
                             dcc_new_first: snap.dcc_new_first,
-                            dcc_new_highlight_hours: snap.dcc_new_highlight_hours
+                            dcc_new_highlight_hours: snap.dcc_new_highlight_hours,
+                            chatui_show_msg_save_btn: snap.chatui_show_msg_save_btn,
+                            chatui_show_topbar_export_btn: snap.chatui_show_topbar_export_btn,
+                            chatui_export_default_format: snap.chatui_export_default_format,
+                            chatui_export_quick_save: snap.chatui_export_quick_save,
+                            chatui_export_include_meta: snap.chatui_export_include_meta,
+                            chatui_export_include_trace: snap.chatui_export_include_trace,
+                            chatui_export_include_thinking: snap.chatui_export_include_thinking,
+                            chatui_export_default_dir: snap.chatui_export_default_dir
                         }
                     }
                 })

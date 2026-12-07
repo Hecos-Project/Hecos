@@ -333,12 +333,14 @@
     "MEMORY": {
         "description": "Access to the Vault of memories and Admin profile (Identity and History).",
         "commands": {
+            "export_conversation": "Export the entire active conversation (including Deep Search results, metadata, and optional trace)",
             "rag_ingest_file": "Ingest a local file into the vector knowledge base.",
             "rag_search": "Perform a semantic search in the long-term vector memory (RAG).",
             "rag_store": "Store a piece of information permanently in the vector knowledge base.",
             "read_history": "Extract the last N saved messages from the database history.",
             "remember_info": "Save important information about the user in the biographical profile.",
             "reset_memory": "Execute the Tabula Rasa protocol: clear the entire episodic chat history.",
+            "save_post": "Save the latest AI response/research report from the active chat (or explicit `text`)",
             "who_am_i": "Ask Hecos to retrieve identity data for the Admin and the AI (context profile)."
         },
         "status": "ONLINE (Vault Access Granted)",
@@ -1282,6 +1284,25 @@
                 "requires_args": false
             }
         ]
+    },
+    "MERMAID_DIAGRAMS": {
+        "description": "Offline Mermaid v11.17.2 renderer for Hecos Chat, Document Reader, Action Plans, and Monaco IDE.",
+        "commands": {},
+        "status": {
+            "tag": "MERMAID_DIAGRAMS",
+            "status": "ONLINE",
+            "assets": {
+                "assets_dir": "C:\\Hecos\\hecos\\assets\\vendor\\mermaid",
+                "mermaid_bundle": true,
+                "helper_js": true,
+                "helper_css": true,
+                "mermaid_version": "11.17.2"
+            }
+        },
+        "example": "",
+        "routing_instructions": "",
+        "icon": "",
+        "category": "PLUGINS"
     },
     "MESSENGER": {
         "description": "Send and receive messages, photos, and documents via WhatsApp and Telegram.",

@@ -90,6 +90,8 @@ function addBubble(role, text, id, opts) {
   timeEl.className = 'msg-time';
   const ts = (opts && opts.timestamp) ? new Date(opts.timestamp) : new Date();
   timeEl.textContent = ts.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+  if (opts && opts.timestamp) msg.dataset.timestamp = String(opts.timestamp);
+  if (text) msg.dataset.rawContent = String(text);
 
   header.appendChild(nameEl);
   header.appendChild(timeEl);
@@ -103,6 +105,9 @@ function addBubble(role, text, id, opts) {
           bubble.classList.add('has-pdf');
           msg.classList.add('has-pdf');
       }
+      if (window.HecosMermaid && typeof window.HecosMermaid.renderInContainer === 'function') {
+          window.HecosMermaid.renderInContainer(bubble, { streaming: Boolean(opts && opts.streaming) });
+      }
   }
   if (!isUser && typeof window.syncBubbleVisualState === 'function') {
       window.syncBubbleVisualState(bubble, text, opts);
@@ -113,6 +118,7 @@ function addBubble(role, text, id, opts) {
   msg.appendChild(wrapper);
 
   if (opts && opts.model_info) {
+      msg.dataset.modelInfo = typeof opts.model_info === 'string' ? opts.model_info : JSON.stringify(opts.model_info);
       let parsedModelInfo = null;
       try {
           parsedModelInfo = typeof opts.model_info === 'string' ? JSON.parse(opts.model_info) : opts.model_info;
@@ -573,8 +579,8 @@ window.appendMessage = function(role, text, opts = {}) {
     }
 
     const { msg, bubble } = window.addBubble(role, displayHtml, null, opts);
-    if (msg && role === 'user') {
-        msg.dataset.rawContent = text;
+    if (msg) {
+        msg.dataset.rawContent = displayHtml || text || '';
     }
     if (bubble && bubble.querySelector('.chat-pdf-preview, .chat-html-preview')) {
         bubble.classList.add('has-pdf');

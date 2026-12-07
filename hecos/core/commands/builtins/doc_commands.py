@@ -98,6 +98,56 @@ def _cmd_docs_list(raw_args_str: str = "", **kwargs) -> str:
     return "\n".join(lines)
 
 
+def _parse_export_slash_args(raw_args_str: str = "") -> tuple[str, str]:
+    """Parse optional `[md|html|txt|json] [title]` arguments for export slash commands."""
+    clean = (raw_args_str or "").strip()
+    if not clean:
+        return "", ""
+    parts = clean.split(None, 1)
+    head = parts[0].lower().lstrip(".")
+    if head in ("md", "markdown", "html", "htm", "txt", "json"):
+        fmt = "html" if head == "htm" else ("md" if head == "markdown" else head)
+        title = parts[1].strip() if len(parts) > 1 else ""
+        return fmt, title
+    return "", clean
+
+
+def _cmd_save_post(raw_args_str: str = "", config=None, session_id=None, **kwargs) -> str:
+    """Save the latest assistant post from the active chat to disk."""
+    from hecos.modules.web_ui.chat_export_utils import (
+        format_export_result_message,
+        save_chat_export_to_disk,
+    )
+
+    fmt, title = _parse_export_slash_args(raw_args_str)
+    res = save_chat_export_to_disk(
+        scope="message",
+        fmt=fmt,
+        title=title,
+        session_id=session_id,
+        config=config,
+    )
+    return format_export_result_message(res)
+
+
+def _cmd_export_chat(raw_args_str: str = "", config=None, session_id=None, **kwargs) -> str:
+    """Export the full active conversation to disk."""
+    from hecos.modules.web_ui.chat_export_utils import (
+        format_export_result_message,
+        save_chat_export_to_disk,
+    )
+
+    fmt, title = _parse_export_slash_args(raw_args_str)
+    res = save_chat_export_to_disk(
+        scope="conversation",
+        fmt=fmt,
+        title=title,
+        session_id=session_id,
+        config=config,
+    )
+    return format_export_result_message(res)
+
+
 DOC_COMMANDS: List[Dict[str, Any]] = [
     {
         "id": "show",
@@ -124,6 +174,32 @@ DOC_COMMANDS: List[Dict[str, Any]] = [
         "requires_args": False,
         "save_to_memory": False,
         "_handler": _cmd_docs_list,
+    },
+    {
+        "id": "save_post",
+        "aliases": ["/save_post", "/salva_post", "/save_msg", "/salva_messaggio"],
+        "description": "Save the latest AI post/report to disk (.md, .html, .txt, .json)",
+        "usage": "/save_post [md|html|txt|json] [title]",
+        "example": "/save_post html Search Report",
+        "icon": "💾",
+        "category": "CORE",
+        "requires_auth": "any",
+        "requires_args": False,
+        "save_to_memory": False,
+        "_handler": _cmd_save_post,
+    },
+    {
+        "id": "export_chat",
+        "aliases": ["/export_chat", "/esporta_chat", "/export"],
+        "description": "Export the full active conversation to disk (.md, .html, .txt, .json)",
+        "usage": "/export_chat [md|html|txt|json] [title]",
+        "example": "/export_chat md Deep Search Session",
+        "icon": "📦",
+        "category": "CORE",
+        "requires_auth": "any",
+        "requires_args": False,
+        "save_to_memory": False,
+        "_handler": _cmd_export_chat,
     },
 ]
 
