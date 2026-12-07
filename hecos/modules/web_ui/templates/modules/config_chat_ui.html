@@ -3,6 +3,14 @@
 {% set _wui_wmode = (_wui_cfg.get('chatui_welcome_mode') or 'hybrid') %}
 {% set _wui_new_first = _wui_cfg.get('dcc_new_first', True) %}
 {% set _wui_hours = (_wui_cfg.get('dcc_new_highlight_hours') or 72) | int %}
+{% set _wui_save_btn = _wui_cfg.get('chatui_show_msg_save_btn', True) %}
+{% set _wui_exp_btn = _wui_cfg.get('chatui_show_topbar_export_btn', True) %}
+{% set _wui_exp_fmt = (_wui_cfg.get('chatui_export_default_format') or 'md') %}
+{% set _wui_exp_quick = _wui_cfg.get('chatui_export_quick_save', False) %}
+{% set _wui_exp_meta = _wui_cfg.get('chatui_export_include_meta', True) %}
+{% set _wui_exp_trace = _wui_cfg.get('chatui_export_include_trace', True) %}
+{% set _wui_exp_think = _wui_cfg.get('chatui_export_include_thinking', False) %}
+{% set _wui_exp_dir = (_wui_cfg.get('chatui_export_default_dir') or '') %}
 <div id="tab-chat_ui" class="panel">
   
   <div class="card">
@@ -55,6 +63,113 @@
       <div style="font-size:12px; color:var(--muted); margin-top:5px;">
         How long a newly installed module will be considered "New" before blending into the standard random rotation.
       </div>
+    </div>
+  </div>
+
+  <!-- ── Chat Export & Save Defaults ── -->
+  <div class="card" style="margin-top: 16px;">
+    <div class="card-title">
+      <i class="fas fa-file-export" style="margin-right:8px; color:var(--accent);"></i>
+      {{ t('chatui_export_card_title', default='Chat Export & Save Defaults') }}
+    </div>
+    <p class="muted" style="font-size:12px; margin-bottom:18px;">
+      {{ t('chatui_export_card_desc', default='Configure default formats and buttons for saving individual responses/posts and exporting full conversations.') }}
+    </p>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="wui-export-default-format">
+          {{ t('chatui_export_default_fmt_label', default='Default Export Format') }}
+        </label>
+        <select id="wui-export-default-format" class="config-input">
+          <option value="md" {% if _wui_exp_fmt == 'md' %}selected{% endif %}>Markdown (.md)</option>
+          <option value="html" {% if _wui_exp_fmt == 'html' %}selected{% endif %}>Printable HTML Report (.html)</option>
+          <option value="txt" {% if _wui_exp_fmt == 'txt' %}selected{% endif %}>Plain Text (.txt)</option>
+          <option value="json" {% if _wui_exp_fmt == 'json' %}selected{% endif %}>Structured JSON (.json)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="wui-export-default-dir">
+          {{ t('chatui_export_default_dir_label', default='Default Save Folder (Optional)') }}
+        </label>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input type="text" id="wui-export-default-dir" class="config-input" value="{{ _wui_exp_dir }}"
+                 placeholder="{{ t('chatui_export_default_dir_ph', default='Leave empty to remember last folder automatically...') }}"
+                 style="flex:1;">
+          <button type="button" class="btn btn-secondary" style="height:40px; flex-shrink:0;"
+                  onclick="if(window.HecosFilePicker){ HecosFilePicker.open({ title:'Select Default Export Folder', mode:'dir', initialPath: document.getElementById('wui-export-default-dir').value || undefined, onSelect: p => { const el = document.getElementById('wui-export-default-dir'); el.value = p; el.dispatchEvent(new Event('change', { bubbles: true })); } }); }"
+                  title="Browse Folder">
+            <i class="fas fa-folder-open"></i>
+          </button>
+        </div>
+        <div class="field-help">
+          {{ t('chatui_export_default_dir_help', default="Initial directory proposed by Hecos's native OS Save dialog.") }}
+        </div>
+      </div>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle-info">
+        {{ t('chatui_show_msg_save_label', default='Show Save Button on Messages') }}
+        <div class="toggle-sub">{{ t('chatui_show_msg_save_desc', default='Displays the inline Save action next to Copy in each message bar.') }}</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="wui-show-msg-save-btn" {% if _wui_save_btn %}checked{% endif %}>
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle-info">
+        {{ t('chatui_show_topbar_export_label', default='Show Export Button in Chat Topbar') }}
+        <div class="toggle-sub">{{ t('chatui_show_topbar_export_desc', default='Displays a quick Export button in the chat top bar for the active conversation.') }}</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="wui-show-topbar-export-btn" {% if _wui_exp_btn %}checked{% endif %}>
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle-info">
+        {{ t('chatui_export_quick_save_label', default='Quick Direct Save (1-Click)') }}
+        <div class="toggle-sub">{{ t('chatui_export_quick_save_desc', default='When enabled, Save/Export immediately uses the default format and options below instead of opening the options modal.') }}</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="wui-export-quick-save" {% if _wui_exp_quick %}checked{% endif %}>
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle-info">
+        {{ t('chatui_export_include_meta_label', default='Include timestamps & model metadata by default') }}
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="wui-export-include-meta" {% if _wui_exp_meta %}checked{% endif %}>
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle-info">
+        {{ t('chatui_export_include_trace_label', default='Include Agent Trace & search tools summary by default') }}
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="wui-export-include-trace" {% if _wui_exp_trace %}checked{% endif %}>
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle-info">
+        {{ t('chatui_export_include_thinking_label', default='Include internal reasoning (<think>) by default') }}
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="wui-export-include-thinking" {% if _wui_exp_think %}checked{% endif %}>
+        <span class="slider"></span>
+      </label>
     </div>
   </div>
 

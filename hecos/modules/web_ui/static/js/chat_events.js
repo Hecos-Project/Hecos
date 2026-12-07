@@ -190,6 +190,9 @@ window.initEvents = function() {
       
       if (window._liveBackendAiBubble) {
         window._liveBackendAiBubble.innerHTML = aiText ? window.renderMarkdown(aiText) : displayText;
+        if (aiText && window.HecosMermaid && typeof window.HecosMermaid.renderInContainer === 'function') {
+          window.HecosMermaid.renderInContainer(window._liveBackendAiBubble, { streaming: false });
+        }
         window._liveBackendAiBubble = null;
       } else {
         if (window.hideWelcome) window.hideWelcome();
@@ -281,9 +284,17 @@ window.initEvents = function() {
       document.dispatchEvent(new CustomEvent('hpmProgressUpdate', { detail: payload }));
       if (window.HecosProgress) window.HecosProgress.handleSSE(payload);
     } else if (ev.type === 'widgets_refresh' || ev.type === 'hpm:package_uninstalled' || ev.type === 'hpm:package_installed' || ev.type === 'hpm:package_status_changed') {
-      console.log(`[WIDGETS/HPM] SSE refresh signal received: ${ev.type}`);
-      // 1. Sidebar refresh
-      if (typeof window.refreshSidebarWidgets === 'function') {
+      console.log(`[WIDGETS/HPM] SSE refresh signal received: ${ev.type}`, ev);
+      const extId = ev.ext_id || (ev.data && ev.data.ext_id) || '';
+      if (ev.type === 'widgets_refresh' && extId === 'lists' && window.listsWidget && typeof window.listsWidget.refresh === 'function') {
+        // Fast path: refresh lists widget in-place immediately (<30ms, preserves collapse state)
+        window.listsWidget.refresh();
+      } else if (ev.type === 'widgets_refresh' && extId === 'reminder' && window.reminderWidget && typeof window.reminderWidget.refresh === 'function') {
+        window.reminderWidget.refresh();
+      } else if (ev.type === 'widgets_refresh' && extId === 'weather_pro_widget' && window.weatherProWidget && typeof window.weatherProWidget.refresh === 'function') {
+        window.weatherProWidget.refresh();
+      } else if (typeof window.refreshSidebarWidgets === 'function') {
+        // Full sidebar re-render (package changes or generic refresh)
         window.refreshSidebarWidgets();
       }
       // 2. Control Room refresh (Panel Mode)
@@ -297,6 +308,9 @@ window.initEvents = function() {
     } else if (ev.type === 'chat_ui_config_updated') {
       if (window.HecosWelcome && typeof window.HecosWelcome.applyConfigUpdate === 'function') {
         window.HecosWelcome.applyConfigUpdate({ ...ev, persisted: true });
+      }
+      if (window.HecosChatExport && typeof window.HecosChatExport.applyConfigUpdate === 'function') {
+        window.HecosChatExport.applyConfigUpdate({ ...ev, persisted: true });
       }
     }
   };

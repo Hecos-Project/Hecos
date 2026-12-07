@@ -1,105 +1,90 @@
 """
 remote_registry.py
 ─────────────────────────────────────────────────────────────────────────────
-Hecos Package Manager — Remote Registry Client (STUB)
+Hecos Package Manager — Multi-Repository Registry Client
 
-This module is a stub for the future online package repository.
-When implemented, it will:
-  - Connect to https://packages.hecos.ai (or a self-hosted registry)
-  - Allow browsing, searching, and downloading .hpkg packages
-  - Cache the package index locally for offline browsing
-  - Authenticate with an API key for private/premium packages
-
-Current behavior: returns empty results (no network calls made).
+Thin Core facade delegating to `hecos.core.agent.module_awareness.repo_aggregator`
+so all callers (including `/api/packages/remote/search`, CLI, and plugins) share
+the unified multi-repository store catalog, disk cache, and GitHub token support.
 ─────────────────────────────────────────────────────────────────────────────
 """
 from __future__ import annotations
 
-from typing import List, Dict, Any, Optional
+import urllib.request
+from typing import Any, Dict, List, Optional
+
 from hecos.core.logging import logger
+from hecos.core.agent.module_awareness.repo_aggregator import (
+    DEFAULT_CATALOG_URL,
+    get_ecosystem_snapshot,
+    read_local_github_token,
+)
+from hecos.core.agent.module_awareness.capability_matcher import (
+    find_package_by_id_or_tag,
+    search_ecosystem_packages,
+)
 
-
-# Default remote registry URL (future)
-REMOTE_REGISTRY_URL = "https://packages.hecos.ai/v1"
+REMOTE_REGISTRY_URL = DEFAULT_CATALOG_URL
 
 
 class RemoteRegistryClient:
-    """
-    STUB: Client for the online Hecos Package Registry.
-
-    Future implementation will fetch package lists from a remote API
-    and allow direct download + install of community packages.
-    """
+    """Client facade for configured Hecos Package Store repositories."""
 
     def __init__(self, base_url: str = REMOTE_REGISTRY_URL, api_key: str = ""):
         self._base_url = base_url
         self._api_key = api_key
-        self._enabled = False  # Will be True once implemented
 
-    def search(self, query: str = "", category: str = "") -> List[Dict[str, Any]]:
-        """
-        STUB: Search the remote package registry.
-
-        Returns:
-            List of package metadata dicts. Currently always empty.
-        """
-        if not self._enabled:
-            logger.debug(
-                "[HPM:Remote] Remote registry is not yet enabled. "
-                "Returning empty results."
+    def search(self, query: str = "", category: str = "", repo_filter: str = "") -> List[Dict[str, Any]]:
+        """Search across all configured HPM repositories (and local cache if offline)."""
+        try:
+            snap = get_ecosystem_snapshot()
+            return search_ecosystem_packages(
+                snap,
+                query=query,
+                include_core_builtins=False,
+                repo_filter=repo_filter,
+                type_filter=category,
+                limit=50,
             )
+        except Exception as exc:
+            logger.warning(f"[HPM:Remote] Search failed: {exc}")
             return []
 
-        # ── FUTURE IMPLEMENTATION ───────────────────────────────────────────
-        # import requests
-        # resp = requests.get(
-        #     f"{self._base_url}/packages",
-        #     params={"q": query, "category": category},
-        #     headers={"X-API-Key": self._api_key},
-        #     timeout=10
-        # )
-        # resp.raise_for_status()
-        # return resp.json().get("packages", [])
-        # ────────────────────────────────────────────────────────────────────
-        return []
+    def get_package_info(self, package_id: str, repo_filter: str = "") -> Optional[Dict[str, Any]]:
+        """Fetch enriched metadata for a specific package across configured repositories."""
+        try:
+            snap = get_ecosystem_snapshot()
+            return find_package_by_id_or_tag(snap, package_id, repo_filter=repo_filter)
+        except Exception as exc:
+            logger.warning(f"[HPM:Remote] get_package_info('{package_id}') failed: {exc}")
+            return None
 
     def download(self, package_id: str, version: str = "latest") -> Optional[bytes]:
-        """
-        STUB: Download a .hpkg file from the remote registry.
-
-        Returns:
-            Raw bytes of the .hpkg file, or None if unavailable.
-        """
-        if not self._enabled:
-            logger.debug(
-                f"[HPM:Remote] Remote download requested for '{package_id}' "
-                f"but remote registry is not yet enabled."
-            )
+        """Download raw .hpkg bytes for a package from its resolved repository."""
+        pkg = self.get_package_info(package_id)
+        if not pkg or not pkg.get("download_url"):
             return None
-
-        # ── FUTURE IMPLEMENTATION ───────────────────────────────────────────
-        # import requests
-        # resp = requests.get(
-        #     f"{self._base_url}/packages/{package_id}/download",
-        #     params={"version": version},
-        #     headers={"X-API-Key": self._api_key},
-        #     timeout=60,
-        #     stream=True
-        # )
-        # resp.raise_for_status()
-        # return resp.content
-        # ────────────────────────────────────────────────────────────────────
-        return None
-
-    def get_package_info(self, package_id: str) -> Optional[Dict[str, Any]]:
-        """
-        STUB: Fetch metadata for a specific package from the remote registry.
-        """
-        if not self._enabled:
+        dl_url = str(pkg["download_url"])
+        try:
+            if not dl_url.startswith(("http://", "https://")):
+                with open(dl_url, "rb") as fh:
+                    return fh.read()
+            headers = {"User-Agent": "Hecos-HPM/2.0"}
+            tok = self._api_key or read_local_github_token()
+            if tok and ("github.com" in dl_url or "githubusercontent.com" in dl_url):
+                headers["Authorization"] = f"token {tok}"
+            req = urllib.request.Request(dl_url, headers=headers)
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return resp.read()
+        except Exception as exc:
+            logger.error(f"[HPM:Remote] Download failed for '{package_id}': {exc}")
             return None
-        return None
 
     @property
     def is_available(self) -> bool:
-        """Returns True when remote registry is configured and reachable."""
-        return False  # Will check network connectivity when enabled
+        """Returns True if at least one repository catalog is reachable or cached."""
+        try:
+            snap = get_ecosystem_snapshot(allow_network=False)
+            return bool(snap.get("repositories"))
+        except Exception:
+            return False

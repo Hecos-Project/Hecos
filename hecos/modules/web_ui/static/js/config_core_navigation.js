@@ -185,6 +185,9 @@ async function showTab(name, skipScroll = false) {
   if ((name === 'action-plans' || targetId === 'action-plans') && window.ActionPlansHub && typeof window.ActionPlansHub.refresh === 'function') {
       window.ActionPlansHub.refresh();
   }
+  if ((name === 'awareness' || targetId === 'awareness') && typeof window.awLoadPanel === 'function') {
+      window.awLoadPanel();
+  }
   if (name === 'voice' || targetId === 'voice' || name === 'audio' || targetId === 'audio') {
       if (typeof window.refreshTTSEnginesRuntime === 'function') window.refreshTTSEnginesRuntime(false);
   }

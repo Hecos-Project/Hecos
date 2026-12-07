@@ -730,6 +730,12 @@ class PromptBuilder:
 
                     self_awareness += f"Note: This system awareness applies only to the Hecos platform architecture. When interacting in character, stay strictly true to your character's physical persona.\n"
 
+                try:
+                    from hecos.core.agent.module_awareness import build_ecosystem_awareness_prompt_block
+                    self_awareness += build_ecosystem_awareness_prompt_block(config, user_text=user_text)
+                except Exception as _aw_err:
+                    logger.debug(f"[PromptBuilder] Ecosystem awareness block skipped: {_aw_err}")
+
             except Exception as e:
 
                 logger.error(f"PromptBuilder: Self-awareness error: {e}")
@@ -771,8 +777,20 @@ class PromptBuilder:
                     # Strip executed slash commands from assistant history (e.g. /img ..., /search ...)
                     # so the model does not learn to repeat them unprompted.
                     if role != 'user' and msg:
-                        # Remove lines starting with /img, /search, /images, /videos, /fetch, /dark, /files
-                        msg = re.sub(r'(?m)^\s*/(?:img|image|photo|foto|search|images|videos|media|files|dark|fetch|hpm)\s+.*$', '', msg).strip()
+                        # Remove lines starting with executed AI slash commands (e.g. /img, /search, /store, /ip, /reminder, /hpm)
+                        msg = re.sub(
+                            r'(?m)^\s*/(?:img|image|photo|foto|search|images|videos|media|files|dark|fetch|hpm|'
+                            r'store|ecosystem|pacchetti|packages|find_pkg|store_search|cerca_pacchetto|capability|'
+                            r'pkg_info|store_info|info_pacchetto|pkg_install|acquire_pkg|installa_pacchetto|pkg_enable|'
+                            r'store_sync|repo_sync|aggiorna_store|ip|public_ip|mio_ip|net_info|rete|ipconfig|'
+                            r'proxy_status|stato_proxy|ping|lan_scan|arp_scan|speedtest|internet_speed|'
+                            r'reminder|reminder_simple|reminder_interactive|reminder_cancel|reminder_snooze|reminders|ricorda|ricorda_simple|ricorda_interactive|promemoria|promemoria_list|sveglia|cancella_reminder|posticipa_reminder|'
+                            r'weather|meteo|che_tempo_fa|forecast|previsioni|'
+                            r'save_post|salva_post|save_msg|salva_messaggio|export_chat|esporta_chat|export|'
+                            r'list|lists|liste|list_show|mostra_lista|vedi_lista|list_new|nuova_lista|crea_lista|list_add|aggiungi_lista|list_done|spunta_lista|list_remove|rimuovi_lista|list_clear_done|pulisci_lista|list_delete|elimina_lista|cancella_lista|list_delete_all|list_clear_all|cancella_tutte_le_liste|elimina_tutte_le_liste)(?:\s+.*)?$',
+                            '',
+                            msg,
+                        ).strip()
                         # Remove [[IMG:...]] embed tags that were injected by previous turns
                         msg = re.sub(r'\[\[IMG:[^\]]+\]\]', '', msg).strip()
 
@@ -956,6 +974,14 @@ class PromptBuilder:
             if tag_upper == "ACTION_PLANS" and not _ap_visible_in_caps:
 
                 continue
+
+            if tag_upper == "AWARENESS":
+                try:
+                    from hecos.core.agent.module_awareness.config import resolve_effective_awareness_config
+                    if not resolve_effective_awareness_config(config).enabled:
+                        continue
+                except Exception:
+                    pass
 
             if custom_allowed_tags is not None:
                 mcp_match = (tag_upper == "MCP_BRIDGE") and any(t.startswith("MCP_") for t in custom_allowed_tags)
@@ -1392,6 +1418,18 @@ class PromptBuilder:
 
         
 
+        _mermaid_rule = ""
+        try:
+            from hecos.core.package_manager import is_mermaid_enabled
+            if is_mermaid_enabled():
+                _mermaid_rule = (
+                    "- Mermaid Diagrams: NEVER output fake image markdown (`![Diagram](...)`) or raw `<img>`/`<svg>` tags for diagrams. "
+                    "To draw a flowchart, sequence, class, state, ER, Gantt, or mindmap diagram, ALWAYS emit a fenced ````mermaid` code block "
+                    "or call `MERMAID_DIAGRAMS__render_diagram` / `MERMAID_DIAGRAMS__save_diagram`.\n"
+                )
+        except Exception:
+            _mermaid_rule = ""
+
         media_formatting_rules = (
 
             "\n### MEDIA FORMATTING RULES ###\n"
@@ -1405,6 +1443,8 @@ class PromptBuilder:
             "- Audio: `[♪ Audio Title](file:///C:/path/to/audio.mp3)`\n"
 
             "- Files: `[📄 Filename](file:///C:/path/to/file.ext)`\n"
+
+            f"{_mermaid_rule}"
 
         )
 

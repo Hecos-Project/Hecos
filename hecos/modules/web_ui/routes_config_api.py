@@ -150,10 +150,22 @@ def register_config_api_routes(app, cfg_mgr, get_sm=None):
                 except Exception:
                     pass
 
-                # Live-push Chat Interface updates (Welcome Mode / DCC highlight settings) via SSE
+                # Live-push Chat Interface updates (Welcome Mode / DCC / Export settings) via SSE
                 try:
                     new_wui = (cfg_mgr.config.get("plugins") or {}).get("WEB_UI") or {}
-                    chat_ui_keys = ("chatui_welcome_mode", "dcc_new_first", "dcc_new_highlight_hours")
+                    chat_ui_keys = (
+                        "chatui_welcome_mode",
+                        "dcc_new_first",
+                        "dcc_new_highlight_hours",
+                        "chatui_show_msg_save_btn",
+                        "chatui_show_topbar_export_btn",
+                        "chatui_export_default_format",
+                        "chatui_export_quick_save",
+                        "chatui_export_include_meta",
+                        "chatui_export_include_trace",
+                        "chatui_export_include_thinking",
+                        "chatui_export_default_dir",
+                    )
                     if any(prev_wui.get(k) != new_wui.get(k) for k in chat_ui_keys):
                         sm_live = get_sm() if callable(get_sm) else get_sm
                         if sm_live and hasattr(sm_live, "add_event"):
@@ -161,6 +173,14 @@ def register_config_api_routes(app, cfg_mgr, get_sm=None):
                                 "chatui_welcome_mode": new_wui.get("chatui_welcome_mode", "hybrid"),
                                 "dcc_new_first": bool(new_wui.get("dcc_new_first", True)),
                                 "dcc_new_highlight_hours": int(new_wui.get("dcc_new_highlight_hours", 72)),
+                                "chatui_show_msg_save_btn": bool(new_wui.get("chatui_show_msg_save_btn", True)),
+                                "chatui_show_topbar_export_btn": bool(new_wui.get("chatui_show_topbar_export_btn", True)),
+                                "chatui_export_default_format": str(new_wui.get("chatui_export_default_format", "md")),
+                                "chatui_export_quick_save": bool(new_wui.get("chatui_export_quick_save", False)),
+                                "chatui_export_include_meta": bool(new_wui.get("chatui_export_include_meta", True)),
+                                "chatui_export_include_trace": bool(new_wui.get("chatui_export_include_trace", True)),
+                                "chatui_export_include_thinking": bool(new_wui.get("chatui_export_include_thinking", False)),
+                                "chatui_export_default_dir": str(new_wui.get("chatui_export_default_dir", "") or ""),
                                 "persisted": True,
                             })
                 except Exception as _sse_e:

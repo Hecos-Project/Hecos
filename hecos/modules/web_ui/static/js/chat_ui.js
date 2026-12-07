@@ -368,7 +368,10 @@ window.refreshStatus = async function() {
     const sbM = document.getElementById('sb-model');
     const sbS = document.getElementById('sb-soul');
     const tbM = document.getElementById('tb-model');
-    if (sbB) sbB.textContent = d.backend || '—';
+    if (sbB) {
+        sbB.textContent = d.backend_label || d.backend || '—';
+        sbB.title = d.backend_label || '';
+    }
     if (sbM) {
         const fullModel = d.model || '—';
         sbM.title = fullModel;

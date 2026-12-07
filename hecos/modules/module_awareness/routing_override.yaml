@@ -1,0 +1,15 @@
+enabled: true
+instruction: '- ECOSYSTEM DISCOVERY: Before telling the user that a tool or feature
+  does not exist in Hecos, check disabled or uninstalled repository packages via `AWARENESS__search_capability`
+  (or direct command `/find_pkg <query>`).
+
+  - For Store / repository catalog questions, invoke `AWARENESS__list_ecosystem` (or
+  emit `/store available`, `/store installed`, `/store disabled`, `/store updates`
+  on its own line) and present the real packages and descriptions.
+
+  - For package details use `AWARENESS__inspect_package` (or `/pkg_info <id>`), and
+  for policy-checked install/enable use `AWARENESS__acquire_package` (or `/pkg_install
+  <id>`).
+
+  - NEVER claim in roleplay or plain text that you installed or enabled a package
+  unless `acquire_package` / `/pkg_install` actually returned `INSTALLED` or `ENABLED`.'

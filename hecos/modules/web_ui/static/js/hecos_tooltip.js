@@ -387,6 +387,109 @@
         }, true);
     }
 
+    const _LOCAL_BACKENDS = new Set(['ollama', 'kobold', 'koboldcpp', 'llama_cpp', 'llamacpp', 'local']);
+    const _CLOUD_PROVIDERS = new Set([
+        'gemini', 'openai', 'anthropic', 'groq', 'openrouter', 'deepseek',
+        'xai', 'mistral', 'cohere', 'together_ai', 'together', 'fireworks_ai',
+        'fireworks', 'perplexity', 'azure', 'bedrock', 'vertex_ai',
+        'huggingface', 'replicate', 'dashscope', 'cerebras', 'sambanova', 'novita',
+    ]);
+    const _CLOUD_MODEL_PREFIXES = [
+        ['gemini-', 'gemini'],
+        ['gpt-', 'openai'],
+        ['o1-', 'openai'],
+        ['o3-', 'openai'],
+        ['o4-', 'openai'],
+        ['claude-', 'anthropic'],
+        ['grok-', 'xai'],
+        ['deepseek-', 'deepseek'],
+    ];
+
+    /**
+     * Classify backend inference mode ('local' vs 'cloud') and concrete provider/engine label.
+     */
+    function formatBackendMeta(backendType, modelName = '', backendMode = '', provider = '') {
+        const rawBt = String(backendType || '').trim().toLowerCase();
+        const rawMode = String(backendMode || '').trim().toLowerCase();
+        const rawProv = String(provider || '').trim().toLowerCase();
+        const rawModel = String(modelName || '').trim().toLowerCase();
+        const modelPrefix = rawModel.includes('/') ? rawModel.split('/', 1)[0].trim() : '';
+
+        const matchCloudPrefix = () => {
+            for (const [pref, prov] of _CLOUD_MODEL_PREFIXES) {
+                if (rawModel.startsWith(pref)) return prov;
+            }
+            return '';
+        };
+
+        let mode = '';
+        let effProv = '';
+
+        if (rawMode === 'local' || rawMode === 'cloud') {
+            mode = rawMode;
+            if (rawProv && !['local', 'cloud', 'api', 'unknown', 'none'].includes(rawProv)) {
+                effProv = rawProv;
+            } else if (_LOCAL_BACKENDS.has(rawBt) && rawBt !== 'local') {
+                effProv = rawBt;
+            } else if (_CLOUD_PROVIDERS.has(rawBt)) {
+                effProv = rawBt;
+            } else if (mode === 'cloud') {
+                effProv = modelPrefix || matchCloudPrefix();
+            }
+        } else if (_LOCAL_BACKENDS.has(rawBt)) {
+            mode = 'local';
+            effProv = (rawProv && !['local', 'unknown', 'none'].includes(rawProv))
+                ? rawProv
+                : (rawBt === 'local' ? '' : rawBt);
+        } else if (rawBt === 'cloud' || rawBt === 'api' || _CLOUD_PROVIDERS.has(rawBt)) {
+            mode = 'cloud';
+            if (rawProv && !['cloud', 'api', 'unknown', 'none'].includes(rawProv)) {
+                effProv = rawProv;
+            } else if (_CLOUD_PROVIDERS.has(rawBt)) {
+                effProv = rawBt;
+            } else {
+                effProv = modelPrefix || matchCloudPrefix();
+            }
+        } else if (_LOCAL_BACKENDS.has(rawProv)) {
+            mode = 'local';
+            effProv = rawProv === 'local' ? '' : rawProv;
+        } else if (_CLOUD_PROVIDERS.has(rawProv) || rawProv === 'cloud' || rawProv === 'api') {
+            mode = 'cloud';
+            effProv = (rawProv === 'cloud' || rawProv === 'api') ? '' : rawProv;
+        } else if (_CLOUD_PROVIDERS.has(modelPrefix)) {
+            mode = 'cloud';
+            effProv = modelPrefix;
+        } else if (rawModel.endsWith('.gguf')) {
+            mode = 'local';
+            effProv = 'llama_cpp';
+        } else {
+            const inferred = matchCloudPrefix();
+            if (inferred) {
+                mode = 'cloud';
+                effProv = inferred;
+            } else if (!['', 'unknown', 'none', 'auto', 'hybrid'].includes(rawBt)) {
+                effProv = rawBt;
+            }
+        }
+
+        let label = 'Unknown';
+        let iconClass = 'fas fa-plug';
+        let emoji = '🔌';
+        if (mode === 'local') {
+            label = effProv ? `Local (${effProv})` : 'Local';
+            iconClass = 'fas fa-desktop';
+            emoji = '💻';
+        } else if (mode === 'cloud') {
+            label = effProv ? `Cloud (${effProv})` : 'Cloud';
+            iconClass = 'fas fa-cloud';
+            emoji = '☁️';
+        } else if (effProv) {
+            label = effProv;
+        }
+
+        return { mode, provider: effProv, label, iconClass, emoji };
+    }
+
     _bindGlobalListeners();
 
     window.HecosTooltip = {
@@ -396,6 +499,7 @@
         setRichTip,
         hide,
         schedule,
+        formatBackendMeta,
         _buildHtmlFromText,
     };
 })();

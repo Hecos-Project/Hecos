@@ -407,6 +407,14 @@
   <script src="/static/js/config_manifest.js?v={{ version }}&t=20261127_icons1"></script>
   <script src="/static/js/chat_extensions.js"></script>
   <script src="/static/vendor/marked.min.js"></script>
+  {% if mermaid_enabled %}
+  <link rel="stylesheet" href="/assets/vendor/mermaid/hecos_mermaid.css?v={{ version }}&t=20261207_mm1">
+  <script>window.HECOS_MERMAID_AVAILABLE = true;</script>
+  <script src="/assets/vendor/mermaid/mermaid.min.js?v=11.17.2"></script>
+  <script src="/assets/vendor/mermaid/hecos_mermaid.js?v={{ version }}&t=20261207_mm1"></script>
+  {% else %}
+  <script>window.HECOS_MERMAID_AVAILABLE = false;</script>
+  {% endif %}
   <link rel="stylesheet" href="/static/css/chat_media_preview.css?v={{ version }}&t=20261116_fit2">
   <script src="/static/js/chat_media_zoom.js?v={{ version }}&t=20261116_fit1"></script>
   <script src="/static/js/workspace_console.js?v={{ version }}&t=20261118_wr3"></script>
@@ -438,7 +446,7 @@
   <script src="/static/js/audio_bus.js?v={{ version }}&t=20261116_led1"></script>
   <script src="/static/js/chat_status_tracker.js?v={{ version }}&t=20261116_led1"></script>
   <script src="/static/js/chat_audio_player.js?v={{ version }}&t=20261116_led1"></script>
-  <script src="/static/js/chat_renderer.js?v={{ version }}&t=20261201_cyber1"></script>
+  <script src="/static/js/chat_renderer.js?v={{ version }}&t=20261207_backend1"></script>
   <link rel="stylesheet" href="/static/css/doc_preview.css?v={{ version }}">
   <script src="/static/js/doc_preview.js?v={{ version }}&t=20261115_bg1"></script>
   <script src="/static/js/agent/agent_traces.js?v={{ version }}&t=20261108_notimer"></script>
@@ -446,18 +454,19 @@
   <script src="/ext/dcc/static/js/dcc_render.js?v={{ version }}&t=20261127_4chips1"></script>
   <script src="/ext/dcc/static/js/dcc_core.js?v={{ version }}&t=20261127_wmode1"></script>
   <!-- Welcome Screen Module (modular replacement for chat_welcome.js) -->
-  <script src="/static/js/hecos_tooltip.js?v={{ version }}&t=20261127_icons1"></script>
+  <script src="/static/js/hecos_tooltip.js?v={{ version }}&t=20261207_backend1"></script>
   <script src="/static/js/welcome_screen/ws_chips.js?v={{ version }}&t=20261106_mob_ws1"></script>
   <script src="/static/js/welcome_screen/ws_main.js?v={{ version }}&t=20261127_wmode1"></script>
   <script src="/static/js/welcome_screen/ws_avatar.js?v={{ version }}&t=20261106_mob_ws1"></script>
   <script src="/static/js/welcome_screen/ws_hybrid.js?v={{ version }}&t=20261127_wmode1"></script>
   <script src="/static/js/welcome_screen/ws_core.js?v={{ version }}&t=20261127_wmode1"></script>
-  <script src="/static/js/chat_ui.js?v={{ version }}&t=20261127_icons1"></script>
-  <script src="/static/js/chat_api.js?v={{ version }}&t=20261201_cyber1"></script>
+  <script src="/static/js/chat_ui.js?v={{ version }}&t=20261207_backend1"></script>
+  <script src="/static/js/chat_api.js?v={{ version }}&t=20261207_backend1"></script>
   <script src="/static/js/hecos_progress.js?v={{ version }}-purple"></script>
   <script src="/static/js/chat_events.js?v={{ version }}&t=20261127_wmode1"></script>
   <script src="/static/js/hecos_wheel_picker.js?v={{ version }}"></script>
   <script src="/static/js/audio_controls.js?v={{ version }}"></script>
+  <script src="/static/js/chat_export.js?v={{ version }}&t=20261206_exp1"></script>
   <script src="/static/js/chat_message_actions.js?v={{ version }}&t=20261119_pf3"></script>
   <script src="/static/js/chat_input_toolbar.js?v={{ version }}&t=20261107_media1"></script>
   <script src="/static/js/modules/hecos_gallery.js?v={{ version }}"></script>
@@ -511,7 +520,7 @@
   <link rel="stylesheet" href="/static/css/global_presets.css?v={{ version }}&t=20261127_icons1">
   {% include 'modules/chat_global_presets.html' %}
   <script src="/static/js/global_presets/gp_state.js?v={{ version }}&t=20261127_icons1"></script>
-  <script src="/static/js/global_presets/gp_ui.js?v={{ version }}&t=20261127_icons1"></script>
+  <script src="/static/js/global_presets/gp_ui.js?v={{ version }}&t=20261207_backend1"></script>
   <script src="/static/js/global_presets/gp_actions.js?v={{ version }}&t=20261127_icons1"></script>
   <script src="/static/js/global_presets/gp_xtts.js?v={{ version }}&t=20261106_mob_sf1"></script>
   <script src="/static/js/global_presets/gp_fish.js?v={{ version }}&t=20261106_mob_sf1"></script>

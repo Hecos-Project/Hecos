@@ -1,0 +1,207 @@
+{
+  "id": "module_awareness",
+  "tag": "AWARENESS",
+  "name": "Ecosystem Self-Awareness",
+  "version": "1.0.0",
+  "description": "Multi-repository HPM store vision, installed/disabled package awareness, capability search, and hot-swap package installation.",
+  "icon": "🧭",
+  "lazy_load": false,
+  "is_class_based": true,
+  "llm_callable": true,
+  "status": "ONLINE (Core Ecosystem Awareness)",
+  "routing_instructions": "ECOSYSTEM DISCOVERY: Before telling the user that a tool or feature does not exist in Hecos, check disabled or uninstalled repository packages via AWARENESS__search_capability (or direct command /find_pkg <query>). For store listings use AWARENESS__list_ecosystem (or /store [available|installed|disabled|updates]), for details /pkg_info <id>, and for policy-checked install/enable /pkg_install <id>.",
+  "slash_commands": [
+    {
+      "id": "store_list",
+      "aliases": ["/store", "/ecosystem", "/pacchetti", "/packages"],
+      "description": "List HPM packages across all configured repositories (available, installed, disabled, updates).",
+      "usage": "/store [available|installed|disabled|updates|all] [repo]",
+      "example": "/store available",
+      "icon": "🧭",
+      "category": "CORE",
+      "plugin_tag": "AWARENESS",
+      "method": "slash_list_ecosystem",
+      "args_schema": {"raw_args": "str?"},
+      "requires_auth": "any",
+      "requires_args": false,
+      "output_target": "chat"
+    },
+    {
+      "id": "find_pkg",
+      "aliases": ["/find_pkg", "/store_search", "/cerca_pacchetto", "/capability"],
+      "description": "Search all configured HPM repositories and disabled local packages for a capability or feature.",
+      "usage": "/find_pkg <capability or keyword>",
+      "example": "/find_pkg email",
+      "icon": "🔍",
+      "category": "CORE",
+      "plugin_tag": "AWARENESS",
+      "method": "slash_search_capability",
+      "args_schema": {"raw_args": "str?"},
+      "requires_auth": "any",
+      "requires_args": true,
+      "output_target": "chat"
+    },
+    {
+      "id": "pkg_info",
+      "aliases": ["/pkg_info", "/store_info", "/info_pacchetto"],
+      "description": "Inspect full details, tools, dependencies, and repository of any installed or store package.",
+      "usage": "/pkg_info <package_id>",
+      "example": "/pkg_info mail",
+      "icon": "📦",
+      "category": "CORE",
+      "plugin_tag": "AWARENESS",
+      "method": "slash_inspect_package",
+      "args_schema": {"raw_args": "str?"},
+      "requires_auth": "any",
+      "requires_args": true,
+      "output_target": "chat"
+    },
+    {
+      "id": "pkg_install",
+      "aliases": ["/pkg_install", "/acquire_pkg", "/installa_pacchetto", "/pkg_enable"],
+      "description": "Install a package from configured HPM repositories or enable a disabled package with hot-reload.",
+      "usage": "/pkg_install <package_id> [auto|install|enable|update]",
+      "example": "/pkg_install mail",
+      "icon": "⚡",
+      "category": "CORE",
+      "plugin_tag": "AWARENESS",
+      "method": "slash_acquire_package",
+      "args_schema": {"raw_args": "str?"},
+      "requires_auth": "admin",
+      "requires_args": true,
+      "output_target": "chat"
+    },
+    {
+      "id": "store_sync",
+      "aliases": ["/store_sync", "/repo_sync", "/aggiorna_store"],
+      "description": "Force-refresh package catalogs across all configured HPM repositories.",
+      "usage": "/store_sync",
+      "example": "/store_sync",
+      "icon": "🔄",
+      "category": "CORE",
+      "plugin_tag": "AWARENESS",
+      "method": "slash_refresh_repositories",
+      "args_schema": {"raw_args": "str?"},
+      "requires_auth": "any",
+      "requires_args": false,
+      "output_target": "chat"
+    }
+  ],
+  "commands": {
+    "list_ecosystem": "List installed, disabled, updatable, and store-available packages across all configured repositories.",
+    "search_capability": "Search all configured repositories and disabled modules for a specific capability or feature.",
+    "inspect_package": "Inspect full description, unlocked tools, dependencies, and repository of any package.",
+    "acquire_package": "Install a package from store or enable a disabled package and hot-load its tools immediately.",
+    "refresh_repositories": "Refresh package catalogs across all configured HPM repositories."
+  },
+  "tool_schema": [
+    {
+      "type": "function",
+      "function": {
+        "name": "AWARENESS__list_ecosystem",
+        "description": "Lists Hecos packages and configured HPM repositories (installed active, installed disabled, updates available, and uninstalled packages available in Hecos Official, Hecos Elite, or custom repos). Use when the user asks what packages are installed, what is available in the store/repos, or whether updates exist.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "status_filter": {
+              "type": "string",
+              "enum": ["all", "installed", "active", "disabled", "available", "updates"],
+              "description": "Filter by installation state ('all', 'installed', 'active', 'disabled', 'available' for uninstalled store packages, or 'updates')."
+            },
+            "repo_filter": {
+              "type": "string",
+              "description": "Repository name filter ('all' or specific repo name like 'Hecos Official', 'Hecos Elite')."
+            },
+            "type_filter": {
+              "type": "string",
+              "description": "Optional module type filter ('plugin', 'core_module', 'app', 'system_app', 'widget', 'persona', 'playbook', 'library', 'theme')."
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "AWARENESS__search_capability",
+        "description": "Searches across ALL configured HPM repositories and disabled local packages to find which package provides a needed capability (e.g. 'check IP DNS LAN', 'read PDF', 'weather', 'send email'). Call this FIRST whenever no currently active tool matches the user's request!",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Feature, capability, keyword, or package name to search for."
+            },
+            "repo_filter": {
+              "type": "string",
+              "description": "Optional repository name filter (default 'all')."
+            }
+          },
+          "required": ["query"]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "AWARENESS__inspect_package",
+        "description": "Returns full details of any installed or uninstalled package (description, repository source, unlocked LLM tools, slash commands, dependencies, and whether it is hot-loadable).",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "package_id": {
+              "type": "string",
+              "description": "Package ID or tag (e.g. 'sys_net', 'weather_pro', 'voice_forge')."
+            },
+            "repo_filter": {
+              "type": "string",
+              "description": "Optional repository name."
+            }
+          },
+          "required": ["package_id"]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "AWARENESS__acquire_package",
+        "description": "Installs a package from configured HPM repositories (or enables a disabled local package) and hot-loads its LLM tools immediately so you can use them right away in this same turn! Respects user consent policy ('suggest_only' | 'ask_approval' | 'auto_trusted_signed'). Set user_confirmed=true ONLY if the user explicitly requested or confirmed installation.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "package_id": {
+              "type": "string",
+              "description": "Package ID to install, enable, or update (e.g. 'sys_net', 'weather_pro')."
+            },
+            "action": {
+              "type": "string",
+              "enum": ["install_or_enable", "update"],
+              "description": "Whether to install/enable ('install_or_enable') or update ('update')."
+            },
+            "repo_filter": {
+              "type": "string",
+              "description": "Optional repository name if installing from a specific repo."
+            },
+            "user_confirmed": {
+              "type": "boolean",
+              "description": "Set to true ONLY when the user has explicitly asked to install/enable the package or confirmed your prompt."
+            }
+          },
+          "required": ["package_id"]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "AWARENESS__refresh_repositories",
+        "description": "Forces a fresh network sync of package catalogs across all configured HPM repositories.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    }
+  ]
+}

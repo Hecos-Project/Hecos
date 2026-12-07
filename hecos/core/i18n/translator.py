@@ -19,6 +19,7 @@ class Translator:
         self.language = language
         self.translations = {}
         self.base_translations = {}  # Fallback (en)
+        self._package_locale_dirs = []
         self.locales_path = os.path.join(os.path.dirname(__file__), "locales")
         self._load_translations()
         self._initialized = True
@@ -67,19 +68,12 @@ class Translator:
                 logger.warning("I18N", f"Language directory '{self.language}' not found; using fallback 'en'.")
             self.translations = self.base_translations.copy()
 
-    def register_package_locales(self, locales_dir: str):
-        """Merges translations from an HPM package's locales/ directory into the
-        global translation dictionaries. Called by the HPM loader when a package boots.
+        # Re-apply any HPM / WebUI extension locale directories registered earlier
+        for pkg_loc_dir in list(getattr(self, "_package_locale_dirs", []) or []):
+            self._merge_package_locale_dir(pkg_loc_dir)
 
-        Expected structure inside locales_dir:
-            en.json   — English (base fallback)
-            it.json   — Italian (optional)
-            es.json   — Spanish (optional)
-            <lang>.json for any other supported language
-
-        Args:
-            locales_dir: Absolute path to the package's locales/ folder.
-        """
+    def _merge_package_locale_dir(self, locales_dir: str):
+        """Internal helper merging a single package/extension `locales/` directory."""
         if not os.path.isdir(locales_dir):
             return
 
@@ -90,7 +84,6 @@ class Translator:
                 with open(en_path, 'r', encoding='utf-8') as f:
                     data = json.load(f)
                     self.base_translations.update(data)
-                    # If current lang is EN, also update translations
                     if self.language == 'en':
                         self.translations.update(data)
             except Exception as e:
@@ -106,13 +99,24 @@ class Translator:
                 except Exception as e:
                     logger.error(f"I18N: Error loading package locale {self.language}.json from {locales_dir}: {e}")
             else:
-                # Fallback: use EN keys already loaded above
                 if os.path.exists(en_path):
                     try:
                         with open(en_path, 'r', encoding='utf-8') as f:
                             self.translations.update(json.load(f))
                     except Exception:
                         pass
+
+    def register_package_locales(self, locales_dir: str):
+        """Merges translations from an HPM package's or extension's locales/ directory
+        into global translation dictionaries and remembers it across language switches."""
+        if not locales_dir or not os.path.isdir(locales_dir):
+            return
+        abs_dir = os.path.abspath(locales_dir)
+        if not hasattr(self, "_package_locale_dirs"):
+            self._package_locale_dirs = []
+        if abs_dir not in self._package_locale_dirs:
+            self._package_locale_dirs.append(abs_dir)
+        self._merge_package_locale_dir(abs_dir)
 
     def set_language(self, language):
         """Changes the language at runtime."""
@@ -127,12 +131,17 @@ class Translator:
     def t(self, key, **kwargs):
         """
         Retrieves the translated string and interpolates variables.
-        Uses fallback to English if the key is missing in the current language.
+        Supports `default='...'` fallback when a key is not yet registered.
         """
+        default_val = kwargs.pop("default", None)
         text = self.translations.get(key)
         if text is None:
-            text = self.base_translations.get(key, key) # Fallback to en, then to the key itself
-            
+            text = self.base_translations.get(key)
+        if text is None:
+            text = default_val if default_val is not None else key
+
+        if not kwargs:
+            return text
         try:
             return text.format(**kwargs)
         except Exception as e:

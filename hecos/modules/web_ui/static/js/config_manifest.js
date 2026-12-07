@@ -30,6 +30,7 @@ window.HUB_CANONICAL_PKG_CAT = {
     'filters':            'INTELLIGENCE',
     'memory':             'INTELLIGENCE',
     'agent':              'INTELLIGENCE',
+    'awareness':          'INTELLIGENCE',
     'vision':             'INTELLIGENCE',
     'payload':            'INTELLIGENCE',
 
@@ -139,6 +140,7 @@ window.CONFIG_HUB = {
         { id: 'filters',      label: 'hub_mod_filters',        descKey: 'hub_desc_filters',      icon: '<i class="fas fa-filter"></i>',           cat: 'INTELLIGENCE', isCore: true },
         { id: 'memory',       label: 'hub_mod_memory',         descKey: 'hub_desc_memory',       icon: '<i class="fas fa-database"></i>',         cat: 'INTELLIGENCE', pluginTag: 'MEMORY', isCore: true },
         { id: 'agent',        label: 'hub_mod_agent',          descKey: 'hub_desc_agent',        icon: '<i class="fas fa-robot"></i>',            cat: 'INTELLIGENCE', isCore: true },
+        { id: 'awareness',    label: 'hub_mod_awareness',      descKey: 'hub_desc_awareness',    icon: '<i class="fas fa-compass"></i>',          cat: 'INTELLIGENCE', pluginTag: 'AWARENESS', isCore: true },
         { id: 'vision',       label: 'hub_mod_vision',         descKey: 'hub_desc_vision',       icon: '<i class="fas fa-eye"></i>',              cat: 'INTELLIGENCE', isCore: true },
         { id: 'payload',      label: 'hub_mod_payload',        descKey: 'hub_desc_payload',      icon: '<i class="fas fa-sliders"></i>',          cat: 'INTELLIGENCE', isCore: true },
 

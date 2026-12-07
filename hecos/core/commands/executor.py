@@ -16,12 +16,22 @@ Standardized output:
 }
 """
 
+import contextvars
 import json
 import logging
 import inspect
 from typing import Optional
 
 _log = logging.getLogger("HecosCommandExecutor")
+
+_ACTIVE_CMD_PAGE_CONTEXT: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "_active_cmd_page_context", default="chat"
+)
+
+
+def get_active_command_page_context() -> str:
+    """Return the active HDCS page_context ('chat', 'flows', or 'agent_internal' when emitted by an LLM)."""
+    return _ACTIVE_CMD_PAGE_CONTEXT.get()
 
 # Known slash commands belonging to optional HPM packages (used for helpful missing-plugin notices)
 _KNOWN_HPM_COMMAND_PLUGINS = {
@@ -87,7 +97,7 @@ class CommandExecutor:
         cmd = registry.resolve(raw_input)
 
         if cmd is None:
-            parts = raw_input.strip().split(" ", 1)
+            parts = raw_input.strip().split(None, 1)
             slash = parts[0].lower()
             if slash in _KNOWN_HPM_COMMAND_PLUGINS:
                 pkg_title, pkg_id = _KNOWN_HPM_COMMAND_PLUGINS[slash]
@@ -122,7 +132,7 @@ class CommandExecutor:
             return result
 
         # ── Parse args from raw_input ─────────────────────────────────────────
-        parts = raw_input.strip().split(" ", 1)
+        parts = raw_input.strip().split(None, 1)
         raw_args_str = parts[1].strip() if len(parts) > 1 else ""
 
         # Resolve output target: contextual → use page_context
@@ -133,6 +143,7 @@ class CommandExecutor:
             result["output_target"] = out_target
 
         # ── Dispatch ──────────────────────────────────────────────────────────
+        ctx_token = _ACTIVE_CMD_PAGE_CONTEXT.set(str(page_context or "chat"))
         try:
             output_text = self._dispatch(
                 cmd=cmd,
@@ -158,6 +169,8 @@ class CommandExecutor:
             _log.error(f"[HDCS Executor] Error executing {cmd['id']}: {e}", exc_info=True)
             result["error"] = str(e)
             result["output"] = f"❌ Error executing `{cmd['aliases'][0]}`: {e}"
+        finally:
+            _ACTIVE_CMD_PAGE_CONTEXT.reset(ctx_token)
 
         # ── Save to memory ────────────────────────────────────────────────────
         if result["ok"] and result.get("save_to_memory", True) and page_context == "chat":

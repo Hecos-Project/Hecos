@@ -162,6 +162,20 @@ class RoutingManager:
                     if not instruction and not explicitly_disabled and install_path:
                         instruction = _read_hpkg_manifest_routing(install_path) or None
 
+                # Core Ecosystem Self-Awareness dynamic user override (awareness.yaml / routing_override.yaml)
+                if tag_upper == "AWARENESS":
+                    try:
+                        from hecos.core.agent.module_awareness.config import resolve_effective_awareness_config
+                        aw_eff = resolve_effective_awareness_config(config)
+                        if not aw_eff.enabled or not aw_eff.routing_override_enabled:
+                            explicitly_disabled = True
+                        else:
+                            aw_txt = str(aw_eff.routing_override_prompt or "").strip()
+                            if aw_txt:
+                                instruction = aw_txt
+                    except Exception:
+                        pass
+
                 # Fallback to legacy registry (unless explicitly disabled by routing_override.yaml)
                 if not instruction and not explicitly_disabled and tag_upper in registry_data:
                     instruction = str(registry_data[tag_upper].get("routing_instructions") or "").strip() or None

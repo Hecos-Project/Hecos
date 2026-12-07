@@ -114,8 +114,16 @@ async function refreshSidebarWidgets() {
                 return;
             }
 
-            // Update HTML
+            // Update HTML and re-execute embedded widget scripts (innerHTML does not run <script> tags)
             container.innerHTML = data.html;
+            container.querySelectorAll('script').forEach((oldScript) => {
+                const newScript = document.createElement('script');
+                Array.from(oldScript.attributes).forEach((attr) => {
+                    newScript.setAttribute(attr.name, attr.value);
+                });
+                newScript.textContent = oldScript.textContent;
+                oldScript.parentNode.replaceChild(newScript, oldScript);
+            });
             
             // Re-check widget presence
             const hasWidgets = container.querySelectorAll('.sidebar-widget-wrapper').length > 0;

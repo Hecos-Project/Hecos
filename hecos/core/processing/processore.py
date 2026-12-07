@@ -148,6 +148,14 @@ _EXECUTED_SLASH_CMD_RE = (
     r'media|find_media|videos|video|cerca_video|images|immagini|foto_web|cerca_immagini|'
     r'files|file|cerca_file|fetch|read_url|osint|whois_user|'
     r'streams|live|tv|iptv|radio|fm|webcam|cam|canale|channel|remote|canali|channels|lista|'
+    r'store|ecosystem|pacchetti|packages|find_pkg|store_search|cerca_pacchetto|capability|'
+    r'pkg_info|store_info|info_pacchetto|pkg_install|acquire_pkg|installa_pacchetto|pkg_enable|'
+    r'store_sync|repo_sync|aggiorna_store|hpm|'
+    r'ip|public_ip|mio_ip|net_info|rete|ipconfig|proxy_status|stato_proxy|ping|lan_scan|arp_scan|speedtest|internet_speed|'
+    r'reminder|reminder_simple|reminder_interactive|reminder_cancel|reminder_snooze|reminders|ricorda|ricorda_simple|ricorda_interactive|promemoria|promemoria_list|sveglia|cancella_reminder|posticipa_reminder|'
+    r'list|lists|liste|list_show|mostra_lista|vedi_lista|list_new|nuova_lista|crea_lista|list_add|aggiungi_lista|list_done|spunta_lista|list_remove|rimuovi_lista|list_clear_done|pulisci_lista|list_delete|elimina_lista|cancella_lista|list_delete_all|list_clear_all|cancella_tutte_le_liste|elimina_tutte_le_liste|'
+    r'weather|meteo|che_tempo_fa|forecast|previsioni|'
+    r'save_post|salva_post|save_msg|salva_messaggio|export_chat|esporta_chat|export|'
     r'pdf|makepdf|documento|generate_pdf|DOCS__generate_pdf|modify_document|DOCS__modify_document|'
     r'list_documents|DOCS__list_documents|optimize_layout|DOCS__optimize_layout)\b[^\r\n]*(?:\r?\n)?'
 )
@@ -298,6 +306,15 @@ def clean_final_output(base_text, tool_results, raw_response_obj, voice_status=F
                 for img_tag in img_tags_in_out:
                     if img_tag not in video_response:
                         video_response = f"{video_response}\n\n{img_tag}".strip()
+
+            # Preserve fenced ```mermaid blocks & saved links from MERMAID_DIAGRAMS tools
+            if str(r.get("tag", "")).upper() in ("MERMAID_DIAGRAMS", "SLASH_COMMAND") and "```mermaid" in out.lower():
+                for mm_block in _re.findall(r'```(?:mermaid|mmd)\s*\n[\s\S]*?\n```', out, flags=_re.IGNORECASE):
+                    if mm_block.strip() not in video_response:
+                        video_response = f"{video_response}\n\n{mm_block.strip()}".strip()
+                for mm_line in out.splitlines():
+                    if mm_line.strip().startswith("Saved: ") and mm_line.strip() not in video_response:
+                        video_response = f"{video_response}\n\n{mm_line.strip()}".strip()
 
     # Append Image Gen Config metadata lines (when 'Show Config in Chat' is enabled) — UI only, never spoken
     if _collected_igen_meta:

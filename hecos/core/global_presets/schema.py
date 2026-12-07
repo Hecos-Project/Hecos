@@ -109,6 +109,12 @@ class SoulPayload(BaseModel):
     include_thinking_in_history: Optional[bool] = None
     enable_thinking: Optional[bool] = None  # If False, sends think=false to Ollama (faster, no reasoning)
 
+class SoulAwareness(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+    enabled: Optional[bool] = None
+    acquisition_mode: Optional[str] = None  # "suggest_only" | "ask_approval" | "auto_trusted_signed"
+    auto_enable_disabled_packages: Optional[str] = None  # "never" | "ask_approval" | "auto"
+
 class SoulProfile(BaseModel):
     model_config = ConfigDict(extra='ignore')
     
@@ -118,6 +124,7 @@ class SoulProfile(BaseModel):
     voice: SoulVoice = Field(default_factory=SoulVoice)
     model: SoulModel = Field(default_factory=SoulModel)
     payload: SoulPayload = Field(default_factory=SoulPayload)
+    awareness: SoulAwareness = Field(default_factory=SoulAwareness)
 
 
 # Canonical Preset Manager aliases (leaving Soul* free for Persona/Soul modules)
@@ -127,4 +134,5 @@ GlobalPresetInference = SoulInference
 GlobalPresetVoice = SoulVoice
 GlobalPresetModel = SoulModel
 GlobalPresetPayload = SoulPayload
+GlobalPresetAwareness = SoulAwareness
 GlobalPresetProfile = SoulProfile

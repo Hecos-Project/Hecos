@@ -316,11 +316,23 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
 
 
 
+            try:
+                from hecos.core.llm.payload_tracker import classify_backend_metadata
+                _b_meta = classify_backend_metadata(backend, active_model)
+            except Exception:
+                _b_meta = {"backend_mode": "", "provider": "", "backend_label": backend}
+
             return jsonify({
 
-                "backend":    backend.upper(),
+                "backend":       backend.upper(),
 
-                "model":      active_model,
+                "backend_mode":  _b_meta["backend_mode"],
+
+                "provider":      _b_meta["provider"],
+
+                "backend_label": _b_meta["backend_label"],
+
+                "model":         active_model,
 
                 "persona":    persona,
 
@@ -373,4 +385,13 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
         except Exception as exc:
 
             return jsonify({"error": str(exc)}), 500
+
+    @app.route("/api/mermaid/status", methods=["GET"])
+    def get_mermaid_status():
+        try:
+            from hecos.core.package_manager import is_mermaid_enabled
+            enabled = is_mermaid_enabled()
+        except Exception:
+            enabled = False
+        return jsonify({"ok": True, "enabled": enabled, "version": "11.17.2"})
 

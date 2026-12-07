@@ -112,9 +112,13 @@ function renderSessionList() {
             
             let actionsHtml = '';
             
+            const expTitle  = window.I18N?.webui_chat_export_item || 'Export conversation';
+            const expFn     = `event.stopPropagation(); window.HecosChatExport && window.HecosChatExport.exportSessionById('${s.id}')`;
+            actionsHtml += `<button class="history-action-btn" title="${expTitle}" onclick="${expFn}"><i class="fas fa-file-export"></i></button>`;
+
             const editTitle = window.I18N?.webui_chat_rename_hint || 'Rename';
             const editFn    = `window.startRenameSession(event, '${s.id}')`;
-            actionsHtml += `<button class="history-action-btn" title="${editTitle}" onclick="${editFn}"><i class="fas fa-pen"></i></button>`;
+            actionsHtml += `<button class="history-action-btn" style="margin-left:2px;" title="${editTitle}" onclick="${editFn}"><i class="fas fa-pen"></i></button>`;
             
             if (isNormal) {
                 if (window.chatHistoryState.showArchived) {

@@ -283,6 +283,26 @@ function buildMessageActions(msgEl, role, historyIndex) {
     bar.appendChild(listenBtn);
   }
 
+  // Save / Export single message button (respects Chat Interface visibility setting)
+  const saveBtn = document.createElement('button');
+  saveBtn.className = 'msg-action-btn msg-save-btn';
+  const saveLabel = t('chat_btn_save') === 'chat_btn_save' ? 'Save' : t('chat_btn_save');
+  const saveTip = t('chat_btn_save_tooltip') === 'chat_btn_save_tooltip'
+    ? 'Save this post / response to disk (.md, .html, .txt, .json)'
+    : t('chat_btn_save_tooltip');
+  saveBtn.innerHTML = `💾 ${saveLabel}`;
+  saveBtn.title = saveTip;
+  if (window.HecosChatExport && window.HecosChatExport.getConfig && !window.HecosChatExport.getConfig().show_msg_save_btn) {
+    saveBtn.style.display = 'none';
+  }
+  saveBtn.onclick = () => {
+    if (window.isStreaming) return;
+    if (window.HecosChatExport && typeof window.HecosChatExport.saveSingleMessage === 'function') {
+      window.HecosChatExport.saveSingleMessage(msgEl, _resolveMsgIndex(msgEl, historyIndex));
+    }
+  };
+  bar.appendChild(saveBtn);
+
   // Delete button (all messages)
   const delBtn = document.createElement('button');
   delBtn.className = 'msg-action-btn danger';

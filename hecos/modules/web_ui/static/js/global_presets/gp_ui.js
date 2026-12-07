@@ -444,6 +444,20 @@ function _sfFormatSizeBytes(bytes) {
     return Math.round(bytes / (1024 * 1024)) + ' MB';
 }
 
+function _sfResolveBackendMeta(backendType, modelName, modelObj) {
+    const matched = (modelName && modelName !== 'System Default') ? _sfFindSelectedModel(modelName) : null;
+    const effType = modelObj?.type || backendType || matched?.type || '';
+    const effMode = modelObj?.backend_mode || (matched?.type === 'cloud' || matched?.type === 'local' ? matched.type : '');
+    const effProv = modelObj?.provider || matched?.provider || '';
+    if (window.HecosTooltip && typeof window.HecosTooltip.formatBackendMeta === 'function') {
+        return window.HecosTooltip.formatBackendMeta(effType, modelName, effMode, effProv);
+    }
+    return {
+        label: effType || 'Unknown',
+        iconClass: effType === 'cloud' ? 'fas fa-cloud' : 'fas fa-desktop',
+    };
+}
+
 function _sfBuildModelDisplay(m) {
     const providerIconClass = (m.type === 'cloud') ? 'fas fa-cloud' : (m.type === 'local' ? 'fas fa-desktop' : 'fas fa-microchip');
     const providerIconHtml = `<i class="${providerIconClass} sf-mp-prov-icon"></i>`;
@@ -466,7 +480,10 @@ function _sfBuildModelDisplay(m) {
     }).filter(Boolean).join('');
     const descs = caps.map(c => _SF_CAP_META[c]?.title || c).filter(Boolean);
 
-    const metaRows = [];
+    const bMeta = _sfResolveBackendMeta(m.type, m.name || m.id, m);
+    const metaRows = [
+        { icon: bMeta.iconClass, label: 'Backend', value: bMeta.label },
+    ];
     if (m.family) metaRows.push({ icon: 'fas fa-diagram-project', label: 'Family', value: m.family });
     if (m.parameter_size || m.quantization_level) {
         metaRows.push({ icon: 'fas fa-layer-group', label: 'Specs', value: [m.parameter_size, m.quantization_level].filter(Boolean).join(' · ') });
@@ -1068,6 +1085,10 @@ function _sfBuildPresetRichTip(s, st, isGlobalDef) {
     const metaRows = [];
     if (s?.model?.model_name) {
         metaRows.push({ icon: 'fas fa-microchip', label: 'Model', value: s.model.model_name });
+    }
+    if (s?.model?.backend_type || s?.model?.model_name) {
+        const bMeta = _sfResolveBackendMeta(s?.model?.backend_type, s?.model?.model_name, s?.model);
+        metaRows.push({ icon: bMeta.iconClass, label: 'Backend', value: bMeta.label });
     }
     if (s?.persona?.soul_file) {
         metaRows.push({ icon: 'fas fa-masks-theater', label: 'Soul', value: String(s.persona.soul_file).replace(/\.yaml$/i, '') });
@@ -1735,8 +1756,10 @@ window.sfUpdateTooltip = function(soul, explicitSoulId) {
         const topP = soul.inference?.top_p ?? '?';
         const repPen = soul.inference?.repeat_penalty ?? '?';
 
+        const backendMeta = _sfResolveBackendMeta(backendName, modelName, soul.model);
         const metaRows = [
-            { icon: 'fas fa-microchip', label: 'Model', value: `${modelName} (${backendName})` },
+            { icon: 'fas fa-microchip', label: 'Model', value: modelName },
+            { icon: backendMeta.iconClass, label: 'Backend', value: backendMeta.label },
             { icon: 'fas fa-masks-theater', label: 'Soul', value: cleanSoulFile },
             { icon: 'fas fa-gauge-high', label: 'Inference', value: `Temp ${temp} · Top P ${topP} · Rep ${repPen}` },
         ];

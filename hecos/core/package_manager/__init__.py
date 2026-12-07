@@ -19,10 +19,13 @@ from .registry import PackageRegistry
 from .installer import PackageInstaller
 from .uninstaller import PackageUninstaller
 from .validator import PackageValidator
+from .runtime_assets import is_package_enabled, is_mermaid_enabled
 
 __all__ = [
     "PackageRegistry",
     "PackageInstaller",
     "PackageUninstaller",
     "PackageValidator",
+    "is_package_enabled",
+    "is_mermaid_enabled",
 ]

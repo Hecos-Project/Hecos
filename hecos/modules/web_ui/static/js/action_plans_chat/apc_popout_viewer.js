@@ -570,6 +570,11 @@
       ${footerHtml}
     `;
 
+    const viewerMdPreview = root.querySelector('#ap-viewer-md-preview');
+    if (viewerMdPreview && window.HecosMermaid && typeof window.HecosMermaid.renderInContainer === 'function') {
+      window.HecosMermaid.renderInContainer(viewerMdPreview, { streaming: false });
+    }
+
     // Bind tabs
     root.querySelectorAll('.ap-viewer-tab').forEach((btn) => {
       btn.addEventListener('click', () => {

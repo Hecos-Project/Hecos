@@ -130,7 +130,7 @@ class CommandRegistry:
         """
         if not raw_input.startswith("/"):
             return None
-        parts = raw_input.strip().split(" ", 1)
+        parts = raw_input.strip().split(None, 1)
         slash_cmd = parts[0].lower()                 # e.g. "/img"
         normalized = slash_cmd.lstrip("/")           # e.g. "img"
 

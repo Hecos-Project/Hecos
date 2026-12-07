@@ -13,6 +13,14 @@
   <link rel="stylesheet" href="/assets/css/core/prose.css?v={{ version }}&t=20261201_cyber1">
   <link rel="stylesheet" href="/assets/css/chat_agent_frames.css?v={{ version }}&t=20261201_cyber1">
   <script src="/static/vendor/marked.min.js"></script>
+  {% if mermaid_enabled %}
+  <link rel="stylesheet" href="/assets/vendor/mermaid/hecos_mermaid.css?v={{ version }}&t=20261207_mm1">
+  <script>window.HECOS_MERMAID_AVAILABLE = true;</script>
+  <script src="/assets/vendor/mermaid/mermaid.min.js?v=11.17.2"></script>
+  <script src="/assets/vendor/mermaid/hecos_mermaid.js?v={{ version }}&t=20261207_mm1"></script>
+  {% else %}
+  <script>window.HECOS_MERMAID_AVAILABLE = false;</script>
+  {% endif %}
 </head>
 <body class="ap-viewer-body">
   <script>

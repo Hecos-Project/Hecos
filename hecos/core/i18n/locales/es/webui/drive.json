@@ -20,5 +20,12 @@
     "webui_drive_edit": "Editar",
     "webui_drive_view_list": "Lista",
     "webui_drive_view_grid_sm": "Cuadrícula (Pequeña)",
-    "webui_drive_view_grid_lg": "Cuadrícula (Grande)"
+    "webui_drive_view_grid_lg": "Cuadrícula (Grande)",
+    "webui_drive_search_placeholder": "Buscar archivos y carpetas...",
+    "webui_drive_open_ide": "Open IDE",
+    "webui_drive_open_ide_tip": "Abrir Monaco IDE completo en una nueva pestaña",
+    "webui_drive_code_panel_tip": "Mostrar / Ocultar columna del editor Monaco",
+    "webui_drive_split_resize_tip": "Arrastra para redimensionar el editor",
+    "webui_drive_close_code_panel_tip": "Cerrar panel de código",
+    "webui_drive_split_empty_hint": "Selecciona un archivo de código o texto a la izquierda para verlo y editarlo en vivo."
 }

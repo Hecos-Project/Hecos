@@ -1,0 +1,494 @@
+{%- macro tr_aw(key, fallback) -%}
+  {%- set raw = t(key) -%}
+  {{- raw if (raw and raw != key) else fallback -}}
+{%- endmacro -%}
+<!-- ECOSYSTEM & MULTI-REPOSITORY SELF-AWARENESS CONFIG PANEL (v2.1 — Transparent Directives & Guards) -->
+<div id="tab-awareness" class="panel">
+  <link rel="stylesheet" href="/ext/awareness/static/css/awareness.css">
+
+  <div class="aw-panel-wrap">
+
+    <!-- ═══ HEADER & LIVE REPOSITORY TELEMETRY ══════════════════════════════ -->
+    <div class="aw-card">
+      <div class="aw-header-row">
+        <div class="aw-header-title-group">
+          <div class="aw-icon-box">
+            <i class="fas fa-compass"></i>
+          </div>
+          <div>
+            <h2 style="margin: 0; font-size: 1.2em; font-weight: 700;">
+              {{ tr_aw('aw_panel_title', 'Autocoscienza Ecosistema & Multi-Repository') }}
+            </h2>
+            <div style="font-size: 0.84em; color: var(--muted); margin-top: 3px;">
+              {{ tr_aw('aw_panel_subtitle', 'Visione multi-repository dello Store, comandi diretti /store e /find_pkg, installazione hot-swap e guardie anti-allucinazione trasparenti.') }}
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+          <button type="button" class="btn" onclick="window.awSyncNow(this)" style="border-radius: 10px; padding: 7px 14px; font-size: 12.5px;">
+            <i class="fas fa-rotate"></i> {{ tr_aw('aw_sync_btn', 'Sincronizza Repository') }}
+          </button>
+        </div>
+      </div>
+
+      <div class="aw-stats-grid" id="aw-stats-grid">
+        <div class="aw-stat-tile">
+          <span class="aw-stat-val" id="aw-stat-repos">-</span>
+          <span class="aw-stat-lbl">{{ tr_aw('aw_stat_repos', 'Repository Configurati') }}</span>
+        </div>
+        <div class="aw-stat-tile">
+          <span class="aw-stat-val" id="aw-stat-active">-</span>
+          <span class="aw-stat-lbl">{{ tr_aw('aw_stat_active', 'Pacchetti HPM Attivi') }}</span>
+        </div>
+        <div class="aw-stat-tile">
+          <span class="aw-stat-val" id="aw-stat-disabled">-</span>
+          <span class="aw-stat-lbl">{{ tr_aw('aw_stat_disabled', 'Installati (Disattivati)') }}</span>
+        </div>
+        <div class="aw-stat-tile">
+          <span class="aw-stat-val" id="aw-stat-available">-</span>
+          <span class="aw-stat-lbl">{{ tr_aw('aw_stat_available', 'Disponibili nello Store') }}</span>
+        </div>
+        <div class="aw-stat-tile">
+          <span class="aw-stat-val" id="aw-stat-updates">-</span>
+          <span class="aw-stat-lbl">{{ tr_aw('aw_stat_updates', 'Aggiornamenti Pronti') }}</span>
+        </div>
+      </div>
+
+      <div id="aw-save-status" style="margin-top: 12px; font-size: 0.84em; color: var(--accent); display: none;"></div>
+    </div>
+
+    <!-- ═══ 1. AUTONOMOUS ACQUISITION & HOT-SWAP POLICY ═════════════════════ -->
+    <div class="aw-card">
+      <div style="font-size: 1.04em; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+        <i class="fas fa-shield-halved" style="color: var(--accent);"></i>
+        <span>{{ tr_aw('aw_policy_title', 'Policy Acquisizione Autonoma & Hot-Swap Pacchetti') }}</span>
+      </div>
+      <p style="font-size: 0.84em; color: var(--muted); margin: 8px 0 0 0; line-height: 1.5;">
+        {{ tr_aw('aw_policy_desc', 'Controlla come si comporta Hecos quando chiedi una capacità fornita da un pacchetto Store non installato o da un modulo locale disattivato. Ogni Global Preset può sovrascrivere questa policy.') }}
+      </p>
+
+      <div class="aw-form-grid">
+        <div class="aw-field">
+          <label for="aw-acquisition-mode">{{ tr_aw('aw_acq_mode_label', 'Modalità Installazione Pacchetti dallo Store') }}</label>
+          <select id="aw-acquisition-mode" onchange="window.awSaveConfig()">
+            <option value="suggest_only">{{ tr_aw('aw_acq_suggest', 'Solo Suggerimento — informami su quale pacchetto serve') }}</option>
+            <option value="ask_approval">{{ tr_aw('aw_acq_ask', 'Chiedi Conferma (Consigliato) — chiedi prima di installare') }}</option>
+            <option value="auto_trusted_signed">{{ tr_aw('aw_acq_auto', 'Auto-Installa Fidati & Firmati — installa e attiva a caldo da solo') }}</option>
+          </select>
+        </div>
+
+        <div class="aw-field">
+          <label for="aw-enable-disabled-mode">{{ tr_aw('aw_disabled_mode_label', 'Policy Moduli Locali Disattivati') }}</label>
+          <select id="aw-enable-disabled-mode" onchange="window.awSaveConfig()">
+            <option value="never">{{ tr_aw('aw_dis_never', 'Non Riattivare Mai — lascia disattivato finché non lo attivo io') }}</option>
+            <option value="ask_approval">{{ tr_aw('aw_dis_ask', 'Chiedi Conferma — chiedi prima di riattivare') }}</option>
+            <option value="auto">{{ tr_aw('aw_dis_auto', 'Auto-Riattiva — riattiva e carica a caldo quando serve') }}</option>
+          </select>
+        </div>
+
+        <div class="aw-field">
+          <label for="aw-ttl-minutes">{{ tr_aw('aw_ttl_label', 'Durata Cache Cataloghi (minuti)') }}</label>
+          <input type="number" id="aw-ttl-minutes" min="1" max="1440" value="60" onchange="window.awSaveConfig()">
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px;">
+        <div class="aw-toggle-row">
+          <div>
+            <div style="font-weight: 600; font-size: 0.88em;">{{ tr_aw('aw_inject_hint_title', 'Inietta Blocco Autocoscienza Ecosistema nel System Prompt') }}</div>
+            <div style="font-size: 0.79em; color: var(--muted);">{{ tr_aw('aw_inject_hint_desc', 'Invia contatori repository da cache (0ms), policy attiva e sintassi comandi diretti /store e /find_pkg.') }}</div>
+          </div>
+          <label class="switch is-small" style="margin: 0;">
+            <input type="checkbox" id="aw-inject-hint" onchange="window.awUpdateBoxStates(); window.awSaveConfig();">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="aw-toggle-row">
+          <div>
+            <div style="font-weight: 600; font-size: 0.88em;">{{ tr_aw('aw_spotlight_title', 'Spotlight Automatico Pacchetti Store Pertinenti (<1ms RAM)') }}</div>
+            <div style="font-size: 0.79em; color: var(--muted);">{{ tr_aw('aw_spotlight_desc', 'Evidenzia automaticamente nel turno i pacchetti Store pertinenti non installati (es. weather_pro per il meteo, mail per le email) così anche i modelli 9B li riconoscono subito.') }}</div>
+          </div>
+          <label class="switch is-small" style="margin: 0;">
+            <input type="checkbox" id="aw-enable-spotlight" onchange="window.awSaveConfig()">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="aw-toggle-row">
+          <div>
+            <div style="font-weight: 600; font-size: 0.88em;">{{ tr_aw('aw_boot_updates_title', 'Controlla Aggiornamenti Pacchetti sui Repository all\'Avvio') }}</div>
+            <div style="font-size: 0.79em; color: var(--muted);">{{ tr_aw('aw_boot_updates_desc', 'Scansiona i cataloghi HPM in background all\'avvio per rilevare aggiornamenti disponibili.') }}</div>
+          </div>
+          <label class="switch is-small" style="margin: 0;">
+            <input type="checkbox" id="aw-boot-updates" onchange="window.awSaveConfig()">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ 2. CONFIGURED REPOSITORIES & TRUSTED WHITELIST ══════════════════ -->
+    <div class="aw-card">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+        <div style="font-size: 1.04em; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+          <i class="fas fa-satellite-dish" style="color: var(--accent);"></i>
+          <span>{{ tr_aw('aw_repos_title', 'Repository Configurati & Whitelist Fidati') }}</span>
+        </div>
+        <button type="button" class="btn" onclick="window.showTab && window.showTab('hpm-settings')" style="border-radius: 10px; padding: 6px 12px; font-size: 12px;">
+          <i class="fas fa-plus"></i> {{ tr_aw('aw_repos_manage_btn', 'Aggiungi / Modifica Repository') }}
+        </button>
+      </div>
+      <p style="font-size: 0.83em; color: var(--muted); margin: 6px 0 0 0;">
+        {{ tr_aw('aw_repos_desc', 'Attiva Trusted for Auto-Install sui repository i cui pacchetti firmati Ed25519 possono essere installati autonomamente.') }}
+      </p>
+
+      <div id="aw-repo-list" class="aw-repo-list">
+        <div style="font-size: 0.86em; color: var(--muted);">{{ tr_aw('aw_loading_repos', 'Caricamento repository configurati...') }}</div>
+      </div>
+    </div>
+
+    <!-- ═══ 3. TRANSPARENT AI ROUTING & PROMPT DIRECTIVES (MESSENGER STYLE) ══ -->
+    <div class="aw-card">
+      <div style="font-size: 1.04em; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+        <i class="fas fa-route" style="color: var(--accent);"></i>
+        <span>{{ tr_aw('aw_routing_card_title', 'Istruzioni Trasparenti di Routing IA & Comandi Diretti') }}</span>
+      </div>
+      <p style="font-size: 0.83em; color: var(--muted); margin: 6px 0 4px 0;">
+        {{ tr_aw('aw_routing_card_desc', 'Ispeziona, modifica, ripristina o disattiva ogni istruzione inviata all\'IA per l\'Autocoscienza Ecosistema e i comandi diretti (/store, /find_pkg, /pkg_info, /pkg_install, /store_sync).') }}
+      </p>
+
+      <!-- 3A. Dynamic Module Routing Override (routing_override.yaml) -->
+      <div id="aw-box-routing" class="aw-override-box" style="border-left: 3px solid #a855f7;">
+        <div class="aw-override-header">
+          <div style="font-weight: 600; font-size: 12.5px; color: var(--text);">
+            <i class="fas fa-compass" style="color: #a855f7; margin-right: 6px;"></i>
+            {{ tr_aw('aw_routing_override_title', 'Istruzioni Dinamiche di Routing Modulo (Override)') }}
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <button type="button" class="aw-reset-btn" onclick="window.awResetDefault('routing')">
+              <i class="fas fa-undo"></i> {{ tr_aw('aw_reset_default', 'Ripristina Default') }}
+            </button>
+            <label class="switch is-small" style="margin: 0;">
+              <input type="checkbox" id="aw-routing-override-enabled" onchange="window.awUpdateBoxStates(); window.awSaveConfig();">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <p style="font-size: 11.5px; color: var(--muted); margin: 0 0 8px 0;">
+          {{ tr_aw('aw_routing_override_desc', 'Iniettate in ### DYNAMIC ROUTING RULES ### ([AWARENESS]) e sincronizzate su hecos/modules/module_awareness/routing_override.yaml.') }}
+        </p>
+        <textarea id="aw-routing-override-prompt" class="aw-override-textarea" rows="5" onchange="window.awSaveConfig()"></textarea>
+      </div>
+
+      <!-- 3B. System Prompt Rules & Direct Slash Commands -->
+      <div id="aw-box-prompt-rules" class="aw-override-box" style="border-left: 3px solid #00d4ff;">
+        <div class="aw-override-header">
+          <div style="font-weight: 600; font-size: 12.5px; color: var(--text);">
+            <i class="fas fa-terminal" style="color: #00d4ff; margin-right: 6px;"></i>
+            {{ tr_aw('aw_prompt_rules_title', 'Regole System Prompt & Sintassi Comandi Diretti /Slash') }}
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <button type="button" class="aw-reset-btn" onclick="window.awResetDefault('prompt_rules')">
+              <i class="fas fa-undo"></i> {{ tr_aw('aw_reset_default', 'Ripristina Default') }}
+            </button>
+            <label class="switch is-small" style="margin: 0;">
+              <input type="checkbox" id="aw-prompt-rules-enabled" onchange="window.awUpdateBoxStates(); window.awSaveConfig();">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <p style="font-size: 11.5px; color: var(--muted); margin: 0 0 8px 0;">
+          {{ tr_aw('aw_prompt_rules_desc', 'Aggiunte in ### ECOSYSTEM & MULTI-REPOSITORY SELF-AWARENESS ### per guidare sia modelli cloud sia modelli locali piccoli sull\'uso di /store, /find_pkg, /ip e /search.') }}
+        </p>
+        <textarea id="aw-prompt-rules-prompt" class="aw-override-textarea" rows="6" onchange="window.awSaveConfig()"></textarea>
+      </div>
+    </div>
+
+    <!-- ═══ 4. TRANSPARENT ANTI-HALLUCINATION GUARDS (MESSENGER STYLE) ══════ -->
+    <div class="aw-card">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+        <div style="font-size: 1.04em; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+          <i class="fas fa-shield-virus" style="color: #f59e0b;"></i>
+          <span>{{ tr_aw('aw_guards_card_title', 'Guardie Anti-Allucinazione & Protezione Simulazioni Roleplay') }}</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 0.83em; color: var(--muted); font-weight: 600;">{{ tr_aw('aw_guards_master_label', 'Abilita Guardie Attive') }}</span>
+          <label class="switch is-small" style="margin: 0;">
+            <input type="checkbox" id="aw-guards-master-enabled" onchange="window.awUpdateBoxStates(); window.awSaveConfig();">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+      <p style="font-size: 0.83em; color: var(--muted); margin: 6px 0 4px 0;">
+        {{ tr_aw('aw_guards_card_desc', 'Guardie runtime trasparenti che intercettano quando un modello piccolo o in roleplay finge di installare un pacchetto o simula controlli Store, IP o meteo senza invocare tool. Attiva/disattiva o personalizza ogni prompt.') }}
+      </p>
+
+      <!-- Guard 1: Fake Package Installation Protection -->
+      <div id="aw-box-guard-install" class="aw-override-box" style="border-left: 3px solid #f59e0b;">
+        <div class="aw-override-header">
+          <div style="font-weight: 600; font-size: 12.5px; color: var(--text);">
+            <i class="fas fa-box-open" style="color: #f59e0b; margin-right: 6px;"></i>
+            {{ tr_aw('aw_guard_install_title', '1. Guardia Falsa Installazione Pacchetto') }}
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <button type="button" class="aw-reset-btn" onclick="window.awResetDefault('guard_fake_install')">
+              <i class="fas fa-undo"></i> {{ tr_aw('aw_reset_default', 'Ripristina Default') }}
+            </button>
+            <label class="switch is-small" style="margin: 0;">
+              <input type="checkbox" id="aw-guard-fake-install-enabled" onchange="window.awUpdateBoxStates(); window.awSaveConfig();">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <p style="font-size: 11.5px; color: var(--muted); margin: 0 0 8px 0;">
+          {{ tr_aw('aw_guard_install_desc', 'Interviene se l\'IA afferma nel testo di aver installato o ordinato un pacchetto senza che acquire_package / /pkg_install sia realmente riuscito nel turno.') }}
+        </p>
+        <textarea id="aw-guard-fake-install-prompt" class="aw-override-textarea" rows="4" onchange="window.awSaveConfig()"></textarea>
+      </div>
+
+      <!-- Guard 2: Unexecuted Store Catalog Query Protection -->
+      <div id="aw-box-guard-store" class="aw-override-box" style="border-left: 3px solid #10b981;">
+        <div class="aw-override-header">
+          <div style="font-weight: 600; font-size: 12.5px; color: var(--text);">
+            <i class="fas fa-store" style="color: #10b981; margin-right: 6px;"></i>
+            {{ tr_aw('aw_guard_store_title', '2. Guardia Interrogazione Store / Repository Non Eseguita') }}
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <button type="button" class="aw-reset-btn" onclick="window.awResetDefault('guard_store_query')">
+              <i class="fas fa-undo"></i> {{ tr_aw('aw_reset_default', 'Ripristina Default') }}
+            </button>
+            <label class="switch is-small" style="margin: 0;">
+              <input type="checkbox" id="aw-guard-store-query-enabled" onchange="window.awUpdateBoxStates(); window.awSaveConfig();">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <p style="font-size: 11.5px; color: var(--muted); margin: 0 0 8px 0;">
+          {{ tr_aw('aw_guard_store_desc', 'Interviene quando l\'utente chiede quali pacchetti ci sono nello Store/HPM e l\'IA risponde a memoria senza leggere il catalogo. Segnaposto:') }}
+          <span class="aw-placeholder-pill">{cmd_hint}</span>
+        </p>
+        <textarea id="aw-guard-store-query-prompt" class="aw-override-textarea" rows="3" onchange="window.awSaveConfig()"></textarea>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function() {
+  let _awTrustedSet = new Set();
+  let _awDefaults = {};
+
+  function showAwStatus(text, isErr) {
+    const el = document.getElementById('aw-save-status');
+    if (!el) return;
+    el.style.display = 'block';
+    el.style.color = isErr ? '#ef4444' : 'var(--accent, #66fcf1)';
+    el.textContent = text;
+    clearTimeout(window._awStatusTimer);
+    window._awStatusTimer = setTimeout(() => { el.style.display = 'none'; }, 3200);
+  }
+
+  window.awUpdateBoxStates = function() {
+    const injectOn = document.getElementById('aw-inject-hint')?.checked !== false;
+    const routingOn = document.getElementById('aw-routing-override-enabled')?.checked !== false;
+    const rulesOn = injectOn && (document.getElementById('aw-prompt-rules-enabled')?.checked !== false);
+    const masterGuardsOn = document.getElementById('aw-guards-master-enabled')?.checked !== false;
+
+    const toggleDisabledClass = (boxId, active) => {
+      const box = document.getElementById(boxId);
+      if (box) box.classList.toggle('is-disabled', !active);
+    };
+
+    toggleDisabledClass('aw-box-routing', routingOn);
+    toggleDisabledClass('aw-box-prompt-rules', rulesOn);
+    toggleDisabledClass('aw-box-guard-install', masterGuardsOn && document.getElementById('aw-guard-fake-install-enabled')?.checked !== false);
+    toggleDisabledClass('aw-box-guard-store', masterGuardsOn && document.getElementById('aw-guard-store-query-enabled')?.checked !== false);
+  };
+
+  function renderRepos(repos) {
+    const wrap = document.getElementById('aw-repo-list');
+    if (!wrap) return;
+    if (!repos || !repos.length) {
+      wrap.innerHTML = '<div style="font-size:0.86em; color:var(--muted);">No repositories configured.</div>';
+      return;
+    }
+    wrap.innerHTML = repos.map((r) => {
+      const safeName = String(r.name || '').replace(/"/g, '&quot;');
+      const isTrusted = _awTrustedSet.has(r.name);
+      const stateBadge = r.offline_cached
+        ? `<span class="aw-badge aw-badge-warn">Offline Cache (${r.package_count || 0} pkgs)</span>`
+        : `<span class="aw-badge aw-badge-ok">Online (${r.package_count || 0} pkgs)</span>`;
+      return `
+        <div class="aw-repo-item">
+          <div style="min-width:0; flex:1;">
+            <div style="font-weight:700; font-size:0.92em; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span>${r.name}</span>
+              ${stateBadge}
+            </div>
+            <div style="font-size:0.78em; color:var(--muted); font-family:monospace; word-break:break-all; margin-top:3px;">${r.url}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:9px; white-space:nowrap;">
+            <span style="font-size:0.83em; font-weight:600;">Trusted for Auto-Install</span>
+            <label class="switch is-small" style="margin:0;">
+              <input type="checkbox" class="aw-trust-checkbox" data-repo-name="${safeName}" ${isTrusted ? 'checked' : ''} onchange="window.awToggleTrustedRepo(this)">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  window.awToggleTrustedRepo = function(cb) {
+    const rName = cb.getAttribute('data-repo-name');
+    if (!rName) return;
+    if (cb.checked) _awTrustedSet.add(rName);
+    else _awTrustedSet.delete(rName);
+    window.awSaveConfig();
+  };
+
+  window.awResetDefault = function(section) {
+    if (!_awDefaults) return;
+    const map = {
+      routing: ['aw-routing-override-prompt', 'aw-routing-override-enabled', 'routing_override_prompt'],
+      prompt_rules: ['aw-prompt-rules-prompt', 'aw-prompt-rules-enabled', 'prompt_rules_directive'],
+      guard_fake_install: ['aw-guard-fake-install-prompt', 'aw-guard-fake-install-enabled', 'guard_fake_install_prompt'],
+      guard_store_query: ['aw-guard-store-query-prompt', 'aw-guard-store-query-enabled', 'guard_store_query_prompt'],
+    };
+    const entry = map[section];
+    if (!entry) return;
+    const [taId, cbId, defKey] = entry;
+    if (_awDefaults[defKey] !== undefined) {
+      const ta = document.getElementById(taId);
+      const cb = document.getElementById(cbId);
+      if (ta) ta.value = _awDefaults[defKey];
+      if (cb) cb.checked = true;
+      window.awUpdateBoxStates();
+      window.awSaveConfig();
+    }
+  };
+
+  window.awLoadPanel = async function() {
+    try {
+      const [cfgRes, ovRes] = await Promise.all([
+        fetch('/api/ext/awareness/config', { cache: 'no-store' }),
+        fetch('/api/ext/awareness/overview?network=0', { cache: 'no-store' })
+      ]);
+      const cfgData = await cfgRes.json();
+      const ovData = await ovRes.json();
+
+      if (cfgData.defaults) {
+        _awDefaults = cfgData.defaults;
+      }
+
+      if (cfgData.ok && cfgData.config) {
+        const c = cfgData.config;
+        document.getElementById('aw-acquisition-mode').value = c.acquisition_mode || 'ask_approval';
+        document.getElementById('aw-enable-disabled-mode').value = c.auto_enable_disabled_packages || 'ask_approval';
+        document.getElementById('aw-ttl-minutes').value = c.catalog_sync_ttl_minutes || 60;
+        document.getElementById('aw-inject-hint').checked = c.inject_prompt_hint !== false;
+        document.getElementById('aw-enable-spotlight').checked = c.enable_store_spotlight !== false;
+        document.getElementById('aw-boot-updates').checked = c.background_update_check_on_boot !== false;
+
+        document.getElementById('aw-routing-override-enabled').checked = c.routing_override_enabled !== false;
+        document.getElementById('aw-routing-override-prompt').value = c.routing_override_prompt ?? (_awDefaults.routing_override_prompt || '');
+        document.getElementById('aw-prompt-rules-enabled').checked = c.prompt_rules_directive_enabled !== false;
+        document.getElementById('aw-prompt-rules-prompt').value = c.prompt_rules_directive ?? (_awDefaults.prompt_rules_directive || '');
+
+        document.getElementById('aw-guards-master-enabled').checked = c.anti_hallucination_guards_enabled !== false;
+        document.getElementById('aw-guard-fake-install-enabled').checked = c.guard_fake_install_enabled !== false;
+        document.getElementById('aw-guard-fake-install-prompt').value = c.guard_fake_install_prompt ?? (_awDefaults.guard_fake_install_prompt || '');
+        document.getElementById('aw-guard-store-query-enabled').checked = c.guard_store_query_enabled !== false;
+        document.getElementById('aw-guard-store-query-prompt').value = c.guard_store_query_prompt ?? (_awDefaults.guard_store_query_prompt || '');
+
+        _awTrustedSet = new Set(Array.isArray(c.trusted_repositories) ? c.trusted_repositories : []);
+        window.awUpdateBoxStates();
+      }
+
+      if (ovData.ok) {
+        const counts = ovData.counts || {};
+        document.getElementById('aw-stat-repos').textContent = counts.repositories ?? 0;
+        document.getElementById('aw-stat-active').textContent = counts.installed_active ?? 0;
+        document.getElementById('aw-stat-disabled').textContent = counts.installed_disabled ?? 0;
+        document.getElementById('aw-stat-available').textContent = counts.available_uninstalled ?? 0;
+        document.getElementById('aw-stat-updates').textContent = counts.updates_available ?? 0;
+        renderRepos(ovData.repositories || []);
+      }
+    } catch (err) {
+      showAwStatus('Failed loading Awareness settings: ' + err, true);
+    }
+  };
+
+  window.awSaveConfig = async function() {
+    const payload = {
+      acquisition_mode: document.getElementById('aw-acquisition-mode').value,
+      auto_enable_disabled_packages: document.getElementById('aw-enable-disabled-mode').value,
+      catalog_sync_ttl_minutes: parseInt(document.getElementById('aw-ttl-minutes').value || '60', 10),
+      inject_prompt_hint: document.getElementById('aw-inject-hint').checked,
+      enable_store_spotlight: document.getElementById('aw-enable-spotlight').checked,
+      background_update_check_on_boot: document.getElementById('aw-boot-updates').checked,
+      trusted_repositories: Array.from(_awTrustedSet),
+      routing_override_enabled: document.getElementById('aw-routing-override-enabled').checked,
+      routing_override_prompt: document.getElementById('aw-routing-override-prompt').value,
+      prompt_rules_directive_enabled: document.getElementById('aw-prompt-rules-enabled').checked,
+      prompt_rules_directive: document.getElementById('aw-prompt-rules-prompt').value,
+      anti_hallucination_guards_enabled: document.getElementById('aw-guards-master-enabled').checked,
+      guard_fake_install_enabled: document.getElementById('aw-guard-fake-install-enabled').checked,
+      guard_fake_install_prompt: document.getElementById('aw-guard-fake-install-prompt').value,
+      guard_store_query_enabled: document.getElementById('aw-guard-store-query-enabled').checked,
+      guard_store_query_prompt: document.getElementById('aw-guard-store-query-prompt').value
+    };
+    try {
+      const res = await fetch('/api/ext/awareness/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        showAwStatus('✓ Ecosystem Self-Awareness settings & guards saved.', false);
+      } else {
+        showAwStatus('Error: ' + (data.error || 'Save failed'), true);
+      }
+    } catch (err) {
+      showAwStatus('Error saving config: ' + err, true);
+    }
+  };
+
+  window.awSyncNow = async function(btn) {
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Syncing...';
+    }
+    try {
+      const res = await fetch('/api/ext/awareness/sync', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        const counts = data.counts || {};
+        document.getElementById('aw-stat-repos').textContent = counts.repositories ?? 0;
+        document.getElementById('aw-stat-active').textContent = counts.installed_active ?? 0;
+        document.getElementById('aw-stat-disabled').textContent = counts.installed_disabled ?? 0;
+        document.getElementById('aw-stat-available').textContent = counts.available_uninstalled ?? 0;
+        document.getElementById('aw-stat-updates').textContent = counts.updates_available ?? 0;
+        renderRepos(data.repositories || []);
+        showAwStatus('✓ Synchronized all configured repositories.', false);
+      } else {
+        showAwStatus('Sync warning: ' + (data.error || 'Unknown error'), true);
+      }
+    } catch (err) {
+      showAwStatus('Sync failed: ' + err, true);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
+    }
+  };
+
+  window.awLoadPanel();
+})();
+</script>
