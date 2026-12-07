@@ -1286,23 +1286,40 @@
         ]
     },
     "MERMAID_DIAGRAMS": {
-        "description": "Offline Mermaid v11.17.2 renderer for Hecos Chat, Document Reader, Action Plans, and Monaco IDE.",
-        "commands": {},
-        "status": {
-            "tag": "MERMAID_DIAGRAMS",
-            "status": "ONLINE",
-            "assets": {
-                "assets_dir": "C:\\Hecos\\hecos\\assets\\vendor\\mermaid",
-                "mermaid_bundle": true,
-                "helper_js": true,
-                "helper_css": true,
-                "mermaid_version": "11.17.2"
-            }
+        "description": "Creates, validates, renders, and saves interactive Mermaid diagrams (flowchart, sequence, class, state, ER, Gantt, mindmap) directly in Chat or as .mmd files.",
+        "commands": {
+            "get_diagram_templates": "Return ready-to-use Mermaid syntax templates (flowchart, sequence, class, state, er, gantt, mindmap).",
+            "render_diagram": "Render an interactive Mermaid diagram in Chat from valid Mermaid DSL syntax.",
+            "save_diagram": "Save a Mermaid diagram as a .mmd file and render its live preview in Chat.",
+            "slash_diagram": "Direct HDCS command handler for /mermaid, /diagram, and /diagramma."
         },
+        "status": "ONLINE",
         "example": "",
-        "routing_instructions": "",
-        "icon": "",
-        "category": "PLUGINS"
+        "routing_instructions": "When the user asks to draw, create, show, or visualize a diagram, flowchart, sequence, architecture, ER, class, state, Gantt, or mindmap: EITHER call MERMAID_DIAGRAMS__render_diagram (or MERMAID_DIAGRAMS__save_diagram) OR emit a valid fenced ```mermaid code block in your response. NEVER invent fake markdown image URLs like ![Diagram](http://...) or HTML <img>/<svg> tags.",
+        "is_class_based": true,
+        "icon": "📊",
+        "category": "DOCUMENTS",
+        "slash_commands": [
+            {
+                "id": "mermaid",
+                "aliases": [
+                    "/mermaid",
+                    "/diagram",
+                    "/diagramma"
+                ],
+                "description": "Render or save a Mermaid diagram directly in chat (or show a template)",
+                "usage": "/mermaid [template <type> | save <name> <code> | <mermaid_code>]",
+                "example": "/mermaid template flowchart",
+                "icon": "📊",
+                "category": "PLUGINS",
+                "plugin_tag": "MERMAID_DIAGRAMS",
+                "method": "slash_diagram",
+                "args_schema": {
+                    "input": "str?"
+                },
+                "requires_args": false
+            }
+        ]
     },
     "MESSENGER": {
         "description": "Send and receive messages, photos, and documents via WhatsApp and Telegram.",

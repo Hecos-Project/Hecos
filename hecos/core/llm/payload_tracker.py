@@ -14,6 +14,9 @@ from hecos.core.logging.logger import debug as zlog_debug, info as zlog_info
 LAST_PAYLOAD_INFO: Dict[str, Any] = {
     "model": "None",
     "provider": "None",
+    "backend_mode": "",
+    "backend_provider": "",
+    "backend_label": "",
     "system_chars": 0,
     "user_chars": 0,
     "tools_chars": 0,
@@ -32,6 +35,87 @@ LAST_PAYLOAD_INFO: Dict[str, Any] = {
         "send_memory": True,
     },
 }
+
+_LOCAL_BACKENDS = frozenset({"ollama", "kobold", "koboldcpp", "llama_cpp", "llamacpp", "local"})
+_CLOUD_PROVIDERS = frozenset({
+    "gemini", "openai", "anthropic", "groq", "openrouter", "deepseek",
+    "xai", "mistral", "cohere", "together_ai", "together", "fireworks_ai",
+    "fireworks", "perplexity", "azure", "bedrock", "vertex_ai",
+    "huggingface", "replicate", "dashscope", "cerebras", "sambanova", "novita",
+})
+_CLOUD_MODEL_PREFIXES = (
+    ("gemini-", "gemini"),
+    ("gpt-", "openai"),
+    ("o1-", "openai"),
+    ("o3-", "openai"),
+    ("o4-", "openai"),
+    ("claude-", "anthropic"),
+    ("grok-", "xai"),
+    ("deepseek-", "deepseek"),
+)
+
+
+def classify_backend_metadata(
+    backend_type: Optional[str],
+    model_name: Optional[str] = "",
+    provider: Optional[str] = "",
+) -> Dict[str, str]:
+    """Classify backend inference mode ('local' vs 'cloud') and engine/provider label."""
+    raw_bt = str(backend_type or "").strip().lower()
+    raw_prov = str(provider or "").strip().lower()
+    raw_model = str(model_name or "").strip()
+    model_lower = raw_model.lower()
+    model_prefix = model_lower.split("/", 1)[0].strip() if "/" in model_lower else ""
+
+    if raw_bt in _LOCAL_BACKENDS:
+        mode = "local"
+        eff_prov = raw_prov if raw_prov and raw_prov not in ("local", "unknown", "none") else (
+            "" if raw_bt == "local" else raw_bt
+        )
+    elif raw_bt in ("cloud", "api") or raw_bt in _CLOUD_PROVIDERS:
+        mode = "cloud"
+        if raw_prov and raw_prov not in ("cloud", "api", "unknown", "none"):
+            eff_prov = raw_prov
+        elif raw_bt in _CLOUD_PROVIDERS:
+            eff_prov = raw_bt
+        elif model_prefix:
+            eff_prov = model_prefix
+        else:
+            eff_prov = next((p for pref, p in _CLOUD_MODEL_PREFIXES if model_lower.startswith(pref)), "")
+    else:
+        if raw_prov in _LOCAL_BACKENDS:
+            mode = "local"
+            eff_prov = "" if raw_prov == "local" else raw_prov
+        elif raw_prov in _CLOUD_PROVIDERS or raw_prov in ("cloud", "api"):
+            mode = "cloud"
+            eff_prov = "" if raw_prov in ("cloud", "api") else raw_prov
+        elif model_prefix in _CLOUD_PROVIDERS:
+            mode = "cloud"
+            eff_prov = model_prefix
+        elif model_lower.endswith(".gguf"):
+            mode = "local"
+            eff_prov = "llama_cpp"
+        else:
+            inferred_cloud = next((p for pref, p in _CLOUD_MODEL_PREFIXES if model_lower.startswith(pref)), "")
+            if inferred_cloud:
+                mode = "cloud"
+                eff_prov = inferred_cloud
+            else:
+                mode = ""
+                eff_prov = "" if raw_bt in ("", "unknown", "none", "auto", "hybrid") else raw_bt
+
+    if mode == "local":
+        label = f"Local ({eff_prov})" if eff_prov else "Local"
+    elif mode == "cloud":
+        label = f"Cloud ({eff_prov})" if eff_prov else "Cloud"
+    else:
+        label = eff_prov or (raw_bt if raw_bt and raw_bt not in ("unknown", "none") else "Unknown")
+
+    return {
+        "backend_mode": mode,
+        "provider": eff_prov,
+        "backend_label": label,
+    }
 
 
 def get_active_model(cfg: Optional[dict] = None) -> str:
@@ -86,9 +170,13 @@ def analyze_and_record_payload(
         tools_on = bool(tools)
         tools_cnt = len(tools)
 
+        _b_meta = classify_backend_metadata(backend_type, model_name, specific_config.get("provider", ""))
         LAST_PAYLOAD_INFO.update({
             "model": model_name,
             "provider": backend_type,
+            "backend_mode": _b_meta["backend_mode"],
+            "backend_provider": _b_meta["provider"],
+            "backend_label": _b_meta["backend_label"],
             "model_info": None,
             "system_chars": sys_chars,
             "user_chars": usr_chars,

@@ -1418,6 +1418,18 @@ class PromptBuilder:
 
         
 
+        _mermaid_rule = ""
+        try:
+            from hecos.core.package_manager import is_mermaid_enabled
+            if is_mermaid_enabled():
+                _mermaid_rule = (
+                    "- Mermaid Diagrams: NEVER output fake image markdown (`![Diagram](...)`) or raw `<img>`/`<svg>` tags for diagrams. "
+                    "To draw a flowchart, sequence, class, state, ER, Gantt, or mindmap diagram, ALWAYS emit a fenced ````mermaid` code block "
+                    "or call `MERMAID_DIAGRAMS__render_diagram` / `MERMAID_DIAGRAMS__save_diagram`.\n"
+                )
+        except Exception:
+            _mermaid_rule = ""
+
         media_formatting_rules = (
 
             "\n### MEDIA FORMATTING RULES ###\n"
@@ -1431,6 +1443,8 @@ class PromptBuilder:
             "- Audio: `[♪ Audio Title](file:///C:/path/to/audio.mp3)`\n"
 
             "- Files: `[📄 Filename](file:///C:/path/to/file.ext)`\n"
+
+            f"{_mermaid_rule}"
 
         )
 

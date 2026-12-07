@@ -119,15 +119,23 @@ window.formatModelTooltip = function(jsonStr) {
             }
         }
 
-        if (!modelName && !trace) {
+        if (!modelName && !backendName && !trace) {
             return typeof jsonStr === 'string' ? jsonStr : JSON.stringify(jsonStr);
         }
 
         const lines = [];
+        const backendMeta = (window.HecosTooltip && typeof window.HecosTooltip.formatBackendMeta === 'function')
+            ? window.HecosTooltip.formatBackendMeta(backendName, modelName, p.backend_mode, p.provider)
+            : { label: p.backend_label || backendName || 'Unknown', emoji: '🔌' };
+        const backendLabel = p.backend_label || backendMeta.label;
 
-        // Line 1: Model & Backend
+        // Line 1: Model
         if (modelName) {
-            lines.push(`🤖 Model: ${modelName} (${backendName || 'unknown'})`);
+            lines.push(`🤖 Model: ${modelName}`);
+        }
+        // Line 2: Dedicated Backend classification (Local / Cloud + provider/engine)
+        if (modelName || backendName || p.backend_mode || p.backend_label) {
+            lines.push(`${backendMeta.emoji || '🔌'} Backend: ${backendLabel}`);
         }
 
         // Line 2: Presets (matching sidebar tooltip format)

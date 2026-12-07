@@ -307,6 +307,15 @@ def clean_final_output(base_text, tool_results, raw_response_obj, voice_status=F
                     if img_tag not in video_response:
                         video_response = f"{video_response}\n\n{img_tag}".strip()
 
+            # Preserve fenced ```mermaid blocks & saved links from MERMAID_DIAGRAMS tools
+            if str(r.get("tag", "")).upper() in ("MERMAID_DIAGRAMS", "SLASH_COMMAND") and "```mermaid" in out.lower():
+                for mm_block in _re.findall(r'```(?:mermaid|mmd)\s*\n[\s\S]*?\n```', out, flags=_re.IGNORECASE):
+                    if mm_block.strip() not in video_response:
+                        video_response = f"{video_response}\n\n{mm_block.strip()}".strip()
+                for mm_line in out.splitlines():
+                    if mm_line.strip().startswith("Saved: ") and mm_line.strip() not in video_response:
+                        video_response = f"{video_response}\n\n{mm_line.strip()}".strip()
+
     # Append Image Gen Config metadata lines (when 'Show Config in Chat' is enabled) — UI only, never spoken
     if _collected_igen_meta:
         for meta_line in _collected_igen_meta:

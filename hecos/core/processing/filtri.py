@@ -168,7 +168,8 @@ def clean_for_voice(text):
     if not text:
         return ""
 
-    # 0b. Strip UI media tags, Image Gen config metadata, raw HTML/PDF paths, and markdown image/file URLs before TTS
+    # 0b. Strip fenced code/diagram blocks, UI media tags, Image Gen metadata, raw HTML/PDF paths, and markdown links before TTS
+    text = re.sub(r'```[\s\S]*?```', '', text)
     text = re.sub(r'\[\[(?:IMG|HSEARCH|HMEDIA):[^\]]+\]\]', '', text)
     text = re.sub(r'\[\[IGEN_ALERT\]\].*?\[\[/IGEN_ALERT\]\]', '', text, flags=re.DOTALL)
     text = re.sub(r'(?m)^\s*>\s*(?:🖥️\s*)?\*\*\[(?:Image Gen Config|SwarmUI Auto-Start)\]\*\*[^\r\n]*$', '', text)

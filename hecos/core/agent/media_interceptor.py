@@ -93,6 +93,16 @@ class MediaInterceptor:
                     wrapped_stream = f"[[STREAM_STATUS]]{stripped_out}[[/STREAM_STATUS]]"
                     if wrapped_stream not in extracted_text and stripped_out not in extracted_text:
                         extracted_text += f"\n\n{wrapped_stream}"
+
+                # 6. Preserve interactive Mermaid diagram blocks & save links returned by MERMAID_DIAGRAMS tools
+                if tag_name in ("MERMAID_DIAGRAMS", "SLASH_COMMAND") and "```mermaid" in out.lower():
+                    mm_blocks = re.findall(r'```(?:mermaid|mmd)\s*\n[\s\S]*?\n```', out, flags=re.IGNORECASE)
+                    for mm_block in mm_blocks:
+                        if mm_block.strip() not in extracted_text:
+                            extracted_text += f"\n\n{mm_block.strip()}"
+                    for line in out.splitlines():
+                        if line.strip().startswith("Saved: ") and line.strip() not in extracted_text:
+                            extracted_text += f"\n\n{line.strip()}"
                     
         return extracted_text
 

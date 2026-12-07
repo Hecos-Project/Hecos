@@ -846,4 +846,45 @@ def evaluate_plain_text_guards(
                     None,
                 )
 
+    # Mermaid Diagrams guard: catch fake markdown image tags / missing mermaid fence when user requested a diagram
+    if iteration < max_iterations and retries_state.get("mermaid", 0) < 1:
+        u_clean = (user_text or "").strip()
+        ans = (extracted_text or "").strip()
+        try:
+            from hecos.core.package_manager import is_mermaid_enabled
+            mermaid_active = is_mermaid_enabled()
+        except Exception:
+            mermaid_active = False
+
+        if mermaid_active and isinstance(current_cfg, dict):
+            if (current_cfg.get("plugins") or {}).get("MERMAID_DIAGRAMS", {}).get("enabled", True) is False:
+                mermaid_active = False
+
+        if mermaid_active and u_clean and not u_clean.startswith("/") and len(ans) >= 8:
+            has_fenced_mermaid = bool(re.search(r'```(?:mermaid|mmd)\b', ans, re.IGNORECASE))
+            ran_mermaid_tool = any(
+                str(r.get("tag", "")).upper() in ("MERMAID_DIAGRAMS", "SLASH_COMMAND")
+                and "```mermaid" in str(r.get("output", "")).lower()
+                for r in (accumulated_tool_results or [])
+            )
+            fake_diagram_re = re.compile(
+                r'!\[[^\]]*(?:diagram|mermaid|flowchart|chart|schema|flusso|sequenza)[^\]]*\]\(|mermaid\.ink',
+                re.IGNORECASE,
+            )
+            asked_diagram_re = re.compile(
+                r'(?:\b(?:mermaid|diagramm[ai]?|flowchart|mindmap|gantt|er\s*diagram|class\s*diagram|sequence\s*diagram)\b|'
+                r'\b(?:disegna\w*|fammi|fammene|crea\w*|genera\w*|mostra\w*|draw|create|make|generate|plot)\b.{0,40}\b(?:diagramm[ai]?|diagram|flowchart|grafico\s+di\s+flusso|mappa\s+mentale|sequenza)\b)',
+                re.IGNORECASE,
+            )
+            if not has_fenced_mermaid and not ran_mermaid_tool and (fake_diagram_re.search(ans) or asked_diagram_re.search(u_clean)):
+                retries_state["mermaid"] = retries_state.get("mermaid", 0) + 1
+                logger.warning("[AGENT] Caught missing/hallucinated Mermaid diagram — forcing fenced mermaid or MERMAID_DIAGRAMS tool retry.")
+                return (
+                    "[SYSTEM GUARD — MERMAID_DIAGRAMS]: The user asked for a diagram (or your reply used a fake markdown image link instead of Mermaid), "
+                    "and NO valid ` ```mermaid ` code block or `MERMAID_DIAGRAMS` tool was executed! NEVER invent `![Diagram](...)` URLs or HTML `<img>`/`<svg>` tags. "
+                    "Either include a valid fenced ```mermaid code block directly OR call `MERMAID_DIAGRAMS__render_diagram(diagram_code=...)` NOW.",
+                    tr("Diagramma non valido — richiamo Mermaid", "Diagram missing — retrying with Mermaid"),
+                    None,
+                )
+
     return None, None, unverified_file_notice

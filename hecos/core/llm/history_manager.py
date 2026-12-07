@@ -126,6 +126,9 @@ class HistoryManager:
             
             _m_name = b_cfg.get("model", "unknown")
             _m_backend = b_cfg.get("backend_type", l_cfg.get("backend_type", "unknown"))
+            _m_raw_prov = b_cfg.get("provider", l_cfg.get("provider", ""))
+            from hecos.core.llm.payload_tracker import classify_backend_metadata
+            _b_meta = classify_backend_metadata(_m_backend, _m_name, _m_raw_prov)
             
             # Global Presets write to backend_config (b_cfg). Default settings live in llm_config (l_cfg).
             # We must check b_cfg first, then l_cfg, then the hardcoded fallback.
@@ -152,6 +155,9 @@ class HistoryManager:
             info_dict = {
                 "model": _m_name,
                 "backend": _m_backend,
+                "backend_mode": _b_meta["backend_mode"],
+                "provider": _b_meta["provider"],
+                "backend_label": _b_meta["backend_label"],
                 "temperature": _m_temp,
                 "num_ctx": _m_ctx,
                 "top_p": _m_top_p,
@@ -306,6 +312,21 @@ class HistoryManager:
             btype = (cfg.get("backend", {}) or {}).get("type")
             if btype:
                 info_dict["backend"] = btype
+        try:
+            from hecos.core.llm.payload_tracker import classify_backend_metadata
+            _b_meta = classify_backend_metadata(
+                info_dict.get("backend"),
+                info_dict.get("model"),
+                info_dict.get("provider"),
+            )
+            if not info_dict.get("backend_mode") and _b_meta["backend_mode"]:
+                info_dict["backend_mode"] = _b_meta["backend_mode"]
+            if not info_dict.get("provider") and _b_meta["provider"]:
+                info_dict["provider"] = _b_meta["provider"]
+            if not info_dict.get("backend_label") and _b_meta["backend_label"]:
+                info_dict["backend_label"] = _b_meta["backend_label"]
+        except Exception:
+            pass
         if not info_dict.get("tts_engine"):
             info_dict["tts_engine"] = voice_cfg.get("tts_engine", ai_cfg.get("tts_engine"))
         if not info_dict.get("tts_voice"):

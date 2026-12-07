@@ -316,11 +316,23 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
 
 
 
+            try:
+                from hecos.core.llm.payload_tracker import classify_backend_metadata
+                _b_meta = classify_backend_metadata(backend, active_model)
+            except Exception:
+                _b_meta = {"backend_mode": "", "provider": "", "backend_label": backend}
+
             return jsonify({
 
-                "backend":    backend.upper(),
+                "backend":       backend.upper(),
 
-                "model":      active_model,
+                "backend_mode":  _b_meta["backend_mode"],
+
+                "provider":      _b_meta["provider"],
+
+                "backend_label": _b_meta["backend_label"],
+
+                "model":         active_model,
 
                 "persona":    persona,
 

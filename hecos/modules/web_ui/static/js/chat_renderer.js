@@ -454,7 +454,10 @@ window.attachModelInfoTooltip = function(bubbleEl, modelInfo) {
     const rawForFormat = typeof modelInfo === 'string' ? modelInfo : JSON.stringify(modelInfo);
     tooltipText = window.formatModelTooltip(rawForFormat);
   } else if (parsed && parsed.model) {
-    tooltipText = `Model: ${parsed.model}\nTemp: ${parsed.temperature} | Ctx: ${parsed.num_ctx} | GPU: ${parsed.num_gpu}\nTop P: ${parsed.top_p} | Predict: ${parsed.num_predict} | Rep Pen: ${parsed.repeat_penalty}`;
+    const bMeta = (window.HecosTooltip && typeof window.HecosTooltip.formatBackendMeta === 'function')
+      ? window.HecosTooltip.formatBackendMeta(parsed.backend, parsed.model, parsed.backend_mode, parsed.provider)
+      : { label: parsed.backend_label || parsed.backend || 'Unknown' };
+    tooltipText = `Model: ${parsed.model}\nBackend: ${parsed.backend_label || bMeta.label}\nTemp: ${parsed.temperature} | Ctx: ${parsed.num_ctx} | GPU: ${parsed.num_gpu}\nTop P: ${parsed.top_p} | Predict: ${parsed.num_predict} | Rep Pen: ${parsed.repeat_penalty}`;
   }
 
   const containerEl = bubbleEl.closest('.msg') || bubbleEl.closest('.msg-content-wrapper') || bubbleEl.parentElement;
