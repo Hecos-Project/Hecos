@@ -7,6 +7,7 @@
 async function refreshStatus() {
   try {
     const r = await fetch('/hecos/status');
+    if (!r.ok) throw new Error('offline');
     const d = await r.json();
 
     // Sync pending-restart footer indicator across loads & restarts

@@ -120,15 +120,13 @@ class SystemBootstrapper:
         # Silent by default; full diagnostics activate only if ESC is held at boot
         diagnostica.run_if_requested(config)
 
-        # Audio device auto-selection (Piper TTS output + Microphone input)
+        # Load persisted audio configuration (OS manages hardware devices)
         try:
-            from hecos.core.audio.device_manager import maybe_scan_on_startup
-            self.state_manager.system_status = "Scanning audio devices..."
-            self._refresh_boot_header()
+            from hecos.core.audio.device_scanner import maybe_scan_on_startup
             maybe_scan_on_startup()
-            logger.info("[APP] Audio device scan completed.")
+            logger.debug("[APP] Audio config loaded.")
         except Exception as _ae:
-            logger.warning("APP", f"Audio device scan skipped: {_ae}")
+            logger.warning("APP", f"Audio config load skipped: {_ae}")
 
         # Check DASHBOARD plugin availability (updater thread is started cleanly once in application.py)
         dashboard_mod = module_loader.get_plugin_module("DASHBOARD")

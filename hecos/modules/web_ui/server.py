@@ -15,16 +15,8 @@ if sys.platform == "win32":
     except Exception:
         pass
 
-from flask import Flask, send_from_directory, request, redirect, url_for, jsonify
-from flask_login import LoginManager, current_user
-from .routes import init_routes
-
 log = logging.getLogger("HecosWebUIServer")
 
-from hecos.app.state_manager import StateManager
-from hecos.app.threads import AscoltoThread
-
-import sys
 _server_lock = threading.Lock()
 
 def set_state_manager(sm) -> None:
@@ -51,43 +43,30 @@ class HecosWebUIServer:
         self.port = port
         self.logger = logger or logging.getLogger()
         self._thread = None
+        self._lan_ip = "127.0.0.1"
+        self._scheme = "http"
+        from .boot_gate import BootGateWSGI
+        self.boot_gate = BootGateWSGI(self.root_dir)
 
-    def start(self) -> None:
-        try:
-            from .server_flask import create_flask_app
-            app, debug_on = create_flask_app(
-                self.config_manager, 
-                self.root_dir, 
-                self.logger, 
-                get_state_manager
-            )
-        except Exception as e:
-            import traceback
-            print(f"[DEBUG BOOT] CRITICAL ERROR during flask creation: {e}", flush=True)
-            print(traceback.format_exc(), flush=True)
+    def start_listener_early(self) -> None:
+        """Bind port 7070 immediately with BootGateWSGI so browser/Tray connect while Core initializes."""
+        if self._thread is not None and self._thread.is_alive():
             return
 
-        # Start PTT Bus
-        try:
-            from hecos.core.audio import ptt_bus
-            ptt_bus.start(state=get_state_manager())
-            self.logger.info("[WebUI] PTT Bus started.")
-        except Exception as e:
-            self.logger.warning(f"[WebUI] PTT Bus could not start: {e}")
+        debug_on = bool(self.config_manager.config.get("system", {}).get("flask_debug", False))
 
-        # Pre-load active TTS engine in background (Fish Speech or Piper)
+        # Quiet Werkzeug request logs right away so /api/boot/status polls don't spam the boot console
         try:
-            from hecos.core.audio.tts_manager import preload_active_engine
-            preload_active_engine(delay=2.0)
-        except Exception as _tts_e:
-            self.logger.debug(f"[WebUI] TTS auto-startup skipped: {_tts_e}")
-
+            wz_log = logging.getLogger("werkzeug")
+            if not debug_on:
+                wz_log.setLevel(logging.ERROR)
+        except Exception:
+            pass
 
         def _run():
             try:
                 webui_cfg = self.config_manager.config.get("plugins", {}).get("WEB_UI", {})
-                
-                # Calculate internal LAN IP
+
                 try:
                     import socket
                     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -97,12 +76,13 @@ class HecosWebUIServer:
                 except Exception:
                     lan_ip = "127.0.0.1"
 
-                # Check and Automate SSL mapping via extracted module
                 from .server_ssl import ensure_ssl_context
                 ssl_context = ensure_ssl_context(webui_cfg, lan_ip, self.config_manager, self.logger)
-                
+
                 use_https = webui_cfg.get("https_enabled", False)
                 scheme = "https" if use_https and ssl_context else "http"
+                self._lan_ip = lan_ip
+                self._scheme = scheme
 
                 try:
                     from hecos.core.audio.tts.process_registry import init_local_control_token
@@ -111,57 +91,109 @@ class HecosWebUIServer:
                     self.logger.debug(f"[WebUI] Local TTS control token init notice: {_tok_err}")
 
                 self.logger.info(
-                    f"[WebUI] 🚀 Server live (debug={debug_on}) → "
-                    f"{scheme}://{lan_ip}:{self.port}/chat  |  "
-                    f"{scheme}://{lan_ip}:{self.port}/hecos/config/ui"
+                    f"[WebUI] ⚡ Port {self.port} open ({scheme}://{lan_ip}:{self.port}) — streaming live boot console..."
                 )
-                
-                try:
-                    import flask.cli as _flask_cli
-                    _flask_cli.show_server_banner = lambda *a, **kw: None
-                except Exception:
-                    pass
 
-                if ssl_context:
-                    app.run(host="0.0.0.0", port=self.port, debug=debug_on, use_reloader=False, ssl_context=ssl_context, threaded=True)
-                else:
-                    app.run(host="0.0.0.0", port=self.port, debug=debug_on, use_reloader=False, threaded=True)
-
+                from werkzeug.serving import run_simple
+                run_simple(
+                    hostname="0.0.0.0",
+                    port=self.port,
+                    application=self.boot_gate,
+                    use_reloader=False,
+                    use_debugger=debug_on,
+                    threaded=True,
+                    ssl_context=ssl_context if ssl_context else None,
+                )
             except Exception as e:
-                self.logger.error(f"[WebUI] Flask exception: {e}")
+                self.logger.error(f"[WebUI] HTTP listener exception: {e}")
 
         self._thread = threading.Thread(target=_run, daemon=True, name="HecosWebUIThread")
         self._thread.start()
 
+    def finalize_flask_app(self, preload_tts: bool = True) -> None:
+        """Build the full Flask app (routes, blueprints, extensions) and hot-swap it into BootGateWSGI."""
+        if self.boot_gate.is_ready:
+            return
 
-def start_if_needed(config_manager, root_dir: str, port: int = 7070) -> None:
-    """Singleton entry point — safe to call multiple times, even with two module instances."""
-    # We use sys to share the singleton because this module is often double-imported
-    # (once as __main__ and once as modules.web_ui.server).
-    import sys
-    
-    # We also need a shared lock
+        self.boot_gate.set_phase("Mounting WebUI routes & extensions...", 84)
+        try:
+            from .server_flask import create_flask_app
+            app, debug_on = create_flask_app(
+                self.config_manager,
+                self.root_dir,
+                self.logger,
+                get_state_manager,
+            )
+        except Exception as e:
+            import traceback
+            print(f"[DEBUG BOOT] CRITICAL ERROR during flask creation: {e}", flush=True)
+            print(traceback.format_exc(), flush=True)
+            return
+
+        # Promote real Flask app atomically — zero requests touched Flask during route setup
+        self.boot_gate.promote(app)
+        self.logger.info(
+            f"[WebUI] 🚀 Server live (debug={debug_on}) → "
+            f"{self._scheme}://{self._lan_ip}:{self.port}/chat  |  "
+            f"{self._scheme}://{self._lan_ip}:{self.port}/hecos/config/ui"
+        )
+
+        # Start PTT Bus
+        try:
+            from hecos.core.audio import ptt_bus
+            ptt_bus.start(state=get_state_manager())
+            self.logger.info("[WebUI] PTT Bus started.")
+        except Exception as e:
+            self.logger.warning(f"[WebUI] PTT Bus could not start: {e}")
+
+        if preload_tts:
+            try:
+                from hecos.core.audio.tts_manager import preload_active_engine
+                preload_active_engine(delay=2.0)
+            except Exception as _tts_e:
+                self.logger.debug(f"[WebUI] TTS auto-startup skipped: {_tts_e}")
+
+    def start(self) -> None:
+        self.start_listener_early()
+        self.finalize_flask_app(preload_tts=True)
+
+
+def start_early_if_needed(config_manager, root_dir: str, port: int = 7070):
+    """Open port 7070 immediately with the live Boot Splash before heavy plugin/route loading."""
     if not hasattr(sys, "_hecos_webui_lock"):
-        import threading
         sys._hecos_webui_lock = threading.Lock()
-    
+
+    with sys._hecos_webui_lock:
+        b_log = logging.getLogger("HecosWebUI")
+        srv = getattr(sys, "_hecos_webui_instance", None)
+        alive = (srv is not None and srv._thread is not None and srv._thread.is_alive())
+        if not alive:
+            srv = HecosWebUIServer(config_manager, root_dir, port, logger=b_log)
+            srv.start_listener_early()
+            setattr(sys, "_hecos_webui_instance", srv)
+        return srv
+
+
+def start_if_needed(config_manager, root_dir: str, port: int = 7070, preload_tts: bool = True) -> None:
+    """Singleton entry point — safe to call multiple times, even with two module instances."""
+    if not hasattr(sys, "_hecos_webui_lock"):
+        sys._hecos_webui_lock = threading.Lock()
+
     with sys._hecos_webui_lock:
         b_log = logging.getLogger("HecosWebUI")
         try:
             srv = getattr(sys, "_hecos_webui_instance", None)
-            
-            alive = (srv is not None
-                     and srv._thread is not None
-                     and srv._thread.is_alive())
-            
+            alive = (srv is not None and srv._thread is not None and srv._thread.is_alive())
+
             if not alive:
                 b_log.info(f"[WebUI] Starting server on port {port}...")
                 srv = HecosWebUIServer(config_manager, root_dir, port, logger=b_log)
-                srv.start()
+                srv.start_listener_early()
+                srv.finalize_flask_app(preload_tts=preload_tts)
                 setattr(sys, "_hecos_webui_instance", srv)
-            else:
-                # Already running
-                pass
+            elif not srv.boot_gate.is_ready:
+                srv.config_manager = config_manager or srv.config_manager
+                srv.finalize_flask_app(preload_tts=preload_tts)
         except Exception as e:
             b_log.error(f"[WebUI] Startup error: {e}")
 
@@ -186,6 +218,12 @@ if __name__ == "__main__":
         sys.path.insert(0, root)
     os.chdir(root)
 
+    from hecos.core.system import instance_lock
+    if not os.environ.get("HECOS_MONITORED_PROCESS"):
+        if not instance_lock.acquire_lock("hecos_web"):
+            print("\n[ERROR] Another instance of Hecos Web is already running.")
+            sys.exit(1)
+
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(message)s"
@@ -195,36 +233,44 @@ if __name__ == "__main__":
     sys.hecos_config_manager = cfg
     from hecos.core.i18n.translator import init_translator
     from hecos.core.logging import logger
-    from hecos.core.constants import LOGS_DIR
-    
+
     # Initialize basic logging (disable external windows for webui standalone)
     logger.init_logger(cfg.config, allow_external_windows=False)
-    
+
+    # Open port 7070 immediately with live Hecos Boot Splash so browser & Tray connect in parallel!
+    _webui_port = int(cfg.config.get("plugins", {}).get("WEB_UI", {}).get("port", 7070) or 7070)
+    _early_srv = start_early_if_needed(cfg, root, port=_webui_port)
+
     # Initialize translator with current config language
+    _early_srv.boot_gate.set_phase("Loading localization & memory vault...", 20)
     init_translator(cfg.config.get("language", "en"))
 
     # Initialize memory vault (creates DB if not present)
     from hecos.memory.brain_interface import initialize_vault, maybe_clear_on_restart
     initialize_vault()
     maybe_clear_on_restart(cfg.config)
-    
+
     # Initialize plugin registry (needed for plugin execution from WebUI process)
+    _early_srv.boot_gate.set_phase("Scanning & loading Hecos modules...", 38)
     from hecos.core.system import module_loader
     module_loader.update_capability_registry(cfg.config)
-    
+
     # Initialize MCP Bridge for Universal External Tools
     mcp_bridge = module_loader.get_plugin_module("MCP_BRIDGE", legacy=False)
     if mcp_bridge and hasattr(mcp_bridge, "on_load"):
         try:
+            _early_srv.boot_gate.set_phase("Bootstrapping MCP Bridge...", 68)
             logger.info("[WebUI Standalone] Bootstrapping MCP Bridge...")
             mcp_bridge.on_load(cfg.config)
         except Exception as mcp_e:
             logger.error(f"[WebUI Standalone] MCP Bridge bootstrap error: {mcp_e}")
 
     # Initialize state manager with config_audio.json settings
-    from hecos.core.audio.device_manager import get_audio_config
-    acfg = get_audio_config()
-    
+    _early_srv.boot_gate.set_phase("Configuring audio & session state...", 76)
+    from hecos.core.audio.audio_config import _load_audio_config
+    from hecos.app.state_manager import StateManager
+    acfg = _load_audio_config()
+
     sm = StateManager(
         initial_voice_status=acfg.get('voice_status', True),
         initial_listening_status=acfg.get('listening_status', True)
@@ -232,6 +278,9 @@ if __name__ == "__main__":
     sm.push_to_talk    = acfg.get('push_to_talk', False)
     sm.ptt_hotkey      = acfg.get('ptt_hotkey', 'ctrl+shift')
     set_state_manager(sm)
+
+    # Mount full Flask routes/extensions & promote live WebUI BEFORE background warmups!
+    start_if_needed(cfg, root, port=_webui_port, preload_tts=False)
 
     # Pre-load configured TTS engines in background (Piper fallback + active engine if autostart enabled)
     try:
@@ -250,7 +299,8 @@ if __name__ == "__main__":
         logger.warning(f"[WEB] Ollama startup sequence error: {_oe}")
     # ──────────────────────────────────────────────────────────────────────────
 
-    # Start the listening thread (Whisper + PTT)
+    # Start the listening thread (Whisper + PTT) in background after WebUI is already live
+    from hecos.app.threads import AscoltoThread
     logger.info("[WEB] Starting standalone audio engine...")
     audio_th = AscoltoThread(sm)
     audio_th.start()
@@ -325,13 +375,7 @@ if __name__ == "__main__":
         except Exception:
             pass
 
-    from hecos.core.system import instance_lock
-    if not os.environ.get("HECOS_MONITORED_PROCESS"):
-        if not instance_lock.acquire_lock("hecos_web"):
-            print("\n[ERROR] Another instance of Hecos Web is already running.")
-            sys.exit(1)
-
-    start_if_needed(cfg, root, port=7070)
+    # Server already promoted above via start_if_needed()
 
 
 

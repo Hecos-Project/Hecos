@@ -28,19 +28,21 @@ def update_capability_registry(config=None, debug_log=True):
     If config is passed, it uses it to check the 'enabled' flag.
     """
     
+    _pkg_registry = None
+    try:
+        from hecos.core.package_manager.registry import PackageRegistry
+        _base_dir = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
+        _pkg_registry = PackageRegistry(os.path.join(_base_dir, "data"))
+    except Exception:
+        _pkg_registry = None
+
     def _is_enabled(tag, config, module_type, manifest_id=None, plugin_dir=None):
-        if module_type in ("hpm", "core_module"):
+        if module_type in ("hpm", "core_module") and _pkg_registry is not None:
             try:
-                from hecos.core.package_manager.registry import PackageRegistry
-                import os
-                # __file__ is hecos/core/system/module_scanner.py, so base is hecos/
-                base = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
-                data_dir = os.path.join(base, "data")
-                reg = PackageRegistry(data_dir)
                 for candidate in (manifest_id, plugin_dir, tag.lower()):
                     if not candidate:
                         continue
-                    pkg_info = reg.get(candidate)
+                    pkg_info = _pkg_registry.get(candidate)
                     if pkg_info:
                         return pkg_info.get("status") == "installed"
             except Exception:
