@@ -949,11 +949,14 @@ class PromptBuilder:
             _ap_m = str(_ap_c.get("plan_mode") or "manual").strip().lower()
             _explicit_ap_turn = bool(
                 isinstance(config, dict)
-                and (config.get("_turn_plan_only") or config.get("_turn_execute_plan") or config.get("_turn_revise_plan_id"))
+                and (
+                    config.get("_turn_plan_only")
+                    or config.get("_turn_execute_plan")
+                    or config.get("_turn_revise_plan_id")
+                    or config.get("_turn_allow_action_plan")
+                )
             )
-            if _ap_m == "off" and not _explicit_ap_turn:
-                _ap_visible_in_caps = False
-            elif _ap_m == "manual" and not _explicit_ap_turn and (custom_allowed_tags is None or "ACTION_PLANS" not in custom_allowed_tags):
+            if _ap_m in ("off", "manual") and not _explicit_ap_turn:
                 _ap_visible_in_caps = False
         except Exception:
             pass
@@ -1316,7 +1319,7 @@ class PromptBuilder:
                         f"{existing_note}"
                         "3. STOP immediately after calling `ACTION_PLANS__create_plan` (or `revise_plan`). Do NOT execute the plan steps, edit workspace files, or generate final images in this planning turn.\n"
                     )
-                elif active_plan and (is_execute_turn or active_plan.get("status") == "running"):
+                elif active_plan and (is_execute_turn or (ap_mode not in ("manual", "off") and active_plan.get("status") == "running")):
                     plan_blueprint = get_action_plan_manager().format_plan_blueprint_for_coder(
                         active_plan, max_chars=_blueprint_budget
                     )
@@ -1353,6 +1356,7 @@ class PromptBuilder:
                     and active_plan
                     and str(active_plan.get("status") or "").lower() in ("awaiting_approval", "draft")
                     and str(active_plan.get("plan_mode") or "").lower() == "plan_only"
+                    and (ap_mode not in ("manual", "off") or (isinstance(config, dict) and config.get("_turn_allow_action_plan")))
                 ):
                     pending_summary = get_action_plan_manager().format_plan_summary(active_plan)
                     file_manager_rules += (

@@ -458,6 +458,37 @@ def extract_and_execute_tools(
                     ),
                 })
                 continue
+
+            # Block unsolicited ACTION_PLANS calls in 'manual'/'off' mode when the user did NOT ask for a plan
+            if _mod_low == "action_plans" and _act_low != "get_plan":
+                from hecos.core.action_plans import get_action_plans_config
+                _ap_rt_cfg = get_action_plans_config(raw_config=_scfg if isinstance(_scfg, dict) else current_config)
+                _ap_rt_mode = str(_ap_rt_cfg.get("plan_mode") or "manual").strip().lower()
+                _ap_explicit_ok = any(
+                    isinstance(_c, dict)
+                    and (
+                        _c.get("_turn_plan_only")
+                        or _c.get("_turn_revise_plan_id")
+                        or _c.get("_turn_execute_plan")
+                        or _c.get("_turn_fast_code")
+                        or _c.get("_turn_allow_action_plan")
+                    )
+                    for _c in (_scfg, current_config)
+                )
+                if _ap_rt_mode in ("manual", "off") and not _ap_explicit_ok:
+                    logger.warning(
+                        f"[PROCESSOR] Blocked unsolicited ACTION_PLANS__{method_name} (plan_mode={_ap_rt_mode}, no explicit plan request)."
+                    )
+                    tool_results.append({
+                        "id": call_id,
+                        "tag": "ACTION_PLANS",
+                        "action": method_name,
+                        "output": (
+                            "[ACTION_PLANS GUARD]: Action Plans are in manual mode and the user did NOT ask for a plan in this turn. "
+                            "Do NOT create or update an Action Plan — fulfill the user's request directly using the appropriate tool (e.g. `IMAGE_GEN__generate_image`) or a direct response."
+                        ),
+                    })
+                    continue
         except Exception:
             pass
 

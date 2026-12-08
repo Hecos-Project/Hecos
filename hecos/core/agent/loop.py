@@ -732,6 +732,20 @@ class AgentExecutor:
             )
         finally:
             try:
+                _clean_cfg = self._resolve_current_cfg()
+                if isinstance(_clean_cfg, dict):
+                    for _tk in (
+                        "_turn_plan_only",
+                        "_turn_revise_plan_id",
+                        "_turn_execute_plan",
+                        "_turn_single_step_index",
+                        "_turn_fast_code",
+                        "_turn_allow_action_plan",
+                    ):
+                        _clean_cfg.pop(_tk, None)
+            except Exception:
+                pass
+            try:
                 AgentTracer.unbind()
             except Exception:
                 pass
@@ -772,6 +786,49 @@ class AgentExecutor:
             self.max_iterations = 1
 
         boot_cfg = self._resolve_current_cfg()
+
+        # Natural-language explicit plan intent detection in 'manual' mode
+        # (e.g. "fai un piano per...", "crea un piano d'azione", "modifica il piano...").
+        try:
+            from hecos.core.action_plans import (
+                get_action_plan_manager,
+                get_action_plans_config,
+                is_explicit_plan_request_text,
+                is_explicit_plan_revision_text,
+                wants_immediate_plan_execution,
+            )
+            if isinstance(boot_cfg, dict):
+                _ap_cfg_turn = get_action_plans_config(cfg_mgr=self.config_manager, raw_config=boot_cfg)
+                _ap_mode_turn = str(_ap_cfg_turn.get("plan_mode") or "manual").strip().lower()
+                _has_explicit_flag = bool(
+                    boot_cfg.get("_turn_plan_only")
+                    or boot_cfg.get("_turn_execute_plan")
+                    or boot_cfg.get("_turn_revise_plan_id")
+                    or boot_cfg.get("_turn_fast_code")
+                )
+                if _ap_mode_turn == "manual" and not _has_explicit_flag:
+                    if is_explicit_plan_request_text(user_text):
+                        boot_cfg["_turn_allow_action_plan"] = True
+                        if not wants_immediate_plan_execution(user_text):
+                            boot_cfg["_turn_plan_only"] = True
+                        boot_cfg.setdefault("payload_control", {})["send_tools"] = True
+                        logger.info("[AGENT] Explicit natural-language plan request detected — enabling Action Plans for this turn.")
+                    elif is_explicit_plan_revision_text(user_text):
+                        _pend = get_action_plan_manager().resolve_plan(source_id=self.session_id or "")
+                        if _pend and str(_pend.get("status") or "").lower() in ("awaiting_approval", "draft"):
+                            boot_cfg["_turn_allow_action_plan"] = True
+                            boot_cfg["_turn_plan_only"] = True
+                            boot_cfg["_turn_revise_plan_id"] = str(_pend.get("plan_id") or "")
+                            boot_cfg.setdefault("payload_control", {})["send_tools"] = True
+                            logger.info(f"[AGENT] Explicit natural-language plan revision detected for {_pend.get('plan_id')}.")
+
+                if sess is not None and isinstance(getattr(sess, "config", None), dict):
+                    for _k in ("_turn_plan_only", "_turn_revise_plan_id", "_turn_execute_plan", "_turn_fast_code", "_turn_allow_action_plan"):
+                        if boot_cfg.get(_k):
+                            sess.config[_k] = boot_cfg[_k]
+        except Exception as _ap_nl_err:
+            logger.debug(f"[AGENT] Natural-language plan detection skipped: {_ap_nl_err}")
+
         _exec_plan_id = str(boot_cfg.get("_turn_execute_plan") or "").strip() if isinstance(boot_cfg, dict) else ""
         try:
             _single_step_idx = int(boot_cfg.get("_turn_single_step_index") or 0) if isinstance(boot_cfg, dict) else 0
