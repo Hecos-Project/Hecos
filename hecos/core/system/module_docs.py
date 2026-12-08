@@ -708,6 +708,7 @@ def get_tools_schema(payload_control=None, config=None):
 
     is_plan_only_turn = False
     is_execute_or_fast_code = False
+    is_explicit_ap_turn = False
     ap_mode = "manual"
     active_session_id = ""
     has_pending_session_plan = False
@@ -720,6 +721,11 @@ def get_tools_schema(payload_control=None, config=None):
             is_plan_only_turn = bool(config.get("_turn_plan_only") or config.get("_turn_revise_plan_id")) or (
                 not is_execute_or_fast_code and ap_mode == "plan_only"
             )
+            is_explicit_ap_turn = bool(
+                is_plan_only_turn
+                or is_execute_or_fast_code
+                or config.get("_turn_allow_action_plan")
+            )
             active_session_id = str(config.get("_session_id") or config.get("session_id") or "").strip()
         if not active_session_id:
             try:
@@ -728,7 +734,7 @@ def get_tools_schema(payload_control=None, config=None):
                 active_session_id = str(getattr(_ts, "session_id", "") or "").strip() if _ts else ""
             except Exception:
                 active_session_id = ""
-        if active_session_id:
+        if active_session_id and ap_mode not in ("off", "manual"):
             pending_ap = get_action_plan_manager().resolve_plan(source_id=active_session_id)
             if pending_ap and str(pending_ap.get("status") or "").lower() in ("awaiting_approval", "draft", "running"):
                 has_pending_session_plan = True
@@ -754,17 +760,11 @@ def get_tools_schema(payload_control=None, config=None):
             except Exception:
                 pass
 
-        # Action Plans gate: in 'manual' or 'off' mode, do not advertise ACTION_PLANS__*
-        # during normal chat turns unless explicitly invoked (/plan, Plan First, Execute Plan)
-        # or there is an active/pending plan in the current session.
+        # Action Plans gate: in 'manual' or 'off' mode, NEVER advertise ACTION_PLANS__*
+        # (even in custom presets) unless explicitly invoked for this turn (/plan, Plan First,
+        # Execute Plan, Revise Plan, or natural-language "fai un piano").
         if tag == "ACTION_PLANS":
-            if ap_mode == "off" and not (is_plan_only_turn or is_execute_or_fast_code):
-                continue
-            if (
-                mode == "all"
-                and ap_mode == "manual"
-                and not (is_plan_only_turn or is_execute_or_fast_code or has_pending_session_plan)
-            ):
+            if ap_mode in ("off", "manual") and not is_explicit_ap_turn:
                 continue
 
         extracted = _sanitize_tool_schema(_extract_module_tools(tag, module))
@@ -841,11 +841,11 @@ def get_tools_schema(payload_control=None, config=None):
                     exec_schemas = _sanitize_tool_schema(_lazy_tool_schemas.get("EXECUTOR") or [])
                 tools_list.extend(exec_schemas)
 
-    # Auto-expose ACTION_PLANS tools only on explicit Plan/Execute turns, pending session plans,
-    # or custom presets when the user enabled auto/confirm/plan_only mode.
+    # Auto-expose ACTION_PLANS tools only on explicit Plan/Execute turns,
+    # or non-manual pending session plans / custom presets when auto/confirm/plan_only is enabled.
     if "ACTION_PLANS" in _loaded_plugins and _plugins_cfg.get("ACTION_PLANS", {}).get("llm_callable", True):
         try:
-            should_expose_ap = bool(is_plan_only_turn or is_execute_or_fast_code or has_pending_session_plan)
+            should_expose_ap = bool(is_explicit_ap_turn or (ap_mode not in ("off", "manual") and has_pending_session_plan))
             if not should_expose_ap and mode == "custom" and ap_mode != "off":
                 if (
                     ap_cfg.get("enabled", True)

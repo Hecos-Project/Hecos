@@ -203,26 +203,15 @@ def get_loaded_model_status(ollama_url: str, model: str, timeout: float = 2.0) -
     return None
 
 
-def is_ollama_running(ollama_url: str, timeout: int = _DEFAULT_TIMEOUT) -> bool:
+def is_ollama_running(ollama_url: str, timeout: float = _DEFAULT_TIMEOUT) -> bool:
     """Returns True if the Ollama API is reachable and responding."""
     try:
         import urllib.request
-        import urllib.error
-        base = (ollama_url or "http://127.0.0.1:11434").rstrip("/")
-        # Check 127.0.0.1 first to avoid 2s IPv6 ::1 resolution timeouts on Windows
-        test_urls = []
-        if "localhost" in base:
-            test_urls.append(base.replace("localhost", "127.0.0.1") + _OLLAMA_HEALTH_URL)
-        test_urls.append(f"{base}{_OLLAMA_HEALTH_URL}")
-        for u in test_urls:
-            try:
-                req = urllib.request.Request(u, method="GET")
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
-                    if resp.status == 200:
-                        return True
-            except Exception:
-                pass
-        return False
+        base = _normalize_ollama_base(ollama_url)
+        url = f"{base}{_OLLAMA_HEALTH_URL}"
+        req = urllib.request.Request(url, method="GET")
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status == 200
     except Exception:
         return False
 
@@ -873,19 +862,26 @@ def run_ollama_startup_sequence(config: dict, use_global_preset: bool = True):
         return
 
     mgr = OllamaLifecycleManager.get_instance()
-    ollama_url = ollama_cfg.get("url", "http://localhost:11434")
-    already_up = is_ollama_running(ollama_url, timeout=2)
+    ollama_url = ollama_cfg.get("url", "http://127.0.0.1:11434")
 
-    if auto_start and not already_up:
-        mgr.maybe_auto_start_server(config)
+    def _run_seq():
+        try:
+            already_up = is_ollama_running(ollama_url, timeout=1.2)
 
-    if warmup:
-        # Stagger slightly after TTS CUDA init (2s) when auto-starting so GPU allocators don't collide
-        warmup_delay = 4.5 if (auto_start and not already_up) else 2.5
-        logger.info(
-            f"[OllamaLifecycle] Boot sequence: effective model='{effective_model}', "
-            f"server_already_up={already_up}, warmup_delay={warmup_delay}s."
-        )
-        mgr.maybe_warmup_model(config, delay=warmup_delay, use_global_preset=use_global_preset)
+            if auto_start and not already_up:
+                mgr.maybe_auto_start_server(config)
+
+            if warmup:
+                # Stagger slightly after TTS CUDA init (2s) when auto-starting so GPU allocators don't collide
+                warmup_delay = 4.5 if (auto_start and not already_up) else 2.5
+                logger.info(
+                    f"[OllamaLifecycle] Boot sequence: effective model='{effective_model}', "
+                    f"server_already_up={already_up}, warmup_delay={warmup_delay}s."
+                )
+                mgr.maybe_warmup_model(config, delay=warmup_delay, use_global_preset=use_global_preset)
+        except Exception as _seq_err:
+            logger.debug(f"[OllamaLifecycle] Async startup sequence error (non-fatal): {_seq_err}")
+
+    threading.Thread(target=_run_seq, daemon=True, name="OllamaStartupSeq").start()
 
 

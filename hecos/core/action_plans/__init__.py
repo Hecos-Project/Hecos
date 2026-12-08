@@ -12,8 +12,11 @@ from hecos.core.action_plans.approval_gate import (
 from hecos.core.action_plans.config import (
     DEFAULT_ACTION_PLANS_CONFIG,
     get_action_plans_config,
+    is_explicit_plan_request_text,
+    is_explicit_plan_revision_text,
     normalize_action_plans_config,
     save_action_plans_config,
+    wants_immediate_plan_execution,
 )
 from hecos.core.action_plans.flow_checkpoints import (
     RESUMABLE_FLOW_STATUSES,
@@ -73,8 +76,11 @@ __all__ = [
     "build_plan_markdown_document",
     "compute_plan_progress",
     "get_action_plans_config",
+    "is_explicit_plan_request_text",
+    "is_explicit_plan_revision_text",
     "normalize_action_plans_config",
     "save_action_plans_config",
+    "wants_immediate_plan_execution",
     "save_plan",
     "load_plan",
     "list_plans",

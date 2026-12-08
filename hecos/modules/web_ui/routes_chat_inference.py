@@ -195,42 +195,32 @@ def _run_inference(sess: dict, session_id: str, user_message: str, history: list
         time.sleep(0.4)
         # ────────────────────────────────────────────────────────────────────
 
-        # ── Immediate Visual + Spoken Turn Acknowledgment (non-blocking) ─────
-        # Gives instant feedback on Plan First / Plan Revision / Plan Execution
-        # and long tool-assisted tasks so the user immediately knows Hecos understood
-        # the active mode before a heavy local model takes minutes to think.
+        # ── Immediate Silent Visual Turn Status (explicit Plan/Coder turns only) ─
+        # Only emit a silent visual banner when an explicit Plan First, Plan Revision,
+        # or Plan Execution turn is active (no spoken pre-ack TTS, no length heuristic).
         try:
             from hecos.core.i18n import translator as _tr_mod
+            from hecos.core.action_plans import is_explicit_plan_request_text, wants_immediate_plan_execution
             _is_it = str(getattr(_tr_mod.get_translator(), "language", "en") or "en").lower().startswith("it")
             _um_low = (user_message or "").strip().lower()
             _is_plan_rev_cmd = _um_low.startswith(("/plan revise", "/plan edit", "/plan update", "/plan modify", "/piano modifica", "/piano aggiorna", "/piano revisiona"))
             _is_plan_mgmt_cmd = _um_low in ("/plan", "/piano") or _um_low.startswith(("/plan show", "/plan status", "/plan list", "/plan mode", "/plan clear", "/plan cancel", "/plan approve", "/code status", "/code help"))
             _is_plan_slash = (_um_low.startswith(("/plan ", "/piano ")) and not _is_plan_mgmt_cmd and not _is_plan_rev_cmd and not _um_low.startswith(("/plan run", "/plan execute", "/plan start", "/plan coder", "/plan esegui")))
+            _is_nl_plan_req = is_explicit_plan_request_text(user_message) and not wants_immediate_plan_execution(user_message)
             _is_code_slash = (_um_low in ("/code", "/coder", "/sviluppa") or _um_low.startswith(("/code ", "/coder ", "/sviluppa ", "/plan run", "/plan execute", "/plan coder"))) and not _is_plan_mgmt_cmd
 
             _ack_visual = ""
-            _ack_spoken = ""
             if merged_config_dict.get("_turn_revise_plan_id") or _is_plan_rev_cmd:
                 _ack_visual = (
                     "✏️ Modalità Revisione Piano attiva — Sto aggiornando il Piano di Implementazione con le tue modifiche (nessun file verrà toccato)..."
                     if _is_it
                     else "✏️ Plan Revision Mode active — Updating the Implementation Plan with your feedback (no files will be edited)..."
                 )
-                _ack_spoken = (
-                    "Ricevuto! Sto aggiornando il piano di implementazione con le tue modifiche."
-                    if _is_it
-                    else "Got it! Updating the implementation plan with your requested changes."
-                )
-            elif merged_config_dict.get("_turn_plan_only") or _is_plan_slash:
+            elif merged_config_dict.get("_turn_plan_only") or _is_plan_slash or _is_nl_plan_req:
                 _ack_visual = (
                     "📋 Modalità Plan First attiva — Sto progettando l'Action Plan strutturato (nessuna esecuzione in questo turno)..."
                     if _is_it
                     else "📋 Plan First Mode active — Designing the structured Action Plan (no execution in this turn)..."
-                )
-                _ack_spoken = (
-                    "Ricevuto! Modalità Plan First attiva: preparo prima il piano d'azione strutturato."
-                    if _is_it
-                    else "Got it! Plan First Mode active: preparing the structured action plan first."
                 )
             elif merged_config_dict.get("_turn_execute_plan") or _is_code_slash:
                 _single_step = int(merged_config_dict.get("_turn_single_step_index") or 0)
@@ -240,33 +230,12 @@ def _run_inference(sess: dict, session_id: str, user_message: str, history: list
                         if _is_it
                         else f"⏭️ Step {_single_step} execution started — Running only this step of the plan..."
                     )
-                    _ack_spoken = (
-                        f"Avvio subito lo step {_single_step} del piano."
-                        if _is_it
-                        else f"Starting step {_single_step} of the plan."
-                    )
                 else:
                     _ack_visual = (
                         "▶️ Esecuzione Piano avviata — Eseguo gli step in sequenza secondo il piano attivo..."
                         if _is_it
                         else "▶️ Plan Execution started — Running steps sequentially according to the active plan..."
                     )
-                    _ack_spoken = (
-                        "Perfetto! Avvio subito l'esecuzione del piano passo dopo passo."
-                        if _is_it
-                        else "Starting execution of the action plan step by step."
-                    )
-            elif not _um_low.startswith("/") and len(_um_low) >= 120 and merged_config_dict.get("payload_control", {}).get("send_tools", True):
-                _ack_visual = (
-                    "⚙️ Richiesta ricevuta — Sto analizzando il task e preparando i passaggi..."
-                    if _is_it
-                    else "⚙️ Request received — Analyzing the task and preparing steps..."
-                )
-                _ack_spoken = (
-                    "Ricevuto! Sto analizzando la richiesta."
-                    if _is_it
-                    else "Got it! Analyzing your request."
-                )
 
             if _ack_visual and not sess.get("done") and not (cancel_event is not None and cancel_event.is_set()):
                 sess["queue"].put({
@@ -275,23 +244,6 @@ def _run_inference(sess: dict, session_id: str, user_message: str, history: list
                     "session_id": session_id,
                     "tab_id": sender_tab_id or "",
                 })
-            if _ack_spoken and not sess.get("done") and not (cancel_event is not None and cancel_event.is_set()):
-                def _emit_ack_tts(_spoken=_ack_spoken):
-                    try:
-                        if sess.get("done") or (cancel_event is not None and cancel_event.is_set()):
-                            return
-                        st_ack, ack_aid = _maybe_generate_tts(_spoken, active_cfg_mgr)
-                        if st_ack == "web" and ack_aid and not sess.get("done") and not (cancel_event is not None and cancel_event.is_set()):
-                            sess["queue"].put({
-                                "type": "ack_audio",
-                                "audio_id": ack_aid,
-                                "text": _spoken,
-                                "session_id": session_id,
-                                "tab_id": sender_tab_id or "",
-                            })
-                    except Exception:
-                        pass
-                threading.Thread(target=_emit_ack_tts, daemon=True).start()
         except Exception as _ack_err:
             _chat_log.debug(f"[INFERENCE] Status ack skipped: {_ack_err}")
 

@@ -119,3 +119,83 @@ def save_action_plans_config(updates: Dict[str, Any], cfg_mgr: Any = None) -> Di
         if hasattr(mgr, "save_config"):
             mgr.save_config()
     return clean
+
+
+# ── Explicit Natural-Language Plan Intent Detection ──────────────────────────
+# Camera framing ("in primo piano", "piano americano", "piano sequenza"),
+# architecture ("piano terra"), and music ("suona il piano") are neutralized
+# first so photography/chat prompts NEVER accidentally trigger an Action Plan.
+
+import re as _re
+
+_NON_PLAN_IDIOMS_RE = _re.compile(
+    r"\b(?:"
+    r"(?:in\s+)?(?:primo|secondo|terzo|ultimo)\s+piano|"
+    r"pian[oi]\s+(?:american[oi]|sequenza|medi[oi]|lungh[oi]|terra|rialzat[oi]|superiore|inferiore)|"
+    r"suon\w*\s+il\s+piano"
+    r")\b",
+    _re.IGNORECASE,
+)
+
+_EXPLICIT_CREATE_PLAN_RE = _re.compile(
+    r"(?:"
+    r"\b(?:fai|fammi|fate|crea|creami|prepara|prepararmi|progetta|scrivi|genera|elabora|definisci|imposta|costruisci|abbozza)\s+"
+    r"(?:prima\s+|subito\s+)?(?:un|il)\s+piano\b|"
+    r"\bpiano\s+(?:d['’]?\s*azione|di\s+azione|di\s+implementazione|operativo|di\s+lavoro|di\s+sviluppo|dettagliato|strutturato)\b|"
+    r"\b(?:pianifica|organizza|suddividi|dividi|struttura)\s+(?:prima\s+)?(?:gli\s+step|i\s+passaggi|le\s+fasi|il\s+piano)\b|"
+    r"\b(?:make|create|build|write|prepare|design|draft|generate)\s+(?:me\s+)?(?:first\s+)?"
+    r"(?:an?\s+|the\s+)?(?:action\s+|implementation\s+|execution\s+|project\s+|step[- ]by[- ]step\s+)?plan\b|"
+    r"\b(?:action|implementation)\s+plan\b|"
+    r"\b(?:haz|hazme|crea|prepara|diseña)\s+(?:primero\s+)?un\s+plan\b|"
+    r"\bplan\s+de\s+(?:acci[oó]n|implementaci[oó]n)\b"
+    r")",
+    _re.IGNORECASE,
+)
+
+_EXPLICIT_PLAN_IMMEDIATE_EXEC_RE = _re.compile(
+    r"\b(?:"
+    r"(?:e\s+poi\s+|ed?\s+)?(?:eseguil[oa]|avvial[oa]|esegui\s+subito|procedi\s+subito)|"
+    r"(?:and\s+(?:then\s+)?)?(?:execute\s+it|run\s+it\s+immediately)"
+    r")\b",
+    _re.IGNORECASE,
+)
+
+_EXPLICIT_REVISE_PLAN_RE = _re.compile(
+    r"\b(?:"
+    r"(?:modifica|aggiorna|revisiona|cambia|correggi|riscrivi|adatta)\s+(?:il\s+piano|lo\s+step|gli\s+step|i\s+passaggi)|"
+    r"(?:aggiungi|rimuovi|togli|inserisci)\s+(?:uno\s+step|un\s+passaggio|al\s+piano)|"
+    r"(?:revise|update|modify|edit|change)\s+(?:the\s+)?(?:action\s+|implementation\s+)?(?:plan|steps?\b)|"
+    r"(?:add|remove)\s+(?:a\s+)?step\s+(?:to|from)\s+(?:the\s+)?plan"
+    r")\b",
+    _re.IGNORECASE,
+)
+
+
+def is_explicit_plan_request_text(user_text: str) -> bool:
+    """
+    Return True ONLY when the user explicitly asks in natural language to create/design a plan
+    (e.g. 'fai un piano per...', 'crea un piano d'azione', 'make an action plan'),
+    ignoring photography/floor/music idioms such as 'foto in primo piano'.
+    """
+    raw = str(user_text or "").strip()
+    if not raw or raw.startswith("/"):
+        return False
+    scrubbed = _NON_PLAN_IDIOMS_RE.sub(" ", raw)
+    return bool(_EXPLICIT_CREATE_PLAN_RE.search(scrubbed))
+
+
+def wants_immediate_plan_execution(user_text: str) -> bool:
+    """Return True if an explicit plan request also asks to execute immediately in the same turn."""
+    raw = str(user_text or "").strip()
+    if not raw:
+        return False
+    return bool(_EXPLICIT_PLAN_IMMEDIATE_EXEC_RE.search(raw))
+
+
+def is_explicit_plan_revision_text(user_text: str) -> bool:
+    """Return True when the user explicitly asks to modify/revise an existing pending plan."""
+    raw = str(user_text or "").strip()
+    if not raw or raw.startswith("/"):
+        return False
+    scrubbed = _NON_PLAN_IDIOMS_RE.sub(" ", raw)
+    return bool(_EXPLICIT_REVISE_PLAN_RE.search(scrubbed))

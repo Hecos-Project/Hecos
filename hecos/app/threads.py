@@ -4,7 +4,6 @@ Separate thread management.
 
 import threading
 import time
-from hecos.core.audio import listen, voice
 from hecos.core.logging import logger
 
 class AscoltoThread(threading.Thread):
@@ -14,6 +13,7 @@ class AscoltoThread(threading.Thread):
         self.name = "PassiveListening"
 
     def run(self):
+        from hecos.core.audio import listen
         logger.info("[LISTENING THREAD] Initialized.")
         while True:
             # Skip mic listening if web UI owns audio

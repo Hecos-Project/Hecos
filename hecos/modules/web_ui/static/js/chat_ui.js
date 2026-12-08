@@ -356,7 +356,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
 window.refreshStatus = async function() {
   try {
-    const d = await (await fetch('/hecos/status')).json();
+    const r = await fetch('/hecos/status');
+    if (!r.ok) throw new Error('offline');
+    const d = await r.json();
     
     // Clear offline countdown if restored
     if (window._offlineCount !== undefined && window._offlineCount > 0) {
