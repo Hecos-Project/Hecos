@@ -22,79 +22,247 @@
   </div>
 
   <!-- ── Repository Configuration Card ───────────────────────────────── -->
+  <style>
+    .hpm-repo-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .hpm-repo-card {
+      background: var(--bg3, #121218);
+      border: 1px solid var(--border-color, rgba(255,255,255,0.1));
+      border-radius: 10px;
+      padding: 13px 14px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+    .hpm-repo-card.is-active {
+      border-color: rgba(102, 252, 241, 0.55);
+      box-shadow: 0 0 0 1px rgba(102, 252, 241, 0.18), 0 4px 16px rgba(0, 0, 0, 0.22);
+      background: linear-gradient(180deg, rgba(102, 252, 241, 0.045), var(--bg3, #121218));
+    }
+    .hpm-repo-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .hpm-repo-head-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .hpm-repo-active-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.04);
+      color: var(--muted);
+      transition: all 0.15s ease;
+    }
+    .hpm-repo-active-btn:hover {
+      border-color: rgba(102, 252, 241, 0.5);
+      color: var(--text);
+    }
+    .hpm-repo-card.is-active .hpm-repo-active-btn {
+      background: rgba(102, 252, 241, 0.15);
+      border-color: rgba(102, 252, 241, 0.55);
+      color: var(--accent, #66fcf1);
+    }
+    .hpm-repo-auth-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 20px;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+    .hpm-repo-auth-badge.is-private {
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.32);
+    }
+    .hpm-repo-auth-badge.is-public {
+      background: rgba(148, 163, 184, 0.1);
+      color: var(--muted);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .hpm-repo-auth-badge.is-local {
+      background: rgba(56, 189, 248, 0.12);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+    .hpm-repo-official-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      background: rgba(124, 58, 237, 0.16);
+      color: #c4b5fd;
+      border: 1px solid rgba(124, 58, 237, 0.35);
+    }
+    .hpm-repo-remove-btn {
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.22);
+      color: #f87171;
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .hpm-repo-remove-btn:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: rgba(239, 68, 68, 0.5);
+    }
+    .hpm-repo-remove-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    .hpm-repo-grid {
+      display: grid;
+      grid-template-columns: minmax(160px, 0.9fr) minmax(240px, 1.7fr);
+      gap: 10px 12px;
+    }
+    .hpm-repo-field-full {
+      grid-column: 1 / -1;
+    }
+    @media (max-width: 720px) {
+      .hpm-repo-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .hpm-repo-field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .hpm-repo-input {
+      width: 100%;
+      box-sizing: border-box;
+      background: var(--bg2, #18181f);
+      border: 1px solid var(--border-color, #333);
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: var(--text);
+      font-size: 0.85em;
+      outline: none;
+      transition: border-color 0.18s ease;
+    }
+    .hpm-repo-input:focus {
+      border-color: var(--accent);
+    }
+    .hpm-repo-input:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .hpm-repo-input.is-mono {
+      font-family: monospace;
+      font-size: 0.83em;
+    }
+    .hpm-repo-token-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .hpm-repo-token-wrap .hpm-repo-input {
+      padding-right: 68px;
+    }
+    .hpm-repo-token-actions {
+      position: absolute;
+      right: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .hpm-repo-token-icon-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 5px 7px;
+      font-size: 13px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+    .hpm-repo-token-icon-btn:hover {
+      color: var(--accent);
+      background: rgba(255,255,255,0.06);
+    }
+  </style>
+
   <div class="card" style="margin-bottom: 20px; background: var(--bg2, #18181f); border: 1px solid var(--border-color, rgba(255,255,255,0.1)); border-radius: 12px; padding: 20px;">
-    <div class="card-title" style="margin-bottom: 12px; display: flex; align-items: center; gap: 10px; font-size: 1.05em; font-weight: 700; color: var(--text);">
-      <div style="background: rgba(102, 252, 241, 0.1); width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
-        <i class="fas fa-database" style="color: var(--accent);"></i>
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+      <div class="card-title" style="margin: 0; display: flex; align-items: center; gap: 10px; font-size: 1.05em; font-weight: 700; color: var(--text);">
+        <div style="background: rgba(102, 252, 241, 0.1); width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+          <i class="fas fa-database" style="color: var(--accent);"></i>
+        </div>
+        <span>Package Repositories</span>
       </div>
-      <span>Package Repositories</span>
+      <button type="button" id="hpm-settings-add-repo-btn" class="btn btn-outline btn-sm" onclick="window.hpmAddRepositoryRow()">
+        <i class="fas fa-plus"></i> Add Repository
+      </button>
     </div>
 
-    <p style="font-size: 0.88em; color: var(--muted); line-height: 1.5; margin-bottom: 16px;">
-      Configure remote or local package repositories to fetch modules and playbooks from.
-      Enter <strong>Name | URL</strong> (or simply the URL, and a friendly name will be generated automatically).
-      These repositories will appear in the <strong>Module Manager Store repository dropdown</strong>, and the active repository name will be displayed in the Store bar.
+    <p style="font-size: 0.86em; color: var(--muted); line-height: 1.5; margin-bottom: 16px;">
+      Configure remote or local package repositories for the Module Manager Store.
+      Each repository has its own optional <strong>Access Token</strong> (for private GitHub repos or private HTTP servers) strictly scoped to that repository — a token is never sent to any other URL and is stored locally in <code>hecos/data/hpm_auth.json</code> (never written to <code>system.yaml</code>).
     </p>
 
-    <!-- Textarea for Multiple URLs & Names -->
-    <div style="margin-bottom: 16px;">
-      <label for="hpm-settings-repos-text" style="display: block; font-size: 0.85em; font-weight: 600; margin-bottom: 6px; color: var(--text);">
-        Repository Name & URL (one per line, format: <code>Name | URL</code>):
-      </label>
-      <textarea id="hpm-settings-repos-text" rows="6" spellcheck="false"
-                placeholder="Hecos Official | https://hecos-project.github.io/store/index.json&#10;Hecos Elite | https://github.com/Hecos-Project/Hecos-Elite&#10;http://192.168.1.50:8080/store/index.json"
-                style="width: 100%; box-sizing: border-box; background: var(--bg3, #121218); border: 1px solid var(--border-color, #333); border-radius: 10px; padding: 12px 14px; font-family: monospace; font-size: 0.88em; color: var(--text); line-height: 1.6; resize: vertical; outline: none; transition: border-color .2s;"
-                onfocus="this.style.borderColor='var(--accent)';"
-                onblur="this.style.borderColor='var(--border-color, #333)'; window.hpmSyncActiveRepoDropdown();"
-                oninput="window.hpmSyncActiveRepoDropdown()"
-                onchange="window.hpmSyncActiveRepoDropdown()"></textarea>
-      <div style="font-size: 0.78em; color: var(--muted); margin-top: 6px; display: flex; align-items: center; gap: 6px;">
-        <i class="fas fa-info-circle" style="color: var(--accent);"></i>
-        <span>Syntax: <code>Name | URL</code> (e.g. <code>Hecos Elite | https://github.com/Hecos-Project/Hecos-Elite</code>). If only a URL is entered, a friendly name is automatically generated. Empty lines or lines starting with <code>#</code> will be ignored.</span>
-      </div>
+    <!-- Structured Per-Repository List -->
+    <div id="hpm-settings-repos-list" class="hpm-repo-list"></div>
+
+    <div style="font-size: 0.78em; color: var(--muted); margin-bottom: 18px; display: flex; align-items: flex-start; gap: 7px; line-height: 1.45;">
+      <i class="fas fa-info-circle" style="color: var(--accent); margin-top: 2px;"></i>
+      <span>
+        Supported URLs: GitHub repo (<code>https://github.com/Hecos-Project/Hecos-Elite</code>), direct catalog JSON (<code>https://.../store/index.json</code>), or local folder (<code>C:\Hecos-Elite</code>).
+        Tip: pasting <code>Name | URL</code> into the URL field automatically fills both fields.
+      </span>
     </div>
 
-    <!-- Active Repository Dropdown Selection -->
+    <!-- Active Repository Dropdown Selection (synced with repo cards) -->
     <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
       <label for="hpm-settings-active-repo" style="font-size: 0.85em; font-weight: 600; color: var(--text); white-space: nowrap;">
         Currently active repository:
       </label>
       <select id="hpm-settings-active-repo" class="config-input"
-              style="flex: 1; min-width: 260px; max-width: 450px; background: var(--bg3, #121218); border: 1px solid var(--border-color, #333); border-radius: 8px; padding: 6px 12px; color: var(--text); font-size: 0.85em; outline: none; cursor: pointer;">
+              onchange="window.hpmSelectActiveRepoInSettings(this.value)"
+              style="flex: 1; min-width: 260px; max-width: 480px; background: var(--bg3, #121218); border: 1px solid var(--border-color, #333); border-radius: 8px; padding: 6px 12px; color: var(--text); font-size: 0.85em; outline: none; cursor: pointer;">
         <option value="">Loading...</option>
       </select>
-    </div>
-
-    <!-- GitHub Token Field (Optional, for private repositories) -->
-    <div style="margin-bottom: 20px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 12px 14px;">
-      <label for="hpm-settings-github-token" style="display: block; font-size: 0.85em; font-weight: 600; margin-bottom: 6px; color: var(--text);">
-        <i class="fab fa-github" style="color: var(--accent); margin-right: 6px;"></i>
-        GitHub Token (Optional, for private repositories):
-      </label>
-      <div style="position: relative; display: flex; align-items: center;">
-        <input type="password" id="hpm-settings-github-token" class="config-input" autocomplete="off"
-               placeholder="ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-               style="width: 100%; box-sizing: border-box; background: var(--bg3, #121218); border: 1px solid var(--border-color, #333); border-radius: 8px; padding: 8px 42px 8px 12px; color: var(--text); font-size: 0.88em; outline: none; transition: border-color .2s;"
-               onfocus="this.style.borderColor='var(--accent)';"
-               onblur="this.style.borderColor='var(--border-color, #333)';">
-        <button type="button" id="hpm-settings-token-toggle-btn" onclick="window.hpmToggleTokenVisibility()"
-                title="Show / Hide Token"
-                style="position: absolute; right: 6px; background: none; border: none; color: var(--muted); cursor: pointer; padding: 6px 10px; font-size: 14px; display: flex; align-items: center; justify-content: center; transition: color .2s;"
-                onmouseenter="this.style.color='var(--accent)';"
-                onmouseleave="this.style.color='var(--muted)';">
-          <i id="hpm-settings-token-toggle-icon" class="fas fa-eye"></i>
-        </button>
-      </div>
-      <div style="font-size: 0.78em; color: var(--muted); margin-top: 6px;">
-        <i class="fas fa-shield-alt" style="color: var(--accent); margin-right: 4px;"></i>
-        Only required if your repository is <strong>Private</strong> on GitHub. If public, leave empty.
-      </div>
     </div>
 
     <!-- Actions & Status -->
     <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
       <button type="button" class="btn btn-primary" onclick="window.hpmSaveRepositoriesSettings()">
         <i class="fas fa-save"></i> Save Repositories
+      </button>
+      <button type="button" class="btn btn-secondary" onclick="window.hpmAddRepositoryRow()">
+        <i class="fas fa-plus"></i> Add Repository
       </button>
       <button type="button" class="btn btn-secondary" onclick="window.hpmResetDefaultRepositories()">
         <i class="fas fa-undo"></i> Reset to Defaults
@@ -175,6 +343,347 @@
 <script>
 (function() {
   const DEFAULT_REPO = 'https://hecos-project.github.io/store/index.json';
+  let _activeRepoUrl = DEFAULT_REPO;
+
+  function _isLocalUrl(url) {
+    const u = String(url || '').trim();
+    if (!u) return false;
+    return !/^https?:\/\//i.test(u);
+  }
+
+  function _isOfficialUrl(url) {
+    const u = String(url || '').trim().replace(/\/+$/, '').toLowerCase();
+    return u === DEFAULT_REPO.toLowerCase();
+  }
+
+  function _deriveFriendlyName(url, fallbackIdx = 1) {
+    const u = String(url || '').trim();
+    if (!u) return '';
+    if (typeof window.hpmGetRepoLabel === 'function') {
+      return window.hpmGetRepoLabel(u);
+    }
+    if (_isOfficialUrl(u)) return 'Hecos Official';
+    const gh = u.match(/github\.com\/[^/]+\/([^/#?]+)/i) || u.match(/raw\.githubusercontent\.com\/[^/]+\/([^/#?]+)/i);
+    if (gh) return gh[1].replace(/\.git$/i, '');
+    return `Repository ${fallbackIdx}`;
+  }
+
+  function _updateRowVisualState(card) {
+    if (!card) return;
+    const urlInput = card.querySelector('.hpm-repo-url');
+    const tokInput = card.querySelector('.hpm-repo-token');
+    const badge = card.querySelector('.hpm-repo-auth-badge');
+    const clearBtn = card.querySelector('.hpm-repo-token-clear');
+    const eyeBtn = card.querySelector('.hpm-repo-token-eye');
+    const officialTag = card.querySelector('.hpm-repo-official-tag');
+    const activeBtn = card.querySelector('.hpm-repo-active-btn');
+
+    const url = (urlInput ? urlInput.value : '').trim();
+    const isLocal = _isLocalUrl(url);
+    const isOfficial = _isOfficialUrl(url);
+    const tok = (tokInput ? tokInput.value : '').trim();
+
+    if (officialTag) {
+      officialTag.style.display = isOfficial ? 'inline-flex' : 'none';
+    }
+
+    if (tokInput) {
+      tokInput.disabled = isLocal;
+      if (isLocal) {
+        tokInput.placeholder = 'Local folder path — no HTTP token required';
+      } else if (isOfficial) {
+        tokInput.placeholder = 'Not required (public official repository)';
+      } else {
+        tokInput.placeholder = 'Optional — ghp_... (scoped only to this repository)';
+      }
+    }
+
+    if (eyeBtn) eyeBtn.style.display = isLocal ? 'none' : 'inline-flex';
+    if (clearBtn) clearBtn.style.display = (!isLocal && tok.length > 0) ? 'inline-flex' : 'none';
+
+    if (badge) {
+      badge.className = 'hpm-repo-auth-badge';
+      if (isLocal) {
+        badge.classList.add('is-local');
+        badge.innerHTML = '<i class="fas fa-folder-open"></i> Local Path';
+      } else if (tok.length > 0) {
+        badge.classList.add('is-private');
+        badge.innerHTML = '<i class="fas fa-lock"></i> Token Set';
+      } else {
+        badge.classList.add('is-public');
+        badge.innerHTML = '<i class="fas fa-globe"></i> Public (No Token)';
+      }
+    }
+
+    const isActive = Boolean(url && _activeRepoUrl && url === _activeRepoUrl);
+    card.classList.toggle('is-active', isActive);
+    if (activeBtn) {
+      activeBtn.innerHTML = isActive
+        ? '<i class="fas fa-check-circle"></i> Active'
+        : '<i class="far fa-circle"></i> Set Active';
+    }
+  }
+
+  function _updateRemoveButtonsState() {
+    const listEl = document.getElementById('hpm-settings-repos-list');
+    if (!listEl) return;
+    const cards = listEl.querySelectorAll('.hpm-repo-card');
+    const disableDelete = cards.length <= 1;
+    cards.forEach(c => {
+      const btn = c.querySelector('.hpm-repo-remove-btn');
+      if (btn) btn.disabled = disableDelete;
+    });
+  }
+
+  function _createRepoCard(repo = {}, index = 1) {
+    const card = document.createElement('div');
+    card.className = 'hpm-repo-card';
+
+    // Header row: active toggle, auth status badge, official tag, delete button
+    const head = document.createElement('div');
+    head.className = 'hpm-repo-card-head';
+
+    const headLeft = document.createElement('div');
+    headLeft.className = 'hpm-repo-head-left';
+
+    const activeBtn = document.createElement('button');
+    activeBtn.type = 'button';
+    activeBtn.className = 'hpm-repo-active-btn';
+    activeBtn.title = 'Use this repository as the active Store catalog';
+
+    const authBadge = document.createElement('span');
+    authBadge.className = 'hpm-repo-auth-badge is-public';
+
+    const officialTag = document.createElement('span');
+    officialTag.className = 'hpm-repo-official-tag';
+    officialTag.innerHTML = '<i class="fas fa-shield-alt"></i> Official';
+    officialTag.style.display = 'none';
+
+    headLeft.appendChild(activeBtn);
+    headLeft.appendChild(authBadge);
+    headLeft.appendChild(officialTag);
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'hpm-repo-remove-btn';
+    removeBtn.title = 'Remove this repository and its token';
+    removeBtn.innerHTML = '<i class="fas fa-trash-alt"></i> Remove';
+
+    head.appendChild(headLeft);
+    head.appendChild(removeBtn);
+
+    // Fields grid: Name + URL + Per-Repo Access Token
+    const grid = document.createElement('div');
+    grid.className = 'hpm-repo-grid';
+
+    // 1. Name field
+    const nameField = document.createElement('div');
+    nameField.className = 'hpm-repo-field';
+    const nameLbl = document.createElement('label');
+    nameLbl.textContent = 'Repository Name';
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'hpm-repo-input hpm-repo-name';
+    nameInput.placeholder = 'e.g. Hecos Elite';
+    nameInput.autocomplete = 'off';
+    nameInput.value = repo.name || '';
+    nameField.appendChild(nameLbl);
+    nameField.appendChild(nameInput);
+
+    // 2. URL field
+    const urlField = document.createElement('div');
+    urlField.className = 'hpm-repo-field';
+    const urlLbl = document.createElement('label');
+    urlLbl.textContent = 'Repository URL or Local Path';
+    const urlInput = document.createElement('input');
+    urlInput.type = 'text';
+    urlInput.className = 'hpm-repo-input hpm-repo-url is-mono';
+    urlInput.placeholder = 'https://github.com/owner/repo';
+    urlInput.spellcheck = false;
+    urlInput.autocomplete = 'off';
+    urlInput.value = repo.url || '';
+    urlField.appendChild(urlLbl);
+    urlField.appendChild(urlInput);
+
+    // 3. Per-repository Access Token field
+    const tokField = document.createElement('div');
+    tokField.className = 'hpm-repo-field hpm-repo-field-full';
+    const tokLbl = document.createElement('label');
+    tokLbl.innerHTML = '<i class="fas fa-key" style="color:var(--accent); margin-right:5px;"></i>Access Token <span style="font-weight:400; opacity:0.75;">(Optional — used ONLY for this repository)</span>';
+
+    const tokWrap = document.createElement('div');
+    tokWrap.className = 'hpm-repo-token-wrap';
+
+    const tokInput = document.createElement('input');
+    tokInput.type = 'password';
+    tokInput.className = 'hpm-repo-input hpm-repo-token is-mono';
+    tokInput.autocomplete = 'new-password';
+    tokInput.spellcheck = false;
+    tokInput.value = repo.token || '';
+
+    const tokActions = document.createElement('div');
+    tokActions.className = 'hpm-repo-token-actions';
+
+    const clearTokBtn = document.createElement('button');
+    clearTokBtn.type = 'button';
+    clearTokBtn.className = 'hpm-repo-token-icon-btn hpm-repo-token-clear';
+    clearTokBtn.title = 'Clear token for this repository';
+    clearTokBtn.innerHTML = '<i class="fas fa-times"></i>';
+
+    const eyeBtn = document.createElement('button');
+    eyeBtn.type = 'button';
+    eyeBtn.className = 'hpm-repo-token-icon-btn hpm-repo-token-eye';
+    eyeBtn.title = 'Show / Hide Token';
+    eyeBtn.innerHTML = '<i class="fas fa-eye"></i>';
+
+    tokActions.appendChild(clearTokBtn);
+    tokActions.appendChild(eyeBtn);
+    tokWrap.appendChild(tokInput);
+    tokWrap.appendChild(tokActions);
+    tokField.appendChild(tokLbl);
+    tokField.appendChild(tokWrap);
+
+    grid.appendChild(nameField);
+    grid.appendChild(urlField);
+    grid.appendChild(tokField);
+
+    card.appendChild(head);
+    card.appendChild(grid);
+
+    // Events
+    activeBtn.addEventListener('click', () => {
+      const u = urlInput.value.trim();
+      if (!u) {
+        urlInput.focus();
+        return;
+      }
+      window.hpmSelectActiveRepoInSettings(u);
+    });
+
+    removeBtn.addEventListener('click', () => {
+      const wasActive = card.classList.contains('is-active');
+      card.remove();
+      _updateRemoveButtonsState();
+      if (wasActive) _activeRepoUrl = '';
+      window.hpmSyncActiveRepoDropdown();
+    });
+
+    eyeBtn.addEventListener('click', () => {
+      const isPwd = tokInput.type === 'password';
+      tokInput.type = isPwd ? 'text' : 'password';
+      eyeBtn.innerHTML = isPwd ? '<i class="fas fa-eye-slash"></i>' : '<i class="fas fa-eye"></i>';
+      eyeBtn.title = isPwd ? 'Hide Token' : 'Show Token';
+    });
+
+    clearTokBtn.addEventListener('click', () => {
+      tokInput.value = '';
+      _updateRowVisualState(card);
+    });
+
+    nameInput.addEventListener('input', () => {
+      window.hpmSyncActiveRepoDropdown(_activeRepoUrl);
+    });
+
+    urlInput.addEventListener('input', () => {
+      // Convenience: if user pastes "Name | URL" into URL box, split automatically
+      const raw = urlInput.value;
+      if (raw.includes('|')) {
+        const parts = raw.split('|').map(p => p.trim());
+        if (parts.length >= 2 && parts[1]) {
+          const firstIsUrl = /^(https?:\/\/|file:\/\/|[a-zA-Z]:\\|\/)/.test(parts[0]);
+          if (firstIsUrl) {
+            urlInput.value = parts[0];
+            if (!nameInput.value.trim()) nameInput.value = parts[1];
+          } else {
+            if (!nameInput.value.trim()) nameInput.value = parts[0];
+            urlInput.value = parts[1];
+          }
+        }
+      }
+      _updateRowVisualState(card);
+      window.hpmSyncActiveRepoDropdown(_activeRepoUrl);
+    });
+
+    urlInput.addEventListener('blur', () => {
+      const u = urlInput.value.trim();
+      if (u && !nameInput.value.trim()) {
+        nameInput.value = _deriveFriendlyName(u, index);
+      }
+      _updateRowVisualState(card);
+      window.hpmSyncActiveRepoDropdown(_activeRepoUrl);
+    });
+
+    tokInput.addEventListener('input', () => {
+      _updateRowVisualState(card);
+    });
+
+    _updateRowVisualState(card);
+    return card;
+  }
+
+  function _collectRepoRows() {
+    const listEl = document.getElementById('hpm-settings-repos-list');
+    if (!listEl) return [];
+    const cards = Array.from(listEl.querySelectorAll('.hpm-repo-card'));
+    const list = [];
+    const seenUrls = new Set();
+    cards.forEach((card, idx) => {
+      const url = (card.querySelector('.hpm-repo-url')?.value || '').trim();
+      if (!url || seenUrls.has(url)) return;
+      seenUrls.add(url);
+      const name = (card.querySelector('.hpm-repo-name')?.value || '').trim() || _deriveFriendlyName(url, idx + 1);
+      const token = _isLocalUrl(url) ? '' : (card.querySelector('.hpm-repo-token')?.value || '').trim();
+      list.push({ name, url, token });
+    });
+    return list;
+  }
+
+  function _renderRepoRows(repos, preferredActive) {
+    const listEl = document.getElementById('hpm-settings-repos-list');
+    if (!listEl) return;
+    listEl.innerHTML = '';
+    const safeRepos = (Array.isArray(repos) && repos.length)
+      ? repos
+      : [{ name: 'Hecos Official', url: DEFAULT_REPO, token: '' }];
+
+    if (preferredActive) {
+      _activeRepoUrl = preferredActive;
+    } else if (!_activeRepoUrl && safeRepos[0]) {
+      _activeRepoUrl = safeRepos[0].url || DEFAULT_REPO;
+    }
+
+    safeRepos.forEach((r, idx) => {
+      const item = (typeof r === 'object' && r !== null)
+        ? { name: r.name || _deriveFriendlyName(r.url, idx + 1), url: r.url || '', token: r.token || '' }
+        : { name: _deriveFriendlyName(String(r), idx + 1), url: String(r), token: '' };
+      listEl.appendChild(_createRepoCard(item, idx + 1));
+    });
+
+    _updateRemoveButtonsState();
+    window.hpmSyncActiveRepoDropdown(_activeRepoUrl);
+  }
+
+  window.hpmAddRepositoryRow = function(initial = null) {
+    const listEl = document.getElementById('hpm-settings-repos-list');
+    if (!listEl) return;
+    const nextIdx = listEl.querySelectorAll('.hpm-repo-card').length + 1;
+    const card = _createRepoCard(initial || { name: '', url: '', token: '' }, nextIdx);
+    listEl.appendChild(card);
+    _updateRemoveButtonsState();
+    const urlInput = card.querySelector('.hpm-repo-url');
+    if (urlInput && !initial) urlInput.focus();
+  };
+
+  window.hpmSelectActiveRepoInSettings = function(url) {
+    if (!url) return;
+    _activeRepoUrl = url;
+    const selEl = document.getElementById('hpm-settings-active-repo');
+    if (selEl && selEl.value !== url) selEl.value = url;
+    const listEl = document.getElementById('hpm-settings-repos-list');
+    if (listEl) {
+      listEl.querySelectorAll('.hpm-repo-card').forEach(c => _updateRowVisualState(c));
+    }
+  };
 
   // Navigation back to Package Manager
   window.hpmBackToPackages = async function() {
@@ -196,146 +705,81 @@
     }
   };
 
-  // Helper to parse a line into { name, url }
-  function parseRepoLine(line, index = 1) {
-    if (!line) return null;
-    if (typeof line === 'object') {
-      const u = (line.url || '').trim();
-      const n = (line.name || '').trim();
-      return u ? { name: n || (typeof window.hpmGetRepoLabel === 'function' ? window.hpmGetRepoLabel(u) : `Repository ${index}`), url: u } : null;
-    }
-    const raw = String(line).trim();
-    if (!raw || raw.startsWith('#')) return null;
-
-    let name = '';
-    let url = raw;
-    if (raw.includes('|')) {
-      const parts = raw.split('|').map(p => p.trim());
-      if (parts[0].startsWith('http://') || parts[0].startsWith('https://') || parts[0].startsWith('file://') || parts[0].includes(':\\') || parts[0].startsWith('/')) {
-        url = parts[0];
-        name = parts[1];
-      } else {
-        name = parts[0];
-        url = parts[1];
-      }
-    }
-    if (!url) return null;
-    if (!name && typeof window.hpmGetRepoLabel === 'function') {
-      name = window.hpmGetRepoLabel(url);
-    }
-    return { name: name || `Repository ${index}`, url: url };
-  }
-
-  // Load repositories from server into the settings form
+  // Load repositories & per-repo tokens from server into the settings form
   window.hpmLoadSettingsRepos = async function() {
-    const textEl = document.getElementById('hpm-settings-repos-text');
+    const listEl = document.getElementById('hpm-settings-repos-list');
     const selEl = document.getElementById('hpm-settings-active-repo');
-    if (!textEl || !selEl) return;
+    if (!listEl || !selEl) return;
 
     try {
       const resp = await fetch('/api/hpm/settings/repositories');
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
       const data = await resp.json();
-      const repos = (data.ok && Array.isArray(data.repositories)) ? data.repositories : [{ name: 'Hecos Official', url: DEFAULT_REPO }];
-      const active = data.active_repository || (repos[0] && repos[0].url ? repos[0].url : repos[0]) || DEFAULT_REPO;
+      const repos = (data.ok && Array.isArray(data.repositories))
+        ? data.repositories
+        : [{ name: 'Hecos Official', url: DEFAULT_REPO, token: '' }];
+      const active = data.active_repository || (repos[0] && repos[0].url ? repos[0].url : DEFAULT_REPO);
 
-      textEl.value = repos.map((r, i) => {
-        if (typeof r === 'object' && r !== null) {
-          return r.name ? `${r.name} | ${r.url}` : r.url;
-        }
-        return String(r);
-      }).join('\n');
-
-      window.hpmSyncActiveRepoDropdown(active);
-      const tokenEl = document.getElementById('hpm-settings-github-token');
-      if (tokenEl && data.github_token !== undefined) {
-        tokenEl.value = data.github_token;
-        window._hpmGithubToken = data.github_token;
-      }
+      _renderRepoRows(repos, active);
       if (data.restart_mode && typeof window.hpmSyncRestartModeUI === 'function') {
         window.hpmSyncRestartModeUI(data.restart_mode);
       }
     } catch (e) {
       console.warn('[HPM Settings] Failed to load repositories:', e);
-      if (!textEl.value.trim()) {
-        textEl.value = 'Hecos Official | ' + DEFAULT_REPO;
-        window.hpmSyncActiveRepoDropdown(DEFAULT_REPO);
+      if (!listEl.children.length) {
+        _renderRepoRows([{ name: 'Hecos Official', url: DEFAULT_REPO, token: '' }], DEFAULT_REPO);
       }
     }
   };
 
-  // Synchronize the active repository dropdown options based on the textarea content
+  // Synchronize the active repository dropdown options based on the rendered repo cards
   window.hpmSyncActiveRepoDropdown = function(preferredActive) {
-    const textEl = document.getElementById('hpm-settings-repos-text');
     const selEl = document.getElementById('hpm-settings-active-repo');
-    if (!textEl || !selEl) return;
+    if (!selEl) return;
 
-    const currentVal = preferredActive || selEl.value;
-    const lines = textEl.value.split('\n')
-      .map(l => l.trim())
-      .filter(l => l.length > 0 && !l.startsWith('#'));
-
-    const list = [];
-    const seenUrls = new Set();
-    lines.forEach((l, idx) => {
-      const parsed = parseRepoLine(l, idx + 1);
-      if (parsed && !seenUrls.has(parsed.url)) {
-        list.push(parsed);
-        seenUrls.add(parsed.url);
-      }
-    });
-
-    if (!list.length) {
-      list.push({ name: 'Hecos Official', url: DEFAULT_REPO });
-      seenUrls.add(DEFAULT_REPO);
-    }
+    const list = _collectRepoRows();
+    const safeList = list.length ? list : [{ name: 'Hecos Official', url: DEFAULT_REPO, token: '' }];
+    const currentVal = preferredActive || _activeRepoUrl || selEl.value;
 
     selEl.innerHTML = '';
-    list.forEach(repo => {
+    safeList.forEach(repo => {
       const opt = document.createElement('option');
       opt.value = repo.url;
       const shortUrl = repo.url.length > 40 ? repo.url.slice(0, 18) + '...' + repo.url.slice(-18) : repo.url;
-      opt.textContent = `${repo.name} (${shortUrl})`;
+      const lockMark = repo.token ? ' 🔒' : '';
+      opt.textContent = `${repo.name}${lockMark} (${shortUrl})`;
       opt.title = `${repo.name}\n${repo.url}`;
       if (repo.url === currentVal) opt.selected = true;
       selEl.appendChild(opt);
     });
 
-    if (!selEl.value && list.length) {
-      selEl.value = list[0].url;
+    if (!selEl.value && safeList.length) {
+      selEl.value = safeList[0].url;
+    }
+    _activeRepoUrl = selEl.value || safeList[0].url;
+
+    const listEl = document.getElementById('hpm-settings-repos-list');
+    if (listEl) {
+      listEl.querySelectorAll('.hpm-repo-card').forEach(c => _updateRowVisualState(c));
     }
   };
 
-  // Save repositories
+  // Save repositories & per-repo tokens
   window.hpmSaveRepositoriesSettings = async function(silent = false) {
-    const textEl = document.getElementById('hpm-settings-repos-text');
+    const listEl = document.getElementById('hpm-settings-repos-list');
     const selEl = document.getElementById('hpm-settings-active-repo');
-    const tokenEl = document.getElementById('hpm-settings-github-token');
     const statusEl = document.getElementById('hpm-settings-repos-status');
-    if (!textEl || !selEl) return;
+    if (!listEl || !selEl) return;
 
-    const lines = textEl.value.split('\n')
-      .map(l => l.trim())
-      .filter(l => l.length > 0 && !l.startsWith('#'));
-
-    const cleaned = [];
-    const seenUrls = new Set();
-    lines.forEach((l, idx) => {
-      const parsed = parseRepoLine(l, idx + 1);
-      if (parsed && !seenUrls.has(parsed.url)) {
-        cleaned.push(parsed);
-        seenUrls.add(parsed.url);
-      }
-    });
-
+    let cleaned = _collectRepoRows();
     if (!cleaned.length) {
-      cleaned.push({ name: 'Hecos Official', url: DEFAULT_REPO });
-      seenUrls.add(DEFAULT_REPO);
+      cleaned = [{ name: 'Hecos Official', url: DEFAULT_REPO, token: '' }];
     }
 
-    let active = selEl.value || cleaned[0].url;
+    const seenUrls = new Set(cleaned.map(r => r.url));
+    let active = selEl.value || _activeRepoUrl || cleaned[0].url;
     if (!seenUrls.has(active)) active = cleaned[0].url;
-    const githubToken = tokenEl ? tokenEl.value.trim() : '';
+
     const restartSel = document.getElementById('hpm-settings-restart-mode');
     const restartMode = restartSel ? restartSel.value : undefined;
 
@@ -343,32 +787,33 @@
       const resp = await fetch('/api/hpm/settings/repositories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ repositories: cleaned, active_repository: active, github_token: githubToken, restart_mode: restartMode }),
+        body: JSON.stringify({
+          repositories: cleaned,
+          active_repository: active,
+          restart_mode: restartMode
+        }),
       });
       const data = await resp.json();
 
       if (data.ok) {
-        window._hpmRepositories = data.repositories;
+        const publicRepos = (data.repositories || []).map(r => ({ name: r.name, url: r.url }));
+        window._hpmRepositories = publicRepos;
         window._hpmActiveRepoUrl = data.active_repository;
-        window._hpmGithubToken = data.github_token;
         if (data.restart_mode && typeof window.hpmSyncRestartModeUI === 'function') {
           window.hpmSyncRestartModeUI(data.restart_mode);
         }
-        if (tokenEl && data.github_token !== undefined) {
-          tokenEl.value = data.github_token;
-        }
 
-        // Keep window.cfg synchronized so global saveConfig does not revert this
+        // CRITICAL: Keep tokens strictly out of window.cfg so they are never committed to system.yaml
         if (window.cfg) {
           window.cfg.hpm = window.cfg.hpm || {};
-          window.cfg.hpm.repositories = data.repositories;
+          window.cfg.hpm.repositories = publicRepos;
           window.cfg.hpm.store_catalog_url = data.active_repository;
-          // CRITICAL: Keep token out of window.cfg so it is never committed to system.yaml
           delete window.cfg.hpm.github_token;
+          delete window.cfg.hpm.repo_tokens;
         }
 
-        // Sync dropdown in settings itself
-        window.hpmSyncActiveRepoDropdown(data.active_repository);
+        // Re-render cards with server-normalized values & per-repo tokens
+        _renderRepoRows(data.repositories || cleaned, data.active_repository);
 
         // Sync dropdown in Package Manager Store tab if present in DOM
         if (typeof window.hpmPopulateRepoSelect === 'function') {
@@ -388,7 +833,7 @@
           statusEl.style.background = 'rgba(34,197,94,0.15)';
           statusEl.style.color = '#22c55e';
           statusEl.style.border = '1px solid rgba(34,197,94,0.3)';
-          statusEl.innerHTML = '<i class="fas fa-check-circle" style="margin-right:6px;"></i>Repositories saved successfully!';
+          statusEl.innerHTML = '<i class="fas fa-check-circle" style="margin-right:6px;"></i>Repositories &amp; per-repo tokens saved!';
           setTimeout(() => { statusEl.style.display = 'none'; }, 4000);
         }
       } else {
@@ -408,11 +853,7 @@
 
   // Reset to default repositories
   window.hpmResetDefaultRepositories = function() {
-    const textEl = document.getElementById('hpm-settings-repos-text');
-    if (textEl) {
-      textEl.value = 'Hecos Official | ' + DEFAULT_REPO;
-      window.hpmSyncActiveRepoDropdown(DEFAULT_REPO);
-    }
+    _renderRepoRows([{ name: 'Hecos Official', url: DEFAULT_REPO, token: '' }], DEFAULT_REPO);
   };
 
   // Clear Manifest Cache
@@ -457,21 +898,6 @@
         document.getElementById('hpm-settings-info-modal-text').innerHTML = "Error: " + e.message;
         infoModal.style.display = 'flex';
       }
-    }
-  };
-
-  window.hpmToggleTokenVisibility = function() {
-    const input = document.getElementById('hpm-settings-github-token');
-    const icon = document.getElementById('hpm-settings-token-toggle-icon');
-    if (!input || !icon) return;
-    if (input.type === 'password') {
-      input.type = 'text';
-      icon.className = 'fas fa-eye-slash';
-      icon.title = 'Hide Token';
-    } else {
-      input.type = 'password';
-      icon.className = 'fas fa-eye';
-      icon.title = 'Show Token';
     }
   };
 

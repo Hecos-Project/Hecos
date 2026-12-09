@@ -227,6 +227,22 @@ function syncPluginStateToMemory(tag, enabled, extId = null) {
     }
   }
 
+  if (tag === 'PRESENTER' && !extId) {
+    const payload = {
+      type: 'module_enabled_changed',
+      enabled: Boolean(enabled),
+      ts: Date.now()
+    };
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel('hecos_presenter_sync');
+        ch.postMessage(payload);
+        ch.close();
+      }
+    } catch (_) {}
+    try { localStorage.setItem('hecos_presenter_module_enabled_event', JSON.stringify(payload)); } catch (_) {}
+  }
+
   // Auto-save silently so the backend knows and the UI responds
   if (typeof saveConfig === 'function') {
     saveConfig(true);

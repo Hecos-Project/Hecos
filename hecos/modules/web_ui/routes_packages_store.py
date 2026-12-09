@@ -130,22 +130,34 @@ def _resolve_catalog_candidates(url: str) -> tuple[bool, list[str]]:
     urls = [cleaned]
     if cleaned == CATALOG_URL:
         urls.append("https://raw.githubusercontent.com/Hecos-Project/Hecos-Packages/main/store/index.json")
+    else:
+        # Fallback for private GitHub repos pasted in *.github.io/<repo>/... format
+        pages_match = re.match(
+            r"^https?://([^./]+)\.github\.io/([^/#?]+)(/[^#?]*)?$",
+            cleaned,
+            re.IGNORECASE,
+        )
+        if pages_match:
+            owner = pages_match.group(1)
+            repo = pages_match.group(2)
+            subpath = (pages_match.group(3) or "").strip()
+            if subpath and subpath != "/":
+                for branch in ("main", "master"):
+                    cand = f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}{subpath}"
+                    if cand not in urls:
+                        urls.append(cand)
+            for branch in ("main", "master"):
+                for rel in ("/store/index.json", "/packages/index.json", "/index.json"):
+                    cand = f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}{rel}"
+                    if cand not in urls:
+                        urls.append(cand)
     return False, urls
 
 
-def _read_local_github_token() -> str:
-    """Read GitHub token from untracked local secrets file (hpm_auth.json) or env vars."""
-    try:
-        hecos_dir = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
-        auth_file = os.path.join(hecos_dir, "data", "hpm_auth.json")
-        if os.path.isfile(auth_file):
-            with open(auth_file, "r", encoding="utf-8") as f:
-                tok = json.load(f).get("github_token", "").strip()
-                if tok:
-                    return tok
-    except Exception:
-        pass
-    return (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+def _read_local_github_token(target_url: str | None = None, repo_url: str | None = None) -> str:
+    """Resolve the per-repository token strictly scoped to `target_url` / `repo_url`."""
+    from hecos.core.package_manager.repo_auth import resolve_token_for_url
+    return resolve_token_for_url(target_url or repo_url or "", repo_url=repo_url)
 
 
 def _fetch_remote_catalog(cfg_mgr, custom_url: str | None = None) -> dict:
@@ -183,7 +195,7 @@ def _fetch_remote_catalog(cfg_mgr, custom_url: str | None = None) -> dict:
     except Exception:
         ctx = ssl._create_unverified_context()
 
-    gh_token = _read_local_github_token()
+    from hecos.core.package_manager.repo_auth import resolve_token_for_url, build_auth_header
 
     base_headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36",
@@ -195,8 +207,9 @@ def _fetch_remote_catalog(cfg_mgr, custom_url: str | None = None) -> dict:
         try:
             logger.debug(f"[HPM:Store] Probing catalog URL: {attempt_url}...")
             curr_headers = dict(base_headers)
-            if gh_token and ("github.com" in attempt_url or "githubusercontent.com" in attempt_url):
-                curr_headers["Authorization"] = f"token {gh_token}"
+            tok = resolve_token_for_url(attempt_url, repo_url=url)
+            if tok:
+                curr_headers.update(build_auth_header(attempt_url, tok))
 
             req = urllib.request.Request(
                 attempt_url,
@@ -308,9 +321,10 @@ def _download_hpkg(url: str, dest_dir: str, gh_token: str | None = None, on_prog
             on_progress(sz, sz)
         return dest_path
 
+    from hecos.core.package_manager.repo_auth import build_auth_header
     headers = {"User-Agent": "Hecos-HPM/1.0"}
-    if gh_token and ("github.com" in url or "githubusercontent.com" in url):
-        headers["Authorization"] = f"token {gh_token.strip()}"
+    if gh_token:
+        headers.update(build_auth_header(url, gh_token))
 
     req = urllib.request.Request(
         url,
@@ -466,6 +480,7 @@ def register_store_routes(app, _hecos_src: str, cfg_mgr, log):
         body = request.get_json(silent=True) or {}
         pkg_id = body.get("id", "").strip()
         download_url = body.get("download_url", "").strip()
+        repo_url = (body.get("repo_url") or "").strip() or None
 
         if not pkg_id or not download_url:
             return jsonify({"ok": False, "error": "id and download_url are required"}), 400
@@ -520,7 +535,7 @@ def register_store_routes(app, _hecos_src: str, cfg_mgr, log):
                     result_box = []
                     def _worker():
                         try:
-                            gh_token = _read_local_github_token()
+                            gh_token = _read_local_github_token(download_url, repo_url=repo_url)
                             hpkg_path = _download_hpkg(download_url, tmpdir, gh_token=gh_token, on_progress=_dl_progress)
                             q.put(("hpm:progress", {"step": "install", "percent": 38, "message": "Extracting package files..."}))
                             res = installer.install_file(

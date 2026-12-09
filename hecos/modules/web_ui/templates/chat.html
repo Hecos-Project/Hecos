@@ -37,7 +37,7 @@
   <link rel="stylesheet" href="/ext/emoticons/static/css/emoticons.css?v={{ version }}">
   <!-- WEB_UI HBS & Presenter Extensions -->
   <link rel="stylesheet" href="/ext/hbs_common/static/css/hbs_base.css?v={{ version }}">
-  <link rel="stylesheet" href="/ext/presenter/static/css/presenter.css?v={{ version }}&t=20261107_mob_v2">
+  <link rel="stylesheet" href="/ext/presenter/static/css/presenter.css?v={{ version }}&t=20261209_pr_style2">
   <!-- WEB_UI DCC Extension -->
   <link rel="stylesheet" href="/ext/dcc/static/css/dcc.css?v={{ version }}&t=20261127_4chips1">
   <!-- Hecos Unified Progress Component -->
@@ -364,7 +364,9 @@
     {% include 'modules/mobile/mobile_navbar.html' %}
     {% include 'modules/chat_topbar.html' %}
     <!-- Hecos Presenter Embedded Container — lives outside chat-area to survive SPA navigation -->
-    <div id="hbs-presenter-embedded"></div>
+    {% set _presenter_cfg_emb = (zconfig.get('plugins', {}).get('PRESENTER', {}) if zconfig else {}) %}
+    {% set _presenter_enabled_emb = (_presenter_cfg_emb.get('enabled', True) if _presenter_cfg_emb is mapping else True) %}
+    <div id="hbs-presenter-embedded" data-module-enabled="{{ '1' if _presenter_enabled_emb else '0' }}"></div>
     <div id="agent-resume-slot"></div>
     <div id="agent-plan-slot"></div>
     {% include 'modules/chat_area.html' %}
@@ -404,7 +406,7 @@
       }
     };
   </script>
-  <script src="/static/js/config_manifest.js?v={{ version }}&t=20261127_icons1"></script>
+  <script src="/static/js/config_manifest.js?v={{ version }}&t=20261209_pr_mod1"></script>
   <script src="/static/js/chat_extensions.js"></script>
   <script src="/static/vendor/marked.min.js"></script>
   {% if mermaid_enabled %}
@@ -507,11 +509,13 @@
   <script src="/ext/emoticons/static/js/emoticons.js?v={{ version }}"></script>
   <!-- WEB_UI HBS & Presenter Extensions -->
   <script src="/ext/hbs_common/static/js/hbs_utils.js?v={{ version }}"></script>
-  <script src="/ext/presenter/static/js/presenter_state.js?v={{ version }}&t=20261118_pr1"></script>
-  <script src="/ext/presenter/static/js/presenter_stats.js?v={{ version }}&t=20261107_mob_v2"></script>
-  <script src="/ext/presenter/static/js/presenter_stats_ui.js?v={{ version }}&t=20261107_mob_v2"></script>
-  <script src="/ext/presenter/static/js/presenter_ui.js?v={{ version }}&t=20261118_pr1"></script>
-  <script src="/ext/presenter/static/js/presenter.js?v={{ version }}&t=20261118_pr2"></script>
+  <script src="/ext/presenter/static/js/presenter_state.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter_formatter.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter_stats.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter_stats_ui.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter_detach.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter_ui.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter.js?v={{ version }}&t=20261209_pr_mod1"></script>
   <!-- HDCS Command Palette (self-contained, no ES modules) -->
   <link rel="stylesheet" href="/assets/css/cmd_palette.css?v={{ version }}">
   <script src="/static/js/commands/hecos_cmd_palette.js?v={{ version }}"></script>

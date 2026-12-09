@@ -74,18 +74,10 @@ def _load_system_config_dict(config_override: Optional[Dict[str, Any]] = None) -
     return {}
 
 
-def read_local_github_token() -> str:
-    """Read optional GitHub token from untracked hecos/data/hpm_auth.json or environment."""
-    try:
-        auth_file = os.path.join(get_hecos_pkg_dir(), "data", "hpm_auth.json")
-        if os.path.isfile(auth_file):
-            with open(auth_file, "r", encoding="utf-8") as fh:
-                tok = str((json.load(fh) or {}).get("github_token") or "").strip()
-                if tok:
-                    return tok
-    except Exception:
-        pass
-    return (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+def read_local_github_token(target_url: Optional[str] = None, repo_url: Optional[str] = None) -> str:
+    """Resolve optional per-repository token strictly scoped to `target_url` / `repo_url`."""
+    from hecos.core.package_manager.repo_auth import resolve_token_for_url
+    return resolve_token_for_url(target_url or repo_url or "", repo_url=repo_url)
 
 
 def _friendly_repo_name(url: str, index: int = 1) -> str:
@@ -260,6 +252,26 @@ def resolve_catalog_candidates(url: str) -> Tuple[bool, List[str]]:
     urls = [cleaned]
     if cleaned.rstrip("/") == DEFAULT_CATALOG_URL.rstrip("/"):
         urls.append("https://raw.githubusercontent.com/Hecos-Project/Hecos-Packages/main/store/index.json")
+    else:
+        pages_match = re.match(
+            r"^https?://([^./]+)\.github\.io/([^/#?]+)(/[^#?]*)?$",
+            cleaned,
+            re.IGNORECASE,
+        )
+        if pages_match:
+            owner = pages_match.group(1)
+            repo = pages_match.group(2)
+            subpath = (pages_match.group(3) or "").strip()
+            if subpath and subpath != "/":
+                for branch in ("main", "master"):
+                    cand = f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}{subpath}"
+                    if cand not in urls:
+                        urls.append(cand)
+            for branch in ("main", "master"):
+                for rel in ("/store/index.json", "/packages/index.json", "/index.json"):
+                    cand = f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}{rel}"
+                    if cand not in urls:
+                        urls.append(cand)
     return False, urls
 
 
@@ -313,7 +325,8 @@ def fetch_single_repository_catalog(
     except Exception:
         ctx = ssl._create_unverified_context()
 
-    gh_token = read_local_github_token()
+    from hecos.core.package_manager.repo_auth import resolve_token_for_url, build_auth_header
+
     headers_base = {
         "User-Agent": "Hecos-HPM-Awareness/2.0",
         "Accept": "application/json, text/plain, */*",
@@ -323,8 +336,9 @@ def fetch_single_repository_catalog(
     for attempt_url in candidates:
         try:
             headers = dict(headers_base)
-            if gh_token and ("github.com" in attempt_url or "githubusercontent.com" in attempt_url):
-                headers["Authorization"] = f"token {gh_token}"
+            tok = resolve_token_for_url(attempt_url, repo_url=repo_url)
+            if tok:
+                headers.update(build_auth_header(attempt_url, tok))
             req = urllib.request.Request(attempt_url, headers=headers)
             with urllib.request.urlopen(req, timeout=_FETCH_TIMEOUT_SECONDS, context=ctx) as resp:
                 raw = resp.read().decode("utf-8")

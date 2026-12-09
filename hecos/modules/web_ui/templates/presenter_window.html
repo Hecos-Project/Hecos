@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="{{ (zconfig.language if zconfig else 'en') or 'en' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hecos — Presenter</title>
+  <link rel="icon" type="image/png" href="/assets/Hecos_Logo_SQR_NBG_LogoOnly.png?v={{ version }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/assets/css/core/variables.css?v={{ version }}&t=20261201_cyber1">
+  <link rel="stylesheet" href="/ext/hbs_common/static/css/hbs_base.css?v={{ version }}">
+  <link rel="stylesheet" href="/ext/presenter/static/css/presenter.css?v={{ version }}&t=20261209_pr_style2">
+</head>
+<body class="hbs-presenter-window-body">
+  <script>
+    (function () {
+      function applyPresenterWindowTheme() {
+        var classes = [
+          'theme-cyberpunk', 'theme-turquoise', 'theme-pirate', 'theme-elegant',
+          'theme-light', 'theme-rose', 'theme-solarpunk', 'theme-corporate', 'theme-native'
+        ];
+        classes.forEach(function (c) { document.body.classList.remove(c); });
+        try {
+          var autoTheme = localStorage.getItem('hecos-ui-auto-theme') === 'true';
+          var savedTheme = autoTheme ? 'native' : (localStorage.getItem('hecos-ui-theme') || 'cyberpunk');
+          if (savedTheme && savedTheme !== 'default') {
+            document.body.classList.add('theme-' + savedTheme);
+          }
+        } catch (_) {
+          document.body.classList.add('theme-cyberpunk');
+        }
+      }
+      applyPresenterWindowTheme();
+      window.addEventListener('storage', function (e) {
+        if (e.key === 'hecos-ui-theme' || e.key === 'hecos-ui-auto-theme') {
+          applyPresenterWindowTheme();
+        }
+      });
+    })();
+  </script>
+
+  <div id="hbs-presenter-embedded" class="active hbs-presenter-window-shell" data-presenter-window="1"></div>
+
+  <script>
+    window.I18N = {{ translations | tojson | safe }};
+    window.t = function (key, params) {
+      var text = (window.I18N && window.I18N[key]) || key;
+      if (params) {
+        Object.keys(params).forEach(function (k) {
+          text = text.replace(new RegExp('\\{' + k + '\\}', 'g'), params[k]);
+        });
+      }
+      return text;
+    };
+    window.HECOS_PRESENTER_WINDOW = true;
+    window.HECOS_PRESENTER_WINDOW_CHAT_ID = {{ (chat_id or '') | tojson }};
+  </script>
+
+  <!-- Direct SSE subscription so pop-out stays live even if Chat is in background -->
+  <script>
+    (function () {
+      window._hecosSSEHandlers = window._hecosSSEHandlers || {};
+      var evtSrc = null;
+      var reconnectTimer = null;
+
+      function connectSSE() {
+        if (evtSrc) {
+          try { evtSrc.close(); } catch (_) {}
+          evtSrc = null;
+        }
+        try {
+          evtSrc = new EventSource('/api/events');
+          evtSrc.onmessage = function (e) {
+            try {
+              var ev = JSON.parse(e.data);
+              if (ev && ev.type && window._hecosSSEHandlers && typeof window._hecosSSEHandlers[ev.type] === 'function') {
+                window._hecosSSEHandlers[ev.type](ev);
+              }
+            } catch (_) {}
+          };
+          evtSrc.onerror = function () {
+            if (evtSrc) {
+              try { evtSrc.close(); } catch (_) {}
+              evtSrc = null;
+            }
+            clearTimeout(reconnectTimer);
+            reconnectTimer = setTimeout(connectSSE, 4000);
+          };
+        } catch (_) {}
+      }
+
+      connectSSE();
+      window.addEventListener('beforeunload', function () {
+        clearTimeout(reconnectTimer);
+        if (evtSrc) {
+          try { evtSrc.close(); } catch (_) {}
+        }
+      });
+    })();
+  </script>
+
+  <script src="/ext/hbs_common/static/js/hbs_utils.js?v={{ version }}"></script>
+  <script src="/ext/presenter/static/js/presenter_state.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter_formatter.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter_stats.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter_stats_ui.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter_detach.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter_ui.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter.js?v={{ version }}&t=20261209_pr_mod1"></script>
+</body>
+</html>

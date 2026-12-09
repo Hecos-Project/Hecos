@@ -138,9 +138,11 @@ def register_config_api_routes(app, cfg_mgr, get_sm=None):
 
             # Guard: ensure sensitive credentials are never injected into system.yaml
             if isinstance(data, dict) and "hpm" in data and isinstance(data["hpm"], dict):
-                data["hpm"].pop("github_token", None)
+                from hecos.core.package_manager.repo_auth import strip_repo_secrets
+                strip_repo_secrets(data["hpm"])
 
             prev_wui = dict((cfg_mgr.config.get("plugins") or {}).get("WEB_UI") or {})
+            prev_presenter_enabled = bool(((cfg_mgr.config.get("plugins") or {}).get("PRESENTER") or {}).get("enabled", True))
 
             success = cfg_mgr.update_from_webui(data)
             if success:
@@ -185,6 +187,34 @@ def register_config_api_routes(app, cfg_mgr, get_sm=None):
                             })
                 except Exception as _sse_e:
                     logger.debug(f"[WebUI] chat_ui_config_updated SSE push error: {_sse_e}")
+
+                # Live-sync Presenter Built-in Module enable/disable from Module Manager
+                try:
+                    new_presenter_enabled = bool(((cfg_mgr.config.get("plugins") or {}).get("PRESENTER") or {}).get("enabled", True))
+                    if new_presenter_enabled != prev_presenter_enabled:
+                        from hecos.modules.web_ui.extensions.presenter.config.store import load_presenter_config, save_presenter_config
+                        from hecos.modules.web_ui.extensions.presenter.config.schema import should_engine_run
+                        from hecos.modules.web_ui.extensions.presenter.engine import get_engine
+                        from hecos.modules.web_ui.extensions.presenter.engine_commentary import unload_presenter_model_if_dedicated
+                        from hecos.modules.web_ui.extensions.presenter.main import _serialize_config
+
+                        p_cfg = load_presenter_config(cfg_mgr.config)
+                        p_cfg.enabled = new_presenter_enabled
+                        save_presenter_config(p_cfg)
+
+                        if should_engine_run(p_cfg):
+                            get_engine().start()
+                            logger.info(f"[Presenter] Module ENABLED via Module Manager (chat_mode={p_cfg.chat_mode}).")
+                        else:
+                            get_engine().stop()
+                            unload_presenter_model_if_dedicated(p_cfg)
+                            logger.info("[Presenter] Module DISABLED via Module Manager — engine stopped.")
+
+                        sm_live = get_sm() if callable(get_sm) else get_sm
+                        if sm_live and hasattr(sm_live, "add_event"):
+                            sm_live.add_event("presenter_config_updated", {"config": _serialize_config(p_cfg)})
+                except Exception as _pr_e:
+                    logger.warning(f"[WebUI] Presenter built-in toggle sync error: {_pr_e}")
                 # Auto-fix: if binary_path is a directory, resolve the actual exe inside it
                 try:
                     import os as _os

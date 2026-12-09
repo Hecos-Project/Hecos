@@ -80,7 +80,8 @@ def save_config(yaml_path, plugins_path, widgets_path, config_dict, project_root
     system_save_dict.pop("agent", None)
     # CRITICAL SECURITY: Never write tokens into system.yaml (which is tracked by git)
     if "hpm" in system_save_dict and isinstance(system_save_dict["hpm"], dict):
-        system_save_dict["hpm"].pop("github_token", None)
+        from hecos.core.package_manager.repo_auth import strip_repo_secrets
+        strip_repo_secrets(system_save_dict["hpm"])
     save_dict_to_yaml(yaml_path, system_save_dict)
 
     save_yaml(plugins_path, plugins_model)
@@ -115,7 +116,8 @@ def update_config_logic(current_config, new_data):
     saved_room_pages = copy.deepcopy(current_config.get("widgets", {}).get("room_pages"))
 
     if isinstance(new_data, dict) and "hpm" in new_data and isinstance(new_data["hpm"], dict):
-        new_data["hpm"].pop("github_token", None)
+        from hecos.core.package_manager.repo_auth import strip_repo_secrets
+        strip_repo_secrets(new_data["hpm"])
     deep_update(temp_config, new_data)
 
     if saved_room_pages is not None and isinstance(temp_config.get("widgets"), dict):

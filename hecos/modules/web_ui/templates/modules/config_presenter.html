@@ -13,17 +13,9 @@
   </div>
 
   <div class="card">
-    <div class="card-title"><i class="fas fa-power-off"></i> Core Settings</div>
-    
-    <div class="toggle-row">
-      <div class="toggle-info">Enable Presenter Module</div>
-      <label class="switch">
-        <input type="checkbox" id="presenter-enabled" onchange="savePresenterConfig()">
-        <span class="slider"></span>
-      </label>
-    </div>
-    
-    <div class="field" style="margin-top: 16px;">
+    <div class="card-title"><i class="fas fa-sliders-h"></i> Core Settings</div>
+
+    <div class="field" style="margin-top: 8px;">
       <label>Display Mode</label>
       <select id="presenter-display-mode" onchange="savePresenterConfig()">
         <option value="embedded">Embedded in Chat (Expanded)</option>
@@ -31,6 +23,15 @@
         <option value="overlay">Floating Overlay (Toast)</option>
       </select>
       <small style="color:var(--muted); font-size:11px;">Choose how the Presenter UI is displayed.</small>
+    </div>
+
+    <div class="field" style="margin-top: 16px;">
+      <label>Notification Visual Style</label>
+      <select id="presenter-feed-style" onchange="savePresenterConfig()">
+        <option value="console">Console Pro (Compact rows)</option>
+        <option value="cards">Event Feed (Structured cards)</option>
+      </select>
+      <small style="color:var(--muted); font-size:11px;">Switch between high-density console rows and airy structured cards (also toggleable directly in the Presenter header).</small>
     </div>
 
     <div class="field" style="margin-top: 16px;">
@@ -43,9 +44,28 @@
   </div>
 
   <div class="card" style="margin-top:14px;">
-    <div class="card-title"><i class="fas fa-satellite-dish"></i> Behavior</div>
+    <div class="card-title"><i class="fas fa-satellite-dish"></i> Behavior &amp; Channels</div>
+
+    <div class="field" style="margin-bottom: 14px;">
+      <label>Quick Chat Mode</label>
+      <select id="presenter-chat-mode" onchange="applyPresenterQuickMode(this.value)">
+        <option value="notifications">Notifications Only (Zero AI / Zero model load)</option>
+        <option value="comments">AI Comments Only (Hides system notifications)</option>
+        <option value="both">Notifications + AI Comments (All active)</option>
+        <option value="off">Off (Disabled)</option>
+      </select>
+      <small style="color:var(--muted); font-size:11px;">Quickly choose whether to receive system notifications without invoking the LLM, AI commentary only, or both.</small>
+    </div>
 
     <div class="toggle-row">
+      <div class="toggle-info">System Notifications (Zero LLM)<br><small style="color:var(--muted); font-size:10px;">System progress milestones, briefing, toasts, presets &amp; playbook alerts without invoking the AI model</small></div>
+      <label class="switch">
+        <input type="checkbox" id="presenter-notifications-enabled" onchange="savePresenterConfig()">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="toggle-row" style="margin-top:12px;">
       <div class="toggle-info">Live Commentary<br><small style="color:var(--muted); font-size:10px;">LLM-generated commentary on system events (persona switch, etc.)</small></div>
       <label class="switch">
         <input type="checkbox" id="presenter-live-commentary" onchange="savePresenterConfig()">
@@ -57,6 +77,14 @@
       <div class="toggle-info">Commentary on Chat Messages<br><small style="color:var(--muted); font-size:10px;">LLM-generated commentary summarizing every chat exchange</small></div>
       <label class="switch">
         <input type="checkbox" id="presenter-commentary-on-messages" onchange="savePresenterConfig()">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="toggle-row" style="margin-top:12px;">
+      <div class="toggle-info">Deep Search Notifications (Zero LLM)<br><small style="color:var(--muted); font-size:10px;">Text milestones for NetSearch start/completion without invoking the AI model</small></div>
+      <label class="switch">
+        <input type="checkbox" id="presenter-search-notifications-enabled" onchange="savePresenterConfig()">
         <span class="slider"></span>
       </label>
     </div>
@@ -485,13 +513,16 @@
           if (el && val !== undefined) el.value = val;
         };
 
-        setChecked('presenter-enabled', presenterConfig.enabled !== false);
+        setChecked('presenter-notifications-enabled', presenterConfig.notifications_enabled !== false);
+        setChecked('presenter-search-notifications-enabled', presenterConfig.search_notifications_enabled !== false);
         setValue('presenter-display-mode', presenterConfig.panel_default || 'embedded');
+        setValue('presenter-feed-style', presenterConfig.feed_style || 'console');
         setChecked('presenter-live-commentary', presenterConfig.live_commentary !== false);
-        setChecked('presenter-commentary-on-messages', presenterConfig.commentary_on_messages !== false);
-        setChecked('presenter-commentary-on-search', presenterConfig.commentary_on_search !== false);
+        setChecked('presenter-commentary-on-messages', presenterConfig.commentary_on_messages === true);
+        setChecked('presenter-commentary-on-search', presenterConfig.commentary_on_search === true);
         setChecked('presenter-allow-commands', presenterConfig.allow_commands === true);
         setChecked('presenter-briefing-on-new-chat', presenterConfig.briefing_on_new_chat !== false);
+        syncQuickModeDropdown();
 
         // Load Global Presets
         const sRes = await fetch('/api/souls');
@@ -519,18 +550,55 @@
     }
   }
 
+  function syncQuickModeDropdown() {
+    const sel = document.getElementById('presenter-chat-mode');
+    if (!sel) return;
+    const n = document.getElementById('presenter-notifications-enabled')?.checked === true;
+    const c = document.getElementById('presenter-commentary-on-messages')?.checked === true;
+    if (!n && !c) sel.value = 'off';
+    else if (n && c) sel.value = 'both';
+    else if (n) sel.value = 'notifications';
+    else sel.value = 'comments';
+  }
+
+  function applyPresenterQuickMode(mode) {
+    const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
+    if (mode === 'off') {
+      setEl('presenter-notifications-enabled', false);
+      setEl('presenter-commentary-on-messages', false);
+    } else if (mode === 'notifications') {
+      setEl('presenter-notifications-enabled', true);
+      setEl('presenter-commentary-on-messages', false);
+    } else if (mode === 'comments') {
+      setEl('presenter-notifications-enabled', false);
+      setEl('presenter-commentary-on-messages', true);
+      setEl('presenter-live-commentary', true);
+    } else if (mode === 'both') {
+      setEl('presenter-notifications-enabled', true);
+      setEl('presenter-commentary-on-messages', true);
+      setEl('presenter-live-commentary', true);
+    }
+    savePresenterConfig();
+  }
+
   async function savePresenterConfig() {
     const isChecked = (id, defVal = true) => {
       const el = document.getElementById(id);
       return el ? el.checked : defVal;
     };
-    presenterConfig.enabled = isChecked('presenter-enabled', true);
+    delete presenterConfig.enabled;
+    presenterConfig.notifications_enabled = isChecked('presenter-notifications-enabled', true);
+    presenterConfig.search_notifications_enabled = isChecked('presenter-search-notifications-enabled', true);
     presenterConfig.panel_default = document.getElementById('presenter-display-mode')?.value || 'embedded';
+    presenterConfig.feed_style = document.getElementById('presenter-feed-style')?.value || 'console';
     presenterConfig.live_commentary = isChecked('presenter-live-commentary', true);
-    presenterConfig.commentary_on_messages = isChecked('presenter-commentary-on-messages', true);
-    presenterConfig.commentary_on_search = isChecked('presenter-commentary-on-search', true);
+    presenterConfig.commentary_on_messages = isChecked('presenter-commentary-on-messages', false);
+    presenterConfig.commentary_on_search = isChecked('presenter-commentary-on-search', false);
     presenterConfig.allow_commands = isChecked('presenter-allow-commands', false);
     presenterConfig.briefing_on_new_chat = isChecked('presenter-briefing-on-new-chat', true);
+    delete presenterConfig.chat_mode;
+    delete presenterConfig.search_mode;
+    syncQuickModeDropdown();
 
     if (!presenterConfig.voice) presenterConfig.voice = {};
     const presetSelect = document.getElementById('presenter-preset-id');
@@ -558,8 +626,10 @@
         }
 
         if (window.Presenter) {
-           window.Presenter.setEnabled(presenterConfig.enabled);
            window.Presenter.setDisplayMode(presenterConfig.panel_default);
+           if (typeof window.Presenter.setFeedStyle === 'function') {
+               window.Presenter.setFeedStyle(presenterConfig.feed_style, { syncBackend: false });
+           }
         }
       } else {
         if (typeof setSaveMsg === 'function') {
@@ -599,6 +669,7 @@
   // Export globally for tab activation handlers
   window.loadPresenterConfig = loadPresenterConfig;
   window.savePresenterConfig = savePresenterConfig;
+  window.applyPresenterQuickMode = applyPresenterQuickMode;
   window.filterPresenterNotificationTypes = filterPresenterNotificationTypes;
 
   // Hook into the tab display event to load data

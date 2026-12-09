@@ -105,7 +105,7 @@ window.hpmLoadRepositories = async function () {
 
       if (window.cfg) {
         window.cfg.hpm = window.cfg.hpm || {};
-        window.cfg.hpm.repositories = data.repositories;
+        window.cfg.hpm.repositories = data.repositories.map(r => (r && typeof r === 'object') ? { name: r.name || '', url: r.url || '' } : r);
         window.cfg.hpm.store_catalog_url = window._hpmActiveRepoUrl;
       }
 
@@ -216,7 +216,7 @@ async function _doSingleInstall(pkgId, downloadUrl, pkgName, skipDepCheck = fals
     const resp = await fetch('/api/hpm/store/install', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: pkgId, download_url: downloadUrl, allow_unsigned: allowUnsigned, skip_dep_check: skipDepCheck }),
+      body: JSON.stringify({ id: pkgId, download_url: downloadUrl, repo_url: window._hpmActiveRepoUrl || '', allow_unsigned: allowUnsigned, skip_dep_check: skipDepCheck }),
     });
 
     const reader  = resp.body.getReader();

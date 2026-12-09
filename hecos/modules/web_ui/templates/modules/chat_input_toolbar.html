@@ -321,7 +321,10 @@
   
   <div style="flex: 1;"></div>
   
-  <button id="btn-toolbar-presenter" class="toolbar-btn" title="Show/Hide Chat Presenter" onclick="
+  {% set _presenter_cfg = (zconfig.get('plugins', {}).get('PRESENTER', {}) if zconfig else {}) %}
+  {% set _presenter_enabled = (_presenter_cfg.get('enabled', True) if _presenter_cfg is mapping else True) %}
+  <button id="btn-toolbar-presenter" class="toolbar-btn" title="Show/Hide Chat Presenter" style="{% if not _presenter_enabled %}display:none;{% endif %}" onclick="
+    if (window._presenterEnabled === false) return;
     if (window.Presenter && typeof window.Presenter.toggleVisibility === 'function') {
         window.Presenter.toggleVisibility(event);
     } else {

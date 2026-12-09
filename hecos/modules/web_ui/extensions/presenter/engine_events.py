@@ -61,7 +61,7 @@ class PresenterEventHandler:
 
     def on_search_started(self, event: Dict[str, Any]):
         cfg = self.cfg
-        if not cfg.enabled or not getattr(cfg, "live_commentary", True) or not getattr(cfg, "commentary_on_search", True):
+        if not cfg.enabled or not getattr(cfg, "search_notifications_enabled", True):
             return
         payload = event.get("payload", {})
         query = payload.get("query", "")
@@ -71,12 +71,14 @@ class PresenterEventHandler:
 
     def on_search_completed(self, event: Dict[str, Any]):
         cfg = self.cfg
-        if not cfg.enabled or not getattr(cfg, "live_commentary", True):
+        if not cfg.enabled:
             return
 
-        # If search presenter is disabled/collapsed, skip all work & LLM generation completely
-        if not getattr(cfg, "commentary_on_search", True):
-            logger.info("[Presenter] NetSearch presenter is OFF/collapsed. Skipping search milestone & commentary generation.")
+        allow_search_notifs = bool(getattr(cfg, "search_notifications_enabled", True))
+        allow_search_llm = bool(getattr(cfg, "commentary_on_search", False)) and bool(getattr(cfg, "live_commentary", True))
+
+        if not allow_search_notifs and not allow_search_llm:
+            logger.debug("[Presenter] NetSearch presenter is OFF. Skipping search milestone & commentary generation.")
             return
 
         payload = event.get("payload", {})
@@ -86,10 +88,11 @@ class PresenterEventHandler:
         mode = payload.get("mode", "clear")
 
         sec_str = f"{dur/1000:.1f}s" if dur >= 1000 else f"{dur}ms"
-        status_text = f"[NetSearch] Search complete: {total} sources indexed in {sec_str} for '{query}'."
-        add_feed_entry("search_milestone", status_text, session_id=None, persist=cfg.feed.persist)
+        if allow_search_notifs:
+            status_text = f"[NetSearch] Search complete: {total} sources indexed in {sec_str} for '{query}'."
+            add_feed_entry("search_milestone", status_text, session_id=None, persist=cfg.feed.persist)
 
-        if getattr(cfg.voice, "enabled", False) or getattr(cfg, "commentary_on_search", True):
+        if allow_search_llm:
             sys_prompt = (
                 "You are the Hecos Presenter. Provide a brief, punchy, 1-2 sentence commentary "
                 "on the search that just completed. Keep it concise, expressive and direct."
@@ -102,8 +105,9 @@ class PresenterEventHandler:
         pass
 
     def on_progress_event(self, event: Dict[str, Any]):
-        """Direct feed entries for system progress milestones (downloads, installations, tasks)."""
-        if not self.cfg.enabled:
+        """Direct feed entries for system progress milestones (downloads, installations, tasks). Zero LLM cost."""
+        cfg = self.cfg
+        if not cfg.enabled or not getattr(cfg, "notifications_enabled", True):
             return
 
         payload = event.get("payload", {})

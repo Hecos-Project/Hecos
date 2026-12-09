@@ -146,7 +146,7 @@ window.CONFIG_HUB = {
 
         // 2. MULTIMEDIA
         { id: 'voice',        label: 'hub_mod_voice',          descKey: 'hub_desc_voice',        icon: '<i class="fas fa-microphone-lines"></i>', cat: 'MULTIMEDIA', isCore: true },
-        { id: 'presenter',    label: 'hub_mod_presenter',      descKey: 'hub_desc_presenter',    icon: '<i class="fas fa-chalkboard-user"></i>',  cat: 'MULTIMEDIA', isCore: true },
+        { id: 'presenter',    label: 'hub_mod_presenter',      descKey: 'hub_desc_presenter',    icon: '<i class="fas fa-chalkboard-user"></i>',  cat: 'MULTIMEDIA', pluginTag: 'PRESENTER', isCore: true },
 
         // 3. CONNECTIVITY
         { id: 'sysnet',       label: 'hub_mod_web_server',     descKey: 'hub_desc_sysnet',       icon: '<i class="fas fa-server"></i>',           cat: 'CONNECTIVITY', isCore: true },

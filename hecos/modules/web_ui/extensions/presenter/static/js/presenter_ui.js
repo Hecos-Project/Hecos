@@ -21,31 +21,74 @@
         const m = resolveMeta(type);
         const sizeAttr = m.iconSize ? ` style="font-size:${m.iconSize}"` : '';
         const tooltipStr = m.tooltip ? ` title="${m.tooltip}"` : ` title="${type}"`;
+        const fmt = window.HBSPresenterFormatter;
 
         let html = '';
         if (thinkText) {
-            html += `
-                <div style="margin-bottom: 6px; margin-top: 2px;">
-                    <div style="cursor: pointer; color: #ffd54f; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; opacity: 0.8; transition: opacity 0.2s;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.8'" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'block' : 'none'; this.innerHTML = this.nextElementSibling.style.display === 'none' ? '<i class=\\'fas fa-lightbulb\\'></i> Show Reasoning' : '<i class=\\'fas fa-lightbulb\\'></i> Hide Reasoning';">
-                        <i class="fas fa-lightbulb"></i> Show Reasoning
-                    </div>
-                    <div class="hbs-presenter-think-block" style="display: none; margin-top: 6px; font-size: 11px; color: var(--text-muted, #999); padding: 8px 10px; border-left: 2px solid #ffd54f; background: rgba(0,0,0,0.15); border-radius: 0 4px 4px 0; white-space: pre-wrap; font-family: monospace; line-height: 1.4;">${thinkText}</div>
-                </div>
-            `;
+            html += fmt
+                ? fmt.buildReasoningHtml(thinkText)
+                : `<div class="hbs-presenter-think-block">${escapeHtml(thinkText)}</div>`;
         }
 
-        html += `<span style="color:${m.color}; margin-right:6px;"${tooltipStr}><i class="${m.icon}"${sizeAttr}></i></span>${text}`;
+        const bodyHtml = fmt
+            ? fmt.formatContent(text, { accentColor: m.color, type })
+            : text;
 
+        html += `<span style="color:${m.color}; margin-right:6px;"${tooltipStr}><i class="${m.icon}"${sizeAttr}></i></span>${bodyHtml}`;
         return html;
+    }
+
+    function buildFeedLine(type, text, thinkText, timeStr) {
+        const state = window.HBSPresenterState;
+        const m = resolveMeta(type);
+        const isAI = typeof state.isCommentType === 'function' ? state.isCommentType(type) : false;
+        const line = document.createElement('div');
+        line.className = 'hbs-presenter-line' + (isAI ? ' is-ai' : '');
+        line.dataset.logType = type || 'system_info';
+        line.style.setProperty('--row-accent', m.color || '#6cb4ee');
+        line.style.animation = 'presenterFadeIn 0.25s ease';
+
+        if (window.HBSPresenterFormatter && typeof window.HBSPresenterFormatter.buildLineInnerHtml === 'function') {
+            line.innerHTML = window.HBSPresenterFormatter.buildLineInnerHtml({
+                type: type || 'system_info',
+                rawText: text,
+                thinkText: thinkText,
+                timeStr: timeStr,
+                meta: m,
+                isAI: isAI,
+            });
+        } else {
+            line.innerHTML = `<span class="pf-row-time">[${escapeHtml(timeStr)}]</span> ${formatMessage(type, text, thinkText)}`;
+        }
+        return line;
     }
 
     function ensureBuilt(container) {
         if (!container || container.dataset.presenterBuilt) return;
         container.dataset.presenterBuilt = '1';
 
+        if (container.id === 'hbs-presenter-overlay') {
+            container.innerHTML = `
+                <div class="hbs-presenter-header">
+                    <div class="hbs-presenter-brand">
+                        <div class="hbs-presenter-avatar"><i class="fas fa-tower-broadcast"></i></div>
+                        <div class="hbs-presenter-title">Presenter</div>
+                    </div>
+                    <div class="hbs-presenter-spacer"></div>
+                    <button type="button" class="hbs-presenter-toggle-btn" onclick="window.Presenter.hide()" title="Close notification">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="hbs-presenter-body"></div>
+                <div class="hbs-presenter-footer" style="display:none;"></div>
+            `;
+            return;
+        }
+
         const uiState = JSON.parse(localStorage.getItem('hecos_presenter_ui_state') || '{"save":false, "lines":4, "height":""}');
         const state = window.HBSPresenterState;
-        const isNetSearch = container.classList.contains('netsearch-presenter-embedded') || container.closest('.search-copilot') || (window.location && window.location.pathname.includes('/netsearch'));
+        const isPopoutWin = Boolean(window.HECOS_PRESENTER_WINDOW || container.dataset.presenterWindow === '1');
+        const isNetSearch = !isPopoutWin && (container.classList.contains('netsearch-presenter-embedded') || container.closest('.search-copilot') || (window.location && window.location.pathname.includes('/netsearch')));
         const filterTypes = isNetSearch
             ? Object.entries(state.TYPE_META).filter(([k]) => ['search_milestone', 'search_commentary'].includes(k))
             : Object.entries(state.TYPE_META).filter(([k]) => k !== 'default' && !['search_milestone', 'search_commentary'].includes(k));
@@ -53,40 +96,84 @@
         // Subbar is hidden in NetSearch context (no playbook or event stats needed there)
         const subbarHidden = isNetSearch ? 'display:none;' : '';
         // Restore subbar open/closed state from localStorage (default closed on mobile <=768px)
-        const isMobileView = window.innerWidth <= 768;
+        const isMobileView = !isPopoutWin && window.innerWidth <= 768;
         const subbarStored = localStorage.getItem('hecos_presenter_subbar_open');
         const subbarOpen = subbarStored !== null ? subbarStored !== 'false' : !isMobileView;
+
+        const windowControlsHtml = isNetSearch ? '' : (isPopoutWin ? `
+                    <button id="hbs-presenter-dock-btn" class="hbs-presenter-win-btn is-dock" onclick="window.Presenter.dockToChat(event)"
+                        title="Dock back into Chat (closes this window)">
+                        <i class="fas fa-compress-alt"></i> <span class="presenter-btn-text">Dock</span>
+                    </button>
+        ` : `
+                    <button id="hbs-presenter-float-btn" class="hbs-presenter-win-btn" onclick="window.Presenter.toggleFloating(event)"
+                        title="Float as draggable in-page window">
+                        <i class="fas fa-window-restore"></i>
+                    </button>
+                    <button id="hbs-presenter-dock-btn" class="hbs-presenter-win-btn is-dock" style="display:none;" onclick="window.Presenter.dockToChat(event)"
+                        title="Dock back into Chat">
+                        <i class="fas fa-compress-alt"></i>
+                    </button>
+                    <button id="hbs-presenter-popout-btn" class="hbs-presenter-win-btn" onclick="window.Presenter.detachPopout(event)"
+                        title="Pop out as separate window (movable anywhere / multi-monitor)">
+                        <i class="fas fa-external-link-alt"></i>
+                    </button>
+        `);
 
         container.innerHTML = `
             <div class="hbs-presenter-header" style="cursor: pointer;">
                 <div class="hbs-presenter-brand">
                     <div class="hbs-presenter-avatar"><i class="fas fa-tower-broadcast"></i></div>
                     <div class="hbs-presenter-title">Presenter</div>
-                    <button id="hbs-presenter-power-btn" onclick="window.Presenter.togglePower(event)"
-                        title="Toggle Presenter (Turn ON/OFF)"
-                        style="display:inline-flex; align-items:center; gap:4px; margin-left: 6px; background: rgba(168, 85, 247, 0.15); border: 1px solid rgba(168, 85, 247, 0.35); color: #c084fc; padding: 1.5px 7px; border-radius: 10px; font-size: 10px; font-weight: 700; cursor: pointer; transition: all 0.2s ease; line-height: 1.2;">
-                        <i class="fas fa-power-off" style="font-size: 8.5px;"></i>
-                        <span class="power-label">ON</span>
-                    </button>
+                    <div id="hbs-presenter-mode-seg" class="hbs-presenter-mode-seg" role="group" aria-label="Presenter mode">
+                        <button type="button" id="hbs-presenter-power-btn" class="hbs-mode-btn hbs-power-btn is-off" data-power-btn="1" onclick="window.Presenter.togglePower(event)"
+                            title="Turn Presenter ON or OFF">
+                            <i class="fas fa-power-off"></i><span class="power-label">OFF</span>
+                        </button>
+                        <button type="button" class="hbs-mode-btn" data-mode="notifications" onclick="window.Presenter.setMode('notifications', { event: event })"
+                            title="System notifications only — zero AI model usage">
+                            <i class="fas fa-bell"></i><span class="mode-lbl">Notifications</span>
+                        </button>
+                        <button type="button" class="hbs-mode-btn" data-mode="comments" onclick="window.Presenter.setMode('comments', { event: event })"
+                            title="AI commentary only — hides system notifications">
+                            <i class="fas fa-comment-dots"></i><span class="mode-lbl">Comments</span>
+                        </button>
+                        <button type="button" class="hbs-mode-btn" data-mode="both" onclick="window.Presenter.setMode('both', { event: event })"
+                            title="System notifications + AI commentary">
+                            <i class="fas fa-layer-group"></i><span class="mode-lbl">All</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="hbs-presenter-spacer"></div>
 
                 <div class="hbs-presenter-controls">
+                    <div id="hbs-presenter-style-seg" class="hbs-presenter-style-seg" role="group" aria-label="Notification style">
+                        <button type="button" class="hbs-style-btn" data-style="console" onclick="window.Presenter.setFeedStyle('console', { event: event })"
+                            title="Console Pro — compact high-density rows">
+                            <i class="fas fa-bars"></i><span class="style-lbl">Console</span>
+                        </button>
+                        <button type="button" class="hbs-style-btn" data-style="cards" onclick="window.Presenter.setFeedStyle('cards', { event: event })"
+                            title="Event Feed — structured cards">
+                            <i class="fas fa-th-list"></i><span class="style-lbl">Cards</span>
+                        </button>
+                    </div>
+                    ${!isPopoutWin ? `
                     <label class="hbs-presenter-ctrl-label" title="Remember height and max lines for next sessions">
                         <input type="checkbox" id="hbs-presenter-remember-size" ${uiState.save ? 'checked' : ''} onchange="window.Presenter.saveUIState()"> Save UI
                     </label>
                     <div class="hbs-presenter-max-lines-box">
                         <span>Max lines:</span>
                         <input type="number" id="hbs-presenter-max-lines" class="presenter-dark-input" value="${uiState.lines}" min="1" max="500" onchange="window.Presenter.saveUIState(); window.Presenter.adaptHeight();">
-                        <button onclick="window.Presenter.adaptHeight()" title="Adatta altezza alle righe visibili">Adapt</button>
-                    </div>
+                        <button onclick="window.Presenter.adaptHeight()" title="Fit height to visible lines">Adapt</button>
+                    </div>` : ''}
                     <button id="hbs-presenter-reset-btn" onclick="window.Presenter.resetFeed(event)" title="Reset &amp; reload Presenter feed" style="background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1); color: var(--muted); font-size: 10px; padding: 2px 8px; border-radius: 3px; cursor: pointer; display:flex; align-items:center; gap:4px; transition: all 0.2s; white-space:nowrap; flex-shrink:0;" onmouseover="this.style.background='rgba(255,255,255,0.15)'; this.style.color='var(--text)';" onmouseout="this.style.background='rgba(255,255,255,0.07)'; this.style.color='var(--muted)';">
                         <i class="fas fa-sync-alt"></i> <span class="presenter-btn-text">Reset</span>
                     </button>
                     <button id="hbs-presenter-advanced-toggle" onclick="window.Presenter.toggleAdvanced()" title="Advanced filters &amp; search" style="background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1); color: var(--muted); font-size: 10px; padding: 2px 8px; border-radius: 3px; cursor: pointer; display:flex; align-items:center; gap:4px; transition: background 0.2s; white-space:nowrap; flex-shrink:0;" onmouseover="this.style.background='rgba(255,255,255,0.14)'" onmouseout="this.style.background='rgba(255,255,255,0.07)'">
                         <i class="fas fa-sliders-h"></i> <span class="presenter-btn-text">Advanced</span>
                     </button>
+                    ${windowControlsHtml}
                     <a href="/hecos/config/ui#presenter" target="_blank" title="Open Presenter Settings" style="display:flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1); color: var(--muted); font-size: 11px; cursor: pointer; transition: all 0.2s; text-decoration:none; flex-shrink:0;" onmouseover="this.style.background='rgba(255,255,255,0.18)'; this.style.color='var(--text)';" onmouseout="this.style.background='rgba(255,255,255,0.07)'; this.style.color='var(--muted)';">
                         <i class="fas fa-cog"></i>
                     </a>
@@ -101,9 +188,10 @@
                     </button>` : ''}
                 </div>
 
+                ${!isPopoutWin ? `
                 <button id="hbs-presenter-toggle" class="hbs-presenter-toggle-btn" onclick="window.Presenter.toggleCollapse(event)" title="Show/Hide Presenter Panel">
                     <i class="fas fa-chevron-up"></i>
-                </button>
+                </button>` : ''}
             </div>
 
             <!-- Sub-bar: Playbook pill + Event stats — hidden in NetSearch context -->
@@ -140,19 +228,24 @@
                 </div>
             </div>
 
-            <div class="hbs-presenter-body" style="${(!isMobileView && uiState.save && uiState.height) ? 'height:' + uiState.height + 'px;' : 'height: auto;'}"></div>
+            <div class="hbs-presenter-body" style="${(!isPopoutWin && !isMobileView && uiState.save && uiState.height) ? 'height:' + uiState.height + 'px;' : 'height: auto;'}"></div>
             <div class="hbs-presenter-footer" style="display:none;"></div>
+            ${!isPopoutWin && !isNetSearch ? '<div id="hbs-presenter-resize-handle" class="hbs-presenter-resize-handle" title="Resize window"></div>' : ''}
         `;
-        // Listen for resize events using ResizeObserver
+        // Listen for resize events using ResizeObserver (only in docked mode)
         const bodyEl = container.querySelector('.hbs-presenter-body');
-        if (bodyEl) {
+        if (bodyEl && !isPopoutWin) {
             const ro = new ResizeObserver(() => {
+                if (container.classList.contains('hbs-presenter-floating')) return;
                 if (document.getElementById('hbs-presenter-remember-size')?.checked) {
                     window.Presenter.saveUIState();
                 }
             });
             ro.observe(bodyEl);
         }
+        updateModeUI(state.mode || 'notifications');
+        updateFeedStyleUI(state.feedStyle || 'console');
+        updateDetachUI(isPopoutWin ? 'popout' : (state.detachMode || 'docked'));
     }
 
     function renderDisabledState() {
@@ -170,18 +263,17 @@
             <div style="font-size:28px; opacity:0.25;"><i class="fas fa-tower-broadcast"></i></div>
             <div style="font-size:13px; font-weight:600; color:var(--text); opacity:0.7;">Presenter is disabled</div>
             <div style="font-size:11px; color:var(--muted); line-height:1.6; max-width:260px;">
-                The Presenter module is currently off. Enable it from the
-                <a href="/hecos/config/ui#presenter" target="_blank"
+                The Presenter module is currently disabled. Enable it from
+                <a href="/hecos/config/ui#packages" target="_blank"
                    style="color:var(--accent,#66fcf1); text-decoration:none; font-weight:600;"
                    onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">
-                   Central Hub &rarr; Presenter
-                </a>
-                settings panel.
+                   Module Manager &rarr; Built-in Modules
+                </a>.
             </div>
-            <a href="/hecos/config/ui#presenter" target="_blank"
+            <a href="/hecos/config/ui#packages" target="_blank"
                style="display:inline-flex; align-items:center; gap:6px; margin-top:4px; padding:5px 14px; border-radius:20px; background:rgba(102,252,241,0.1); border:1px solid rgba(102,252,241,0.25); color:var(--accent,#66fcf1); font-size:11px; font-weight:600; text-decoration:none; transition:background 0.2s;"
                onmouseover="this.style.background='rgba(102,252,241,0.2)'" onmouseout="this.style.background='rgba(102,252,241,0.1)'">
-                <i class="fas fa-cog"></i> Open Settings
+                <i class="fas fa-cubes"></i> Open Module Manager
             </a>
         `;
         msgEl.appendChild(notice);
@@ -196,13 +288,36 @@
         const state = window.HBSPresenterState;
         const emb = getEmbedded();
         if (!emb) return;
+        const msgEl = emb.querySelector('.hbs-presenter-body');
+        const mode = state.mode || 'notifications';
         const lines = emb.querySelectorAll('.hbs-presenter-line');
+        let visibleCount = 0;
+
         lines.forEach(line => {
             const logType = line.dataset.logType || 'system_info';
+            const modeAllowed = typeof state.isAllowedByMode === 'function'
+                ? state.isAllowedByMode(logType, mode)
+                : (mode !== 'off');
             const typeHidden = state.presenterHiddenTypes.has(logType);
             const searchHidden = state.presenterSearchQuery && !line.textContent.toLowerCase().includes(state.presenterSearchQuery.toLowerCase());
-            line.style.display = (typeHidden || searchHidden) ? 'none' : '';
+            const shouldHide = !modeAllowed || typeHidden || searchHidden;
+            line.style.display = shouldHide ? 'none' : '';
+            if (!shouldHide) visibleCount++;
         });
+
+        if (msgEl) {
+            const existingNotice = msgEl.querySelector('.hbs-presenter-mode-notice');
+            if (mode === 'off') {
+                if (!existingNotice) {
+                    const notice = document.createElement('div');
+                    notice.className = 'hbs-presenter-mode-notice';
+                    notice.innerHTML = '<i class="fas fa-power-off"></i> Presenter is OFF — click <strong>ON</strong> or select <strong>Notifications</strong> (zero AI), <strong>Comments</strong>, or <strong>All</strong> above.';
+                    msgEl.appendChild(notice);
+                }
+            } else {
+                if (existingNotice) existingNotice.remove();
+            }
+        }
     }
 
     function escapeHtml(str) {
@@ -385,26 +500,66 @@
         }
     }
 
-    function updatePowerUI(active) {
+    function updateModeUI(mode) {
         const emb = getEmbedded();
         if (!emb) return;
-        const pwr = emb.querySelector('#hbs-presenter-power-btn');
-        if (pwr) {
-            const lbl = pwr.querySelector('.power-label');
-            if (active) {
-                pwr.style.background = 'rgba(168, 85, 247, 0.15)';
-                pwr.style.borderColor = 'rgba(168, 85, 247, 0.35)';
-                pwr.style.color = '#c084fc';
-                if (lbl) lbl.textContent = 'ON';
-                pwr.title = 'Presenter is ACTIVE (Click to turn OFF and save resources)';
-            } else {
-                pwr.style.background = 'rgba(255, 255, 255, 0.06)';
-                pwr.style.borderColor = 'rgba(255, 255, 255, 0.14)';
-                pwr.style.color = 'var(--muted)';
-                if (lbl) lbl.textContent = 'OFF';
-                pwr.title = 'Presenter is OFF (Click to turn ON)';
+        const activeMode = ['off', 'notifications', 'comments', 'both'].includes(mode) ? mode : 'notifications';
+        const isOn = activeMode !== 'off';
+        const seg = emb.querySelector('#hbs-presenter-mode-seg');
+        if (seg) {
+            seg.dataset.activeMode = activeMode;
+            const pwrBtn = seg.querySelector('[data-power-btn="1"]');
+            if (pwrBtn) {
+                pwrBtn.classList.toggle('is-on', isOn);
+                pwrBtn.classList.toggle('is-off', !isOn);
+                pwrBtn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+                const lbl = pwrBtn.querySelector('.power-label');
+                if (lbl) lbl.textContent = isOn ? 'ON' : 'OFF';
+                pwrBtn.title = isOn
+                    ? 'Presenter is ON — click to turn OFF'
+                    : 'Presenter is OFF — click to turn ON';
             }
+            seg.querySelectorAll('.hbs-mode-btn[data-mode]').forEach(btn => {
+                const isAct = btn.dataset.mode === activeMode;
+                btn.classList.toggle('is-active', isAct);
+                btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+            });
         }
+        emb.dataset.presenterMode = activeMode;
+    }
+
+    function updatePowerUI(active) {
+        const state = window.HBSPresenterState;
+        const mode = (state && state.mode) ? state.mode : (active ? 'both' : 'off');
+        updateModeUI(mode);
+    }
+
+    function updateFeedStyleUI(style) {
+        const emb = getEmbedded();
+        if (!emb) return;
+        const valid = (style === 'cards') ? 'cards' : 'console';
+        emb.dataset.feedStyle = valid;
+        const seg = emb.querySelector('#hbs-presenter-style-seg');
+        if (seg) {
+            seg.querySelectorAll('.hbs-style-btn[data-style]').forEach(btn => {
+                const isAct = btn.dataset.style === valid;
+                btn.classList.toggle('is-active', isAct);
+                btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+            });
+        }
+    }
+
+    function updateDetachUI(detachMode) {
+        const emb = getEmbedded();
+        if (!emb) return;
+        const isPopoutWin = Boolean(window.HECOS_PRESENTER_WINDOW || emb.dataset.presenterWindow === '1');
+        if (isPopoutWin) return;
+        const floatBtn = emb.querySelector('#hbs-presenter-float-btn');
+        const dockBtn = emb.querySelector('#hbs-presenter-dock-btn');
+        const popoutBtn = emb.querySelector('#hbs-presenter-popout-btn');
+        if (floatBtn) floatBtn.style.display = detachMode === 'floating' ? 'none' : 'inline-flex';
+        if (dockBtn) dockBtn.style.display = detachMode === 'floating' ? 'inline-flex' : 'none';
+        if (popoutBtn) popoutBtn.style.display = 'inline-flex';
     }
 
     function updateCollapseUI(isCollapsed) {
@@ -450,9 +605,14 @@
         const header = e.target.closest('.hbs-presenter-header');
         if (!header) return;
 
-        // Sub-bar toggle, power, or chevron button — handled by their own onclick
+        // Sub-bar toggle, mode selector, style switch, window controls, or chevron button — handled by their own onclick
         if (e.target.closest('#hbs-presenter-subbar-btn') ||
+            e.target.closest('#hbs-presenter-mode-seg') ||
+            e.target.closest('#hbs-presenter-style-seg') ||
             e.target.closest('#hbs-presenter-power-btn') ||
+            e.target.closest('#hbs-presenter-float-btn') ||
+            e.target.closest('#hbs-presenter-dock-btn') ||
+            e.target.closest('#hbs-presenter-popout-btn') ||
             e.target.closest('#hbs-presenter-toggle')) {
             return;
         }
@@ -464,6 +624,8 @@
 
         const container = document.getElementById('hbs-presenter-embedded');
         if (!container) return;
+        if (window.HECOS_PRESENTER_WINDOW || container.dataset.presenterWindow === '1') return;
+        if (container.dataset.justDragged === '1') return;
 
         if (window.Presenter && typeof window.Presenter.toggleCollapse === 'function') {
             window.Presenter.toggleCollapse(e);
@@ -473,6 +635,8 @@
     });
 
     // ── Session Feed Cache ───────────────────────────────────────────
+    const FEED_SCHEMA_VER = 'v2_dual';
+
     function saveCurrentSessionFeed(targetSid) {
         const state = window.HBSPresenterState;
         const sid = targetSid || state.currentSessionId || localStorage.getItem('hecos_active_session_id') || 'global';
@@ -484,6 +648,7 @@
 
         state.sessionFeeds = state.sessionFeeds || {};
         const feedData = {
+            v: FEED_SCHEMA_VER,
             html: msgEl.innerHTML,
             history: [...state.feedHistory],
             timestamp: Date.now()
@@ -514,7 +679,42 @@
             } catch (e) { }
         }
 
-        if (feedData && typeof feedData.html === 'string' && feedData.html.trim().length > 0) {
+        if (!feedData) return false;
+
+        // Upgrade legacy cached HTML (pre-v2_dual) so old flat markup never breaks grid/card layout
+        const isCurrentSchema = feedData.v === FEED_SCHEMA_VER &&
+            typeof feedData.html === 'string' &&
+            (feedData.html.includes('pf-row-main') || !feedData.html.includes('hbs-presenter-line'));
+
+        if (!isCurrentSchema) {
+            try { sessionStorage.removeItem('hecos_pfeed_' + sid); } catch (_) {}
+            if (state.sessionFeeds) delete state.sessionFeeds[sid];
+
+            if (Array.isArray(feedData.history) && feedData.history.length > 0) {
+                msgEl.innerHTML = '';
+                state.feedHistory = [];
+                feedData.history.forEach((h) => {
+                    const type = h.type || 'system_info';
+                    const rawText = h.text || '';
+                    if (!rawText) return;
+                    const dateObj = h.timestamp ? new Date(h.timestamp) : new Date();
+                    const timeStr = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+                    const line = buildFeedLine(type, rawText, null, timeStr);
+                    msgEl.appendChild(line);
+                    state.feedHistory.push(h);
+                });
+                msgEl.scrollTop = msgEl.scrollHeight;
+                saveCurrentSessionFeed(sid);
+                applyFilters();
+                if (window.HBSPresenterStats && typeof window.HBSPresenterStats.syncFromDOM === 'function') {
+                    window.HBSPresenterStats.syncFromDOM();
+                }
+                return true;
+            }
+            return false;
+        }
+
+        if (typeof feedData.html === 'string' && feedData.html.trim().length > 0) {
             msgEl.innerHTML = feedData.html;
             state.feedHistory = Array.isArray(feedData.history) ? [...feedData.history] : [];
             msgEl.scrollTop = msgEl.scrollHeight;
@@ -556,16 +756,22 @@
             state.sessionBooted[sessionId] = true;
             state.appBooted = true;
 
-            if (window.Presenter && window.Presenter.clear) window.Presenter.clear();
-            notifyFn({
-                type: 'system_info',
-                text: 'Presenter core online.',
-                duration: 4000,
-                persist: false
-            });
-            setTimeout(() => { if (window.Presenter && window.Presenter.briefing) window.Presenter.briefing(); }, 400);
-            setTimeout(() => { if (window.Presenter && window.Presenter.logShortcuts) window.Presenter.logShortcuts(); }, 3500);
-            setTimeout(() => { if (window.Presenter && window.Presenter.updatePlaybookStatus) window.Presenter.updatePlaybookStatus(true); }, 1200);
+            if (window.Presenter && window.Presenter.clear) window.Presenter.clear({ skipBroadcast: true });
+            const modeAllowsNotifs = (state.mode === 'notifications' || state.mode === 'both');
+            if (modeAllowsNotifs) {
+                notifyFn({
+                    type: 'system_info',
+                    text: 'Presenter core online.',
+                    duration: 4000,
+                    persist: false
+                });
+                setTimeout(() => { if (window.Presenter && window.Presenter.briefing) window.Presenter.briefing(); }, 400);
+                setTimeout(() => { if (window.Presenter && window.Presenter.logShortcuts) window.Presenter.logShortcuts(); }, 3500);
+                setTimeout(() => { if (window.Presenter && window.Presenter.updatePlaybookStatus) window.Presenter.updatePlaybookStatus(true); }, 1200);
+            } else {
+                setTimeout(() => { if (window.Presenter && window.Presenter.updatePlaybookStatus) window.Presenter.updatePlaybookStatus(false); }, 800);
+                applyFilters();
+            }
             return;
         }
 
@@ -684,9 +890,14 @@
             duration: 4000,
             persist: false
         });
-        setTimeout(() => { if (window.Presenter && window.Presenter.briefing) window.Presenter.briefing(); }, 400);
-        setTimeout(() => { if (window.Presenter && window.Presenter.logShortcuts) window.Presenter.logShortcuts(); }, 3500);
-        setTimeout(() => { if (window.Presenter && window.Presenter.updatePlaybookStatus) window.Presenter.updatePlaybookStatus(true); }, 1200);
+        if (state.mode === 'notifications' || state.mode === 'both') {
+            setTimeout(() => { if (window.Presenter && window.Presenter.briefing) window.Presenter.briefing(); }, 400);
+            setTimeout(() => { if (window.Presenter && window.Presenter.logShortcuts) window.Presenter.logShortcuts(); }, 3500);
+            setTimeout(() => { if (window.Presenter && window.Presenter.updatePlaybookStatus) window.Presenter.updatePlaybookStatus(true); }, 1200);
+        } else {
+            setTimeout(() => { if (window.Presenter && window.Presenter.updatePlaybookStatus) window.Presenter.updatePlaybookStatus(false); }, 600);
+            applyFilters();
+        }
     }
 
     // ── Filter & Search Controls ──────────────────────────────────────
@@ -777,12 +988,16 @@
         getOverlay,
         resolveMeta,
         formatMessage,
+        buildFeedLine,
         ensureBuilt,
         renderDisabledState,
         clearDisabledState,
         applyFilters,
         renderPlaybookPill,
+        updateModeUI,
+        updateFeedStyleUI,
         updatePowerUI,
+        updateDetachUI,
         updateCollapseUI,
         simAction,
         toggleSubbar,
