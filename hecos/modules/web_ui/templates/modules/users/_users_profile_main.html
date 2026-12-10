@@ -46,6 +46,28 @@
             <option value="fr">🇫🇷 FR — Français</option>
           </select>
         </div>
+        <div>
+          <label class="profile-label">Date Notation</label>
+          <select id="my_date_format" class="config-input" style="width:100%;" onchange="onDateTimePrefChanged()">
+            <option value="auto">Auto — Follow Hecos Language</option>
+            <option value="dmy">European — DD/MM/YYYY (25 Dec 2026)</option>
+            <option value="mdy">US — MM/DD/YYYY (Dec 25, 2026)</option>
+            <option value="ymd">ISO — YYYY-MM-DD (2026-12-25)</option>
+          </select>
+        </div>
+        <div>
+          <label class="profile-label">Time Notation</label>
+          <select id="my_time_format" class="config-input" style="width:100%;" onchange="onDateTimePrefChanged()">
+            <option value="auto">Auto — Follow Hecos Language</option>
+            <option value="24h">24-hour (14:35)</option>
+            <option value="12h">12-hour (2:35 PM)</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:10px; font-size:11.5px; color:var(--muted); display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <i class="fas fa-calendar-check" style="color:var(--accent);"></i>
+        <span>Preview:</span>
+        <code id="my_datetime_preview" style="color:var(--text); background:var(--bg3); border:1px solid var(--border); padding:2px 8px; border-radius:6px;">—</code>
       </div>
     </div>
 

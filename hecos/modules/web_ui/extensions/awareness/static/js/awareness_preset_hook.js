@@ -59,7 +59,9 @@
                 </div>
             </div>
         `;
-        body.appendChild(sec);
+        const labSec = body.querySelector('.sf-lab-section');
+        if (labSec) body.insertBefore(sec, labSec);
+        else body.appendChild(sec);
     }
 
     window.sfUpdateAwarenessSummary = function() {

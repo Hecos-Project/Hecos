@@ -445,10 +445,11 @@
     window.HECOS_VERSION = "{{ version }}";
   </script>
 
+  <script src="/static/js/hecos_datetime.js?v={{ version }}&t=20261210_dt1"></script>
   <script src="/static/js/audio_bus.js?v={{ version }}&t=20261116_led1"></script>
   <script src="/static/js/chat_status_tracker.js?v={{ version }}&t=20261116_led1"></script>
   <script src="/static/js/chat_audio_player.js?v={{ version }}&t=20261116_led1"></script>
-  <script src="/static/js/chat_renderer.js?v={{ version }}&t=20261207_backend1"></script>
+  <script src="/static/js/chat_renderer.js?v={{ version }}&t=20261210_dt1"></script>
   <link rel="stylesheet" href="/static/css/doc_preview.css?v={{ version }}">
   <script src="/static/js/doc_preview.js?v={{ version }}&t=20261115_bg1"></script>
   <script src="/static/js/agent/agent_traces.js?v={{ version }}&t=20261108_notimer"></script>
@@ -482,7 +483,7 @@
   <script src="/static/js/pull_to_refresh.js?v={{ version }}"></script>
   <script src="/static/js/chat_history/ch_state.js?v={{ version }}&t=20261120_priv2"></script>
   <script src="/static/js/chat_history/ch_modes.js?v={{ version }}&t=20261120_priv2"></script>
-  <script src="/static/js/chat_history/ch_render.js?v={{ version }}&t=20261127_icons1"></script>
+  <script src="/static/js/chat_history/ch_render.js?v={{ version }}&t=20261210_dt1"></script>
   <script src="/static/js/chat_history/ch_restore.js?v={{ version }}"></script>
   <script src="/static/js/chat_history/ch_actions.js?v={{ version }}&t=20261120_cs1"></script>
   <!-- WEB_UI Sidebar Widget Extensions -->
@@ -516,6 +517,8 @@
   <script src="/ext/presenter/static/js/presenter_detach.js?v={{ version }}&t=20261209_pr_mod1"></script>
   <script src="/ext/presenter/static/js/presenter_ui.js?v={{ version }}&t=20261209_pr_mod1"></script>
   <script src="/ext/presenter/static/js/presenter.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <!-- Modular Extension Hook: Proactive Companion (Topbar Pill + Live SSE Alerts & Chat Delivery) -->
+  <script defer src="/ext/companion/static/js/companion_chat_hook.js?v={{ version }}&t=20261210_frame2"></script>
   <!-- HDCS Command Palette (self-contained, no ES modules) -->
   <link rel="stylesheet" href="/assets/css/cmd_palette.css?v={{ version }}">
   <script src="/static/js/commands/hecos_cmd_palette.js?v={{ version }}"></script>

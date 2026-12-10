@@ -24,8 +24,53 @@ _KNOWN_CLOUD_PROVIDERS = {
 # Keywords indicating an Ollama model has computer vision capabilities
 _OLLAMA_VISION_KEYWORDS = [
     "vision", "vl", "llava", "moondream", "minicpm", "cogvlm",
-    "bakllava", "pixtral", "internvl", "obsidian"
+    "bakllava", "pixtral", "internvl", "obsidian",
+    "qwen3.5", "qwen35", "gemma-4", "gemma4", "gemma-3", "gemma3", "mistral-small3.1",
 ]
+
+_OLLAMA_CAP_CACHE: dict = {}
+
+
+def _ollama_model_has_vision_capability(model_name: str) -> bool:
+    """
+    Check native Ollama /api/show capabilities (cached) with keyword fallback so
+    multimodal local models (e.g. qwen3.5, gemma-4, gemma3, llava) are recognized accurately.
+    """
+    clean = str(model_name or "").strip()
+    if clean.lower().startswith("ollama/"):
+        clean = clean[7:].strip()
+    key = clean.lower()
+    if key in _OLLAMA_CAP_CACHE:
+        return _OLLAMA_CAP_CACHE[key]
+
+    if any(vk in key for vk in _OLLAMA_VISION_KEYWORDS):
+        _OLLAMA_CAP_CACHE[key] = True
+        return True
+
+    # Query local Ollama /api/show dynamically (fast localhost check, 1.5s timeout)
+    try:
+        import json as _json
+        import urllib.request as _ur
+        base = "http://127.0.0.1:11434"
+        try:
+            from hecos.core.llm.brain import load_config
+            cfg = load_config() or {}
+            base = (cfg.get("backend", {}).get("ollama", {}).get("url") or base).rstrip("/")
+        except Exception:
+            pass
+        req = _ur.Request(
+            f"{base}/api/show",
+            data=_json.dumps({"name": clean}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with _ur.urlopen(req, timeout=1.5) as resp:
+            info = _json.loads(resp.read().decode("utf-8"))
+        caps = [str(c).lower() for c in (info.get("capabilities") or [])]
+        has_v = "vision" in caps
+        _OLLAMA_CAP_CACHE[key] = has_v
+        return has_v
+    except Exception:
+        return False
 
 
 def get_vision_adapter(model_name: str, backend_type: str):
@@ -77,7 +122,7 @@ def get_vision_adapter(model_name: str, backend_type: str):
 
         elif resolved_provider == "ollama":
             # Check if this local Ollama model actually possesses vision weights
-            has_vision = any(vk in m_lower for vk in _OLLAMA_VISION_KEYWORDS)
+            has_vision = _ollama_model_has_vision_capability(model_name)
             if not has_vision:
                 zlog_debug(
                     "VisionFactory",

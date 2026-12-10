@@ -1,0 +1,260 @@
+"""
+hecos/core/vision_core/camera/frame_broker.py
+Zero-conflict, strictly RAM-only ephemeral frame acquisition across:
+1. Direct client-uploaded frame bytes (browser WebRTC enrollment / Face Login)
+2. OmniStage / go2rtc shared snapshot relay (when configured)
+3. Browser Frame Relay (when webcam_feed / browser already owns camera on Windows)
+4. Custom IP / RTSP / HTTP MJPEG camera
+5. Direct OpenCV USB / integrated camera (CAP_DSHOW fast open + immediate release)
+"""
+from __future__ import annotations
+
+import base64
+import os
+import threading
+import time
+from dataclasses import dataclass
+from typing import Any, Optional
+
+from hecos.core.logging import logger
+from hecos.core.vision_core.camera.browser_relay import get_browser_relay
+from hecos.core.vision_core.camera.device_registry import resolve_camera_descriptor
+from hecos.core.vision_core.config.schema import VisionCameraHubConfig
+
+_CAPTURE_LOCK = threading.RLock()
+
+
+@dataclass
+class EphemeralFrame:
+    """In-memory camera frame container; never persisted to disk."""
+    bgr: Any  # numpy.ndarray (H, W, 3) BGR
+    jpeg_bytes: bytes
+    width: int
+    height: int
+    source_id: str
+    source_kind: str
+    captured_at: float
+
+    def to_b64_dict(self, name: str = "ephemeral_camera.jpg") -> dict:
+        return {
+            "data_b64": base64.b64encode(self.jpeg_bytes).decode("utf-8"),
+            "mime_type": "image/jpeg",
+            "name": name,
+        }
+
+    def wipe(self) -> None:
+        """Best-effort reference drop for strict RAM hygiene."""
+        self.bgr = None
+        self.jpeg_bytes = b""
+
+
+def decode_jpeg_bytes(raw_bytes: bytes, source_id: str = "upload", source_kind: str = "upload") -> Optional[EphemeralFrame]:
+    """Decode raw image bytes (JPEG/PNG) into an in-memory EphemeralFrame."""
+    if not raw_bytes:
+        return None
+    try:
+        import cv2
+        import numpy as np
+        arr = np.frombuffer(raw_bytes, dtype=np.uint8)
+        bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if bgr is None or bgr.size == 0:
+            return None
+        h, w = bgr.shape[:2]
+        ok, enc = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
+        jpg = enc.tobytes() if ok else bytes(raw_bytes)
+        return EphemeralFrame(
+            bgr=bgr,
+            jpeg_bytes=jpg,
+            width=int(w),
+            height=int(h),
+            source_id=source_id,
+            source_kind=source_kind,
+            captured_at=time.time(),
+        )
+    except Exception as exc:
+        logger.warning(f"[VISION:BROKER] Failed decoding image bytes: {exc}")
+        return None
+
+
+def decode_base64_frame(data_url_or_b64: str, source_id: str = "browser_upload") -> Optional[EphemeralFrame]:
+    raw = str(data_url_or_b64 or "").strip()
+    if not raw:
+        return None
+    if "," in raw and raw.lower().startswith("data:image"):
+        raw = raw.split(",", 1)[1]
+    try:
+        return decode_jpeg_bytes(base64.b64decode(raw, validate=False), source_id=source_id, source_kind="browser_upload")
+    except Exception as exc:
+        logger.debug(f"[VISION:BROKER] Invalid base64 frame: {exc}")
+        return None
+
+
+def _fetch_http_snapshot(url: str, source_id: str, timeout: float = 4.0) -> Optional[EphemeralFrame]:
+    try:
+        import requests
+        r = requests.get(url, timeout=timeout)
+        if r.status_code == 200 and r.content:
+            return decode_jpeg_bytes(r.content, source_id=source_id, source_kind="http_snapshot")
+    except Exception as exc:
+        logger.debug(f"[VISION:BROKER] HTTP snapshot failed for '{url}': {exc}")
+    return None
+
+
+_CONSECUTIVE_FAILS: dict = {}
+
+
+def _try_read_single_backend(target: Any, backend_flag: Optional[int], width: int, height: int, warmup_frames: int):
+    import cv2
+    cap = None
+    try:
+        cap = cv2.VideoCapture(target, backend_flag) if backend_flag is not None else cv2.VideoCapture(target)
+        if cap is None or not cap.isOpened():
+            return None
+        if isinstance(target, int):
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, float(width))
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, float(height))
+        for _ in range(max(0, int(warmup_frames))):
+            cap.read()
+            time.sleep(0.04)
+        # Retry a few reads so cold USB webcams finish auto-exposure init
+        for _ in range(6):
+            ret, bgr = cap.read()
+            if ret and bgr is not None and bgr.size > 0:
+                return bgr
+            time.sleep(0.06)
+        return None
+    finally:
+        if cap is not None:
+            try:
+                cap.release()
+            except Exception:
+                pass
+
+
+def _capture_opencv_source(
+    target: Any,
+    *,
+    source_id: str,
+    source_kind: str,
+    width: int = 640,
+    height: int = 480,
+    warmup_frames: int = 3,
+    jpeg_quality: int = 85,
+) -> Optional[EphemeralFrame]:
+    with _CAPTURE_LOCK:
+        try:
+            import cv2
+            bgr = None
+            if isinstance(target, int) and os.name == "nt" and hasattr(cv2, "CAP_DSHOW"):
+                bgr = _try_read_single_backend(target, cv2.CAP_DSHOW, width, height, warmup_frames)
+                if bgr is None:
+                    bgr = _try_read_single_backend(target, None, width, height, warmup_frames)
+            else:
+                bgr = _try_read_single_backend(target, None, width, height, warmup_frames)
+
+            if bgr is None or bgr.size == 0:
+                prev_fails = _CONSECUTIVE_FAILS.get(source_id, 0) + 1
+                _CONSECUTIVE_FAILS[source_id] = prev_fails
+                if prev_fails == 1:
+                    logger.warning(
+                        f"[VISION:BROKER] Failed reading frame from '{source_id}' "
+                        "(camera may be held exclusively by browser/another app; Browser Relay / Webcam Feed widget shares it automatically)."
+                    )
+                else:
+                    logger.debug(f"[VISION:BROKER] Still unable to read '{source_id}' (attempt #{prev_fails}).")
+                return None
+
+            if _CONSECUTIVE_FAILS.get(source_id, 0) > 0:
+                logger.info(f"[VISION:BROKER] Camera '{source_id}' recovered and streaming frames.")
+                _CONSECUTIVE_FAILS[source_id] = 0
+
+            h, w = bgr.shape[:2]
+            ok, enc = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), int(jpeg_quality)])
+            if not ok:
+                return None
+
+            return EphemeralFrame(
+                bgr=bgr,
+                jpeg_bytes=enc.tobytes(),
+                width=int(w),
+                height=int(h),
+                source_id=source_id,
+                source_kind=source_kind,
+                captured_at=time.time(),
+            )
+        except Exception as exc:
+            logger.error(f"[VISION:BROKER] Capture error on '{source_id}': {exc}")
+            return None
+
+
+def capture_ephemeral_frame(
+    hub_cfg: Optional[VisionCameraHubConfig] = None,
+    *,
+    camera_id: Optional[str] = None,
+    image_b64: Optional[str] = None,
+    image_bytes: Optional[bytes] = None,
+    jpeg_quality: int = 85,
+) -> Optional[EphemeralFrame]:
+    """
+    Capture a single ephemeral frame strictly in RAM using the zero-conflict priority chain:
+    direct upload -> OmniStage relay -> Browser relay (if active & preferred) -> selected camera.
+    """
+    if image_bytes:
+        return decode_jpeg_bytes(image_bytes, source_id=camera_id or "direct_bytes", source_kind="upload")
+    if image_b64:
+        return decode_base64_frame(image_b64, source_id=camera_id or "browser_upload")
+
+    cfg = hub_cfg or VisionCameraHubConfig()
+    target_id = str(camera_id or cfg.active_camera_id or "usb_0").strip()
+
+    # 1. Explicit Browser Relay or zero-conflict fallback when browser owns USB cam
+    if target_id == "browser" or (cfg.prefer_browser_relay and target_id.startswith("usb_")):
+        fresh = get_browser_relay().get_fresh_frame()
+        if fresh:
+            raw_jpg, label, _age = fresh
+            frame = decode_jpeg_bytes(raw_jpg, source_id="browser", source_kind="browser_relay")
+            if frame is not None:
+                return frame
+        if target_id == "browser":
+            return None
+
+    # 2. Explicit OmniStage / go2rtc HTTP snapshot relay
+    if target_id == "omnistage_relay" and cfg.omnistage_relay_url:
+        return _fetch_http_snapshot(cfg.omnistage_relay_url, source_id="omnistage_relay")
+
+    # 3. Resolve camera descriptor (USB / RTSP / HTTP MJPEG)
+    desc = resolve_camera_descriptor(target_id, cfg)
+    kind = desc.get("kind", "usb")
+    url = str(desc.get("url") or "").strip()
+
+    if kind == "http_mjpeg" and url:
+        snap = _fetch_http_snapshot(url, source_id=desc["id"])
+        if snap is not None:
+            return snap
+        return _capture_opencv_source(
+            url,
+            source_id=desc["id"],
+            source_kind="http_mjpeg",
+            warmup_frames=1,
+            jpeg_quality=jpeg_quality,
+        )
+
+    if kind == "rtsp" and url:
+        return _capture_opencv_source(
+            url,
+            source_id=desc["id"],
+            source_kind="rtsp",
+            warmup_frames=2,
+            jpeg_quality=jpeg_quality,
+        )
+
+    idx = int(desc.get("index") if desc.get("index") is not None else 0)
+    return _capture_opencv_source(
+        idx,
+        source_id=desc["id"],
+        source_kind="usb",
+        width=cfg.capture_width,
+        height=cfg.capture_height,
+        warmup_frames=cfg.warmup_frames,
+        jpeg_quality=jpeg_quality,
+    )

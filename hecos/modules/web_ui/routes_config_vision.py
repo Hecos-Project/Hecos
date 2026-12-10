@@ -36,15 +36,28 @@ def init_config_vision_routes(app, root_dir, logger):
             if not isinstance(incoming, dict):
                 return jsonify({"ok": False, "error": "Invalid payload"}), 400
 
-            from hecos.config import save_yaml
+            from hecos.config import load_yaml, save_yaml
             from hecos.config.schemas.vision_schema import VisionConfig
-            model = VisionConfig(**incoming)
+            # Merge incoming partial payload onto existing vision.yaml so general hub save
+            # never wipes out camera_hub / optical_privacy / face_identity sub-sections.
+            existing = {}
+            if os.path.exists(_vision_path):
+                try:
+                    existing = load_yaml(_vision_path, VisionConfig).model_dump()
+                except Exception:
+                    existing = {}
+            merged = {**existing, **incoming}
+            model = VisionConfig(**merged)
             if save_yaml(_vision_path, model):
                 logger.info("[WebUI] Vision configuration saved successfully.")
-                # Also notify runtime cache if loaded
                 try:
                     from hecos.modules.web_ui.vision.config import reload_vision_config
                     reload_vision_config()
+                except Exception:
+                    pass
+                try:
+                    from hecos.core.vision_core import reload_vision_core_config
+                    reload_vision_core_config()
                 except Exception:
                     pass
                 return jsonify({"ok": True})

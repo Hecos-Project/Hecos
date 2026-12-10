@@ -56,6 +56,7 @@ TYPE_DEFAULT_DIR = {
     "theme":          "themes",
     "playbook":       "hpm/playbooks",
     "skill_pack":     "hpm/skill_packs",
+    "event_pack":     "hpm/event_packs",
 }
 
 def copy_tree(src: str, dst: str) -> List[str]:
@@ -128,7 +129,7 @@ def install_plugin_code(staging: str, manifest: HpkgManifest, hecos_root: str) -
                 plugin_src = candidate_path
                 break
         else:
-            if manifest.type in ["persona", "theme", "playbook"] or getattr(manifest, "category", "") == "playbooks" or os.path.isfile(os.path.join(staging, "playbook.toml")):
+            if manifest.type in ["persona", "theme", "playbook", "event_pack"] or getattr(manifest, "category", "") == "playbooks" or os.path.isfile(os.path.join(staging, "playbook.toml")) or os.path.isfile(os.path.join(staging, "companion_events.json")):
                 plugin_src = staging
             else:
                 logger.warning(f"[HPM:Installer] No plugin code directory found in package '{manifest.id}'. Skipping code install.")

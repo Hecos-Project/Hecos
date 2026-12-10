@@ -1,9 +1,10 @@
 """
 MODULE: Vision (Multimodal Perception) Config Schema
-DESCRIPTION: Pydantic v2 model for config/vision.yaml
+DESCRIPTION: Pydantic v2 model for config/vision.yaml, including shared Vision Core
+             (Camera Hub, Optical Privacy Shutter, and Local Face Identity).
 """
-from typing import Optional
-from pydantic import BaseModel, Field
+from typing import List, Literal, Optional
+from pydantic import BaseModel, Field, model_validator
 
 
 class VisionBridgeConfig(BaseModel):
@@ -24,11 +25,113 @@ class VisionNetSearchConfig(BaseModel):
     max_thumbnails: int = Field(default=4, ge=1, le=12, description="Max thumbnails to review per search query")
 
 
+class VisionCameraSourceConfig(BaseModel):
+    """Descriptor for a configured external/IP camera or virtual relay source."""
+    id: str = Field(min_length=1, max_length=64, description="Unique camera source identifier")
+    name: str = Field(default="Camera", max_length=120, description="Human-friendly camera label")
+    kind: Literal["usb", "rtsp", "http_mjpeg", "browser"] = Field(default="rtsp")
+    index: Optional[int] = Field(default=None, ge=0, le=16)
+    url: str = Field(default="", description="RTSP/HTTP snapshot or stream URL (for IP cameras or OmniStage relay)")
+    enabled: bool = Field(default=True)
+
+
+class VisionCameraHubConfig(BaseModel):
+    """Shared multi-camera broker configuration (used by Vision Core, Companion, and OmniStage)."""
+    active_camera_id: str = Field(default="usb_0", description="Selected primary camera ID (e.g. usb_0, browser, rtsp_*)")
+    prefer_browser_relay: bool = Field(
+        default=True,
+        description="Use active browser/webcam_feed frame relay when live to avoid Windows DirectShow device-busy locks"
+    )
+    capture_width: int = Field(default=640, ge=320, le=1920)
+    capture_height: int = Field(default=480, ge=240, le=1080)
+    warmup_frames: int = Field(default=3, ge=0, le=15)
+    omnistage_relay_url: str = Field(
+        default="",
+        description="Optional OmniStage / go2rtc HTTP frame snapshot URL for zero-conflict shared streaming"
+    )
+    custom_cameras: List[VisionCameraSourceConfig] = Field(default_factory=list)
+
+
+class VisionOpticalPrivacyConfig(BaseModel):
+    """
+    Privacy-First Optical Shutter & Cloud Vision Lock.
+    Hardware camera access is CLOSED by default and frames stay 100% RAM-only.
+    """
+    shutter_open: bool = Field(
+        default=False,
+        description="Master Optical Shutter: when False, background presence/proactive loops cannot touch any camera"
+    )
+    ram_only_frames: bool = Field(
+        default=True,
+        description="Keep ephemeral camera frames strictly in RAM (never write snapshots to disk)"
+    )
+    cloud_vision_unlocked: bool = Field(
+        default=False,
+        description="Explicit Step-1 privacy unlock required before allowing webcam frames to reach Cloud Vision LLMs"
+    )
+    allow_cloud_vision_on_camera: bool = Field(
+        default=False,
+        description="Explicit Step-2 opt-in allowing camera frames to be sent to Cloud Vision models"
+    )
+    pause_in_incognito: bool = Field(
+        default=True,
+        description="Automatically suspend background camera presence tracking while Hecos is in Incognito privacy mode"
+    )
+
+    @model_validator(mode="after")
+    def _enforce_cloud_vision_lock(self) -> "VisionOpticalPrivacyConfig":
+        if not self.cloud_vision_unlocked:
+            self.allow_cloud_vision_on_camera = False
+        return self
+
+
+class VisionFaceIdentityConfig(BaseModel):
+    """Local CPU Face Detection & Identity Recognition (OpenCV YuNet + SFace ONNX, zero VRAM)."""
+    enabled: bool = Field(default=False, description="Enable local face identity recognition engine")
+    presence_tracking_enabled: bool = Field(
+        default=False,
+        description="Enable periodic background viewer presence & identity verification"
+    )
+    poll_interval_sec: float = Field(default=8.0, ge=2.0, le=300.0)
+    absence_timeout_sec: float = Field(default=45.0, ge=5.0, le=600.0)
+    similarity_threshold: float = Field(
+        default=0.38, ge=0.20, le=0.85,
+        description="SFace cosine similarity threshold for viewer recognition (OpenCV recommended baseline: 0.363)"
+    )
+    face_login_enabled: bool = Field(
+        default=False,
+        description="Allow optional Face Unlock on /login for enrolled profiles with can_face_login=True"
+    )
+    face_login_threshold: float = Field(
+        default=0.45, ge=0.30, le=0.90,
+        description="Stricter cosine similarity threshold required for biometric login"
+    )
+    face_login_require_liveness: bool = Field(
+        default=True,
+        description="Require subtle 2-frame liveness delta during Face Login to mitigate static photo spoofing"
+    )
+    inject_viewer_in_chat: bool = Field(
+        default=True,
+        description="Inform Chat LLM of live recognized viewer identity (and warn on mismatch with logged-in user)"
+    )
+    emit_bus_events: bool = Field(
+        default=True,
+        description="Publish vision.identity.* and vision.presence.* envelopes on hecos.core.events.bus"
+    )
+    auto_identify_on_chat_turn: bool = Field(
+        default=False,
+        description="Perform an on-demand ephemeral check on chat turns when background tracking is off (requires shutter_open)"
+    )
+
+
 class VisionConfig(BaseModel):
-    """Root schema for config/vision.yaml"""
+    """Root schema for config/vision.yaml (Multimodal Perception + Shared Vision Core)."""
     enabled: bool = Field(default=True, description="Master switch for vision / multimodal perception")
     max_resolution_px: int = Field(default=512, ge=256, le=2048, description="Max width/height for image resizing")
     jpeg_quality: int = Field(default=80, ge=30, le=100, description="JPEG quality for encoded images")
     timeout_seconds: int = Field(default=5, ge=2, le=30, description="Download timeout for external images")
     bridge: VisionBridgeConfig = Field(default_factory=VisionBridgeConfig)
     net_search: VisionNetSearchConfig = Field(default_factory=VisionNetSearchConfig)
+    camera_hub: VisionCameraHubConfig = Field(default_factory=VisionCameraHubConfig)
+    optical_privacy: VisionOpticalPrivacyConfig = Field(default_factory=VisionOpticalPrivacyConfig)
+    face_identity: VisionFaceIdentityConfig = Field(default_factory=VisionFaceIdentityConfig)

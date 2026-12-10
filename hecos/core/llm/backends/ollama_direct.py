@@ -448,6 +448,8 @@ def _to_native_ollama_messages(messages: List[Dict[str, Any]]) -> List[Dict[str,
     Converts OpenAI-format messages into native Ollama /api/chat format:
     - Parses assistant `tool_calls[].function.arguments` from JSON string into dict
       (Ollama /api/chat rejects string arguments with 400).
+    - Converts OpenAI multipart user content (text + image_url data URIs) into
+      Ollama's native string `content` + `images: [raw_b64, ...]`.
     - Ensures tool result messages carry clean string content without mutating caller history.
     """
     native_msgs: List[Dict[str, Any]] = []
@@ -456,6 +458,27 @@ def _to_native_ollama_messages(messages: List[Dict[str, Any]]) -> List[Dict[str,
             native_msgs.append(m)
             continue
         m_copy = dict(m)
+        # Convert OpenAI multipart content list ([{type:text}, {type:image_url}]) to Ollama native format
+        if isinstance(m_copy.get("content"), list):
+            text_parts: List[str] = []
+            img_b64_list: List[str] = list(m_copy.get("images") or [])
+            for part in m_copy["content"]:
+                if isinstance(part, dict):
+                    ptype = part.get("type")
+                    if ptype == "text":
+                        text_parts.append(str(part.get("text") or ""))
+                    elif ptype == "image_url":
+                        img_obj = part.get("image_url")
+                        url = img_obj.get("url", "") if isinstance(img_obj, dict) else str(img_obj or "")
+                        if url:
+                            raw_b64 = url.split(",", 1)[1] if ("," in url and url.lower().startswith("data:image")) else url
+                            if raw_b64:
+                                img_b64_list.append(raw_b64)
+                elif isinstance(part, str):
+                    text_parts.append(part)
+            m_copy["content"] = "\n".join(p for p in text_parts if p).strip()
+            if img_b64_list:
+                m_copy["images"] = img_b64_list
         if m_copy.get("role") == "assistant" and isinstance(m_copy.get("tool_calls"), list):
             fixed_tcs = []
             for tc in m_copy["tool_calls"]:

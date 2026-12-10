@@ -1,0 +1,266 @@
+"""
+tests/test_vision_core.py
+Automated verification for Shared Vision Core (Piano #5):
+- Optical Privacy Shutter & 2-Step Camera Cloud Vision Lock
+- Unified vision.yaml partial-merge preservation
+- Browser Frame Relay (RAM-only, zero-conflict)
+- Face Identity Vault (128-D vectors only, Tony vs Bob vs Unknown matching)
+- PresenceTracker Event Bus transitions & PromptBuilder viewer identity injection
+- Biometric Face Login security gates (opt-in, per-profile authorization, 2-frame liveness)
+- Isolated WebUI extension REST routes & static asset delivery
+"""
+from __future__ import annotations
+
+import base64
+import os
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+import cv2
+import numpy as np
+
+_REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from hecos.config.schemas.vision_schema import (
+    VisionConfig,
+    VisionFaceIdentityConfig,
+    VisionOpticalPrivacyConfig,
+)
+from hecos.core.events import bus as event_bus
+from hecos.core.vision_core.camera import capture_ephemeral_frame, get_browser_relay
+from hecos.core.vision_core.identity import (
+    DetectedFace,
+    EVT_VISION_CHANGED,
+    EVT_VISION_RECOGNIZED,
+    EVT_VISION_UNKNOWN,
+    FaceIdentityVault,
+    compute_liveness_delta,
+)
+from hecos.core.vision_core.scene import analyze_ephemeral_scene
+from hecos.core.vision_core.service import VisionCoreService
+
+
+def _make_jpeg_b64(seed: int = 1, w: int = 120, h: int = 90) -> str:
+    rng = np.random.default_rng(seed)
+    img = rng.integers(0, 255, size=(h, w, 3), dtype=np.uint8)
+    ok, enc = cv2.imencode(".jpg", img)
+    assert ok
+    return "data:image/jpeg;base64," + base64.b64encode(enc.tobytes()).decode("utf-8")
+
+
+def _unit_vec(seed: int) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    v = rng.standard_normal(128).astype(np.float32)
+    return v / np.linalg.norm(v)
+
+
+def test_optical_privacy_shutter_and_cloud_lock_defaults():
+    cfg = VisionConfig()
+    assert cfg.optical_privacy.shutter_open is False
+    assert cfg.optical_privacy.ram_only_frames is True
+    assert cfg.optical_privacy.cloud_vision_unlocked is False
+    assert cfg.optical_privacy.allow_cloud_vision_on_camera is False
+    assert cfg.face_identity.face_login_enabled is False
+
+    clamped = VisionOpticalPrivacyConfig(cloud_vision_unlocked=False, allow_cloud_vision_on_camera=True)
+    assert clamped.allow_cloud_vision_on_camera is False
+
+    unlocked = VisionOpticalPrivacyConfig(cloud_vision_unlocked=True, allow_cloud_vision_on_camera=True)
+    assert unlocked.allow_cloud_vision_on_camera is True
+
+
+def test_browser_frame_relay_ram_only_capture():
+    relay = get_browser_relay()
+    relay.clear()
+    try:
+        assert relay.push_base64(_make_jpeg_b64(seed=42), source_label="Test WebRTC") is True
+        assert relay.get_status()["active"] is True
+
+        frame = capture_ephemeral_frame(camera_id="browser")
+        assert frame is not None
+        assert frame.width == 120 and frame.height == 90
+        assert frame.source_kind == "browser_relay"
+        frame.wipe()
+        assert frame.jpeg_bytes == b""
+    finally:
+        relay.clear()
+
+
+def test_face_vault_tony_vs_bob_vs_unknown_and_chat_prompt_awareness(tmp_path):
+    db_path = str(tmp_path / "face_test.db")
+    vault = FaceIdentityVault(db_path=db_path)
+    vec_tony = _unit_vec(101)
+    vec_bob = _unit_vec(202)
+    vec_stranger = _unit_vec(303)
+
+    vault.upsert_profile(
+        person_key="tony", display_name="Tony", linked_username="admin",
+        relation="owner", can_face_login=True, notes="Primary owner",
+    )
+    vault.add_embedding("tony", vec_tony, det_score=0.98, sample_label="front")
+
+    vault.upsert_profile(
+        person_key="bob", display_name="Bob", linked_username="",
+        relation="friend", can_face_login=False, notes="Tony's colleague",
+    )
+    vault.add_embedding("bob", vec_bob, det_score=0.95, sample_label="front")
+
+    m_tony = vault.match_embedding(vec_tony + (0.08 * _unit_vec(102)), threshold=0.38)
+    m_bob = vault.match_embedding(vec_bob + (0.08 * _unit_vec(203)), threshold=0.38)
+    assert m_tony["matched"] is True and m_tony["display_name"] == "Tony"
+    assert m_bob["matched"] is True and m_bob["display_name"] == "Bob"
+    assert vault.match_embedding(vec_bob, threshold=0.38, require_face_login=True)["matched"] is False
+    assert vault.match_embedding(vec_stranger, threshold=0.38)["matched"] is False
+
+    svc = VisionCoreService(vault_db_path=db_path)
+    active_cfg = VisionConfig(
+        enabled=True,
+        optical_privacy=VisionOpticalPrivacyConfig(shutter_open=True),
+        face_identity=VisionFaceIdentityConfig(enabled=True, inject_viewer_in_chat=True, emit_bus_events=True),
+    )
+
+    emitted = []
+    event_bus.subscribe("*", lambda ev: emitted.append(ev["type"]))
+    try:
+        with patch.object(svc, "get_config", return_value=active_cfg), \
+             patch("hecos.core.vision_core.identity.presence_tracker.is_incognito", return_value=False), \
+             patch("hecos.core.vision_core.service.is_incognito", return_value=False):
+
+            svc.tracker.record_observation({"face_count": 1, "status": "recognized", "primary_person": m_tony, "all_faces": [m_tony]})
+            assert "RECOGNIZED_LOGGED_IN_USER" in svc.get_prompt_viewer_block(logged_in_username="admin")
+
+            svc.tracker.record_observation({"face_count": 1, "status": "recognized", "primary_person": m_bob, "all_faces": [m_bob]})
+            blk_bob = svc.get_prompt_viewer_block(logged_in_username="admin")
+            assert "RECOGNIZED_DIFFERENT_PERSON" in blk_bob and "Bob" in blk_bob
+
+            svc.tracker.record_observation({"face_count": 1, "status": "unknown", "primary_person": None, "all_faces": [{"matched": False}]})
+            assert "UNKNOWN_PERSON" in svc.get_prompt_viewer_block(logged_in_username="admin")
+            assert EVT_VISION_RECOGNIZED in emitted and EVT_VISION_CHANGED in emitted and EVT_VISION_UNKNOWN in emitted
+
+            with patch("hecos.core.vision_core.service.is_incognito", return_value=True):
+                assert svc.get_prompt_viewer_block(logged_in_username="admin") == ""
+    finally:
+        pass
+
+
+def test_face_login_security_gates_and_liveness(tmp_path):
+    svc = VisionCoreService(vault_db_path=str(tmp_path / "login_vault.db"))
+    vec_tony = _unit_vec(777)
+    svc.vault.upsert_profile(
+        person_key="tony", display_name="Tony", linked_username="admin",
+        relation="owner", can_face_login=True,
+    )
+    svc.vault.add_embedding("tony", vec_tony, det_score=0.99, sample_label="front")
+
+    f1, f2 = _make_jpeg_b64(seed=10), _make_jpeg_b64(seed=11)
+    assert compute_liveness_delta(capture_ephemeral_frame(image_b64=f1).bgr, capture_ephemeral_frame(image_b64=f1).bgr) == 0.0
+    assert compute_liveness_delta(capture_ephemeral_frame(image_b64=f1).bgr, capture_ephemeral_frame(image_b64=f2).bgr) > 0.05
+
+    assert svc.verify_face_login(image_b64_frames=[f1, f2])["ok"] is False
+
+    enabled_cfg = VisionConfig(
+        enabled=True,
+        face_identity=VisionFaceIdentityConfig(
+            enabled=True, face_login_enabled=True, face_login_threshold=0.45, face_login_require_liveness=True,
+        ),
+    )
+    fake_face = DetectedFace(bbox=[10, 10, 50, 50], det_score=0.99, embedding=vec_tony, area=2500)
+
+    with patch.object(svc, "get_config", return_value=enabled_cfg), \
+         patch.object(svc._engine, "is_ready", return_value=True), \
+         patch.object(svc._engine, "detect_and_embed", return_value=[fake_face]):
+        assert svc.verify_face_login(image_b64_frames=[f1, f1])["ok"] is False
+        res_ok = svc.verify_face_login(image_b64_frames=[f1, f2])
+        assert res_ok["ok"] is True and res_ok["username"] == "admin"
+
+
+def test_scene_analyzer_enforces_local_only_camera_lock():
+    frame = capture_ephemeral_frame(image_b64=_make_jpeg_b64(seed=9))
+    assert frame is not None
+    locked_cfg = VisionConfig(
+        enabled=True,
+        optical_privacy=VisionOpticalPrivacyConfig(cloud_vision_unlocked=False, allow_cloud_vision_on_camera=True),
+    )
+    captured = []
+    with patch(
+        "hecos.modules.web_ui.vision.inspector.inspect_image",
+        side_effect=lambda img, custom_prompt=None, config=None: (captured.append(config), "Person with headphones.")[1],
+    ):
+        res = analyze_ephemeral_scene(frame, locked_cfg)
+        assert res["ok"] is True
+        assert res["cloud_allowed"] is False
+        assert captured[0]["bridge"]["mode"] == "local_ollama"
+    frame.wipe()
+
+
+def test_webui_vision_core_routes_partial_merge_and_static_assets():
+    from flask import Flask
+    from flask_login import LoginManager
+
+    from hecos.core.vision_core.config.store import load_vision_core_config, save_vision_core_config
+    from hecos.modules.web_ui.extensions.vision_core.main import init_routes
+    from hecos.modules.web_ui.routes_config_vision import init_config_vision_routes
+
+    orig_cfg = load_vision_core_config(force_reload=True)
+    app = Flask(__name__)
+    app.secret_key = "test-vision-core-secret"
+    app.config["LOGIN_DISABLED"] = True
+    LoginManager().init_app(app)
+
+    try:
+        with patch("hecos.modules.web_ui.extensions.vision_core.main.start_vision_core"):
+            init_routes(app)
+        init_config_vision_routes(app, _REPO_ROOT, logger=type("L", (), {"info": lambda *a: None, "error": lambda *a: None})())
+
+        client = app.test_client()
+        assert client.get("/api/ext/vision_core/config").status_code == 200
+
+        r_post = client.post("/api/ext/vision_core/config", json={
+            "optical_privacy": {"shutter_open": False, "cloud_vision_unlocked": False, "allow_cloud_vision_on_camera": True},
+            "camera_hub": {"active_camera_id": "browser"},
+        })
+        assert r_post.status_code == 200
+        assert r_post.get_json()["config"]["optical_privacy"]["allow_cloud_vision_on_camera"] is False
+        assert r_post.get_json()["config"]["camera_hub"]["active_camera_id"] == "browser"
+
+        r_gen = client.post("/hecos/config/vision", json={"enabled": True, "max_resolution_px": 512})
+        assert r_gen.status_code == 200
+        assert load_vision_core_config(force_reload=True).camera_hub.active_camera_id == "browser"
+
+        fl_json = client.get("/api/ext/vision_core/face-login/status").get_json()
+        assert set(fl_json.keys()) == {"ok", "available", "require_liveness"}
+
+        for asset in (
+            "/ext/vision_core/static/css/vision_core.css",
+            "/ext/vision_core/static/js/vision_hub_cameras.js",
+            "/ext/vision_core/static/js/vision_hub_identity.js",
+            "/ext/vision_core/static/js/vision_hub_core.js",
+            "/ext/vision_core/static/js/vision_face_login.js",
+        ):
+            assert client.get(asset).status_code == 200, f"Missing asset: {asset}"
+
+        tpl_v = (Path(_REPO_ROOT) / "hecos" / "modules" / "web_ui" / "templates" / "modules" / "config_vision.html").read_text(encoding="utf-8")
+        assert "vision-core-mount" in tpl_v and "vision_hub_core.js" in tpl_v
+        tpl_l = (Path(_REPO_ROOT) / "hecos" / "modules" / "web_ui" / "templates" / "login.html").read_text(encoding="utf-8")
+        assert "vision_face_login.js" in tpl_l
+    finally:
+        save_vision_core_config(orig_cfg)
+
+
+def test_ollama_native_vision_for_qwen35_gemma4_and_api_chat_multipart():
+    from hecos.core.llm.vision.factory import get_vision_adapter
+    from hecos.core.llm.backends.ollama_direct import _to_native_ollama_messages
+
+    ad_q = get_vision_adapter("nandhank/qwen3.5-abliterated-truthful:9b", "ollama")
+    ad_g = get_vision_adapter("masska129/gemma-4-abliterated:12b-qat", "ollama")
+    assert ad_q is not None and ad_q.__class__.__name__ == "OllamaVisionAdapter"
+    assert ad_g is not None and ad_g.__class__.__name__ == "OllamaVisionAdapter"
+
+    msgs = ad_q.build_messages("sys", "mi vedi?", [{"data_b64": "QUJD", "mime_type": "image/jpeg"}])
+    native = _to_native_ollama_messages(msgs)
+    assert native[1]["content"] == "mi vedi?"
+    assert native[1]["images"] == ["QUJD"]
+

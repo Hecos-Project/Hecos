@@ -1543,6 +1543,15 @@ class PromptBuilder:
 
                 logger.debug(f"PromptBuilder: Could not load user identity for context: {_pe}")
 
+            # Optional Shared Vision Core: inject live optical viewer identity (detects Tony vs Bob vs unknown)
+            try:
+                from hecos.core.vision_core import get_prompt_viewer_block
+                _viewer_block = get_prompt_viewer_block(logged_in_username=user_id)
+                if _viewer_block:
+                    user_profile_block += _viewer_block
+            except Exception as _ve:
+                logger.debug(f"PromptBuilder: Optical viewer identity skipped: {_ve}")
+
             
 
         local_model_rules = ""

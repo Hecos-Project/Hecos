@@ -1,0 +1,489 @@
+{%- macro tr_cmp(key, fallback) -%}
+  {%- set raw = t(key) -%}
+  {{- raw if (raw and raw != key) else fallback -}}
+{%- endmacro -%}
+<!-- HECOS PROACTIVE COMPANION & SYSTEM SENTINEL — CENTRAL HUB PANEL (Isolated Extension) -->
+<div id="tab-companion" class="panel">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion.css?v=20261210_ep1">
+
+  <div class="cmp-wrap">
+
+    <!-- ═══ HEADER, MASTER SWITCH & LIVE TELEMETRY ═════════════════════════ -->
+    <div class="cmp-card">
+      <div class="cmp-header-row">
+        <div class="cmp-title-group">
+          <div class="cmp-icon-box">
+            <i class="hecos-brand-glyph" aria-hidden="true" style="display:inline-block;width:1.25em;height:1.25em;background-color:currentColor;-webkit-mask:url('/assets/Hecos_Logo_SQR_NBG_LogoOnly.png') center/contain no-repeat;mask:url('/assets/Hecos_Logo_SQR_NBG_LogoOnly.png') center/contain no-repeat;"></i>
+          </div>
+          <div>
+            <h2 style="margin: 0; font-size: 1.2em; font-weight: 700;">
+              {{ tr_cmp('cmp_panel_title', 'Proactive Companion & System Sentinel') }}
+            </h2>
+            <div style="font-size: 0.84em; color: var(--muted); margin-top: 3px;">
+              {{ tr_cmp('cmp_panel_subtitle', 'Control autonomous alerts, Global Preset override, Privacy-Locked Cloud Failover, and live network monitoring.') }}
+            </div>
+          </div>
+        </div>
+
+        <div class="cmp-header-controls">
+          <button type="button" class="btn btn-secondary" onclick="if (typeof showPanel==='function') { showPanel('packages'); setTimeout(() => window.hpmSwitchTab && window.hpmSwitchTab('builtin'), 120); }" title="Enable or disable Proactive Companion from Module Manager -> Core System (Built-in)">
+            <i class="fas fa-microchip"></i> Built-in Switch
+          </button>
+          <button type="button" class="btn btn-secondary" id="cmp-pause-btn" onclick="window.companionTogglePause()">
+            <i class="fas fa-moon"></i> <span id="cmp-pause-label">{{ tr_cmp('cmp_pause_dnd', 'Pause Session (DND)') }}</span>
+          </button>
+          <button type="button" class="btn btn-primary" onclick="window.companionRunQuickTest('net.connectivity.restored', false)">
+            <i class="fas fa-bolt"></i> {{ tr_cmp('cmp_test_btn', 'Test') }}
+          </button>
+        </div>
+      </div>
+
+      <div class="cmp-stats-grid">
+        <div class="cmp-stat-tile">
+          <span class="cmp-stat-val" id="cmp-stat-engine">-</span>
+          <span class="cmp-stat-lbl">{{ tr_cmp('cmp_stat_engine', 'Core Engine') }}</span>
+        </div>
+        <div class="cmp-stat-tile">
+          <span class="cmp-stat-val" id="cmp-stat-network">-</span>
+          <span class="cmp-stat-lbl">{{ tr_cmp('cmp_stat_network', 'Connectivity') }}</span>
+        </div>
+        <div class="cmp-stat-tile">
+          <span class="cmp-stat-val" id="cmp-stat-watchdog">-</span>
+          <span class="cmp-stat-lbl">{{ tr_cmp('cmp_stat_watchdog', 'Net Watchdog') }}</span>
+        </div>
+        <div class="cmp-stat-tile">
+          <span class="cmp-stat-val is-locked" id="cmp-stat-cloud-lock">LOCKED</span>
+          <span class="cmp-stat-lbl">{{ tr_cmp('cmp_stat_cloud_lock', 'Cloud Failover') }}</span>
+        </div>
+        <div class="cmp-stat-tile">
+          <span class="cmp-stat-val" id="cmp-stat-delivered">0</span>
+          <span class="cmp-stat-lbl">{{ tr_cmp('cmp_stat_delivered', 'Events Delivered') }}</span>
+        </div>
+      </div>
+
+      <div id="cmp-save-status" style="margin-top: 12px; font-size: 0.84em; color: var(--accent); display: none;"></div>
+    </div>
+
+    <!-- ═══ COMPANION PRESETS & EXPORT / IMPORT PACKS ══════════════════════ -->
+    <div class="cmp-card cmp-preset-bar-card">
+      <div class="cmp-header-row" style="gap: 10px;">
+        <div class="cmp-sec-title" style="margin-bottom: 0;">
+          <i class="fas fa-layer-group" style="color: var(--accent);"></i>
+          <span>Companion Preset Pack</span>
+          <span class="cmp-cat-badge" id="cmp-preset-meta-badge">Built-in</span>
+        </div>
+        <div class="cmp-preset-actions">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionSaveCurrentPreset(false)" title="Save current rules &amp; events into the selected Companion Preset">
+            <i class="fas fa-save"></i> Save
+          </button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionSaveCurrentPreset(true)" title="Save current rules &amp; events as a new reusable Companion Preset">
+            <i class="fas fa-copy"></i> Save As...
+          </button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionExportPresetPack()" title="Export active Companion Preset &amp; custom events as a portable JSON Pack">
+            <i class="fas fa-file-export"></i> Export
+          </button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionTriggerImportPack()" title="Import a Companion Preset Pack (.json)">
+            <i class="fas fa-file-import"></i> Import
+          </button>
+          <input type="file" id="cmp-import-pack-input" accept=".json,application/json" style="display:none;" onchange="window.companionHandleImportPackFile(this)">
+          <button type="button" class="btn btn-sm btn-danger" id="cmp-preset-delete-btn" onclick="window.companionDeleteOrResetPreset()" title="Delete custom preset or reset built-in preset">
+            <i class="fas fa-rotate-left"></i> Reset Pack
+          </button>
+        </div>
+      </div>
+
+      <div class="cmp-preset-select-row">
+        <select id="cmp-active-preset-select" class="cmp-preset-select" onchange="window.companionApplyPreset(this.value)">
+          <option value="hecos_default">Hecos Balanced Companion</option>
+        </select>
+        <label class="cmp-export-privacy-opt" title="When enabled, personal phone numbers are stripped on export (keeping role labels &amp; public emergency numbers like 112/118). Disable when preparing a ready-to-use pack for a family member's PC.">
+          <input type="checkbox" id="cmp-export-strip-phones" checked>
+          <span>Privacy Export: strip personal phone numbers</span>
+        </label>
+      </div>
+      <div class="cmp-preset-desc" id="cmp-preset-desc">
+        Switch complete proactive behavior packs in one click (also selectable per Global Preset inside Preset Manager).
+      </div>
+      <div id="cmp-preset-dep-banner" class="cmp-preset-dep-banner" style="display:none;"></div>
+      <div id="cmp-installed-epacks-row" class="cmp-installed-epacks-row" style="display:none;"></div>
+    </div>
+
+    <!-- ═══ 1. IDENTITY, AUTONOMY PROFILE & DEDICATED PRESET ═══════════════ -->
+    <div class="cmp-card cmp-collapsible-card is-collapsed" data-cmp-section="identity">
+      <div class="cmp-sec-collapse-head" onclick="window.companionToggleSection('identity')">
+        <button type="button" class="switcher-btn cmp-cat-toggle-btn cmp-sec-toggle-btn" aria-expanded="false" title="Expand section (+)" onclick="event.stopPropagation(); window.companionToggleSection('identity')">
+          <i class="fas fa-plus-circle"></i>
+        </button>
+        <div class="cmp-sec-title" style="margin-bottom: 0;">
+          <i class="fas fa-sliders" style="color: var(--accent);"></i>
+          <span>{{ tr_cmp('cmp_sec_identity', 'Identity, Autonomy Profile & Global Preset Delegation') }}</span>
+        </div>
+        <span class="cmp-cat-badge cmp-sec-summary" id="cmp-sum-identity">Hecos · Creative Live</span>
+      </div>
+      <div class="cmp-sec-collapse-body">
+      <p class="cmp-sec-desc">
+        Choose the default proactive temperament and optionally delegate proactive speech/LLM generation to a dedicated Global Preset (e.g. a lightweight local Ollama + Voice preset). Individual Global Presets can also override these values inside Preset Manager.
+      </p>
+
+      <div class="cmp-form-grid">
+        <div class="cmp-field">
+          <label for="cmp-profile">{{ tr_cmp('cmp_profile_label', 'Autonomy Profile') }}</label>
+          <select id="cmp-profile" onchange="window.companionSaveConfig()">
+            <option value="hecos">Hecos Native — Balanced System Companion (Default)</option>
+            <option value="silent">Silent — Master muted (no spontaneous announcements)</option>
+            <option value="teletraan">Teletraan-1 — Sentinel (Critical &amp; Important, fast templates)</option>
+            <option value="jarvis">J.A.R.V.I.S. — Operational Assistant</option>
+            <option value="kitt">K.I.T.T. — Active Voice, Personality &amp; Defense</option>
+            <option value="synergy">Synergy — Full Empathetic Companion</option>
+          </select>
+        </div>
+
+        <div class="cmp-field">
+          <label for="cmp-dedicated-preset">{{ tr_cmp('cmp_preset_label', 'Dedicated Global Preset (Voice & Brain)') }}</label>
+          <select id="cmp-dedicated-preset" onchange="window.companionSaveConfig()">
+            <option value="">{{ tr_cmp('cmp_preset_follow', 'Follow Active System Global Preset (Default)') }}</option>
+          </select>
+        </div>
+
+        <div class="cmp-field">
+          <label for="cmp-style-mode">{{ tr_cmp('cmp_style_label', 'Default Announcement Style') }}</label>
+          <select id="cmp-style-mode" onchange="window.companionSaveConfig()">
+            <option value="creative_live">Creative Live — Free AI (Fresh original phrase every time)</option>
+            <option value="persona_llm">{{ tr_cmp('cmp_style_llm', 'Guided Persona LLM (In-character rephrase)') }}</option>
+            <option value="template_fast">{{ tr_cmp('cmp_style_fast', 'Static Fast Template (Zero LLM, Auto-Translated)') }}</option>
+          </select>
+        </div>
+
+        <div class="cmp-field">
+          <label for="cmp-language">Spoken Language</label>
+          <select id="cmp-language" onchange="window.companionSaveConfig()">
+            <option value="auto">Auto — Detect from TTS Voice / System (Recommended)</option>
+            <option value="it">Italiano (IT)</option>
+            <option value="en">English (EN)</option>
+            <option value="es">Español (ES)</option>
+            <option value="fr">Français (FR)</option>
+            <option value="de">Deutsch (DE)</option>
+            <option value="pt">Português (PT)</option>
+          </select>
+        </div>
+
+        <div class="cmp-field">
+          <label for="cmp-voice-output">Voice Output Destination</label>
+          <select id="cmp-voice-output" onchange="window.companionSaveConfig()">
+            <option value="auto">Auto — Browser WebUI (PC Speakers fallback if closed)</option>
+            <option value="browser">Browser WebUI Only</option>
+            <option value="pc_speakers">Host PC Speakers Directly (always audible)</option>
+            <option value="both">Both (PC Speakers + Browser WebUI)</option>
+          </select>
+        </div>
+
+        <div class="cmp-field">
+          <label for="cmp-address-as">{{ tr_cmp('cmp_address_label', 'Address User As') }}</label>
+          <input type="text" id="cmp-address-as" placeholder="Admin" onchange="window.companionSaveConfig()">
+        </div>
+
+        <div class="cmp-field">
+          <label for="cmp-max-tokens">{{ tr_cmp('cmp_tokens_label', 'Max Spoken Tokens') }}</label>
+          <input type="number" id="cmp-max-tokens" min="16" max="300" value="65" onchange="window.companionSaveConfig()">
+        </div>
+
+        <div class="cmp-field full-span">
+          <label for="cmp-instructions">{{ tr_cmp('cmp_instructions_label', 'Global Proactive Directives (Optional)') }}</label>
+          <textarea id="cmp-instructions" rows="2" placeholder="Optional style hints for proactive voice announcements..." onchange="window.companionSaveConfig()"></textarea>
+        </div>
+      </div>
+      </div>
+    </div>
+
+    <!-- ═══ 2. PRIVACY-FIRST FAILOVER & OFFLINE SAFETY ═════════════════════ -->
+    <div class="cmp-card cmp-collapsible-card is-collapsed" data-cmp-section="failover">
+      <div class="cmp-sec-collapse-head" onclick="window.companionToggleSection('failover')">
+        <button type="button" class="switcher-btn cmp-cat-toggle-btn cmp-sec-toggle-btn" aria-expanded="false" title="Expand section (+)" onclick="event.stopPropagation(); window.companionToggleSection('failover')">
+          <i class="fas fa-plus-circle"></i>
+        </button>
+        <div class="cmp-sec-title" style="margin-bottom: 0;">
+          <i class="fas fa-user-shield" style="color: #38bdf8;"></i>
+          <span>{{ tr_cmp('cmp_sec_failover', 'Privacy-First Failover & Offline Safety') }}</span>
+        </div>
+        <span class="cmp-cat-badge cmp-sec-summary" id="cmp-sum-failover">Cloud Locked</span>
+      </div>
+      <div class="cmp-sec-collapse-body">
+      <p class="cmp-sec-desc">
+        {{ tr_cmp('cmp_failover_desc', 'Hecos protects user privacy first. Moving Cloud -> Local when offline is safe; escalating Local -> Cloud is strictly LOCKED by default.') }}
+      </p>
+
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <div class="cmp-toggle-row">
+          <div class="cmp-toggle-text">
+            <span class="cmp-toggle-title">{{ tr_cmp('cmp_offline_local_title', 'Safe Offline Fallback (Cloud -> Local Ollama / Template)') }}</span>
+            <span class="cmp-toggle-sub">{{ tr_cmp('cmp_offline_local_desc', 'If your preset uses a Cloud model and internet drops, safely fall back to local Ollama or instant offline templates.') }}</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="cmp-fo-offline-local" onchange="window.companionSaveConfig()">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="cmp-field">
+          <label for="cmp-fo-local-model">{{ tr_cmp('cmp_local_model_label', 'Optional Local Ollama Fallback Model (empty = auto)') }}</label>
+          <input type="text" id="cmp-fo-local-model" placeholder="e.g. llama3.2:3b (leave blank to use default Ollama model)" onchange="window.companionSaveConfig()">
+        </div>
+      </div>
+
+      <!-- Explicit Privacy Lock for Local -> Cloud Failover -->
+      <div class="cmp-privacy-lock-box" id="cmp-cloud-lock-box">
+        <div class="cmp-lock-banner">
+          <i class="fas fa-lock" id="cmp-cloud-lock-icon" style="margin-top: 2px; font-size: 1.05rem;"></i>
+          <div>
+            <strong>{{ tr_cmp('cmp_cloud_lock_title', 'Privacy Lock: Local -> Cloud Failover') }}</strong><br>
+            <span>{{ tr_cmp('cmp_cloud_lock_warning', 'LOCKED BY DEFAULT FOR PRIVACY. Unlocking and enabling this option allows Hecos to contact your configured Cloud LLM only if local Ollama is unreachable (still permanently blocked in Incognito mode).') }}</span>
+          </div>
+        </div>
+
+        <div class="cmp-toggle-row">
+          <div class="cmp-toggle-text">
+            <span class="cmp-toggle-title">{{ tr_cmp('cmp_unlock_cloud_label', 'Step 1: Intentionally Unlock Cloud Failover Controls') }}</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="cmp-fo-cloud-unlock" onchange="window.companionOnCloudLockChanged()">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="cmp-toggle-row cmp-locked-row" id="cmp-fo-allow-cloud-row">
+          <div class="cmp-toggle-text">
+            <span class="cmp-toggle-title">{{ tr_cmp('cmp_allow_cloud_label', 'Step 2: Allow Local -> Cloud Failover when Local LLM is Down') }}</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="cmp-fo-allow-cloud" disabled onchange="window.companionSaveConfig()">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div style="margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionRunQuickTest('net.connectivity.lost', true)">
+          <i class="fas fa-wifi"></i> {{ tr_cmp('cmp_test_offline_btn', 'Test Offline Failover') }}
+        </button>
+      </div>
+      </div>
+    </div>
+
+    <!-- ═══ 3. CONTEXT GUARDS & SYS NET SENTINEL ═══════════════════════════ -->
+    <div class="cmp-card cmp-collapsible-card is-collapsed" data-cmp-section="guards">
+      <div class="cmp-sec-collapse-head" onclick="window.companionToggleSection('guards')">
+        <button type="button" class="switcher-btn cmp-cat-toggle-btn cmp-sec-toggle-btn" aria-expanded="false" title="Expand section (+)" onclick="event.stopPropagation(); window.companionToggleSection('guards')">
+          <i class="fas fa-plus-circle"></i>
+        </button>
+        <div class="cmp-sec-title" style="margin-bottom: 0;">
+          <i class="fas fa-signal" style="color: var(--accent);"></i>
+          <span>{{ tr_cmp('cmp_sec_guards', 'Context Guards & Sys Net Sentinel') }}</span>
+        </div>
+        <span class="cmp-cat-badge cmp-sec-summary" id="cmp-sum-guards">Watchdog ON</span>
+      </div>
+      <div class="cmp-sec-collapse-body">
+      <div class="cmp-form-grid" style="margin-top: 4px;">
+        <div class="cmp-toggle-row">
+          <div class="cmp-toggle-text">
+            <span class="cmp-toggle-title">{{ tr_cmp('cmp_quiet_hours', 'Quiet Hours (Mute non-critical voice)') }}</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="cmp-quiet-enabled" onchange="window.companionSaveConfig()">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="cmp-toggle-row">
+          <div class="cmp-toggle-text">
+            <span class="cmp-toggle-title">{{ tr_cmp('cmp_quiet_allow_crit', 'Allow Critical Security Alerts during Quiet Hours') }}</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="cmp-quiet-crit" onchange="window.companionSaveConfig()">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="cmp-field">
+          <label for="cmp-quiet-start">Quiet Start</label>
+          <input type="time" id="cmp-quiet-start" value="23:30" onchange="window.companionSaveConfig()">
+        </div>
+
+        <div class="cmp-field">
+          <label for="cmp-quiet-end">Quiet End</label>
+          <input type="time" id="cmp-quiet-end" value="08:00" onchange="window.companionSaveConfig()">
+        </div>
+
+        <div class="cmp-field">
+          <label for="cmp-voice-cooldown">{{ tr_cmp('cmp_voice_cooldown', 'Global Voice Cooldown (sec)') }}</label>
+          <input type="number" id="cmp-voice-cooldown" min="0" max="3600" value="45" onchange="window.companionSaveConfig()">
+        </div>
+
+        <div class="cmp-field">
+          <label for="cmp-wd-poll">{{ tr_cmp('cmp_wd_poll', 'Connectivity Poll Interval (sec)') }}</label>
+          <input type="number" id="cmp-wd-poll" min="3" max="300" value="10" onchange="window.companionSaveConfig()">
+        </div>
+
+        <div class="cmp-toggle-row">
+          <div class="cmp-toggle-text">
+            <span class="cmp-toggle-title">{{ tr_cmp('cmp_wd_enabled', 'Enable Sys Net Proactive Watchdog') }}</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="cmp-wd-enabled" onchange="window.companionSaveConfig()">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="cmp-toggle-row">
+          <div class="cmp-toggle-text">
+            <span class="cmp-toggle-title">{{ tr_cmp('cmp_wd_arp', 'Enable LAN ARP Intrusion Guard') }}</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="cmp-wd-arp" onchange="window.companionSaveConfig()">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="cmp-toggle-row">
+          <div class="cmp-toggle-text">
+            <span class="cmp-toggle-title">{{ tr_cmp('cmp_wd_proxy', 'Monitor Configured Proxy / VPN') }}</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="cmp-wd-proxy" onchange="window.companionSaveConfig()">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="cmp-toggle-row">
+          <div class="cmp-toggle-text">
+            <span class="cmp-toggle-title">{{ tr_cmp('cmp_wd_ip', 'Monitor Public IP Changes') }}</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="cmp-wd-ip" onchange="window.companionSaveConfig()">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="cmp-field full-span">
+          <label for="cmp-wd-macs">{{ tr_cmp('cmp_wd_trusted_macs', 'Trusted LAN MAC Addresses (one per line)') }}</label>
+          <textarea id="cmp-wd-macs" rows="2" placeholder="aa:bb:cc:dd:ee:ff" onchange="window.companionSaveConfig()"></textarea>
+        </div>
+      </div>
+      </div>
+    </div>
+
+    <!-- ═══ 3B. ADDRESS BOOK EMERGENCY (ICE) BRIDGE (SINGLE SOURCE OF TRUTH) ══ -->
+    <div class="cmp-card cmp-collapsible-card is-collapsed" data-cmp-section="contacts">
+      <div class="cmp-sec-collapse-head" onclick="window.companionToggleSection('contacts')">
+        <button type="button" class="switcher-btn cmp-cat-toggle-btn cmp-sec-toggle-btn" aria-expanded="false" title="Expand section (+)" onclick="event.stopPropagation(); window.companionToggleSection('contacts')">
+          <i class="fas fa-plus-circle"></i>
+        </button>
+        <div class="cmp-sec-title" style="margin-bottom: 0;">
+          <i class="fas fa-address-book" style="color: #f472b6;"></i>
+          <span>Emergency &amp; Useful Numbers (Address Book ICE)</span>
+        </div>
+        <span class="cmp-cat-badge cmp-sec-summary is-zero" id="cmp-sum-contacts">0 ICE</span>
+      </div>
+      <div class="cmp-sec-collapse-body">
+        <p class="cmp-sec-desc">
+          Centralized in <strong>Address Book</strong> (Single Source of Truth). Contacts marked as <strong>Emergency (ICE)</strong> or <strong>Public Service</strong> — along with photos, relationships, and birthdays — are read live by Proactive Companion and never duplicated in preset files.
+        </p>
+        <div id="cmp-contacts-bridge-list" class="cmp-ab-bridge-list">
+          <div style="color:var(--muted); font-size:0.82rem;">Loading Address Book ICE contacts...</div>
+        </div>
+        <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <button type="button" class="btn btn-sm btn-primary" onclick="window.companionOpenAddressBook('emergency')">
+            <i class="fas fa-address-book"></i> Open Address Book
+          </button>
+          <select id="cmp-epack-select" class="cmp-btn-mini" style="height:26px; padding:0 8px;" aria-label="Emergency Pack Country" onchange="window.companionSeedEmergencyPackFromHub(this.value)" title="Select a country Emergency Pack (automatically replaces any previous country pack)">
+            <option value="">Emergency Pack: None</option>
+            <option value="IT">🇮🇹 IT (112/118)</option>
+            <option value="EU">🇪🇺 EU (112)</option>
+            <option value="US">🇺🇸 US (911/988)</option>
+            <option value="UK">🇬🇧 UK (999/111)</option>
+          </select>
+          <button type="button" id="cmp-epack-clear-btn" class="btn btn-sm btn-danger" style="display:none;" onclick="window.companionSeedEmergencyPackFromHub('')" title="Remove loaded Public Emergency Pack from Address Book (personal contacts untouched)">
+            <i class="fas fa-trash"></i> Remove Pack
+          </button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionRunQuickTest('care.senior.useful_numbers', false)">
+            <i class="fas fa-play"></i> Preview ICE Card
+          </button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionRunQuickTest('companion.contacts.birthdays', false)">
+            <i class="fas fa-cake-candles"></i> Preview Birthdays
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ 4. GRANULAR EVENT RULES MATRIX ═════════════════════════════════ -->
+    <div class="cmp-card">
+      <div class="cmp-header-row" style="margin-bottom: 12px;">
+        <div class="cmp-sec-title" style="margin-bottom: 0;">
+          <i class="fas fa-list-check" style="color: var(--accent);"></i>
+          <span>{{ tr_cmp('cmp_sec_rules', 'Granular Event Rules Matrix') }}</span>
+          <span class="cmp-cat-badge" id="cmp-rules-active-badge">0 / 0 active</span>
+        </div>
+        <div class="cmp-rules-head-actions">
+          <button type="button" class="btn btn-sm btn-primary" onclick="window.companionOpenEventEditor(null)" title="Create a new dynamic proactive event (scheduled, interval, inactivity, web search, or contacts card)">
+            <i class="fas fa-plus"></i> New Event
+          </button>
+          <div class="global-controls" title="Expand / Collapse All Categories">
+            <button type="button" class="switcher-btn" onclick="window.companionToggleAllCategories(true)" title="Expand All Categories">
+              <i class="fas fa-plus-circle"></i>
+            </button>
+            <button type="button" class="switcher-btn" onclick="window.companionToggleAllCategories(false)" title="Collapse All Categories">
+              <i class="fas fa-minus-circle"></i>
+            </button>
+          </div>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionResetDefaults()">
+            <i class="fas fa-rotate-left"></i> {{ tr_cmp('cmp_reset_btn', 'Reset Defaults') }}
+          </button>
+        </div>
+      </div>
+      <div class="cmp-rules-toolbar" id="cmp-rules-toolbar"></div>
+      <div class="cmp-rules-list" id="cmp-rules-list"></div>
+    </div>
+
+    <!-- ═══ 5. LIVE EVENT JOURNAL ══════════════════════════════════════════ -->
+    <div class="cmp-card cmp-collapsible-card" data-cmp-section="journal">
+      <div class="cmp-header-row cmp-sec-collapse-head" onclick="window.companionToggleSection('journal')">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <button type="button" class="switcher-btn cmp-cat-toggle-btn cmp-sec-toggle-btn" aria-expanded="true" title="Collapse section (-)" onclick="event.stopPropagation(); window.companionToggleSection('journal')">
+            <i class="fas fa-minus-circle"></i>
+          </button>
+          <div class="cmp-sec-title" style="margin-bottom: 0;">
+            <i class="fas fa-book-open" style="color: var(--accent);"></i>
+            <span>{{ tr_cmp('cmp_sec_journal', 'Live Proactive Event Journal') }}</span>
+            <span class="cmp-cat-badge is-zero" id="cmp-journal-count-badge">0 events</span>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;" onclick="event.stopPropagation()">
+          <div class="global-controls" title="Expand / Collapse All Days">
+            <button type="button" class="switcher-btn" onclick="window.companionToggleAllJournalDays(true)" title="Expand All Days">
+              <i class="fas fa-plus-circle"></i>
+            </button>
+            <button type="button" class="switcher-btn" onclick="window.companionToggleAllJournalDays(false)" title="Collapse All Days">
+              <i class="fas fa-minus-circle"></i>
+            </button>
+          </div>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionRefreshJournal()">
+            <i class="fas fa-sync"></i> {{ tr_cmp('cmp_refresh_btn', 'Refresh') }}
+          </button>
+          <button type="button" class="btn btn-sm btn-danger" onclick="window.companionClearJournal()">
+            <i class="fas fa-trash"></i> {{ tr_cmp('cmp_clear_journal', 'Clear Log') }}
+          </button>
+        </div>
+      </div>
+      <div class="cmp-sec-collapse-body">
+        <div class="cmp-journal-list" id="cmp-journal-list"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+<script src="/ext/companion/static/js/hub/hub_utils.js"></script>
+<script src="/ext/companion/static/js/hub/hub_rules_bulk.js?v=20261210_dyn1"></script>
+<script src="/ext/companion/static/js/hub/hub_rules.js?v=20261210_ep1"></script>
+<script src="/ext/companion/static/js/hub/hub_presets.js?v=20261210_ep1"></script>
+<script src="/ext/companion/static/js/hub/hub_event_editor.js?v=20261210_ep1"></script>
+<script src="/ext/companion/static/js/hub/hub_journal.js?v=20261210_dt1"></script>
+<script src="/ext/companion/static/js/hub/hub_core.js?v=20261210_ep1"></script>

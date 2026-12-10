@@ -115,6 +115,29 @@ class SoulAwareness(BaseModel):
     acquisition_mode: Optional[str] = None  # "suggest_only" | "ask_approval" | "auto_trusted_signed"
     auto_enable_disabled_packages: Optional[str] = None  # "never" | "ask_approval" | "auto"
 
+class SoulCompanionRuleOverride(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+    enabled: Optional[bool] = None
+    channels: Optional[List[str]] = None
+    style_mode: Optional[str] = None  # "template_fast" | "persona_llm"
+
+class SoulCompanion(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+    # None = inherit Central Hub Master Switch; True/False = force ON or OFF while this preset is active
+    proactive_enabled: Optional[bool] = None
+    # None or "" = inherit Central Hub active Companion Preset; "<id>" = switch rules/events pack with this Global Preset
+    companion_preset_id: Optional[str] = None
+    # None = inherit Hub profile; or "hecos" | "silent" | "teletraan" | "jarvis" | "kitt" | "synergy"
+    autonomy_profile: Optional[str] = None
+    # None or "" = use this preset itself; "<preset_id>" = delegate proactive voice/model to another Global Preset
+    dedicated_preset_id: Optional[str] = None
+    # Custom proactive style instructions for this personality
+    proactive_instructions: Optional[str] = None
+    # Custom user address name (e.g. "Admin", "Commander", "Tony")
+    address_user_as: Optional[str] = None
+    # Optional per-topic overrides
+    rule_overrides: Dict[str, SoulCompanionRuleOverride] = Field(default_factory=dict)
+
 class SoulProfile(BaseModel):
     model_config = ConfigDict(extra='ignore')
     
@@ -125,6 +148,7 @@ class SoulProfile(BaseModel):
     model: SoulModel = Field(default_factory=SoulModel)
     payload: SoulPayload = Field(default_factory=SoulPayload)
     awareness: SoulAwareness = Field(default_factory=SoulAwareness)
+    companion: SoulCompanion = Field(default_factory=SoulCompanion)
 
 
 # Canonical Preset Manager aliases (leaving Soul* free for Persona/Soul modules)
@@ -135,4 +159,5 @@ GlobalPresetVoice = SoulVoice
 GlobalPresetModel = SoulModel
 GlobalPresetPayload = SoulPayload
 GlobalPresetAwareness = SoulAwareness
+GlobalPresetCompanion = SoulCompanion
 GlobalPresetProfile = SoulProfile

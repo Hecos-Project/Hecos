@@ -52,20 +52,34 @@ function _dayKey(dateStr) {
 
 function _dateSeparatorLabel(dayKey) {
     if (!dayKey) return '';
+    if (window.HecosDateTime) {
+        return window.HecosDateTime.formatDayHeading(dayKey, {
+            includeDateWithRelative: false,
+            includeWeekday: true,
+            includeYear: false,
+        });
+    }
     const today     = new Date();
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
     const fmt = d => d.toISOString().slice(0, 10);
 
-    if (dayKey === fmt(today))     return window.I18N?.webui_date_today     || 'Oggi';
-    if (dayKey === fmt(yesterday)) return window.I18N?.webui_date_yesterday  || 'Ieri';
+    if (dayKey === fmt(today))     return window.I18N?.webui_date_today     || 'Today';
+    if (dayKey === fmt(yesterday)) return window.I18N?.webui_date_yesterday  || 'Yesterday';
 
     const [y, m, d] = dayKey.split('-').map(Number);
     const dateObj = new Date(y, m - 1, d);
-    return dateObj.toLocaleDateString(navigator.language || 'it-IT', {
+    const fallbackLocale = (document.documentElement && document.documentElement.lang) || 'en-US';
+    return dateObj.toLocaleDateString(fallbackLocale, {
         weekday: 'short', day: 'numeric', month: 'short'
     });
 }
+
+window.addEventListener('hecos:datetime-changed', function () {
+    if (window.chatHistoryState && Array.isArray(window.chatHistoryState.sessions) && window.chatHistoryState.sessions.length) {
+        renderSessionList();
+    }
+});
 
 function escapeHistoryHtml(str) {
     return (str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');

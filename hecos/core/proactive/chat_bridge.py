@@ -1,0 +1,160 @@
+"""
+hecos/core/proactive/chat_bridge.py
+Isolated bridge that persists Proactive Companion announcements (when the
+`webui_chat` channel is enabled) into the active Hecos Chat session.
+
+Privacy & Deduplication Guarantees:
+  - Incognito sessions: RAM-only via `session_manager.add_ram_message` (zero disk writes).
+  - Normal sessions: SQLite insert into the active user vault `history` table.
+  - Never emits `chat_background_append` SSE events, because `ProactiveOutbox`
+    already broadcasts the dedicated `companion_event` SSE payload (preventing
+    duplicate bubbles in open Chat tabs while ensuring history persistence on
+    page reload or when returning from Central Hub to Chat).
+"""
+from __future__ import annotations
+
+import contextlib
+import json
+import sqlite3
+from datetime import datetime
+from typing import Optional
+
+from hecos.core.logging import logger
+
+
+def _resolve_current_user_id() -> str:
+    try:
+        from flask_login import current_user
+        if current_user and getattr(current_user, "is_authenticated", False):
+            uname = getattr(current_user, "username", None)
+            if uname:
+                return str(uname)
+    except Exception:
+        pass
+    return "admin"
+
+
+def _resolve_active_session_id() -> Optional[str]:
+    """Return the active chat session ID, falling back to the most recent open session."""
+    try:
+        from hecos.core.privacy import privacy_manager
+        sid = privacy_manager.get_session_id()
+        if sid:
+            return str(sid)
+    except Exception:
+        pass
+
+    try:
+        from hecos.memory import session_manager
+        sessions = session_manager.get_sessions(include_archived=False) or []
+        if sessions:
+            return str(sessions[0].get("id") or "") or None
+    except Exception:
+        pass
+
+    return None
+
+
+def append_proactive_message_to_active_session(
+    text: str,
+    *,
+    event_id: str,
+    event_type: str,
+    severity: str = "info",
+    source: str = "HECOS_CORE",
+    preset_id: str = "",
+    preset_name: str = "",
+    persona_name: str = "",
+    backend_used: str = "",
+    style_used: str = "",
+) -> Optional[str]:
+    """
+    Persist a proactive `webui_chat` announcement into the active chat session.
+    Returns the target `session_id` if stored, otherwise `None`.
+    Never raises.
+    """
+    clean_text = (text or "").strip()
+    if not clean_text:
+        return None
+
+    try:
+        from hecos.core.privacy import privacy_manager
+        from hecos.memory import session_manager
+        from hecos.memory.brain_interface import _db_path, initialize_user_vault, is_memory_enabled
+
+        session_id = _resolve_active_session_id()
+        if not session_id:
+            logger.debug(
+                f"[PROACTIVE:CHAT] No active chat session found for '{event_type}'; "
+                f"delivering via live SSE only."
+            )
+            return None
+
+        # Store the real Soul/Persona identifier (e.g. 'Urania_9800') so chat_renderer
+        # resolves the exact character avatar via /api/persona/avatar on restore/reload.
+        persona_label = (persona_name or preset_name or preset_id or "Hecos_System_Soul").strip()
+        preset_label = (preset_name or preset_id or persona_label).strip()
+        model_info_str = json.dumps(
+            {
+                "proactive": True,
+                "event_id": event_id,
+                "event_type": event_type,
+                "severity": severity,
+                "source": source,
+                "global_preset": preset_label,
+                "persona_name": persona_label,
+                "backend": backend_used or "proactive",
+                "backend_label": f"Proactive Companion ({style_used or 'auto'})",
+                "model": backend_used or "companion",
+            },
+            ensure_ascii=False,
+        )
+
+        # 1. Incognito sessions -> strictly RAM-only (zero SQLite/disk writes)
+        if privacy_manager.is_session_incognito(session_id):
+            session_manager.add_ram_message(
+                session_id,
+                "assistant",
+                clean_text,
+                persona_name=persona_label,
+                model_info=model_info_str,
+            )
+            logger.info(
+                f"[PROACTIVE:CHAT] Stored '{event_type}' in Incognito RAM session '{session_id[:8]}' "
+                f"(zero disk writes)."
+            )
+            return session_id
+
+        # 2. Normal sessions -> respect memory toggle, write directly without duplicate SSE broadcast
+        if not is_memory_enabled(None):
+            logger.debug("[PROACTIVE:CHAT] Episodic memory disabled; skipping DB persist (live SSE only).")
+            return None
+
+        user_id = _resolve_current_user_id()
+        initialize_user_vault(user_id)
+        db_path = _db_path(user_id)
+        ts_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        with contextlib.closing(sqlite3.connect(db_path, timeout=15)) as conn:
+            conn.execute(
+                "INSERT INTO history (timestamp, role, message, session_id, persona_name, model_info) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (ts_str, "assistant", clean_text, session_id, persona_label, model_info_str),
+            )
+            conn.commit()
+
+        try:
+            session_manager.auto_limit_history(user_id=user_id)
+            session_manager.touch_session(session_id)
+        except Exception:
+            pass
+
+        logger.info(
+            f"[PROACTIVE:CHAT] Persisted '{event_type}' into chat session '{session_id[:8]}' "
+            f"(user='{user_id}', persona='{persona_label}')."
+        )
+        return session_id
+
+    except Exception as exc:
+        logger.warning(f"[PROACTIVE:CHAT] Failed persisting proactive message to chat session: {exc}")
+        return None

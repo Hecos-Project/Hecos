@@ -79,7 +79,7 @@ function renderPlugins(plugins) {
     const icon = window.getIconForModule ? window.getIconForModule(m.id, name, m.icon) : (m.icon || '<i class="fas fa-cube"></i>');
     const mType = m.isCore ? 'core_module' : (pCfg.module_type || 'plugin');
 
-    const disableLazy    = ['REMINDER','CALENDAR','WEB_UI','MCP_BRIDGE','DASHBOARD','SYSTEM','KEYMANAGER','SHORTCUTS','LOGS','USERS','PRIVACY'].includes(tag);
+    const disableLazy    = ['REMINDER','CALENDAR','WEB_UI','MCP_BRIDGE','DASHBOARD','SYSTEM','KEYMANAGER','SHORTCUTS','LOGS','USERS','PRIVACY','COMPANION'].includes(tag);
     const disableEnabled = ['WEB_UI','SYSTEM','KEYMANAGER','PAYLOAD','HELP'].includes(tag);
 
     let badges = `<span class="p-tag">${tag}</span>`;
@@ -241,6 +241,29 @@ function syncPluginStateToMemory(tag, enabled, extId = null) {
       }
     } catch (_) {}
     try { localStorage.setItem('hecos_presenter_module_enabled_event', JSON.stringify(payload)); } catch (_) {}
+  }
+
+  if (tag === 'COMPANION' && !extId) {
+    const payload = {
+      type: 'module_enabled_changed',
+      enabled: Boolean(enabled),
+      ts: Date.now()
+    };
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel('hecos_companion_sync');
+        ch.postMessage(payload);
+        ch.close();
+      }
+    } catch (_) {}
+    try { localStorage.setItem('hecos_companion_module_enabled_event', JSON.stringify(payload)); } catch (_) {}
+    try {
+      fetch('/api/ext/companion/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: Boolean(enabled) })
+      }).catch(() => {});
+    } catch (_) {}
   }
 
   // Auto-save silently so the backend knows and the UI responds

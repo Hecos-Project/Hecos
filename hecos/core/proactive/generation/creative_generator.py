@@ -1,0 +1,205 @@
+"""
+hecos/core/proactive/generation/creative_generator.py
+Dynamic LLM prompt builder and Anti-Repetition Memory Ring for Proactive Companion.
+
+Supports two distinct LLM generation modes:
+  - `creative_live`: Free spontaneous generation — NEVER feeds a hardcoded sentence
+    to copy. Gives the model ONLY structured event facts, time-of-day context, strict
+    target spoken language, and the last N phrases spoken for that event so every
+    utterance is genuinely fresh, natural, and varied.
+  - `persona_llm`: Guided rephrase — pairs event facts with a localized reference
+    intent for consistent, concise in-character alerts.
+"""
+from __future__ import annotations
+
+import copy
+import threading
+import time
+from collections import deque
+from datetime import datetime
+from typing import Any, Deque, Dict, List, Optional
+
+from hecos.core.logging import logger
+from hecos.core.proactive.config.schema import CompanionConfig
+from hecos.core.proactive.events_catalog import format_duration_human
+from hecos.core.proactive.generation.language_resolver import get_language_display_name
+from hecos.core.proactive.generation.text_cleaner import clean_proactive_text
+from hecos.core.proactive.policy import PolicyDecision
+
+PROFILE_STYLE_HINTS: Dict[str, str] = {
+    "hecos": "Stay completely faithful to your own active Hecos Persona voice: helpful, pragmatic, clear, and naturally conversational.",
+    "teletraan": "Adopt a crisp, tactical sentinel reporting tone: brief, factual, zero small talk.",
+    "jarvis": "Adopt a poised, calm, operational assistant tone: refined, composed, and efficient.",
+    "kitt": "Adopt a sharp, witty, loyal high-tech companion tone with subtle personality and situational awareness.",
+    "synergy": "Adopt a warm, empathetic, attentive companion tone focused on user comfort and helpfulness.",
+}
+
+
+class RecentPhrasesMemory:
+    """In-memory RAM-only anti-repetition ring buffer per event topic (Incognito-safe)."""
+
+    def __init__(self, max_per_topic: int = 6) -> None:
+        self._lock = threading.RLock()
+        self._max = max(1, int(max_per_topic))
+        self._history: Dict[str, Deque[str]] = {}
+
+    def get_recent(self, topic: str) -> List[str]:
+        with self._lock:
+            dq = self._history.get(topic)
+            return list(dq) if dq else []
+
+    def remember(self, topic: str, phrase: str) -> None:
+        clean = (phrase or "").strip()
+        if not clean:
+            return
+        with self._lock:
+            dq = self._history.setdefault(topic, deque(maxlen=self._max))
+            dq.append(clean)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._history.clear()
+
+
+_phrase_memory = RecentPhrasesMemory(max_per_topic=6)
+
+
+def get_phrase_memory() -> RecentPhrasesMemory:
+    return _phrase_memory
+
+
+def _time_of_day_label() -> str:
+    hour = datetime.now().hour
+    if 5 <= hour < 12:
+        return "morning"
+    if 12 <= hour < 18:
+        return "afternoon"
+    if 18 <= hour < 22:
+        return "evening"
+    return "late night"
+
+
+def _build_facts_summary(event: Dict[str, Any], lang: str) -> str:
+    payload = dict(event.get("payload") or {})
+    if "downtime_sec" in payload and not payload.get("downtime_human"):
+        payload["downtime_human"] = format_duration_human(float(payload["downtime_sec"]), lang=lang)
+    # Exclude raw Markdown cards from spoken LLM prompt (the card is appended directly to Chat)
+    skip_keys = {"contacts_card", "append_markdown_to_chat"}
+    filtered = {k: v for k, v in payload.items() if v is not None and v != "" and k not in skip_keys}
+    if not filtered:
+        return "No extra parameters."
+    return ", ".join(f"{k}={v}" for k, v in filtered.items())
+
+
+def generate_dynamic_announcement(
+    event: Dict[str, Any],
+    decision: PolicyDecision,
+    cfg: CompanionConfig,
+    *,
+    effective_cfg: Dict[str, Any],
+    backend_type: str,
+    lang_code: str,
+    localized_reference: str,
+    style_mode: str,
+    event_meta: Optional[Dict[str, Any]] = None,
+    llm_generate_fn=None,
+) -> Optional[str]:
+    """
+    Invoke the resolved LLM backend to generate a spoken proactive line in `lang_code`.
+    Returns cleaned text on success, or None if the LLM fails/errors.
+    """
+    event_type = str(event.get("type") or "")
+    lang_name = get_language_display_name(lang_code)
+    is_creative = style_mode == "creative_live"
+    style_hint = PROFILE_STYLE_HINTS.get(decision.autonomy_profile, PROFILE_STYLE_HINTS["hecos"])
+
+    run_cfg = copy.deepcopy(effective_cfg)
+    run_cfg["disable_tools"] = True
+    run_cfg["is_presenter"] = True
+    run_cfg.setdefault("payload_control", {})["send_tools"] = False
+    run_cfg["payload_control"]["enable_thinking"] = False
+    run_cfg["payload_control"]["send_memory"] = False
+    run_cfg.setdefault("ai", {})["skip_chat_playbook"] = True
+
+    if backend_type in run_cfg.get("backend", {}):
+        b_dict = run_cfg["backend"][backend_type]
+        b_dict["max_tokens"] = max(cfg.max_spoken_tokens, 80 if is_creative else cfg.max_spoken_tokens)
+        if is_creative:
+            # Encourage genuine phrasing variety on every call
+            cur_temp = float(b_dict.get("temperature") or 0.7)
+            b_dict["temperature"] = max(cur_temp, 0.88)
+            cur_rp = float(b_dict.get("repeat_penalty") or 1.05)
+            b_dict["repeat_penalty"] = max(cur_rp, 1.16)
+
+    sys_directive = (
+        f"You are Hecos Proactive System Companion (profile: {decision.autonomy_profile}). "
+        f"{style_hint} "
+        f"Address the user as '{decision.effective_address_user_as}'. "
+        f"MANDATORY OUTPUT LANGUAGE: Write and speak EXCLUSIVELY in {lang_name} ({lang_code.upper()}). "
+        f"Never mix languages unless quoting technical identifiers like IP addresses or drive letters. "
+        f"Keep it natural, vivid, and concise (1 to 2 spoken sentences). "
+        f"Do NOT output markdown, bullet lists, emojis, or tool tags. Keep factual numbers accurate."
+    )
+    if decision.effective_instructions:
+        sys_directive += f"\n\n[COMPANION DIRECTIVES]:\n{decision.effective_instructions}"
+    if isinstance(event_meta, dict) and event_meta.get("llm_directive"):
+        sys_directive += f"\n\n[EVENT DIRECTIVE]:\n{event_meta['llm_directive']}"
+
+    run_cfg["ai"]["special_instructions"] = sys_directive
+    facts = _build_facts_summary(event, lang_code)
+
+    if is_creative:
+        recent = _phrase_memory.get_recent(event_type)
+        avoid_block = ""
+        if recent:
+            lines = "\n".join(f"- {p}" for p in recent[-5:])
+            avoid_block = (
+                f"\nPhrases you ALREADY said recently (do NOT repeat their opening, structure, or wording — "
+                f"invent a completely fresh angle):\n{lines}\n"
+            )
+        user_prompt = (
+            f"Live system event: '{event_type}' (severity: {decision.severity}, time of day: {_time_of_day_label()}).\n"
+            f"Observed facts: {facts}\n"
+            f"{avoid_block}"
+            f"React spontaneously in character in {lang_name} with a brand-new original 1-2 sentence spoken line "
+            f"that communicates the facts clearly."
+        )
+    else:
+        user_prompt = (
+            f"System event triggered: '{event_type}' (severity: {decision.severity}).\n"
+            f"Event facts: {facts}\n"
+            f"Meaning to convey: {localized_reference}\n"
+            f"Express this naturally in character in {lang_name} as a concise 1-2 sentence spoken alert."
+        )
+
+    try:
+        gen_fn = llm_generate_fn
+        if gen_fn is None:
+            from hecos.core.llm.brain import generate_response
+            gen_fn = generate_response
+
+        model_hint = (run_cfg.get("backend", {}).get(backend_type, {}) or {}).get("model", "auto")
+        logger.info(
+            f"[PROACTIVE:GEN] Calling LLM ({style_mode}, lang={lang_code}/{lang_name}, "
+            f"backend='{backend_type}', model='{model_hint}') for '{event_type}'..."
+        )
+        t0 = time.perf_counter()
+        raw = gen_fn(
+            user_text=user_prompt,
+            external_config=run_cfg,
+            save_history=False,
+            tag="COMPANION",
+            session_id="__proactive_ephemeral__",
+        )
+        elapsed_ms = int((time.perf_counter() - t0) * 1000)
+        cleaned = clean_proactive_text(str(raw or ""))
+        logger.info(
+            f"[PROACTIVE:GEN] LLM ({style_mode}) responded in {elapsed_ms}ms (len={len(cleaned)}): '{cleaned}'"
+        )
+        if cleaned and not cleaned.lower().startswith("error"):
+            _phrase_memory.remember(event_type, cleaned)
+            return cleaned
+    except Exception as exc:
+        logger.warning(f"[PROACTIVE:GEN] LLM generation ({style_mode}) failed: {exc}")
+
+    return None

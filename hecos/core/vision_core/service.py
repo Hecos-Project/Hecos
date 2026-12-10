@@ -1,0 +1,447 @@
+"""
+hecos/core/vision_core/service.py
+Shared VisionCoreService orchestrating:
+- Multi-camera RAM-only acquisition (CameraHub)
+- Local CPU Face Detection & Identity Recognition (YuNet + SFace ONNX)
+- Hermetic SQLite Face Identity Vault (vectors only, zero raw photos)
+- Background Presence & Identity Tracking + Event Bus notifications
+- Privacy-Locked Scene Analysis & Opt-in Biometric Face Login
+"""
+from __future__ import annotations
+
+import threading
+import time
+from typing import Any, Dict, List, Optional
+
+from hecos.core.logging import logger
+from hecos.core.vision_core.config.store import is_incognito
+from hecos.core.vision_core.camera import (
+    EphemeralFrame,
+    capture_ephemeral_frame,
+    get_browser_relay,
+    list_all_cameras,
+)
+from hecos.core.vision_core.config import (
+    VisionConfig,
+    load_vision_core_config,
+    reload_vision_core_config,
+    update_vision_core_sections,
+)
+from hecos.core.vision_core.identity import (
+    FaceIdentityVault,
+    PresenceTracker,
+    compute_liveness_delta,
+    download_face_models,
+    get_face_engine,
+    get_models_status,
+    models_ready,
+)
+from hecos.core.vision_core.scene import analyze_ephemeral_scene
+
+
+class VisionCoreService:
+    """Shared singleton service for Optical Cameras, Face Identity, and Scene Perception."""
+
+    def __init__(self, vault_db_path: Optional[str] = None):
+        self._lock = threading.RLock()
+        self._vault = FaceIdentityVault(db_path=vault_db_path)
+        self._engine = get_face_engine()
+        self._tracker = PresenceTracker(
+            poll_callback=lambda: self._poll_presence_tick(),
+            get_cfg_fn=lambda: self.get_config(),
+        )
+
+    @property
+    def vault(self) -> FaceIdentityVault:
+        return self._vault
+
+    @property
+    def tracker(self) -> PresenceTracker:
+        return self._tracker
+
+    def get_config(self, force_reload: bool = False) -> VisionConfig:
+        return load_vision_core_config(force_reload=force_reload)
+
+    def sync_from_config(self) -> None:
+        """Start or stop background presence tracking to match current vision.yaml settings."""
+        cfg = self.get_config(force_reload=True)
+        should_run = (
+            cfg.enabled
+            and cfg.optical_privacy.shutter_open
+            and cfg.face_identity.enabled
+            and cfg.face_identity.presence_tracking_enabled
+            and models_ready()
+        )
+        if should_run:
+            self._tracker.start()
+        elif self._tracker.is_running():
+            self._tracker.stop()
+
+    def stop(self) -> None:
+        self._tracker.stop()
+        get_browser_relay().clear()
+
+    def get_status(self, *, probe_cameras: bool = False, force_refresh_cameras: bool = False) -> Dict[str, Any]:
+        cfg = self.get_config()
+        return {
+            "enabled": bool(cfg.enabled),
+            "shutter_open": bool(cfg.optical_privacy.shutter_open),
+            "ram_only_frames": bool(cfg.optical_privacy.ram_only_frames),
+            "cloud_vision_locked": not bool(cfg.optical_privacy.cloud_vision_unlocked and cfg.optical_privacy.allow_cloud_vision_on_camera),
+            "incognito_active": bool(is_incognito()),
+            "face_identity_enabled": bool(cfg.face_identity.enabled),
+            "face_login_enabled": bool(cfg.face_identity.face_login_enabled),
+            "face_login_ready": bool(
+                cfg.enabled
+                and cfg.face_identity.enabled
+                and cfg.face_identity.face_login_enabled
+                and models_ready()
+                and self._vault.has_face_login_profiles()
+            ),
+            "presence_running": self._tracker.is_running(),
+            "models": get_models_status(),
+            "browser_relay": get_browser_relay().get_status(),
+            "cameras": list_all_cameras(
+                cfg.camera_hub,
+                probe_hardware=probe_cameras,
+                force_refresh=force_refresh_cameras,
+            ),
+            "viewer": self._tracker.get_state(),
+            "enrolled_count": len(self._vault.list_profiles()),
+        }
+
+    def capture_frame(
+        self,
+        *,
+        camera_id: Optional[str] = None,
+        image_b64: Optional[str] = None,
+        image_bytes: Optional[bytes] = None,
+        explicit_user_action: bool = False,
+    ) -> Optional[EphemeralFrame]:
+        """Acquire a RAM-only EphemeralFrame respecting the Optical Privacy Shutter."""
+        cfg = self.get_config()
+        if not cfg.enabled:
+            return None
+        if not explicit_user_action:
+            if not cfg.optical_privacy.shutter_open:
+                return None
+            if cfg.optical_privacy.pause_in_incognito and is_incognito():
+                return None
+        return capture_ephemeral_frame(
+            cfg.camera_hub,
+            camera_id=camera_id,
+            image_b64=image_b64,
+            image_bytes=image_bytes,
+            jpeg_quality=cfg.jpeg_quality,
+        )
+
+    def enroll_face_sample(
+        self,
+        *,
+        person_key: str,
+        display_name: str,
+        linked_username: str = "",
+        relation: str = "guest",
+        can_face_login: bool = False,
+        notes: str = "",
+        sample_label: str = "angle",
+        camera_id: Optional[str] = None,
+        image_b64: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Capture an ephemeral frame, extract 128-D embedding, store ONLY the vector, and wipe the frame."""
+        if not self._engine.is_ready():
+            return {"ok": False, "error": "Local face models (YuNet + SFace) are not downloaded yet."}
+
+        frame = self.capture_frame(camera_id=camera_id, image_b64=image_b64, explicit_user_action=True)
+        if frame is None:
+            return {"ok": False, "error": "Unable to capture camera frame. Check camera permissions or selection."}
+
+        try:
+            faces = self._engine.detect_and_embed(frame.bgr, max_faces=3)
+            if not faces:
+                return {"ok": False, "error": "No face detected in frame. Ensure good front lighting and look at the camera."}
+            if len(faces) > 1:
+                return {"ok": False, "error": f"Multiple faces ({len(faces)}) detected. Ensure only one person is visible during enrollment."}
+
+            face = faces[0]
+            profile = self._vault.upsert_profile(
+                person_key=person_key,
+                display_name=display_name,
+                linked_username=linked_username,
+                relation=relation,
+                can_face_login=can_face_login,
+                notes=notes,
+            )
+            profile = self._vault.add_embedding(
+                profile["person_key"],
+                face.embedding,
+                det_score=face.det_score,
+                sample_label=sample_label,
+            )
+            logger.info(
+                f"[VISION:VAULT] Enrolled vector sample for '{profile['person_key']}' "
+                f"(total_samples={profile['sample_count']}, det_score={face.det_score:.3f}, RAM-only frame wiped)."
+            )
+            return {
+                "ok": True,
+                "profile": profile,
+                "det_score": face.det_score,
+                "bbox": face.bbox,
+                "source_id": frame.source_id,
+            }
+        finally:
+            frame.wipe()
+
+    def identify_now(
+        self,
+        *,
+        camera_id: Optional[str] = None,
+        image_b64: Optional[str] = None,
+        logged_in_username: Optional[str] = None,
+        explicit_user_action: bool = False,
+        update_tracker: bool = True,
+        emit_events: bool = True,
+    ) -> Dict[str, Any]:
+        """Capture an ephemeral frame and identify all visible faces against FaceIdentityVault."""
+        cfg = self.get_config()
+        if not self._engine.is_ready():
+            return {"ok": False, "status": "models_missing", "error": "Local face models not installed."}
+
+        frame = self.capture_frame(
+            camera_id=camera_id,
+            image_b64=image_b64,
+            explicit_user_action=explicit_user_action,
+        )
+        if frame is None:
+            status = "shutter_closed" if (not explicit_user_action and not cfg.optical_privacy.shutter_open) else "camera_unavailable"
+            return {"ok": False, "status": status, "error": f"Camera frame unavailable ({status})."}
+
+        try:
+            faces = self._engine.detect_and_embed(frame.bgr, max_faces=5)
+            threshold = float(cfg.face_identity.similarity_threshold)
+            all_faces: List[Dict[str, Any]] = []
+            primary_person: Optional[Dict[str, Any]] = None
+
+            for idx, f in enumerate(faces):
+                match = self._vault.match_embedding(f.embedding, threshold=threshold, require_face_login=False)
+                entry = {
+                    "bbox": f.bbox,
+                    "det_score": f.det_score,
+                    "matched": bool(match.get("matched")),
+                    "confidence": match.get("confidence", 0.0),
+                    "person_key": match.get("person_key") if match.get("matched") else None,
+                    "display_name": match.get("display_name") if match.get("matched") else "Unknown",
+                    "linked_username": match.get("linked_username", "") if match.get("matched") else "",
+                    "relation": match.get("relation", "unknown") if match.get("matched") else "unknown",
+                    "notes": match.get("notes", "") if match.get("matched") else "",
+                }
+                all_faces.append(entry)
+                if idx == 0 and entry["matched"]:
+                    primary_person = entry
+
+            if not faces:
+                status = "absent"
+            elif primary_person:
+                status = "multiple" if len(faces) > 1 else "recognized"
+            else:
+                status = "unknown"
+
+            uname = str(logged_in_username or "").strip().lower()
+            matches_logged_in = bool(
+                uname and primary_person and str(primary_person.get("linked_username") or "").strip().lower() == uname
+            )
+
+            obs = {
+                "ok": True,
+                "status": status,
+                "present": len(faces) > 0,
+                "face_count": len(faces),
+                "primary_person": primary_person,
+                "all_faces": all_faces,
+                "matches_logged_in_user": matches_logged_in if uname else None,
+                "source_id": frame.source_id,
+                "source_kind": frame.source_kind,
+            }
+            if update_tracker:
+                self._tracker.record_observation(obs, emit_events=emit_events)
+            return obs
+        finally:
+            frame.wipe()
+
+    def verify_face_login(
+        self,
+        *,
+        image_b64_frames: Optional[List[str]] = None,
+        camera_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Verify biometric Face Login with strict security gates:
+        - Global face_identity.enabled & face_login_enabled must be True
+        - Profile must have can_face_login=True and linked_username non-empty
+        - Strict face_login_threshold cosine score & multi-user margin
+        - Optional 2-frame liveness check to resist static-photo replay
+        """
+        cfg = self.get_config(force_reload=True)
+        if not (cfg.enabled and cfg.face_identity.enabled and cfg.face_identity.face_login_enabled):
+            return {"ok": False, "error": "Face Login is disabled in Multimodal Perception settings."}
+        if not self._engine.is_ready():
+            return {"ok": False, "error": "Local face recognition models are not installed."}
+        if not self._vault.has_face_login_profiles():
+            return {"ok": False, "error": "No user profiles are authorized for Face Login."}
+
+        frames: List[EphemeralFrame] = []
+        try:
+            if image_b64_frames:
+                for raw in image_b64_frames[:2]:
+                    fr = self.capture_frame(image_b64=raw, explicit_user_action=True)
+                    if fr is not None:
+                        frames.append(fr)
+            else:
+                f1 = self.capture_frame(camera_id=camera_id, explicit_user_action=True)
+                if f1 is not None:
+                    frames.append(f1)
+                if cfg.face_identity.face_login_require_liveness:
+                    time.sleep(0.35)
+                    f2 = self.capture_frame(camera_id=camera_id, explicit_user_action=True)
+                    if f2 is not None:
+                        frames.append(f2)
+
+            if not frames:
+                return {"ok": False, "error": "Unable to capture frame for Face Login."}
+
+            liveness_delta = 1.0
+            if cfg.face_identity.face_login_require_liveness:
+                if len(frames) < 2:
+                    return {"ok": False, "error": "Liveness verification requires 2 sequential frames."}
+                liveness_delta = compute_liveness_delta(frames[0].bgr, frames[1].bgr)
+                # Static identical frame has delta == 0.0; live webcam noise + micro-movement > 0.0025
+                if liveness_delta < 0.002:
+                    logger.warning(f"[VISION:AUTH] Face Login rejected: static frame suspected (delta={liveness_delta:.5f}).")
+                    return {"ok": False, "error": "Liveness check failed (image appears static). Move slightly and retry."}
+
+            check_frame = frames[-1]
+            faces = self._engine.detect_and_embed(check_frame.bgr, max_faces=3)
+            if not faces:
+                return {"ok": False, "error": "No face detected. Look directly at the camera."}
+            if len(faces) > 1:
+                return {"ok": False, "error": "Multiple faces visible. Only the authenticating user may be in frame."}
+
+            match = self._vault.match_embedding(
+                faces[0].embedding,
+                threshold=float(cfg.face_identity.face_login_threshold),
+                require_face_login=True,
+            )
+            if not match.get("matched"):
+                logger.warning(
+                    f"[VISION:AUTH] Face Login denied (best={match.get('confidence', 0):.3f}, reason={match.get('reason')})."
+                )
+                return {
+                    "ok": False,
+                    "error": "Face not recognized or below security threshold.",
+                    "confidence": match.get("confidence", 0.0),
+                }
+
+            logger.info(
+                f"[VISION:AUTH] Face Login VERIFIED for user '{match['linked_username']}' "
+                f"(profile='{match['person_key']}', conf={match['confidence']:.3f}, liveness={liveness_delta:.4f})."
+            )
+            return {
+                "ok": True,
+                "username": match["linked_username"],
+                "person_key": match["person_key"],
+                "display_name": match["display_name"],
+                "confidence": match["confidence"],
+                "liveness_delta": round(liveness_delta, 4),
+            }
+        finally:
+            for fr in frames:
+                fr.wipe()
+
+    def analyze_live_scene(
+        self,
+        *,
+        prompt: Optional[str] = None,
+        camera_id: Optional[str] = None,
+        image_b64: Optional[str] = None,
+        explicit_user_action: bool = False,
+    ) -> Dict[str, Any]:
+        """Capture an ephemeral RAM-only frame and describe it via privacy-locked SceneAnalyzer."""
+        cfg = self.get_config()
+        frame = self.capture_frame(
+            camera_id=camera_id,
+            image_b64=image_b64,
+            explicit_user_action=explicit_user_action,
+        )
+        if frame is None:
+            return {"ok": False, "error": "camera_unavailable_or_shutter_closed", "description": ""}
+        try:
+            return analyze_ephemeral_scene(frame, cfg, custom_prompt=prompt)
+        finally:
+            frame.wipe()
+
+    def get_prompt_viewer_block(self, logged_in_username: Optional[str] = None) -> str:
+        """
+        Return the live optical identity context block for PromptBuilder.
+        Optionally performs a fast on-demand glance if auto_identify_on_chat_turn is enabled.
+        """
+        cfg = self.get_config()
+        if not (cfg.enabled and cfg.optical_privacy.shutter_open and cfg.face_identity.enabled and cfg.face_identity.inject_viewer_in_chat):
+            return ""
+        if cfg.optical_privacy.pause_in_incognito and is_incognito():
+            return ""
+
+        if cfg.face_identity.auto_identify_on_chat_turn and not self._tracker.is_running() and models_ready():
+            try:
+                self.identify_now(
+                    logged_in_username=logged_in_username,
+                    explicit_user_action=False,
+                    update_tracker=True,
+                    emit_events=True,
+                )
+            except Exception as exc:
+                logger.debug(f"[VISION:CHAT] On-demand viewer check skipped: {exc}")
+
+        return self._tracker.format_prompt_viewer_block(logged_in_username=logged_in_username)
+
+    def _poll_presence_tick(self) -> Dict[str, Any]:
+        return self.identify_now(explicit_user_action=False, update_tracker=True, emit_events=True)
+
+
+_SERVICE_LOCK = threading.RLock()
+_SERVICE_INSTANCE: Optional[VisionCoreService] = None
+
+
+def get_vision_core() -> VisionCoreService:
+    global _SERVICE_INSTANCE
+    with _SERVICE_LOCK:
+        if _SERVICE_INSTANCE is None:
+            _SERVICE_INSTANCE = VisionCoreService()
+        return _SERVICE_INSTANCE
+
+
+def start_vision_core() -> VisionCoreService:
+    svc = get_vision_core()
+    svc.sync_from_config()
+    return svc
+
+
+def reload_vision_core_config() -> VisionConfig:
+    cfg = reload_vision_core_config_store()
+    try:
+        if _SERVICE_INSTANCE is not None:
+            _SERVICE_INSTANCE.sync_from_config()
+    except Exception:
+        pass
+    return cfg
+
+
+def reload_vision_core_config_store() -> VisionConfig:
+    from hecos.core.vision_core.config.store import reload_vision_core_config as _reload
+    return _reload()
+
+
+def get_prompt_viewer_block(logged_in_username: Optional[str] = None) -> str:
+    try:
+        return get_vision_core().get_prompt_viewer_block(logged_in_username=logged_in_username)
+    except Exception:
+        return ""

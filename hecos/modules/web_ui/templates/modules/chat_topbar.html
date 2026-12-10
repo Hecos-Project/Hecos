@@ -97,6 +97,11 @@
         background: rgba(239, 68, 68, 0.38);
         border-color: rgba(248, 113, 113, 0.8);
       }
+      /* Keep static Hub button permanently anchored as the rightmost control */
+      #topbar-hub-link {
+        order: 9999 !important;
+        flex-shrink: 0;
+      }
     </style>
   </div>
   <div class="topbar-chips" style="flex-wrap: wrap;">
@@ -112,7 +117,6 @@
     <button id="topbar-export-btn" type="button" class="topbar-link" onclick="window.HecosChatExport && window.HecosChatExport.exportCurrentConversation()" title="{{ t('chat_btn_export_chat_tooltip') if t('chat_btn_export_chat_tooltip') != 'chat_btn_export_chat_tooltip' else 'Export entire conversation (.md, .html, .txt, .json)' }}" style="cursor:pointer;{% if not _show_topbar_export %} display:none;{% endif %}">
       <i class="fas fa-file-export"></i> <span>{{ t('chat_btn_export_chat') if t('chat_btn_export_chat') != 'chat_btn_export_chat' else 'Export' }}</span>
     </button>
-    <a id="topbar-hub-link" href="/hecos/config/ui" target="_blank" class="topbar-link"><i class="fas fa-cog"></i> <span>Hub</span></a>
     {% if is_hpm_installed('drive') %}
     <a id="topbar-drive-link" href="/drive" target="_blank" class="topbar-link"><i class="fas fa-hdd"></i> <span>Drive</span></a>
     {% endif %}
@@ -122,5 +126,6 @@
     {% if is_hpm_installed('net_search') %}
     <a id="topbar-search-link" href="/search" target="_blank" class="topbar-link"><i class="fas fa-satellite-dish"></i> <span>Net Search</span></a>
     {% endif %}
+    <a id="topbar-hub-link" href="/hecos/config/ui" target="_blank" class="topbar-link"><i class="fas fa-cog"></i> <span>Hub</span></a>
   </div>
 </div>

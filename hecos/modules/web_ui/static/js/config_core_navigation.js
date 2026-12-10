@@ -188,6 +188,9 @@ async function showTab(name, skipScroll = false) {
   if ((name === 'awareness' || targetId === 'awareness') && typeof window.awLoadPanel === 'function') {
       window.awLoadPanel();
   }
+  if ((name === 'companion' || targetId === 'companion') && typeof window.companionLoadPanel === 'function') {
+      window.companionLoadPanel();
+  }
   if (name === 'voice' || targetId === 'voice' || name === 'audio' || targetId === 'audio') {
       if (typeof window.refreshTTSEnginesRuntime === 'function') window.refreshTTSEnginesRuntime(false);
   }

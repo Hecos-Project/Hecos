@@ -204,6 +204,116 @@
       },
       "verification_step": "Ask AI which packages are available in the store but not yet installed, or ask for a capability provided by an uninstalled package (e.g. weather_pro) and verify AWARENESS__search_capability discovers it.",
       "notes": "Supports Global Presets overrides (SoulAwareness) and mid-turn hot-loading of newly installed Python tools."
+    },
+    {
+      "id": "proactive_companion",
+      "description": "Isolated Proactive Companion & System Sentinel core engine. Subscribes to standardized Event Bus envelopes, resolves user spoken language dynamically (TTS voice locale -> system language -> explicit override), supports Creative Live (free LLM with RAM anti-repetition), Guided Persona LLM, and localized Static Fast Templates, evaluates Central Hub + Global Preset (SoulCompanion) cascades, enforces a Privacy-Locked Cloud Failover policy (Local -> Cloud locked by default, Cloud -> Local safe offline fallback), and dispatches multi-channel alerts (TTS voice dispatcher, WebUI SSE Toast/Chat, Event Journal with Incognito RAM-only protection).",
+      "risk": "low",
+      "available_in": ["cli", "web"],
+      "implementation": {
+        "core_files": [
+          "hecos/core/events/bus.py",
+          "hecos/core/proactive/engine.py",
+          "hecos/core/proactive/sensors.py",
+          "hecos/core/proactive/test_fixtures.py",
+          "hecos/core/proactive/policy.py",
+          "hecos/core/proactive/composer.py",
+          "hecos/core/proactive/generation/language_resolver.py",
+          "hecos/core/proactive/generation/template_renderer.py",
+          "hecos/core/proactive/generation/creative_generator.py",
+          "hecos/core/proactive/generation/text_cleaner.py",
+          "hecos/core/proactive/failover.py",
+          "hecos/core/proactive/outbox.py",
+          "hecos/core/proactive/voice_dispatcher.py",
+          "hecos/core/proactive/journal.py",
+          "hecos/core/proactive/config/schema.py",
+          "hecos/core/proactive/config/store.py",
+          "hecos/core/global_presets/schema.py",
+          "hecos/core/global_presets/merger.py",
+          "hecos/modules/web_ui/extensions/companion/main.py",
+          "hecos/modules/web_ui/extensions/companion/static/js/hub/hub_core.js",
+          "hecos/modules/web_ui/extensions/companion/static/js/hub/hub_rules_bulk.js",
+          "hecos/modules/web_ui/extensions/companion/static/js/hub/hub_rules.js",
+          "hecos/modules/web_ui/extensions/companion/static/js/hub/hub_journal.js",
+          "hecos/modules/web_ui/extensions/companion/static/js/hub/hub_utils.js"
+        ],
+        "entry_points": [
+          "hecos.core.proactive -> start_proactive() / get_proactive_engine()",
+          "GET/POST /api/ext/companion/config",
+          "POST /api/ext/companion/toggle",
+          "POST /api/ext/companion/test",
+          "POST /api/ext/companion/startup-checkin",
+          "GET /api/ext/companion/audio/{clip_id}",
+          "GET /api/ext/companion/journal",
+          "Module Manager -> Core System (Built-in) -> Companion (plugins.COMPANION.enabled)",
+          "WebUI Central Hub -> Proactive Companion & Topbar Master Switch"
+        ],
+        "config_keys": [
+          "plugins.COMPANION.enabled",
+          "companion.autonomy_profile",
+          "companion.language",
+          "companion.default_style_mode",
+          "companion.voice_output",
+          "companion.dedicated_preset_id",
+          "companion.failover.offline_fallback_to_local",
+          "companion.failover.cloud_failover_unlocked",
+          "companion.failover.allow_local_to_cloud_failover",
+          "companion.network_watchdog"
+        ]
+      },
+      "verification_step": "Enable Companion in Module Manager (Built-in), open Central Hub -> Proactive Companion, verify Spoken Language='auto' detects active TTS locale and Generation Style defaults to 'creative_live', verify Cloud Failover is LOCKED by default, trigger rule tests and verify fresh localized voice playback + '[PROACTIVE]' Live Logs.",
+      "notes": "Strictly isolated in hecos/core/proactive/ (with generation/ subpackage) and hecos/modules/web_ui/extensions/companion/ (with hub/ modular JS). Respects 3-Tier Privacy (Incognito writes zero records/audio to disk and permanently blocks Cloud failover)."
+    },
+    {
+      "id": "vision_core",
+      "description": "Shared Core Vision, Multi-Camera Hub, Optical Privacy Shutter, Local CPU Face Identity Vault (OpenCV YuNet + SFace ONNX, zero VRAM), Chat Viewer Identity Awareness (owner vs guest vs unknown mismatch detection), and Opt-in Biometric Face Login.",
+      "risk": "medium",
+      "available_in": ["cli", "web", "ai"],
+      "implementation": {
+        "core_files": [
+          "hecos/config/schemas/vision_schema.py",
+          "hecos/core/vision_core/service.py",
+          "hecos/core/vision_core/config/store.py",
+          "hecos/core/vision_core/camera/device_registry.py",
+          "hecos/core/vision_core/camera/browser_relay.py",
+          "hecos/core/vision_core/camera/frame_broker.py",
+          "hecos/core/vision_core/identity/model_manager.py",
+          "hecos/core/vision_core/identity/face_engine.py",
+          "hecos/core/vision_core/identity/face_vault.py",
+          "hecos/core/vision_core/identity/presence_tracker.py",
+          "hecos/core/vision_core/scene/scene_analyzer.py",
+          "hecos/modules/web_ui/extensions/vision_core/main.py",
+          "hecos/modules/web_ui/extensions/vision_core/static/js/vision_hub_cameras.js",
+          "hecos/modules/web_ui/extensions/vision_core/static/js/vision_hub_identity.js",
+          "hecos/modules/web_ui/extensions/vision_core/static/js/vision_hub_core.js",
+          "hecos/modules/web_ui/extensions/vision_core/static/js/vision_face_login.js"
+        ],
+        "entry_points": [
+          "hecos.core.vision_core -> get_vision_core() / get_prompt_viewer_block()",
+          "GET/POST /api/ext/vision_core/config",
+          "GET /api/ext/vision_core/cameras",
+          "POST /api/ext/vision_core/test-capture",
+          "POST /api/ext/vision_core/frame-relay",
+          "POST /api/ext/vision_core/models/download",
+          "GET/POST/DELETE /api/ext/vision_core/identities",
+          "POST /api/ext/vision_core/identify",
+          "GET/POST /api/ext/vision_core/face-login/status & /authenticate",
+          "Central Hub -> Multimodal Perception (#tab-vision)"
+        ],
+        "config_keys": [
+          "vision.camera_hub",
+          "vision.optical_privacy.shutter_open",
+          "vision.optical_privacy.ram_only_frames",
+          "vision.optical_privacy.cloud_vision_unlocked",
+          "vision.optical_privacy.allow_cloud_vision_on_camera",
+          "vision.face_identity.enabled",
+          "vision.face_identity.presence_tracking_enabled",
+          "vision.face_identity.inject_viewer_in_chat",
+          "vision.face_identity.face_login_enabled"
+        ]
+      },
+      "verification_step": "Open Central Hub -> Multimodal Perception, verify Optical Shutter is CLOSED and Camera Cloud Lock is LOCKED by default, scan cameras / test RAM snapshot, download YuNet+SFace ONNX models (1-click), enroll face profiles, verify 'Who Is Here Now?' detects owner vs guest mismatch, and verify /login shows Face Unlock only when explicitly opted-in.",
+      "notes": "Strictly isolated in hecos/core/vision_core/ and hecos/modules/web_ui/extensions/vision_core/. Stores ONLY 128-D float32 vectors in hecos/memory/face_identities.db (zero raw face images on disk). Shared foundation for Auth, Chat, Proactive Companion, and future OmniStage Viewer."
     }
 
   ]

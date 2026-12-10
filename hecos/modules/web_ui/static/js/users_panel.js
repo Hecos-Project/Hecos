@@ -41,6 +41,16 @@ async function loadMyProfile() {
             // Identity
             setVal('my_display_name', p.display_name);
             setVal('my_language',     p.preferred_language || 'en');
+            setVal('my_date_format',  p.date_format || 'auto');
+            setVal('my_time_format',  p.time_format || 'auto');
+            if (window.HecosDateTime) {
+                window.HecosDateTime.setPrefs({
+                    language: p.preferred_language || 'en',
+                    date_format: p.date_format || 'auto',
+                    time_format: p.time_format || 'auto',
+                }, { silentBroadcast: true });
+            }
+            updateDateTimePreview();
             // Bio Metrics
             setVal('my_real_name',   p.real_name);
             setVal('my_age',         p.age);
@@ -81,11 +91,33 @@ async function loadMyProfile() {
     } catch (e) { console.error("Load profile failed", e); }
 }
 
+function updateDateTimePreview() {
+    const el = document.getElementById('my_datetime_preview');
+    if (!el || !window.HecosDateTime) return;
+    const lang = document.getElementById('my_language')?.value || 'en';
+    const df   = document.getElementById('my_date_format')?.value || 'auto';
+    const tf   = document.getElementById('my_time_format')?.value || 'auto';
+    el.textContent = window.HecosDateTime.getPreviewText(df, tf, lang);
+}
+
+function onDateTimePrefChanged() {
+    const lang = document.getElementById('my_language')?.value || 'en';
+    const df   = document.getElementById('my_date_format')?.value || 'auto';
+    const tf   = document.getElementById('my_time_format')?.value || 'auto';
+    if (window.HecosDateTime) {
+        window.HecosDateTime.setPrefs({ language: lang, date_format: df, time_format: tf });
+    }
+    updateDateTimePreview();
+    saveMyProfile(false);
+}
+
 async function saveMyProfile(isLangChange = false) {
     const get = id => { const el = document.getElementById(id); return el ? el.value : ""; };
     const data = {
         display_name:           get('my_display_name'),
         preferred_language:     get('my_language'),
+        date_format:            get('my_date_format') || 'auto',
+        time_format:            get('my_time_format') || 'auto',
         real_name:              get('my_real_name'),
         age:                    get('my_age'),
         birthday:               get('my_birthday'),
@@ -119,6 +151,14 @@ async function saveMyProfile(isLangChange = false) {
         });
         const res = await r.json();
         if (res.ok) {
+            if (window.HecosDateTime) {
+                window.HecosDateTime.setPrefs({
+                    language: data.preferred_language || 'en',
+                    date_format: data.date_format || 'auto',
+                    time_format: data.time_format || 'auto',
+                });
+            }
+            updateDateTimePreview();
             if (isLangChange) {
                 _showSync();
                 setTimeout(() => window.location.reload(), 1000);

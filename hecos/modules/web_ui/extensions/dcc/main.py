@@ -290,10 +290,8 @@ def _build_hierarchy(config: dict) -> list:
                 except Exception:
                     pass
 
-    # Source 2: packages.db (installed_at / updated_at)
+    # Source 2: canonical packages.db (installed_at / updated_at)
     db_path = os.path.join(hecos_root, "data", "packages.db")
-    if not os.path.isfile(db_path):
-        db_path = os.path.join(hecos_root, "config", "data", "packages.db")
     if os.path.isfile(db_path):
         try:
             conn = sqlite3.connect(db_path, check_same_thread=False)

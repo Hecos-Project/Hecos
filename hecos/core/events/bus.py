@@ -1,11 +1,25 @@
+"""
+hecos/core/events/bus.py
+Lightweight, thread-safe Event Bus for Hecos Core and modular extensions.
+Backward-compatible with existing subscribers while emitting standardized
+envelopes with unique IDs, timestamps, source tags, severity, and offline_safe flags.
+"""
+from __future__ import annotations
+
 import threading
-from typing import Callable, Any, Dict, List
+import uuid
+from datetime import datetime
+from typing import Any, Callable, Dict, List, Optional
+
 from hecos.core.logging import logger
 
-_subscribers: Dict[str, List[Callable]] = {}
+_subscribers: Dict[str, List[Callable[[Dict[str, Any]], None]]] = {}
 _lock = threading.RLock()
 
-def subscribe(event_type: str, callback: Callable[[Dict[str, Any]], None]):
+VALID_SEVERITIES = ("info", "important", "critical")
+
+
+def subscribe(event_type: str, callback: Callable[[Dict[str, Any]], None]) -> None:
     """Subscribe to a specific event_type. Use '*' to subscribe to all events."""
     with _lock:
         if event_type not in _subscribers:
@@ -13,27 +27,109 @@ def subscribe(event_type: str, callback: Callable[[Dict[str, Any]], None]):
         if callback not in _subscribers[event_type]:
             _subscribers[event_type].append(callback)
 
-def unsubscribe(event_type: str, callback: Callable):
+
+def unsubscribe(event_type: str, callback: Callable[[Dict[str, Any]], None]) -> None:
     """Remove a subscription."""
     with _lock:
         if event_type in _subscribers and callback in _subscribers[event_type]:
             _subscribers[event_type].remove(callback)
 
-def emit(event_type: str, payload: Dict[str, Any] = None):
-    """Emit an event to all subscribers synchronously."""
-    if payload is None:
-        payload = {}
-    
+
+def build_event_envelope(
+    event_type: str,
+    payload: Optional[Dict[str, Any]] = None,
+    *,
+    source: str = "HECOS_CORE",
+    severity: str = "info",
+    offline_safe: bool = True,
+    event_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Construct a standardized backward-compatible event envelope."""
+    norm_sev = str(severity or "info").strip().lower()
+    if norm_sev not in VALID_SEVERITIES:
+        norm_sev = "info"
+    return {
+        "type": str(event_type),
+        "id": event_id or f"evt_{uuid.uuid4().hex[:8]}",
+        "ts": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "source": str(source or "HECOS_CORE"),
+        "severity": norm_sev,
+        "offline_safe": bool(offline_safe),
+        "payload": dict(payload) if isinstance(payload, dict) else (payload or {}),
+    }
+
+
+def emit(
+    event_type: str,
+    payload: Optional[Dict[str, Any]] = None,
+    *,
+    source: str = "HECOS_CORE",
+    severity: str = "info",
+    offline_safe: bool = True,
+    event_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Emit an event synchronously to all matching subscribers."""
+    event_data = build_event_envelope(
+        event_type,
+        payload=payload,
+        source=source,
+        severity=severity,
+        offline_safe=offline_safe,
+        event_id=event_id,
+    )
+
     with _lock:
         cbs = list(_subscribers.get(event_type, []))
         cbs_all = list(_subscribers.get("*", []))
-    
-    logger.info(f"[EVENTS] emit('{event_type}') → {len(cbs)} direct + {len(cbs_all)} wildcard subscribers")
-    
-    event_data = {"type": event_type, "payload": payload}
-    
+
+    logger.info(
+        f"[EVENTS] emit('{event_type}', source={event_data['source']}, severity={event_data['severity']}) "
+        f"-> {len(cbs)} direct + {len(cbs_all)} wildcard subscribers"
+    )
+
     for cb in cbs + cbs_all:
         try:
             cb(event_data)
-        except Exception as e:
-            logger.error(f"[EVENTS] Error in subscriber for {event_type}: {e}")
+        except Exception as exc:
+            logger.error(f"[EVENTS] Error in subscriber for {event_type}: {exc}")
+
+    return event_data
+
+
+def emit_async(
+    event_type: str,
+    payload: Optional[Dict[str, Any]] = None,
+    *,
+    source: str = "HECOS_CORE",
+    severity: str = "info",
+    offline_safe: bool = True,
+    event_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Emit an event on a daemon background thread without blocking the caller."""
+    event_data = build_event_envelope(
+        event_type,
+        payload=payload,
+        source=source,
+        severity=severity,
+        offline_safe=offline_safe,
+        event_id=event_id,
+    )
+
+    def _dispatch():
+        with _lock:
+            cbs = list(_subscribers.get(event_type, []))
+            cbs_all = list(_subscribers.get("*", []))
+        for cb in cbs + cbs_all:
+            try:
+                cb(event_data)
+            except Exception as exc:
+                logger.error(f"[EVENTS] Async error in subscriber for {event_type}: {exc}")
+
+    threading.Thread(target=_dispatch, daemon=True, name=f"EventBus-{event_type[:20]}").start()
+    return event_data
+
+
+def list_subscribers() -> Dict[str, int]:
+    """Return subscriber counts per topic (useful for diagnostics/testing)."""
+    with _lock:
+        return {topic: len(cbs) for topic, cbs in _subscribers.items()}

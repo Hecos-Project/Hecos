@@ -38,10 +38,18 @@ class PackageRegistry:
         registry.unregister("my_plugin")
     """
 
-    def __init__(self, data_dir: str):
-        self._db_path = os.path.join(data_dir, _DB_FILENAME)
+    def __init__(self, data_dir: Optional[str] = None):
+        if not data_dir:
+            from hecos.core.constants import DATA_DIR
+            resolved_dir = DATA_DIR
+        else:
+            resolved_dir = os.path.normpath(os.path.abspath(data_dir))
+            # Prevent accidental creation of a directory literally named 'packages.db'
+            if os.path.basename(resolved_dir).lower() == _DB_FILENAME:
+                resolved_dir = os.path.dirname(resolved_dir)
+        self._db_path = os.path.join(resolved_dir, _DB_FILENAME)
         self._lock = threading.Lock()
-        os.makedirs(data_dir, exist_ok=True)
+        os.makedirs(resolved_dir, exist_ok=True)
         self._init_db()
 
     # ── DB Init ──────────────────────────────────────────────────────────────

@@ -84,6 +84,12 @@ def merge_soul_into_config(global_config: Dict[str, Any], soul: SoulProfile) -> 
         if aw_dump:
             merged.setdefault('awareness', {}).update(aw_dump)
 
+    # -- Proactive Companion Layer --
+    if hasattr(soul, 'companion') and soul.companion:
+        comp_dump = soul.companion.model_dump(exclude_none=True)
+        if comp_dump:
+            merged.setdefault('companion', {}).update(comp_dump)
+
     # -- Model Layer --
     if soul.model.backend_type:
         if 'backend' not in merged: merged['backend'] = {}

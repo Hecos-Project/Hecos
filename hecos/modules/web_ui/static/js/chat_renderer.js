@@ -88,9 +88,12 @@ function addBubble(role, text, id, opts) {
 
   const timeEl = document.createElement('span');
   timeEl.className = 'msg-time';
-  const ts = (opts && opts.timestamp) ? new Date(opts.timestamp) : new Date();
-  timeEl.textContent = ts.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-  if (opts && opts.timestamp) msg.dataset.timestamp = String(opts.timestamp);
+  const rawTs = (opts && opts.timestamp) ? opts.timestamp : new Date().toISOString();
+  const ts = (window.HecosDateTime && window.HecosDateTime.parseDate(rawTs)) || new Date(rawTs);
+  timeEl.textContent = window.HecosDateTime
+    ? window.HecosDateTime.formatTime(ts)
+    : ts.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+  msg.dataset.timestamp = String(rawTs);
   if (text) msg.dataset.rawContent = String(text);
 
   header.appendChild(nameEl);
@@ -537,6 +540,17 @@ function renderMarkdown(text) {
 // Global Exports
 window.addBubble = addBubble;
 window.renderMarkdown = renderMarkdown;
+
+// Live-sync message timestamps when user updates Time Notation (24h/12h) in Profile Hub
+window.addEventListener('hecos:datetime-changed', function () {
+    if (!window.HecosDateTime) return;
+    document.querySelectorAll('#chat-area .msg[data-timestamp]').forEach(function (msgEl) {
+        const tEl = msgEl.querySelector('.msg-time');
+        if (tEl && msgEl.dataset.timestamp) {
+            tEl.textContent = window.HecosDateTime.formatTime(msgEl.dataset.timestamp);
+        }
+    });
+});
 
 // Alias used by chat_history.js to restore historical messages
 window.appendMessage = function(role, text, opts = {}) {

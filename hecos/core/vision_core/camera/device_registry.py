@@ -1,0 +1,176 @@
+"""
+hecos/core/vision_core/camera/device_registry.py
+Multi-source camera enumerator supporting USB/integrated cameras (fast DirectShow on Win11),
+Browser Frame Relay (zero-conflict with webcam_feed), custom IP/RTSP cams, and OmniStage relay.
+"""
+from __future__ import annotations
+
+import os
+import threading
+import time
+from typing import Any, Dict, List, Optional
+
+from hecos.core.logging import logger
+from hecos.core.vision_core.camera.browser_relay import get_browser_relay
+from hecos.core.vision_core.config.schema import VisionCameraHubConfig
+
+_PROBE_LOCK = threading.RLock()
+_LAST_USB_SCAN: List[Dict[str, Any]] = []
+_LAST_USB_SCAN_TS: float = 0.0
+_SCAN_CACHE_TTL = 20.0
+
+
+def _open_capture_fast(index: int):
+    import cv2
+    if os.name == "nt" and hasattr(cv2, "CAP_DSHOW"):
+        cap = cv2.VideoCapture(index, cv2.CAP_DSHOW)
+        if cap is not None and cap.isOpened():
+            return cap
+        if cap is not None:
+            cap.release()
+    return cv2.VideoCapture(index)
+
+
+def probe_usb_cameras(max_indices: int = 4, force_refresh: bool = False) -> List[Dict[str, Any]]:
+    """Probe connected OS cameras (0..max_indices-1) safely without holding hardware locks."""
+    global _LAST_USB_SCAN, _LAST_USB_SCAN_TS
+    with _PROBE_LOCK:
+        now = time.time()
+        if not force_refresh and _LAST_USB_SCAN and (now - _LAST_USB_SCAN_TS) < _SCAN_CACHE_TTL:
+            return list(_LAST_USB_SCAN)
+
+        found: List[Dict[str, Any]] = []
+        try:
+            import cv2  # noqa: F401
+        except Exception as exc:
+            logger.warning(f"[VISION:CAM] OpenCV unavailable for USB camera scan: {exc}")
+            return found
+
+        for idx in range(max(1, int(max_indices))):
+            cap = None
+            try:
+                cap = _open_capture_fast(idx)
+                if cap is not None and cap.isOpened():
+                    w = int(cap.get(3) or 0)
+                    h = int(cap.get(4) or 0)
+                    found.append({
+                        "id": f"usb_{idx}",
+                        "name": f"Local Camera #{idx}" + (" (Integrated / Primary)" if idx == 0 else " (External USB)"),
+                        "kind": "usb",
+                        "index": idx,
+                        "url": "",
+                        "resolution": f"{w}x{h}" if (w and h) else "auto",
+                        "available": True,
+                        "builtin": True,
+                    })
+            except Exception as exc:
+                logger.debug(f"[VISION:CAM] Probe index {idx} skipped: {exc}")
+            finally:
+                if cap is not None:
+                    try:
+                        cap.release()
+                    except Exception:
+                        pass
+
+        _LAST_USB_SCAN = list(found)
+        _LAST_USB_SCAN_TS = now
+        return found
+
+
+def list_all_cameras(
+    hub_cfg: Optional[VisionCameraHubConfig] = None,
+    *,
+    probe_hardware: bool = False,
+    force_refresh: bool = False,
+) -> List[Dict[str, Any]]:
+    """
+    Return the unified registry of available cameras:
+    - Browser Frame Relay (zero-conflict when webcam_feed/browser owns camera)
+    - Local USB/Integrated cameras (probed on demand or usb_0 default)
+    - OmniStage / go2rtc Relay (if configured)
+    - User-configured RTSP / HTTP MJPEG IP cameras
+    """
+    cfg = hub_cfg or VisionCameraHubConfig()
+    cameras: List[Dict[str, Any]] = []
+
+    # 1. Local USB cameras
+    if probe_hardware:
+        cameras.extend(probe_usb_cameras(force_refresh=force_refresh))
+    elif _LAST_USB_SCAN:
+        cameras.extend(list(_LAST_USB_SCAN))
+
+    if not any(c["id"] == "usb_0" for c in cameras):
+        cameras.insert(0, {
+            "id": "usb_0",
+            "name": "Local Camera #0 (Primary PC Webcam)",
+            "kind": "usb",
+            "index": 0,
+            "url": "",
+            "resolution": "auto",
+            "available": True,
+            "builtin": True,
+        })
+
+    # 2. Browser Relay source
+    relay_st = get_browser_relay().get_status()
+    cameras.append({
+        "id": "browser",
+        "name": f"Browser / Webcam Feed Relay ({relay_st.get('source_label') or 'WebRTC'})",
+        "kind": "browser",
+        "index": None,
+        "url": "",
+        "resolution": "live",
+        "available": bool(relay_st.get("active")),
+        "builtin": True,
+    })
+
+    # 3. OmniStage / go2rtc shared snapshot relay (future Piano #4 zero-conflict hook)
+    if cfg.omnistage_relay_url and cfg.omnistage_relay_url.strip():
+        cameras.append({
+            "id": "omnistage_relay",
+            "name": "OmniStage / go2rtc Shared Relay",
+            "kind": "http_mjpeg",
+            "index": None,
+            "url": cfg.omnistage_relay_url.strip(),
+            "resolution": "relay",
+            "available": True,
+            "builtin": True,
+        })
+
+    # 4. User-configured IP / RTSP / USB cameras
+    seen = {c["id"] for c in cameras}
+    for custom in cfg.custom_cameras or []:
+        if custom.id in seen:
+            continue
+        cameras.append({
+            "id": custom.id,
+            "name": custom.name or custom.id,
+            "kind": custom.kind,
+            "index": custom.index,
+            "url": custom.url,
+            "resolution": "stream",
+            "available": bool(custom.enabled),
+            "builtin": False,
+        })
+        seen.add(custom.id)
+
+    return cameras
+
+
+def resolve_camera_descriptor(
+    camera_id: str,
+    hub_cfg: Optional[VisionCameraHubConfig] = None,
+) -> Dict[str, Any]:
+    """Resolve a camera ID into its concrete capture descriptor."""
+    cid = str(camera_id or "usb_0").strip()
+    cams = list_all_cameras(hub_cfg, probe_hardware=False)
+    for c in cams:
+        if c["id"] == cid:
+            return c
+    if cid.startswith("usb_"):
+        try:
+            idx = int(cid.split("_", 1)[1])
+            return {"id": cid, "name": f"Local Camera #{idx}", "kind": "usb", "index": idx, "url": ""}
+        except ValueError:
+            pass
+    return {"id": "usb_0", "name": "Local Camera #0", "kind": "usb", "index": 0, "url": ""}

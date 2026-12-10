@@ -836,34 +836,93 @@
         ]
     },
     "AUTOMATION": {
-        "description": "PC Automation: control the mouse, keyboard, and application windows. Use with desktop_screenshot for a full see-and-act loop.",
+        "description": "Full PC control: mouse movement, keyboard input, window management, and Windows Accessibility API for reading browser tabs and UI controls. Combine with WEBCAM desktop_screenshot for a full see-and-act loop. Requires Windows for UIAutomation features (browser tabs, window controls); mouse/keyboard works cross-platform.",
         "commands": {
-            "click": "Clicks the mouse at the given screen coordinates.",
-            "click_text": "Locates text on the screen via OCR and clicks it.",
-            "drag": "Clicks and drags from one position to another.",
-            "focus_browser_tab": "Clicks on a browser tab whose title contains the given text fragment (case-insensitive).",
-            "focus_window": "Brings a window to the foreground by partial title match.",
-            "get_browser_tabs": "Returns the titles of all currently open tabs in Chrome, Edge, Opera, or Brave.",
-            "get_mouse_position": "Returns the current mouse cursor coordinates (x, y).",
-            "get_screen_size": "Returns the screen resolution (width x height in pixels).",
-            "hotkey": "Executes a keyboard shortcut by holding multiple keys simultaneously.",
-            "list_windows": "Returns a list of all currently visible window titles.",
-            "maximize_window": "Maximizes a window by partial title match.",
-            "minimize_window": "Minimizes a window by partial title match.",
-            "move_to": "Moves the mouse cursor to the specified screen coordinates.",
-            "press_key": "Presses and releases a single key.",
-            "read_window_controls": "Reads the UI control tree (buttons, inputs, links) of an application window.",
-            "scroll": "Scrolls the mouse wheel at the specified position.",
-            "type_and_enter": "Types the given text and immediately presses Enter.",
-            "type_text": "Types the given text as simulated keystrokes."
+            "get_screen_size": "Returns the current screen resolution in pixels (width x height). Use to determine valid coordinate boundaries before clicking.",
+            "get_mouse_position": "Returns the current mouse cursor position as (x, y) pixel coordinates.",
+            "move_to": "Smoothly moves the mouse cursor to the specified absolute screen coordinates.",
+            "click_text": "Scans the screen using local OCR to find a specific text string and clicks on its exact bounding box center. Prefer this over guessing x, y coordinates when trying to click labeled buttons, tabs, or menus.",
+            "click": "Clicks the mouse at the specified screen coordinates. Use desktop_screenshot first to identify the target position.",
+            "scroll": "Scrolls the mouse wheel at the specified position. Positive clicks scroll up, negative scroll down.",
+            "drag": "Performs a click-and-drag from one screen position to another. Useful for moving files, selecting text, or adjusting sliders.",
+            "type_text": "Simulates keyboard typing of the given text, character by character. Does NOT press Enter — use type_and_enter for that.",
+            "press_key": "Presses and releases a single keyboard key. Valid keys include: enter, esc, tab, space, backspace, delete, up, down, left, right, home, end, f1-f12, ctrl, alt, shift, win.",
+            "hotkey": "Executes a keyboard shortcut by pressing multiple keys simultaneously. Common examples: ['ctrl','c'] (copy), ['ctrl','v'] (paste), ['ctrl','z'] (undo), ['alt','f4'] (close window).",
+            "type_and_enter": "Types the given text and immediately presses Enter. Use for submitting forms, executing terminal commands, or confirming dialogs.",
+            "list_windows": "Returns a list of all currently visible window titles. Always call this before focus_window to find the exact window title.",
+            "focus_window": "Brings a window to the foreground using a partial, case-insensitive title match. Use list_windows first to identify the correct title.",
+            "minimize_window": "Minimizes a window to the taskbar using a partial title match.",
+            "maximize_window": "Maximizes a window to fill the screen using a partial title match.",
+            "get_browser_tabs": "Returns titles of all currently open browser tabs (Chrome, Edge, Opera, Brave) using the Windows Accessibility API. No screenshot needed. Call this FIRST when the user asks to switch to a browser tab.",
+            "focus_browser_tab": "Clicks on a browser tab whose title contains the given fragment. Uses Windows Accessibility API — no coordinate guessing. Call AUTOMATION__get_browser_tabs first to verify the correct tab title.",
+            "read_window_controls": "Reads all interactive controls (buttons, fields, links) from an application window's accessibility tree. Use to understand a GUI's structure before clicking, no screenshot needed."
         },
-        "status": "ONLINE",
+        "status": "ONLINE (DORMANT)",
         "example": "",
-        "routing_instructions": "VISION/AUTOMATION SYNERGY: You DO have 'eyes'! You can interact with the user's screen. When asked to click on something or read the screen, FIRST call WEBCAM__desktop_screenshot. The system will return the image to your context. THEN analyze the image to find the exact (x, y) coordinates. FINALLY, call AUTOMATION__move_to or AUTOMATION__click with those coordinates.",
+        "routing_instructions": "",
         "is_class_based": true,
-        "icon": "",
+        "is_lazy": true,
+        "icon": "<i class=\"fas fa-magic\"></i>",
         "category": "PLUGINS",
-        "slash_commands": []
+        "module_type": "core_module",
+        "slash_commands": [
+            {
+                "aliases": [
+                    "/type",
+                    "/write"
+                ],
+                "description": "Simulates typing text on the keyboard",
+                "example": "/type Hello world!",
+                "icon": "⌨️",
+                "id": "type",
+                "manifest_version": "1",
+                "method": "type_text",
+                "requires_args": true,
+                "usage": "/type <text>"
+            },
+            {
+                "aliases": [
+                    "/click_text",
+                    "/click_word"
+                ],
+                "description": "Finds text on the screen (OCR) and clicks it",
+                "example": "/click_text Submit",
+                "icon": "🖱️",
+                "id": "click_text",
+                "manifest_version": "1",
+                "method": "click_text",
+                "requires_args": true,
+                "usage": "/click_text <text>"
+            },
+            {
+                "aliases": [
+                    "/hotkey",
+                    "/shortcut"
+                ],
+                "description": "Executes a combination of keys (separated by + or comma)",
+                "example": "/hotkey ctrl+c",
+                "icon": "⚡",
+                "id": "hotkey",
+                "manifest_version": "1",
+                "method": "hotkey",
+                "requires_args": true,
+                "usage": "/hotkey <keys>"
+            },
+            {
+                "aliases": [
+                    "/focus",
+                    "/window"
+                ],
+                "description": "Brings a window to the foreground by its title",
+                "example": "/focus chrome",
+                "icon": "🪟",
+                "id": "focus",
+                "manifest_version": "1",
+                "method": "focus_window",
+                "requires_args": true,
+                "usage": "/focus <title>"
+            }
+        ]
     },
     "PERSONALITY": {
         "description": "Manage and switch AI personalities (souls) dynamically.",
@@ -954,13 +1013,14 @@
         ]
     },
     "CONTACTS": {
-        "description": "Optimized Address Book plugin for Hecos with rich metadata, WhatsApp integration, and modular structure.",
+        "description": "Centralized Address Book plugin for Hecos with Emergency (ICE) packs, Smart Merge CSV/JSON/vCard import, A-Z & Grid views, WhatsApp/Messenger hooks, and Proactive Companion integration.",
         "commands": {
             "find_contact": "Searches the address book and returns matching contacts. Use when the user asks 'chi è X?', 'find the number of Y', 'qual è il telefono di Z', 'cerca il contatto', 'who is...'.",
             "add_contact": "Creates a new contact in the address book. Use when the user says 'aggiungi contatto', 'salva questo numero', 'add a contact', 'registra il numero di X'.",
             "update_contact": "Updates fields of an existing contact. IMPORTANT: ALWAYS use find_contact first to get the exact ID or display name before calling this.",
             "delete_contact": "Permanently deletes a contact.",
-            "list_contacts": "Lists all contacts. Use 'query' to filter by a specific tag, name, or company."
+            "list_contacts": "Lists all contacts. Use 'query' to filter by a specific tag, name, or company.",
+            "get_emergency_contacts": "Returns prioritized Emergency (ICE), Family, Medical, Caregiver, and Public Service numbers from the centralized Address Book. Use when the user asks for emergency numbers, useful numbers, ICE contacts, doctor or family phone numbers."
         },
         "status": "ONLINE (DORMANT)",
         "example": "",

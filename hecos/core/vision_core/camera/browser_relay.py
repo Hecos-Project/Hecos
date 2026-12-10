@@ -1,0 +1,77 @@
+"""
+hecos/core/vision_core/camera/browser_relay.py
+Thread-safe RAM-only frame relay fed by the WebUI / webcam_feed widget when the browser
+already owns the local webcam (prevents Windows DirectShow 'device busy' conflicts).
+"""
+from __future__ import annotations
+
+import base64
+import threading
+import time
+from typing import Any, Dict, Optional, Tuple
+
+
+class BrowserFrameRelay:
+    """In-memory ephemeral cache for the most recent camera frame uploaded by a browser client."""
+
+    def __init__(self, default_ttl_sec: float = 15.0):
+        self._lock = threading.RLock()
+        self._jpeg_bytes: Optional[bytes] = None
+        self._updated_at: float = 0.0
+        self._source_label: str = "Browser Camera"
+        self._default_ttl = float(default_ttl_sec)
+
+    def push_frame(self, jpeg_bytes: bytes, source_label: str = "Browser Camera") -> bool:
+        if not jpeg_bytes:
+            return False
+        with self._lock:
+            self._jpeg_bytes = bytes(jpeg_bytes)
+            self._updated_at = time.time()
+            self._source_label = str(source_label or "Browser Camera")[:80]
+        return True
+
+    def push_base64(self, data_url_or_b64: str, source_label: str = "Browser Camera") -> bool:
+        raw = str(data_url_or_b64 or "").strip()
+        if not raw:
+            return False
+        if "," in raw and raw.lower().startswith("data:image"):
+            raw = raw.split(",", 1)[1]
+        try:
+            decoded = base64.b64decode(raw, validate=False)
+            return self.push_frame(decoded, source_label=source_label)
+        except Exception:
+            return False
+
+    def get_fresh_frame(self, max_age_sec: Optional[float] = None) -> Optional[Tuple[bytes, str, float]]:
+        ttl = self._default_ttl if max_age_sec is None else float(max_age_sec)
+        with self._lock:
+            if not self._jpeg_bytes:
+                return None
+            age = time.time() - self._updated_at
+            if age > ttl:
+                return None
+            return self._jpeg_bytes, self._source_label, age
+
+    def clear(self) -> None:
+        with self._lock:
+            self._jpeg_bytes = None
+            self._updated_at = 0.0
+
+    def get_status(self) -> Dict[str, Any]:
+        with self._lock:
+            if not self._jpeg_bytes:
+                return {"active": False, "age_sec": None, "source_label": self._source_label}
+            age = round(max(0.0, time.time() - self._updated_at), 2)
+            return {
+                "active": age <= self._default_ttl,
+                "age_sec": age,
+                "source_label": self._source_label,
+                "bytes": len(self._jpeg_bytes),
+            }
+
+
+_GLOBAL_RELAY = BrowserFrameRelay()
+
+
+def get_browser_relay() -> BrowserFrameRelay:
+    return _GLOBAL_RELAY

@@ -43,6 +43,8 @@ class AuthManager:
                         bio_notes TEXT,
                         avatar_path TEXT,
                         preferred_language TEXT DEFAULT 'it',
+                        date_format TEXT DEFAULT 'auto',
+                        time_format TEXT DEFAULT 'auto',
                         email TEXT,
                         phone TEXT,
                         address TEXT,
@@ -85,6 +87,8 @@ class AuthManager:
             ("bio_notes",           "TEXT"),
             ("avatar_path",         "TEXT"),
             ("preferred_language",  "TEXT DEFAULT 'it'"),
+            ("date_format",         "TEXT DEFAULT 'auto'"),
+            ("time_format",         "TEXT DEFAULT 'auto'"),
             ("email",               "TEXT"),
             ("phone",               "TEXT"),
             ("address",             "TEXT"),
@@ -213,7 +217,8 @@ class AuthManager:
                 cursor.execute(
                     "SELECT id, username, role, display_name, bio_notes, avatar_path, preferred_language, "
                     "email, phone, address, city, real_name, age, birthday, height, weight, "
-                    "family_parents, family_siblings, family_partner, pets, education, title, gender, orientation, interests, extra_notes, job_main, job_secondary, family_children, family_grandchildren "
+                    "family_parents, family_siblings, family_partner, pets, education, title, gender, orientation, interests, extra_notes, job_main, job_secondary, family_children, family_grandchildren, "
+                    "date_format, time_format "
                     "FROM users WHERE username = ?", (username,)
                 )
                 row = cursor.fetchone()
@@ -224,6 +229,8 @@ class AuthManager:
                         "bio_notes": row[4] or "",
                         "avatar_path": row[5] or "",
                         "preferred_language": row[6] or "it",
+                        "date_format": row[30] or "auto",
+                        "time_format": row[31] or "auto",
                         "email": row[7] or "",
                         "phone": row[8] or "",
                         "address": row[9] or "",
@@ -256,12 +263,19 @@ class AuthManager:
     def update_profile(self, username: str, fields: dict) -> bool:
         """Updates one or more profile fields for a user (safe: only whitelisted fields)."""
         allowed = {"display_name", "bio_notes", "avatar_path", "preferred_language",
+                   "date_format", "time_format",
                    "email", "phone", "address", "city",
                    "real_name", "age", "birthday", "height", "weight",
                    "family_parents", "family_siblings", "family_partner", "pets",
                    "education", "title", "gender", "orientation", "interests", "extra_notes",
                    "job_main", "job_secondary", "family_children", "family_grandchildren"}
         updates = {k: v for k, v in fields.items() if k in allowed}
+        if "date_format" in updates:
+            df = str(updates["date_format"] or "auto").strip().lower()
+            updates["date_format"] = df if df in {"auto", "dmy", "mdy", "ymd"} else "auto"
+        if "time_format" in updates:
+            tf = str(updates["time_format"] or "auto").strip().lower()
+            updates["time_format"] = tf if tf in {"auto", "24h", "12h"} else "auto"
         if not updates:
             return False
         try:
