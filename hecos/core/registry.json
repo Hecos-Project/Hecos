@@ -1020,7 +1020,7 @@
             "update_contact": "Updates fields of an existing contact. IMPORTANT: ALWAYS use find_contact first to get the exact ID or display name before calling this.",
             "delete_contact": "Permanently deletes a contact.",
             "list_contacts": "Lists all contacts. Use 'query' to filter by a specific tag, name, or company.",
-            "get_emergency_contacts": "Returns prioritized Emergency (ICE), Family, Medical, Caregiver, and Public Service numbers from the centralized Address Book. Use when the user asks for emergency numbers, useful numbers, ICE contacts, doctor or family phone numbers."
+            "get_emergency_contacts": "Returns prioritized Emergency (ICE), Family, Medical, Caregiver, and Public Service numbers from the centralized Address Book."
         },
         "status": "ONLINE (DORMANT)",
         "example": "",

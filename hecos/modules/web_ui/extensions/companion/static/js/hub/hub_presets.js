@@ -69,19 +69,33 @@
 
         const em = rep.emergency_suggestion;
         if (em && em.needs_prompt) {
+            const libInstalled = Boolean(em.library_installed);
+            const libName = em.library_name || 'Emergency Numbers Pack';
+            const subtitle = libInstalled
+                ? `Your Address Book has no Public Emergency Pack yet. Load <strong>${esc(em.flag)} ${esc(em.label)}</strong>?`
+                : `Your Address Book has no Public Emergency Pack yet. Install the <strong>${esc(libName)}</strong> library from Store and load <strong>${esc(em.recommended_code)}</strong> numbers (or install manually in <em>Module Manager &rarr; Store</em> / add custom numbers in Address Book).`;
+            const primaryBtn = libInstalled
+                ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.companionAcceptSuggestedEmergency('${esc(em.recommended_code)}')">
+                        <i class="fas fa-kit-medical"></i> Load ${esc(em.recommended_code)} Pack
+                   </button>`
+                : (em.library_in_store
+                    ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.companionInstallEmergencyLibAndSeed('${esc(em.recommended_code)}', this)">
+                            <i class="fas fa-download"></i> Install Library &amp; Load ${esc(em.recommended_code)}
+                       </button>`
+                    : `<button type="button" class="btn btn-sm btn-primary" onclick="window.companionOpenAddressBook('public')">
+                            <i class="fas fa-address-book"></i> Open Address Book
+                       </button>`);
             banner.className = 'cmp-preset-dep-banner is-suggestion';
             banner.style.display = 'flex';
             banner.innerHTML = `
                 <div class="cmp-dep-info">
                     <strong><i class="fas fa-kit-medical" style="color:var(--red,#ef4444);"></i> Regional Emergency Numbers Recommended</strong>
                     <div style="font-size:0.81rem; color:var(--muted); margin-top:2px;">
-                        Your Address Book has no Public Emergency Pack yet. Load <strong>${esc(em.flag)} ${esc(em.label)}</strong>?
+                        ${subtitle}
                     </div>
                 </div>
                 <div class="cmp-dep-actions">
-                    <button type="button" class="btn btn-sm btn-primary" onclick="window.companionAcceptSuggestedEmergency('${esc(em.recommended_code)}')">
-                        <i class="fas fa-kit-medical"></i> Load ${esc(em.recommended_code)} Pack
-                    </button>
+                    ${primaryBtn}
                     <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionDismissDepBanner()">
                         Later
                     </button>
@@ -122,6 +136,42 @@
     window.companionAcceptSuggestedEmergency = async function (code) {
         await window.companionSeedEmergencyPackFromHub(code);
         renderDependencyBanner(null);
+    };
+
+    window.companionInstallEmergencyLibAndSeed = async function (code, btnEl) {
+        const origHtml = btnEl ? btnEl.innerHTML : '';
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Installing Library...';
+        }
+        try {
+            NS.showStatus('Installing Emergency Numbers Pack HPM library from Store...', false);
+            const res = await fetch('/api/contacts/emergency-packs/install-library', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({}),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+                throw new Error(data.error || 'Library install failed');
+            }
+            if (code) {
+                await window.companionSeedEmergencyPackFromHub(code);
+            } else {
+                await NS.refreshAddressBookEmergencyBridge();
+            }
+            renderDependencyBanner(null);
+        } catch (err) {
+            NS.showStatus('Emergency Library install failed: ' + err.message, true);
+            if (btnEl) {
+                btnEl.disabled = false;
+                btnEl.innerHTML = origHtml;
+            }
+        }
+    };
+
+    window.companionInstallEmergencyLibraryFromHub = async function (btnEl) {
+        await window.companionInstallEmergencyLibAndSeed('', btnEl);
     };
 
     window.companionInstallPresetDeps = async function (presetId, btnEl) {
@@ -424,13 +474,21 @@
                 const pData = await packsRes.json();
                 const sel = document.getElementById('cmp-epack-select');
                 const clrBtn = document.getElementById('cmp-epack-clear-btn');
-                if (sel && pData && pData.ok && Array.isArray(pData.packs)) {
+                const instBtn = document.getElementById('cmp-epack-install-btn');
+                const packsArr = (pData && pData.ok && Array.isArray(pData.packs)) ? pData.packs : [];
+                const libInstalled = Boolean(pData && pData.library_installed);
+
+                if (instBtn) {
+                    instBtn.style.display = (!libInstalled && !packsArr.length) ? 'inline-flex' : 'none';
+                }
+                if (sel && pData && pData.ok) {
+                    sel.style.display = (libInstalled || packsArr.length > 0) ? 'inline-block' : 'none';
                     const rec = pData.recommended_country || 'IT';
                     sel.innerHTML = [
                         '<option value="">Emergency Pack: None</option>',
                         `<option value="AUTO">🌐 Auto (${esc(rec)})</option>`,
                     ].concat(
-                        pData.packs.map((p) => {
+                        packsArr.map((p) => {
                             const code = p.country || p.code || '';
                             const flag = p.flag ? p.flag + ' ' : '';
                             const ctag = p.is_custom ? ' [Custom]' : '';

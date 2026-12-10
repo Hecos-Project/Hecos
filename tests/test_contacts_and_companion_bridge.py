@@ -33,6 +33,9 @@ from hecos.hpm.contacts.api import contacts_bp
 from hecos.hpm.contacts.main import ContactsTools
 
 
+_SRC_EMERGENCY_LIB_PACKS = Path(r"C:\Hecos-Packages\sources\libraries\emergency_numbers_pack_src\emergency_packs")
+
+
 @pytest.fixture
 def isolated_contacts_db(tmp_path, monkeypatch):
     """Redirect contacts store DB path to a clean temp SQLite file (skip default Urania seed)."""
@@ -42,6 +45,19 @@ def isolated_contacts_db(tmp_path, monkeypatch):
     conn = contacts_store._get_conn()
     conn.close()
     return db_path
+
+
+@pytest.fixture
+def mounted_emergency_library(monkeypatch, tmp_path):
+    """Simulate installed HPM `emergency_numbers_pack` library without touching live packages.db."""
+    monkeypatch.setattr(
+        emergency_packs,
+        "_scan_installed_library_pack_dirs",
+        lambda packages_data_dir=None: [("emergency_numbers_pack", _SRC_EMERGENCY_LIB_PACKS)],
+    )
+    user_epacks_dir = tmp_path / "user_epacks_fixture"
+    monkeypatch.setattr(emergency_packs, "_get_user_packs_dir", lambda: user_epacks_dir)
+    return _SRC_EMERGENCY_LIB_PACKS
 
 
 def test_contacts_schema_migration_and_flags(tmp_path, monkeypatch):
@@ -129,7 +145,7 @@ def test_contacts_schema_migration_and_flags(tmp_path, monkeypatch):
     assert len(contacts_store.list_all(category_filter="family")) == 2  # legacy-1 + Giulia
 
 
-def test_emergency_packs_idempotent_seeding(isolated_contacts_db):
+def test_emergency_packs_idempotent_seeding(isolated_contacts_db, mounted_emergency_library):
     packs = emergency_packs.list_available_packs()
     codes = {p["country"] for p in packs}
     assert {"IT", "EU", "US", "UK"}.issubset(codes)
@@ -213,7 +229,7 @@ def test_smart_merge_csv_importer_google_format(isolated_contacts_db):
     assert "emergency" in (marco["tags"] or "")
 
 
-def test_contacts_rest_api_endpoints(isolated_contacts_db):
+def test_contacts_rest_api_endpoints(isolated_contacts_db, mounted_emergency_library):
     app = Flask(__name__)
     app.register_blueprint(contacts_bp)
     client = app.test_client()
@@ -312,7 +328,7 @@ def test_contacts_rest_api_endpoints(isolated_contacts_db):
     assert imp_json["merged"] == 1
 
 
-def test_proactive_companion_reads_live_address_book_ice_with_photo(isolated_contacts_db, tmp_path):
+def test_proactive_companion_reads_live_address_book_ice_with_photo(isolated_contacts_db, mounted_emergency_library, tmp_path):
     # Add a family ICE contact WITH avatar photo and seed IT public emergency pack
     daughter = contacts_store.add(
         first_name="Maria",
@@ -464,7 +480,7 @@ def test_relationship_presets_crud_and_smart_category_mapping(isolated_contacts_
     assert counts["medical"] == 1
 
 
-def test_global_emergency_packs_auto_locale_and_custom_export_import(isolated_contacts_db, tmp_path, monkeypatch):
+def test_global_emergency_packs_auto_locale_and_custom_export_import(isolated_contacts_db, mounted_emergency_library, tmp_path, monkeypatch):
     user_epacks_dir = tmp_path / "user_epacks"
     monkeypatch.setattr(emergency_packs, "_get_user_packs_dir", lambda: user_epacks_dir)
 
@@ -519,6 +535,21 @@ def test_hpm_event_pack_loader_and_preset_dependencies(tmp_path):
     from hecos.core.proactive.events.registry import get_category_catalog, get_merged_event_catalog
     from hecos.core.proactive.presets.builtin_presets import build_builtin_companion_presets
     from hecos.core.proactive.presets.dependencies import inspect_preset_dependencies
+    from hecos.core.proactive.presets.manager import list_companion_presets
+    from hecos.core.proactive.presets.schema import CompanionPresetPack
+
+    # Uninstalled Event Pack presets MUST NOT pollute core built-ins or general preset dropdown
+    builtins = build_builtin_companion_presets()
+    assert "hospitality_bar_ops" not in builtins
+    empty_presets_dir = tmp_path / "presets_dir"
+    empty_pkg_db = tmp_path / "empty_pkg_db"
+    general_before = list_companion_presets(
+        presets_dir=str(empty_presets_dir),
+        include_unmet=False,
+        packages_data_dir=str(empty_pkg_db),
+        event_packs_dir=str(tmp_path / "empty_epacks"),
+    )
+    assert all(p.id != "hospitality_bar_ops" for p in general_before)
 
     epacks_dir = tmp_path / "event_packs"
     bar_dir = epacks_dir / "hospitality_bar_events"
@@ -533,21 +564,26 @@ def test_hpm_event_pack_loader_and_preset_dependencies(tmp_path):
     })
     (bar_dir / "companion_events.json").write_text(json.dumps(bar_data), encoding="utf-8")
 
+    # Copy bundled preset into the test event pack
+    bar_preset_src = Path(r"C:\Hecos-Packages\sources\event_packs\hospitality_bar_events_src\companion_presets\hospitality_bar_ops.json")
+    bar_preset_raw = json.loads(bar_preset_src.read_text(encoding="utf-8"))
+    (bar_dir / "companion_presets").mkdir(exist_ok=True)
+    (bar_dir / "companion_presets" / "hospitality_bar_ops.json").write_text(json.dumps(bar_preset_raw), encoding="utf-8")
+    bar_preset = CompanionPresetPack.model_validate(bar_preset_raw)
+
     # 1. Before pack is present, `hospitality_bar_ops` reports missing_event_packs & missing_topics
-    presets = build_builtin_companion_presets()
-    bar_preset = presets["hospitality_bar_ops"]
     dep_missing = inspect_preset_dependencies(
         bar_preset,
-        packages_data_dir=str(tmp_path / "empty_pkg_db"),
+        packages_data_dir=str(empty_pkg_db),
         event_packs_dir=str(tmp_path / "empty_epacks"),
     )
     assert dep_missing["satisfied"] is False
     assert any(p["id"] == "hospitality_bar_events" for p in dep_missing["missing_event_packs"])
     assert "bar.shift.opening_checklist" in dep_missing["missing_topics"]
 
-    # 2. When event pack is installed, valid bar events & hospitality category load; evil shell event is rejected!
+    # 2. When event pack is installed, valid bar events, hospitality category, AND bundled preset appear cleanly!
     evs, cats, summaries = load_installed_event_packs(
-        packages_data_dir=str(tmp_path / "empty_pkg_db"),
+        packages_data_dir=str(empty_pkg_db),
         event_packs_dir=str(epacks_dir),
     )
     assert "bar.shift.opening_checklist" in evs
@@ -556,20 +592,98 @@ def test_hpm_event_pack_loader_and_preset_dependencies(tmp_path):
     assert summaries[0]["pack_id"] == "hospitality_bar_events"
 
     merged_cat = get_merged_event_catalog(
-        packages_data_dir=str(tmp_path / "empty_pkg_db"),
+        packages_data_dir=str(empty_pkg_db),
         event_packs_dir=str(epacks_dir),
     )
     merged_cats = get_category_catalog(
-        packages_data_dir=str(tmp_path / "empty_pkg_db"),
+        packages_data_dir=str(empty_pkg_db),
         event_packs_dir=str(epacks_dir),
     )
     assert "bar.haccp.temp_reminder" in merged_cat
     assert merged_cat["bar.haccp.temp_reminder"]["source_pack_id"] == "hospitality_bar_events"
     assert "hospitality" in merged_cats
 
+    general_after = list_companion_presets(
+        presets_dir=str(empty_presets_dir),
+        include_unmet=False,
+        packages_data_dir=str(empty_pkg_db),
+        event_packs_dir=str(epacks_dir),
+    )
+    assert any(p.id == "hospitality_bar_ops" for p in general_after)
+
     dep_ok = inspect_preset_dependencies(
         bar_preset,
-        packages_data_dir=str(tmp_path / "empty_pkg_db"),
+        packages_data_dir=str(empty_pkg_db),
         event_packs_dir=str(epacks_dir),
     )
     assert dep_ok["satisfied"] is True
+
+
+def test_real_signed_hpkg_library_and_event_pack_install_lifecycle(isolated_contacts_db, tmp_path, monkeypatch):
+    """
+    Verify modular HPM packaging end-to-end:
+    - With empty registry, zero emergency packs are hardcoded in contacts core and hospitality preset is hidden.
+    - Installing signed `emergency_numbers_pack-1.0.0.hpkg` unlocks all 10 country packs.
+    - Installing signed `hospitality_bar_events-1.0.0.hpkg` unlocks both `bar.*` events and `hospitality_bar_ops` preset.
+    """
+    from hecos.core.package_manager import installer as hpm_installer_mod
+    from hecos.core.package_manager.installer import PackageInstaller
+    from hecos.core.package_manager.registry import PackageRegistry
+    from hecos.core.proactive.presets.manager import get_companion_preset, list_companion_presets
+
+    import shutil
+    iso_root = tmp_path / "hecos_root"
+    iso_data = iso_root / "data"
+    iso_keys = iso_data / "trusted_keys"
+    iso_keys.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(r"C:\Hecos\hecos\data\trusted_keys\hpm_public.pem", iso_keys / "hpm_public.pem")
+
+    user_epacks_dir = tmp_path / "isolated_user_epacks"
+    monkeypatch.setattr(emergency_packs, "_get_user_packs_dir", lambda: user_epacks_dir)
+
+    # 1. Baseline: zero hardcoded packs, zero bundled hospitality presets
+    assert emergency_packs.list_available_packs(packages_data_dir=str(iso_data)) == []
+    lib_stat_before = emergency_packs.get_emergency_library_status(
+        packages_data_dir=str(iso_data),
+        hecos_root=str(iso_root),
+    )
+    assert lib_stat_before["library_installed"] is False
+
+    presets_dir = tmp_path / "presets"
+    assert all(
+        p.id != "hospitality_bar_ops"
+        for p in list_companion_presets(presets_dir=str(presets_dir), packages_data_dir=str(iso_data))
+    )
+
+    # 2. Install signed Emergency Numbers Pack library (.hpkg) into isolated root
+    reg = PackageRegistry(data_dir=str(iso_data))
+    installer = PackageInstaller(hecos_root=str(iso_root), registry=reg)
+    # Prevent live module reload side effects during isolated test
+    monkeypatch.setattr(hpm_installer_mod, "hot_reload", lambda *a, **k: None)
+
+    em_hpkg = Path(r"C:\Hecos-Packages\packages\libraries\emergency_numbers_pack-1.0.0.hpkg")
+    res_em = installer.install_bytes(em_hpkg.read_bytes(), require_signature=True)
+    assert res_em.success is True, res_em.error
+
+    lib_stat_after = emergency_packs.get_emergency_library_status(
+        packages_data_dir=str(iso_data),
+        hecos_root=str(iso_root),
+    )
+    assert lib_stat_after["library_installed"] is True
+    installed_codes = {p["country"] for p in emergency_packs.list_available_packs(packages_data_dir=str(iso_data))}
+    assert {"IT", "EU", "US", "UK", "FR", "DE", "ES", "JP", "CN", "BR"}.issubset(installed_codes)
+
+    seed_it = emergency_packs.seed_emergency_pack("IT", packages_data_dir=str(iso_data))
+    assert seed_it["ok"] is True
+    assert seed_it["added"] == 7
+
+    # 3. Install signed Hospitality Bar Event Pack (.hpkg) into isolated root
+    bar_hpkg = Path(r"C:\Hecos-Packages\packages\event_packs\hospitality_bar_events-1.0.0.hpkg")
+    res_bar = installer.install_bytes(bar_hpkg.read_bytes(), require_signature=True)
+    assert res_bar.success is True, res_bar.error
+
+    unlocked_presets = list_companion_presets(presets_dir=str(presets_dir), packages_data_dir=str(iso_data))
+    assert any(p.id == "hospitality_bar_ops" for p in unlocked_presets)
+    resolved_bar = get_companion_preset("hospitality_bar_ops", presets_dir=str(presets_dir), packages_data_dir=str(iso_data))
+    assert resolved_bar is not None
+    assert "bar.shift.opening_checklist" in resolved_bar.rules

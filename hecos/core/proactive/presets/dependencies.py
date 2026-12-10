@@ -140,13 +140,19 @@ def inspect_preset_dependencies(
     if rec_em:
         try:
             from hecos.hpm.contacts import emergency_packs
+            em_lib_id = str(getattr(pack, "recommended_emergency_library", "") or emergency_packs.DEFAULT_EMERGENCY_LIBRARY_ID).strip() or emergency_packs.DEFAULT_EMERGENCY_LIBRARY_ID
+            lib_status = emergency_packs.get_emergency_library_status(
+                library_id=em_lib_id,
+                packages_data_dir=data_dir,
+                hecos_root=root,
+            )
             resolved_code = (
-                emergency_packs.resolve_recommended_pack_for_language(lang)
+                emergency_packs.resolve_recommended_pack_for_language(lang, packages_data_dir=data_dir)
                 if rec_em.lower() == "auto"
                 else rec_em.upper()
             )
-            packs = emergency_packs.load_all_emergency_packs()
-            active_info = emergency_packs.get_active_emergency_pack()
+            packs = emergency_packs.load_all_emergency_packs(packages_data_dir=data_dir)
+            active_info = emergency_packs.get_active_emergency_pack(packages_data_dir=data_dir)
             target_meta = packs.get(resolved_code) or {}
             emergency_suggestion = {
                 "recommended_code": resolved_code,
@@ -156,6 +162,10 @@ def inspect_preset_dependencies(
                 "active_count": int(active_info.get("active_count") or 0),
                 "already_active": active_info.get("active_country") == resolved_code,
                 "needs_prompt": int(active_info.get("active_count") or 0) == 0,
+                "library_id": lib_status.get("library_id", em_lib_id),
+                "library_installed": bool(lib_status.get("library_installed")),
+                "library_in_store": bool(lib_status.get("library_in_store")),
+                "library_name": lib_status.get("library_name") or "Emergency Numbers Pack",
             }
         except Exception as exc:
             logger.debug(f"[PROACTIVE:DEPS] Emergency pack check skipped: {exc}")

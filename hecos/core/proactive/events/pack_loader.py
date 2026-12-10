@@ -141,3 +141,57 @@ def load_installed_event_packs(
                 logger.warning(f"[PROACTIVE:EVENT_PACK] Failed loading '{cand}': {exc}")
 
     return events_merged, cats_merged, summaries
+
+
+def load_installed_pack_presets(
+    *,
+    packages_data_dir: Optional[str] = None,
+    event_packs_dir: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Discover Companion Preset Packs bundled inside active installed HPM Event Packs
+    under `<install_path>/companion_presets/*.json`.
+    Presets only exist while their parent Event Pack is installed & enabled.
+    """
+    from hecos.core.proactive.presets.schema import CompanionPresetPack
+
+    presets_out: Dict[str, CompanionPresetPack] = {}
+    pack_dirs: List[tuple[str, str]] = []
+
+    try:
+        from hecos.core.package_manager.registry import PackageRegistry
+        reg = PackageRegistry(data_dir=packages_data_dir)
+        for rec in reg.list_all():
+            if rec.get("status") != "installed":
+                continue
+            install_path = str(rec.get("install_path") or "").strip()
+            if install_path:
+                pdir = os.path.join(install_path, "companion_presets")
+                if os.path.isdir(pdir):
+                    pack_dirs.append((str(rec.get("id") or ""), pdir))
+    except Exception:
+        pass
+
+    if event_packs_dir and os.path.isdir(event_packs_dir):
+        for entry_name in sorted(os.listdir(event_packs_dir)):
+            pdir = os.path.join(event_packs_dir, entry_name, "companion_presets")
+            if os.path.isdir(pdir):
+                pack_dirs.append((entry_name, pdir))
+
+    for parent_pkg_id, pdir in pack_dirs:
+        for fn in sorted(os.listdir(pdir)):
+            if not fn.endswith(".json") or fn.startswith("."):
+                continue
+            fpath = os.path.join(pdir, fn)
+            try:
+                with open(fpath, "r", encoding="utf-8") as fh:
+                    raw = json.load(fh)
+                pack = CompanionPresetPack.model_validate(raw)
+                pack.is_builtin = False
+                if parent_pkg_id and parent_pkg_id not in pack.required_event_packs:
+                    pack.required_event_packs.append(parent_pkg_id)
+                presets_out[pack.id] = pack
+            except Exception as exc:
+                logger.warning(f"[PROACTIVE:EVENT_PACK] Skipping invalid bundled preset '{fpath}': {exc}")
+
+    return presets_out

@@ -64,6 +64,7 @@ class CompanionPresetPack(BaseModel):
     required_event_packs: List[str] = Field(default_factory=list)
     required_plugins: List[str] = Field(default_factory=list)
     recommended_emergency_pack: Optional[str] = None  # "auto" | "IT" | "JP" | "CN" | None
+    recommended_emergency_library: Optional[str] = None  # e.g. "emergency_numbers_pack"
 
     @field_validator("id", mode="before")
     @classmethod

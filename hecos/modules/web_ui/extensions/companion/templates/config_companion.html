@@ -394,12 +394,11 @@
           <button type="button" class="btn btn-sm btn-primary" onclick="window.companionOpenAddressBook('emergency')">
             <i class="fas fa-address-book"></i> Open Address Book
           </button>
-          <select id="cmp-epack-select" class="cmp-btn-mini" style="height:26px; padding:0 8px;" aria-label="Emergency Pack Country" onchange="window.companionSeedEmergencyPackFromHub(this.value)" title="Select a country Emergency Pack (automatically replaces any previous country pack)">
+          <button type="button" id="cmp-epack-install-btn" class="btn btn-sm btn-primary" style="display:none;" onclick="window.companionInstallEmergencyLibraryFromHub(this)" title="Install the Emergency Numbers Pack HPM library from Store (or install manually in Module Manager -> Store)">
+            <i class="fas fa-download"></i> Install Emergency Library
+          </button>
+          <select id="cmp-epack-select" class="cmp-btn-mini" style="height:26px; padding:0 8px;" aria-label="Emergency Pack Country" onchange="window.companionSeedEmergencyPackFromHub(this.value)" title="Select a country Emergency Pack from installed library or custom packs (replaces any previous country pack)">
             <option value="">Emergency Pack: None</option>
-            <option value="IT">🇮🇹 IT (112/118)</option>
-            <option value="EU">🇪🇺 EU (112)</option>
-            <option value="US">🇺🇸 US (911/988)</option>
-            <option value="UK">🇬🇧 UK (999/111)</option>
           </select>
           <button type="button" id="cmp-epack-clear-btn" class="btn btn-sm btn-danger" style="display:none;" onclick="window.companionSeedEmergencyPackFromHub('')" title="Remove loaded Public Emergency Pack from Address Book (personal contacts untouched)">
             <i class="fas fa-trash"></i> Remove Pack
@@ -483,7 +482,7 @@
 <script src="/ext/companion/static/js/hub/hub_utils.js"></script>
 <script src="/ext/companion/static/js/hub/hub_rules_bulk.js?v=20261210_dyn1"></script>
 <script src="/ext/companion/static/js/hub/hub_rules.js?v=20261210_ep1"></script>
-<script src="/ext/companion/static/js/hub/hub_presets.js?v=20261210_ep1"></script>
+<script src="/ext/companion/static/js/hub/hub_presets.js?v=20261210_ep2"></script>
 <script src="/ext/companion/static/js/hub/hub_event_editor.js?v=20261210_ep1"></script>
 <script src="/ext/companion/static/js/hub/hub_journal.js?v=20261210_dt1"></script>
 <script src="/ext/companion/static/js/hub/hub_core.js?v=20261210_ep1"></script>

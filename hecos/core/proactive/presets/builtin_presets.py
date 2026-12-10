@@ -136,6 +136,7 @@ def build_builtin_companion_presets() -> Dict[str, CompanionPresetPack]:
         quiet_hours_end="08:00",
         required_plugins=["contacts"],
         recommended_emergency_pack="auto",
+        recommended_emergency_library="emergency_numbers_pack",
         useful_contacts=[
             UsefulContactEntry(
                 role="Emergency Services (EU / General)",
@@ -295,46 +296,10 @@ def build_builtin_companion_presets() -> Dict[str, CompanionPresetPack]:
         ),
     )
 
-    # 6. Bar & Hospitality Operations (Demonstrates modular HPM Event Pack dependency)
-    hospitality_bar_ops = CompanionPresetPack(
-        id="hospitality_bar_ops",
-        name="Bar & Café Operations (Modulare)",
-        description=(
-            "Coffee shop & bar daily assistant: opening shift checklist, cold-chain HACCP "
-            "fridge checks, restock reminders, and end-of-day POS closing. Requires the "
-            "`hospitality_bar_events` HPM Event Pack."
-        ),
-        icon="fa-mug-hot",
-        author="Hecos",
-        version="1.0.0",
-        tags=["business", "hospitality", "bar", "operations"],
-        is_builtin=True,
-        autonomy_profile="jarvis",
-        default_style_mode="creative_live",
-        address_user_as="Boss",
-        max_spoken_tokens=70,
-        custom_instructions="Crisp, practical operational tone tailored for running a busy café/bar shift.",
-        required_event_packs=["hospitality_bar_events"],
-        required_plugins=[],
-        recommended_emergency_pack=None,
-        rules=_rules_from_enabled(
-            {
-                "bar.shift.opening_checklist": {"enabled": True, "severity": "important", "cooldown_sec": 43200, "channels": ["voice_tts", "webui_chat"]},
-                "bar.stock.inventory_check": {"enabled": True, "severity": "info", "cooldown_sec": 43200, "channels": ["webui_chat", "webui_toast"]},
-                "bar.haccp.temp_reminder": {"enabled": True, "severity": "important", "cooldown_sec": 14400, "channels": ["voice_tts", "webui_toast"]},
-                "bar.pos.daily_closing": {"enabled": True, "severity": "important", "cooldown_sec": 43200, "channels": ["voice_tts", "webui_chat"]},
-                EVT_NET_LOST: {"enabled": True, "channels": ["voice_tts", "webui_toast", "os_tray"]},
-                EVT_NET_RESTORED: {"enabled": True, "channels": ["voice_tts", "webui_toast"]},
-            },
-            disable_others=True,
-        ),
-    )
-
     return {
         hecos_default.id: hecos_default,
         senior_care_guardian.id: senior_care_guardian,
         cyber_sentinel.id: cyber_sentinel,
         wellbeing_focus.id: wellbeing_focus,
         minimal_essential.id: minimal_essential,
-        hospitality_bar_ops.id: hospitality_bar_ops,
     }

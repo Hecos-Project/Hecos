@@ -14,6 +14,10 @@ from typing import Dict, List, Optional
 from hecos.core.constants import CONFIG_DATA_DIR
 from hecos.core.logging import logger
 from hecos.core.proactive.config.schema import CompanionConfig, RuleConfig, build_default_rules
+from hecos.core.proactive.events.pack_loader import (
+    load_installed_event_packs,
+    load_installed_pack_presets,
+)
 from hecos.core.proactive.presets.builtin_presets import build_builtin_companion_presets
 from hecos.core.proactive.presets.schema import CompanionPresetPack, sanitize_preset_id
 
@@ -62,8 +66,46 @@ def ensure_builtin_presets(presets_dir: Optional[str] = None) -> Dict[str, Compa
     return builtins
 
 
-def list_companion_presets(presets_dir: Optional[str] = None) -> List[CompanionPresetPack]:
-    """Return all built-in and custom Companion Preset Packs sorted cleanly."""
+def _installed_event_pack_ids(
+    packages_data_dir: Optional[str] = None,
+    event_packs_dir: Optional[str] = None,
+) -> set[str]:
+    """Return active installed HPM package IDs plus any loaded Event Pack IDs."""
+    ids: set[str] = set()
+    try:
+        from hecos.core.package_manager.registry import PackageRegistry
+        reg = PackageRegistry(data_dir=packages_data_dir)
+        for rec in reg.list_all():
+            if rec.get("status") == "installed" and rec.get("id"):
+                ids.add(str(rec["id"]).strip())
+    except Exception:
+        pass
+    try:
+        _, _, loaded = load_installed_event_packs(
+            packages_data_dir=packages_data_dir,
+            event_packs_dir=event_packs_dir,
+        )
+        for p in loaded:
+            pid = str(p.get("pack_id") or "").strip()
+            if pid:
+                ids.add(pid)
+    except Exception:
+        pass
+    return ids
+
+
+def list_companion_presets(
+    presets_dir: Optional[str] = None,
+    *,
+    include_unmet: bool = False,
+    packages_data_dir: Optional[str] = None,
+    event_packs_dir: Optional[str] = None,
+) -> List[CompanionPresetPack]:
+    """
+    Return built-in, custom, and installed Event Pack bundled Companion Presets.
+    By default (`include_unmet=False`), presets requiring uninstalled HPM Event Packs
+    are omitted from general dropdowns (users browse & install packs in the Store).
+    """
     base = presets_dir or get_presets_dir()
     builtins = ensure_builtin_presets(presets_dir=base)
     packs: Dict[str, CompanionPresetPack] = {}
@@ -89,21 +131,48 @@ def list_companion_presets(presets_dir: Optional[str] = None) -> List[CompanionP
         if pid not in packs:
             packs[pid] = bpack
 
+    # Merge presets bundled inside active installed HPM Event Packs (if not overridden by user)
+    try:
+        pack_presets = load_installed_pack_presets(
+            packages_data_dir=packages_data_dir,
+            event_packs_dir=event_packs_dir,
+        )
+        for pid, ppack in pack_presets.items():
+            if pid not in packs:
+                packs[pid] = ppack
+    except Exception as exc:
+        logger.debug(f"[PROACTIVE:PRESETS] Bundled pack preset discovery skipped: {exc}")
+
     result = list(packs.values())
-    # Order: hecos_default first, then senior_care_guardian, other built-ins, then custom alphabetical
+    if not include_unmet:
+        available_epacks = _installed_event_pack_ids(
+            packages_data_dir=packages_data_dir,
+            event_packs_dir=event_packs_dir,
+        )
+        result = [
+            p for p in result
+            if all(req in available_epacks for req in (p.required_event_packs or []))
+        ]
+
+    # Order: hecos_default first, then senior_care_guardian, other built-ins, then custom/pack alphabetical
     priority = {
         "hecos_default": 0,
         "senior_care_guardian": 1,
         "cyber_sentinel": 2,
         "wellbeing_focus": 3,
         "minimal_essential": 4,
-        "hospitality_bar_ops": 5,
     }
     result.sort(key=lambda p: (0 if p.is_builtin else 1, priority.get(p.id, 50), p.name.lower()))
     return result
 
 
-def get_companion_preset(preset_id: str, presets_dir: Optional[str] = None) -> Optional[CompanionPresetPack]:
+def get_companion_preset(
+    preset_id: str,
+    presets_dir: Optional[str] = None,
+    *,
+    packages_data_dir: Optional[str] = None,
+    event_packs_dir: Optional[str] = None,
+) -> Optional[CompanionPresetPack]:
     pid = sanitize_preset_id(preset_id)
     base = presets_dir or get_presets_dir()
     builtins = ensure_builtin_presets(presets_dir=base)
@@ -119,7 +188,18 @@ def get_companion_preset(preset_id: str, presets_dir: Optional[str] = None) -> O
                 return pack
             except Exception as exc:
                 logger.warning(f"[PROACTIVE:PRESETS] Error loading preset '{pid}': {exc}")
-    return builtins.get(pid)
+    if pid in builtins:
+        return builtins[pid]
+    try:
+        pack_presets = load_installed_pack_presets(
+            packages_data_dir=packages_data_dir,
+            event_packs_dir=event_packs_dir,
+        )
+        if pid in pack_presets:
+            return pack_presets[pid]
+    except Exception:
+        pass
+    return None
 
 
 def save_companion_preset(pack: CompanionPresetPack, presets_dir: Optional[str] = None) -> CompanionPresetPack:
