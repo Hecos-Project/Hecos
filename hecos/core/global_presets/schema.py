@@ -127,7 +127,9 @@ class SoulCompanion(BaseModel):
     proactive_enabled: Optional[bool] = None
     # None or "" = inherit Central Hub active Companion Preset; "<id>" = switch rules/events pack with this Global Preset
     companion_preset_id: Optional[str] = None
-    # None = inherit Hub profile; or "hecos" | "silent" | "teletraan" | "jarvis" | "kitt" | "synergy"
+    # None = inherit Hub severity threshold; or "info" | "important" | "critical"
+    min_severity: Optional[str] = None
+    # Legacy field kept for backwards compatibility ("hecos" | "silent" | "teletraan" | ...)
     autonomy_profile: Optional[str] = None
     # None or "" = use this preset itself; "<preset_id>" = delegate proactive voice/model to another Global Preset
     dedicated_preset_id: Optional[str] = None

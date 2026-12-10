@@ -15,7 +15,9 @@ from hecos.core.proactive import (
     RuleConfig,
     apply_preset_to_config,
     build_pack_from_config,
+    create_custom_companion_preset,
     delete_companion_preset,
+    duplicate_companion_preset,
     export_companion_pack,
     get_category_catalog,
     get_companion_preset,
@@ -27,6 +29,7 @@ from hecos.core.proactive import (
     list_companion_presets,
     load_companion_config,
     load_installed_event_packs,
+    rename_companion_preset,
     save_companion_config,
     save_companion_preset,
 )
@@ -34,16 +37,28 @@ from hecos.core.proactive.events.builtin_catalog import BUILTIN_EVENT_CATALOG
 from hecos.core.proactive.presets.schema import sanitize_preset_id
 
 
+def _enrich_preset_summaries(packs, cfg: CompanionConfig):
+    def_id = getattr(cfg, "default_companion_preset", "hecos_default") or "hecos_default"
+    out = []
+    for p in packs:
+        s = p.to_summary()
+        s["is_default"] = (p.id == def_id)
+        out.append(s)
+    return out
+
+
 def _full_state_response(cfg: CompanionConfig, extra: dict | None = None):
     eng = get_proactive_engine()
     _, _, loaded_epacks = load_installed_event_packs()
+    packs = list_companion_presets()
     payload = {
         "ok": True,
         "config": cfg.model_dump(mode="json"),
         "catalog": get_merged_event_catalog(cfg.custom_events),
         "categories": get_category_catalog(),
         "installed_event_packs": loaded_epacks,
-        "companion_presets": [p.to_summary() for p in list_companion_presets()],
+        "companion_presets": _enrich_preset_summaries(packs, cfg),
+        "default_companion_preset": getattr(cfg, "default_companion_preset", "hecos_default") or "hecos_default",
         "status": eng.get_status(),
     }
     if extra:
@@ -63,7 +78,8 @@ def init_preset_routes(app) -> None:
             return jsonify({
                 "ok": True,
                 "active_companion_preset": cfg.active_companion_preset,
-                "presets": [p.to_summary() for p in packs],
+                "default_companion_preset": getattr(cfg, "default_companion_preset", "hecos_default") or "hecos_default",
+                "presets": _enrich_preset_summaries(packs, cfg),
             })
         except Exception as exc:
             logger.error(f"[Ext:Companion] GET presets error: {exc}")
@@ -178,6 +194,32 @@ def init_preset_routes(app) -> None:
         except Exception as exc:
             return jsonify({"ok": False, "error": str(exc)}), 500
 
+    @app.route("/api/ext/companion/presets/new", methods=["POST"])
+    @login_required
+    def api_companion_new_preset():
+        """Create a brand-new editable custom Companion Preset from current Hub config."""
+        try:
+            data = request.get_json(silent=True) or {}
+            cfg = load_companion_config()
+            name = str(data.get("name") or "").strip()
+            description = str(data.get("description") or "").strip()
+            raw_id = str(data.get("id") or "").strip()
+            overwrite = bool(data.get("overwrite", False))
+
+            saved = create_custom_companion_preset(
+                cfg,
+                name=name,
+                description=description,
+                preset_id=raw_id,
+                overwrite=overwrite,
+            )
+            cfg.active_companion_preset = saved.id
+            save_companion_config(cfg)
+            return _full_state_response(cfg, {"saved_preset": saved.to_summary()})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST presets/new error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 400
+
     @app.route("/api/ext/companion/presets/save", methods=["POST"])
     @login_required
     def api_companion_save_preset():
@@ -186,10 +228,18 @@ def init_preset_routes(app) -> None:
             cfg = load_companion_config()
             name = str(data.get("name") or "").strip()
             raw_id = str(data.get("id") or "").strip()
+            strict_update = bool(data.get("strict_update", False))
             if not raw_id and not name:
                 raw_id = cfg.active_companion_preset or "custom_companion"
             preset_id = sanitize_preset_id(raw_id or name)
             existing = get_companion_preset(preset_id)
+
+            if strict_update and existing is not None and existing.is_builtin:
+                return jsonify({
+                    "ok": False,
+                    "requires_copy": True,
+                    "error": f"Built-in preset '{existing.name}' cannot be overwritten. Use Duplicate or New to save a custom editable copy.",
+                }), 400
 
             final_name = name or (existing.name if existing else preset_id.replace("_", " ").title())
             description = str(
@@ -220,6 +270,115 @@ def init_preset_routes(app) -> None:
             logger.error(f"[Ext:Companion] POST presets/save error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 400
 
+    @app.route("/api/ext/companion/presets/rename", methods=["POST"])
+    @login_required
+    def api_companion_rename_preset():
+        try:
+            data = request.get_json(silent=True) or {}
+            old_id = str(data.get("old_id") or data.get("preset_id") or "").strip()
+            new_name = str(data.get("new_name") or data.get("name") or "").strip()
+            new_desc = data.get("description") if "description" in data else None
+            if not old_id or not new_name:
+                return jsonify({"ok": False, "error": "Missing old_id or new_name"}), 400
+
+            norm_old = sanitize_preset_id(old_id)
+            renamed = rename_companion_preset(norm_old, new_name, new_description=new_desc)
+
+            cfg = load_companion_config()
+            changed = False
+            if cfg.active_companion_preset == norm_old:
+                cfg.active_companion_preset = renamed.id
+                changed = True
+            if getattr(cfg, "default_companion_preset", "") == norm_old:
+                cfg.default_companion_preset = renamed.id
+                changed = True
+            if changed:
+                save_companion_config(cfg)
+
+            return _full_state_response(cfg, {"renamed_preset": renamed.to_summary()})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST presets/rename error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 400
+
+    @app.route("/api/ext/companion/presets/duplicate", methods=["POST"])
+    @login_required
+    def api_companion_duplicate_preset():
+        try:
+            data = request.get_json(silent=True) or {}
+            source_id = str(data.get("source_id") or data.get("preset_id") or "").strip()
+            new_name = str(data.get("new_name") or data.get("name") or "").strip() or None
+            if not source_id:
+                return jsonify({"ok": False, "error": "Missing source_id"}), 400
+
+            dup = duplicate_companion_preset(source_id, new_name=new_name)
+            cfg = load_companion_config()
+            cfg = apply_preset_to_config(cfg, dup, preserve_privacy_and_hw=True)
+            save_companion_config(cfg)
+            eng = get_proactive_engine()
+            eng.sync_sensors_with_config(cfg)
+            eng._broadcast_status(cfg)
+
+            return _full_state_response(cfg, {"duplicated_preset": dup.to_summary()})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST presets/duplicate error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 400
+
+    @app.route("/api/ext/companion/presets/<preset_id>/reset", methods=["POST"])
+    @login_required
+    def api_companion_reset_preset(preset_id):
+        """Reload saved preset settings (and reset built-ins back to factory defaults if factory=True)."""
+        try:
+            data = request.get_json(silent=True) or {}
+            restore_factory = bool(data.get("factory", True))
+            safe_id = sanitize_preset_id(preset_id)
+            pack = get_companion_preset(safe_id)
+            if pack is None:
+                return jsonify({"ok": False, "error": f"Preset '{safe_id}' not found"}), 404
+
+            outcome = "reloaded"
+            if pack.is_builtin and restore_factory:
+                _, outcome = delete_companion_preset(safe_id)
+                pack = get_companion_preset(safe_id) or pack
+
+            cfg = load_companion_config()
+            cfg = apply_preset_to_config(cfg, pack, preserve_privacy_and_hw=True)
+            save_companion_config(cfg)
+            eng = get_proactive_engine()
+            eng.sync_sensors_with_config(cfg)
+            eng._broadcast_status(cfg)
+
+            return _full_state_response(cfg, {"reset_preset": pack.to_summary(), "outcome": outcome})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST presets/reset error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 400
+
+    @app.route("/api/ext/companion/presets/<preset_id>/default", methods=["POST"])
+    @login_required
+    def api_companion_toggle_default_preset(preset_id):
+        """Mark or unmark a Companion Preset as the startup default."""
+        try:
+            safe_id = sanitize_preset_id(preset_id)
+            pack = get_companion_preset(safe_id)
+            if pack is None:
+                return jsonify({"ok": False, "error": f"Preset '{safe_id}' not found"}), 404
+
+            cfg = load_companion_config()
+            curr_def = getattr(cfg, "default_companion_preset", "hecos_default") or "hecos_default"
+            if curr_def == safe_id and safe_id != "hecos_default":
+                cfg.default_companion_preset = "hecos_default"
+                is_def = False
+            else:
+                cfg.default_companion_preset = safe_id
+                is_def = True
+            save_companion_config(cfg)
+            return _full_state_response(cfg, {
+                "default_companion_preset": cfg.default_companion_preset,
+                "is_default": is_def,
+            })
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST presets/default error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 400
+
     @app.route("/api/ext/companion/presets/<preset_id>", methods=["DELETE"])
     @login_required
     def api_companion_delete_preset(preset_id):
@@ -230,15 +389,19 @@ def init_preset_routes(app) -> None:
 
             cfg = load_companion_config()
             safe_id = sanitize_preset_id(preset_id)
-            if outcome == "reset_builtin" and cfg.active_companion_preset == safe_id:
+            if outcome == "deleted":
+                if getattr(cfg, "default_companion_preset", "") == safe_id:
+                    cfg.default_companion_preset = "hecos_default"
+                if cfg.active_companion_preset == safe_id:
+                    fallback_id = getattr(cfg, "default_companion_preset", "hecos_default") or "hecos_default"
+                    default_pack = get_companion_preset(fallback_id) or get_companion_preset("hecos_default")
+                    if default_pack:
+                        cfg = apply_preset_to_config(cfg, default_pack, preserve_privacy_and_hw=True)
+                save_companion_config(cfg)
+            elif outcome == "reset_builtin" and cfg.active_companion_preset == safe_id:
                 reloaded = get_companion_preset(safe_id)
                 if reloaded:
                     cfg = apply_preset_to_config(cfg, reloaded, preserve_privacy_and_hw=True)
-                    save_companion_config(cfg)
-            elif outcome == "deleted" and cfg.active_companion_preset == safe_id:
-                default_pack = get_companion_preset("hecos_default")
-                if default_pack:
-                    cfg = apply_preset_to_config(cfg, default_pack, preserve_privacy_and_hw=True)
                     save_companion_config(cfg)
 
             return _full_state_response(cfg, {"outcome": outcome})

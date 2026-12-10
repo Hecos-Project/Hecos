@@ -4,7 +4,10 @@ from hecos.core.proactive.events.builtin_catalog import (
     CATEGORY_CATALOG,
     PROACTIVE_PREFIXES,
 )
-from hecos.core.proactive.events.pack_loader import load_installed_event_packs
+from hecos.core.proactive.events.pack_loader import (
+    invalidate_event_packs_cache,
+    load_installed_event_packs,
+)
 from hecos.core.proactive.events.registry import (
     get_category_catalog,
     get_default_template,
@@ -35,6 +38,7 @@ __all__ = [
     "get_merged_event_catalog",
     "get_topic_category",
     "is_proactive_topic",
+    "invalidate_event_packs_cache",
     "load_installed_event_packs",
     "sanitize_event_topic",
 ]

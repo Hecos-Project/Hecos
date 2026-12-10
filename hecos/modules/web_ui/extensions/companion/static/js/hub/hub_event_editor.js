@@ -348,7 +348,14 @@
 
     window.companionDeleteCustomEvent = async function (topic) {
         if (!topic) return;
-        if (!confirm(`Delete custom event "${topic}" from the active rules matrix?`)) return;
+        const confirmed = await NS.confirmModal({
+            title: 'Delete Custom Event',
+            message: `Delete custom event "${topic}" from the active rules matrix?`,
+            confirmLabel: 'Delete',
+            danger: true,
+            iconClass: 'fas fa-trash-alt',
+        });
+        if (!confirmed) return;
         try {
             const res = await fetch(`/api/ext/companion/events/${encodeURIComponent(topic)}`, { method: 'DELETE' });
             const data = await res.json();

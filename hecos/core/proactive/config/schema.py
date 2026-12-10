@@ -41,12 +41,17 @@ from hecos.core.proactive.events_catalog import (
     EVT_SYS_THERMAL_HIGH,
     EVT_SYS_USB_MOUNTED,
     EVT_SYS_VRAM_CRITICAL,
+    EVT_VISION_CHANGED,
+    EVT_VISION_LEFT,
+    EVT_VISION_RECOGNIZED,
+    EVT_VISION_UNKNOWN,
 )
 
 AutonomyProfile = Literal["hecos", "silent", "teletraan", "jarvis", "kitt", "synergy"]
 StyleMode = Literal["creative_live", "persona_llm", "template_fast"]
 RuleSeverity = Literal["info", "important", "critical"]
 VoiceOutputMode = Literal["auto", "browser", "pc_speakers", "both"]
+JournalRetention = Literal["today_only", "1_month", "3_months", "6_months", "forever"]
 
 
 class FailoverPrivacyConfig(BaseModel):
@@ -315,6 +320,34 @@ def build_default_rules() -> Dict[str, RuleConfig]:
             channels=["voice_tts", "webui_chat"],
             fallback_template="",
         ),
+        EVT_VISION_RECOGNIZED: RuleConfig(
+            enabled=False,
+            severity="info",
+            cooldown_sec=300,
+            channels=["webui_toast", "webui_chat"],
+            fallback_template="",
+        ),
+        EVT_VISION_CHANGED: RuleConfig(
+            enabled=False,
+            severity="important",
+            cooldown_sec=60,
+            channels=["voice_tts", "webui_toast", "webui_chat"],
+            fallback_template="",
+        ),
+        EVT_VISION_UNKNOWN: RuleConfig(
+            enabled=False,
+            severity="important",
+            cooldown_sec=120,
+            channels=["voice_tts", "webui_toast", "webui_chat"],
+            fallback_template="",
+        ),
+        EVT_VISION_LEFT: RuleConfig(
+            enabled=False,
+            severity="info",
+            cooldown_sec=300,
+            channels=["webui_toast"],
+            fallback_template="",
+        ),
         EVT_HPM_UPDATES: RuleConfig(
             enabled=True,
             severity="info",
@@ -331,7 +364,9 @@ class CompanionConfig(BaseModel):
     enabled: bool = True
     session_paused: bool = False
     active_companion_preset: str = "hecos_default"
-    autonomy_profile: AutonomyProfile = "hecos"
+    default_companion_preset: str = "hecos_default"
+    min_severity: RuleSeverity = "info"  # info (All) | important | critical
+    autonomy_profile: AutonomyProfile = "hecos"  # legacy internal field (kept for backwards compatibility)
     dedicated_preset_id: str = ""  # "" = Follow active system Global Preset
     default_style_mode: StyleMode = "creative_live"  # creative_live | persona_llm | template_fast
     language: str = "auto"  # "auto" (infer from TTS voice / system) | "it" | "en" | "es" | "fr" | "de" | "pt"
@@ -339,6 +374,14 @@ class CompanionConfig(BaseModel):
     address_user_as: str = "Admin"
     max_spoken_tokens: int = Field(default=65, ge=16, le=300)
     custom_instructions: str = ""
+    journal_retention: JournalRetention = "3_months"
+
+    @model_validator(mode="before")
+    @classmethod
+    def _upgrade_legacy_retention(cls, data: Any) -> Any:
+        if isinstance(data, dict) and data.get("journal_retention") == "5_months":
+            data["journal_retention"] = "6_months"
+        return data
 
     failover: FailoverPrivacyConfig = Field(default_factory=FailoverPrivacyConfig)
     context_guards: ContextGuardsConfig = Field(default_factory=ContextGuardsConfig)

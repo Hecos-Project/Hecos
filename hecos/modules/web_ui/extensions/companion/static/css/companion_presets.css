@@ -1,0 +1,265 @@
+/* companion_presets.css — Preset pack toolbar, export/import controls, dependency banner, installed event packs */
+
+.cmp-preset-bar-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.cmp-preset-bar {
+    padding: 12px 14px;
+    background: linear-gradient(135deg, rgba(var(--accent-rgb, 108, 140, 255), 0.06), var(--bg3, rgba(10, 14, 26, 0.55)));
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+    border-radius: 12px;
+}
+
+.cmp-preset-bar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 9px;
+}
+
+.cmp-preset-bar-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text, #eef2ff);
+}
+
+.cmp-preset-io-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.cmp-io-btn {
+    padding: 4px 8px !important;
+    font-size: 11.5px !important;
+}
+
+.cmp-preset-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    cursor: default;
+    user-select: none;
+}
+
+.cmp-preset-pill.is-neutral {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    color: var(--muted, #94a3b8);
+}
+
+.cmp-preset-pill.is-builtin {
+    background: rgba(59, 130, 246, 0.14);
+    border: 1px solid rgba(59, 130, 246, 0.32);
+    color: #60a5fa;
+}
+
+.cmp-preset-pill.is-custom {
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #34d399;
+}
+
+.cmp-preset-pill.is-dirty {
+    background: rgba(251, 191, 36, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    color: #fbbf24;
+}
+
+.cmp-preset-count {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted, #94a3b8);
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    cursor: default;
+    user-select: none;
+}
+
+.cmp-preset-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.cmp-preset-select {
+    flex: 1 1 240px;
+    min-width: 210px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+    background: var(--bg3, rgba(10, 14, 26, 0.65));
+    color: var(--text, #f8fafc);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.cmp-preset-btn-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.cmp-preset-btn-group .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.cmp-preset-btn-group .cmp-btn-muted {
+    opacity: 0.55;
+}
+
+.cmp-preset-btn-group .cmp-btn-star.is-active {
+    background: rgba(251, 191, 36, 0.18);
+    border-color: rgba(251, 191, 36, 0.45);
+    color: #fbbf24;
+}
+
+.cmp-export-privacy-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    color: var(--muted, #94a3b8);
+    cursor: pointer;
+    user-select: none;
+}
+
+.cmp-preset-desc {
+    font-size: 0.8rem;
+    color: var(--muted, #94a3b8);
+    line-height: 1.42;
+}
+
+/* Non-clickable status pills for Trigger Type & Context Action inside rule headers */
+.cmp-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.1;
+    cursor: default;
+    user-select: none;
+    background: var(--bg3, rgba(255, 255, 255, 0.06));
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    color: var(--muted, #94a3b8);
+}
+
+.cmp-meta-pill.is-action {
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.12);
+    border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.35);
+    color: var(--accent, #6c8cff);
+}
+
+.cmp-meta-pill.is-custom {
+    background: rgba(244, 114, 182, 0.14);
+    border-color: rgba(244, 114, 182, 0.42);
+    color: #f472b6;
+}
+
+.cmp-meta-pill.is-pack {
+    background: rgba(56, 189, 248, 0.14);
+    border-color: rgba(56, 189, 248, 0.35);
+    color: #38bdf8;
+}
+
+/* Preset Dependency Banner & Installed Event Packs Row */
+.cmp-preset-dep-banner {
+    margin-top: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    background: rgba(245, 158, 11, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.cmp-preset-dep-banner.is-suggestion {
+    border-color: rgba(var(--accent-rgb, 99, 102, 241), 0.45);
+    background: rgba(var(--accent-rgb, 99, 102, 241), 0.1);
+}
+
+.cmp-dep-info {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+    min-width: 220px;
+}
+
+.cmp-dep-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.cmp-dep-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.cmp-dep-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.74rem;
+    padding: 2px 9px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--text);
+    cursor: default;
+}
+
+.cmp-dep-chip.is-ok {
+    background: rgba(46, 204, 113, 0.12);
+    border-color: rgba(46, 204, 113, 0.35);
+    color: #2ecc71;
+}
+
+.cmp-installed-epacks-row {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.cmp-epacks-lbl {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-right: 4px;
+}

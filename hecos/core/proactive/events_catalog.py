@@ -35,6 +35,10 @@ from hecos.core.proactive.events.builtin_catalog import (
     EVT_SYS_THERMAL_HIGH,
     EVT_SYS_USB_MOUNTED,
     EVT_SYS_VRAM_CRITICAL,
+    EVT_VISION_CHANGED,
+    EVT_VISION_LEFT,
+    EVT_VISION_RECOGNIZED,
+    EVT_VISION_UNKNOWN,
     PROACTIVE_PREFIXES,
 )
 from hecos.core.proactive.events.registry import (

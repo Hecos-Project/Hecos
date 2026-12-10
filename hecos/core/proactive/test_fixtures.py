@@ -36,6 +36,10 @@ from hecos.core.proactive.events_catalog import (
     EVT_SYS_THERMAL_HIGH,
     EVT_SYS_USB_MOUNTED,
     EVT_SYS_VRAM_CRITICAL,
+    EVT_VISION_CHANGED,
+    EVT_VISION_LEFT,
+    EVT_VISION_RECOGNIZED,
+    EVT_VISION_UNKNOWN,
 )
 
 
@@ -78,6 +82,15 @@ def build_test_payload(event_type: str, override: Optional[Dict[str, Any]] = Non
         EVT_CARE_EVENING_CALM: {"current_time": now_hhmm},
         EVT_ROUTINE_WEATHER: {"current_time": now_hhmm},
         EVT_ROUTINE_HEALTH_DIGEST: {"current_time": now_hhmm},
+        EVT_VISION_RECOGNIZED: {"display_name": "Tony", "relation": "owner", "confidence": 0.94},
+        EVT_VISION_CHANGED: {
+            "previous_person_key": "tony",
+            "current_person_key": "guest_marco",
+            "primary_person": {"display_name": "Marco"},
+            "face_count": 1,
+        },
+        EVT_VISION_UNKNOWN: {"face_count": 1, "source_id": "webcam_0"},
+        EVT_VISION_LEFT: {"previous_person": {"display_name": "Tony"}, "absence_sec": 60.0},
         EVT_HPM_UPDATES: {"update_count": 2},
     }
     merged = dict(defaults.get(event_type, {"current_time": now_hhmm}))

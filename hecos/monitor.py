@@ -83,6 +83,8 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from hecos.core.system import instance_lock
+from hecos.core.system.stdio_guard import ensure_safe_stdio_fds
+ensure_safe_stdio_fds(reconfigure_utf8=(sys.platform == "win32"))
 
 # Path configuration
 DEFAULT_MAIN_SCRIPT = os.path.join("hecos", "main.py")

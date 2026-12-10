@@ -219,6 +219,8 @@ if __name__ == "__main__":
     os.chdir(root)
 
     from hecos.core.system import instance_lock
+    from hecos.core.system.stdio_guard import ensure_safe_stdio_fds
+    ensure_safe_stdio_fds(reconfigure_utf8=(sys.platform == "win32"))
     if not os.environ.get("HECOS_MONITORED_PROCESS"):
         if not instance_lock.acquire_lock("hecos_web"):
             print("\n[ERROR] Another instance of Hecos Web is already running.")

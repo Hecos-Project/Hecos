@@ -193,11 +193,17 @@
 
     function updateTotalHeaderBadge(rules) {
         const badge = document.getElementById('cmp-rules-active-badge');
-        if (!badge) return;
+        const tabBadge = document.getElementById('cmp-tab-badge-rules');
         const topics = Object.keys(rules || {});
         const enabled = topics.filter((t) => rules[t] && rules[t].enabled).length;
-        badge.textContent = `${enabled} / ${topics.length} active`;
-        badge.classList.toggle('is-zero', enabled === 0);
+        if (badge) {
+            badge.textContent = `${enabled} / ${topics.length} active`;
+            badge.classList.toggle('is-zero', enabled === 0);
+        }
+        if (tabBadge) {
+            tabBadge.textContent = `${enabled}/${topics.length}`;
+            tabBadge.classList.toggle('is-zero', enabled === 0);
+        }
     }
 
     NS.renderRules = function (rules, catalog, categoriesCatalog) {

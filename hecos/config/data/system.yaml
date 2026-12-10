@@ -8,10 +8,11 @@ ai:
     '4': antonio_meloni
     '5': atlas_man
     '6': dummy_null
-    '7': motoko_kusanagi
-    '8': nova_x-01
-    '9': sebastian_pro
-    '10': urania_teacher
+    '7': jun_my_little_princess
+    '8': motoko_kusanagi
+    '9': nova_x-01
+    '10': sebastian_pro
+    '11': urania_teacher
   save_special_instructions: true
   special_instructions: Ricorda che devi sempre parlare in italiano, non in inglese.
     Scrivi sempre e solo in lingua italiana - a meno che non si tratti della generazione

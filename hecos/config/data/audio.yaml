@@ -290,19 +290,19 @@ fish_speech:
   api_url: http://127.0.0.1:18480/v1/tts
   api_key: ''
   reference_id: ''
-  reference_audio: Urania Voce Inglese Here for you.wav
-  reference_text: ''
+  reference_audio: audio_voce_bambina1_iceland.wav
+  reference_text: grunur minn er alltaf á rökum reistur
   temperature: 0.7
-  top_p: 0.7
-  repetition_penalty: 1.2
-  max_new_tokens: 1024
+  top_p: 0.75
+  repetition_penalty: 1.25
+  max_new_tokens: 512
   chunk_length: 200
   seed: 0
   normalize: true
   use_memory_cache: true
   chunk_sentences: true
-  current_preset: default
-  current_inference_preset: ''
+  current_preset: Girl 1 (Icelandic)
+  current_inference_preset: Expressive & Dynamic
   model_checkpoint: s2-pro
   volume: 1.0
 fish_speech_presets:

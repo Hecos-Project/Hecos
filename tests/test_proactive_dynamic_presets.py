@@ -78,7 +78,8 @@ def test_builtin_starter_presets_and_senior_care_pack(tmp_path):
 
     senior = get_companion_preset("senior_care_guardian", presets_dir=str(tmp_path))
     assert senior is not None
-    assert senior.autonomy_profile == "synergy"
+    assert senior.autonomy_profile == "hecos"
+    assert senior.min_severity == "info"
     assert any(c.phone == "112" and c.is_public_emergency for c in senior.useful_contacts)
     assert "care.senior.pharmacy_lookup" in senior.custom_events
     assert senior.rules[EVT_CARE_USEFUL_NUMBERS].enabled is True
@@ -90,7 +91,8 @@ def test_builtin_starter_presets_and_senior_care_pack(tmp_path):
     base.network_watchdog.trusted_macs = ["aa:bb:cc:dd:ee:ff"]
     applied = apply_preset_to_config(base, senior, preserve_privacy_and_hw=True)
     assert applied.active_companion_preset == "senior_care_guardian"
-    assert applied.autonomy_profile == "synergy"
+    assert applied.autonomy_profile == "hecos"
+    assert applied.min_severity == "info"
     assert applied.failover.cloud_failover_unlocked is False
     assert applied.network_watchdog.trusted_macs == ["aa:bb:cc:dd:ee:ff"]
     merged_cat = get_merged_event_catalog(applied.custom_events)
@@ -318,3 +320,333 @@ def test_webui_companion_presets_and_custom_events_routes():
         if created_preset_id:
             delete_companion_preset(created_preset_id)
         save_companion_config(orig_cfg)
+
+
+def test_manual_preset_crud_rename_duplicate_default_and_min_severity(tmp_path):
+    from flask import Flask
+    from flask_login import LoginManager
+
+    from hecos.core.proactive.config.store import load_companion_config, save_companion_config
+    from hecos.core.proactive.policy import PolicyEvaluator
+    from hecos.core.proactive.presets.manager import (
+        create_custom_companion_preset,
+        duplicate_companion_preset,
+        get_companion_preset,
+        rename_companion_preset,
+    )
+    from hecos.modules.web_ui.extensions.companion.main import init_routes
+
+    # 1. Pure unit test for min_severity policy gate
+    pe = PolicyEvaluator()
+    cfg_imp = CompanionConfig(min_severity="important", autonomy_profile="hecos")
+    info_topic = next(k for k, r in cfg_imp.rules.items() if r.severity == "info")
+    cfg_imp.rules[info_topic].enabled = True
+    dec_info = pe.evaluate({"type": info_topic, "severity": "info"}, cfg_imp, active_preset_override={})
+    assert dec_info.allowed is False
+    assert dec_info.reason == "below_min_severity:important"
+    crit_topic = next(k for k, r in cfg_imp.rules.items() if r.severity == "critical")
+    cfg_imp.rules[crit_topic].enabled = True
+    dec_crit = pe.evaluate({"type": crit_topic, "severity": "critical"}, cfg_imp, active_preset_override={})
+    assert dec_crit.allowed is True
+
+    # 2. Pure filesystem CRUD lifecycle (New -> Strict Built-in Guard -> Duplicate -> Rename -> Delete)
+    pdir = str(tmp_path / "manual_presets")
+    base_cfg = CompanionConfig(min_severity="important", address_user_as="Marco")
+    created = create_custom_companion_preset(base_cfg, name="Notturno Casa", description="Silenzioso notte", presets_dir=pdir)
+    assert created.id == "notturno_casa"
+    assert created.is_builtin is False
+    assert created.min_severity == "important"
+
+    # Built-in copy duplicate works cleanly
+    dup = duplicate_companion_preset("senior_care_guardian", new_name="Nonna Giulia Care", presets_dir=pdir)
+    assert dup.id == "nonna_giulia_care"
+    assert dup.is_builtin is False
+    assert dup.author == "User"
+
+    # Rename custom preset cleanly
+    renamed = rename_companion_preset(dup.id, "Assistenza Nonna 2026", presets_dir=pdir)
+    assert renamed.name == "Assistenza Nonna 2026"
+    assert renamed.id == "assistenza_nonna_2026"
+    assert get_companion_preset(dup.id, presets_dir=pdir) is None
+    assert get_companion_preset(renamed.id, presets_dir=pdir) is not None
+
+    # Built-in cannot be renamed directly
+    with pytest.raises(ValueError):
+        rename_companion_preset("hecos_default", "Hack Default", presets_dir=pdir)
+
+    # 3. Flask REST API lifecycle (strict_update guard, new, duplicate, rename, default, reset, delete)
+    app = Flask(__name__)
+    app.secret_key = "test-manual-crud"
+    app.config["LOGIN_DISABLED"] = True
+    LoginManager().init_app(app)
+    orig_cfg = load_companion_config(force_reload=True)
+    cleanup_ids = []
+    try:
+        with patch("hecos.modules.web_ui.extensions.companion.main.start_proactive"):
+            init_routes(app)
+        client = app.test_client()
+
+        # strict_update on built-in MUST fail cleanly with requires_copy=True
+        r_upd_builtin = client.post(
+            "/api/ext/companion/presets/save",
+            json={"id": "hecos_default", "strict_update": True},
+        )
+        assert r_upd_builtin.status_code == 400
+        assert r_upd_builtin.get_json()["requires_copy"] is True
+
+        # Duplicate built-in -> edit min_severity -> strict Update -> Rename -> Set Default -> Delete
+        r_dup = client.post(
+            "/api/ext/companion/presets/duplicate",
+            json={"source_id": "cyber_sentinel", "new_name": "My Test Sentinel Pack"},
+        )
+        assert r_dup.status_code == 200
+        dup_id = r_dup.get_json()["duplicated_preset"]["id"]
+        cleanup_ids.append(dup_id)
+
+        r_cfg_upd = client.post("/api/ext/companion/config", json={"min_severity": "critical"})
+        assert r_cfg_upd.status_code == 200
+        r_save_upd = client.post(
+            "/api/ext/companion/presets/save",
+            json={"id": dup_id, "name": "My Test Sentinel Pack", "strict_update": True},
+        )
+        assert r_save_upd.status_code == 200
+        assert r_save_upd.get_json()["saved_preset"]["min_severity"] == "critical"
+
+        r_ren = client.post(
+            "/api/ext/companion/presets/rename",
+            json={"old_id": dup_id, "new_name": "Renamed Sentinel QA"},
+        )
+        assert r_ren.status_code == 200
+        new_id = r_ren.get_json()["renamed_preset"]["id"]
+        cleanup_ids.append(new_id)
+        assert r_ren.get_json()["config"]["active_companion_preset"] == new_id
+
+        r_def = client.post(f"/api/ext/companion/presets/{new_id}/default", json={})
+        assert r_def.status_code == 200
+        assert r_def.get_json()["default_companion_preset"] == new_id
+
+        r_del = client.delete(f"/api/ext/companion/presets/{new_id}")
+        assert r_del.status_code == 200
+        assert r_del.get_json()["outcome"] == "deleted"
+        assert r_del.get_json()["default_companion_preset"] == "hecos_default"
+    finally:
+        for cid in cleanup_ids:
+            delete_companion_preset(cid)
+        save_companion_config(orig_cfg)
+
+
+def test_journal_retention_multi_month_and_api(tmp_path):
+    from datetime import datetime, timezone
+    from flask import Flask
+    from flask_login import LoginManager
+
+    from hecos.core.proactive.config.store import load_companion_config, save_companion_config
+    from hecos.core.proactive.journal import ProactiveJournal
+    from hecos.modules.web_ui.extensions.companion.main import init_routes
+
+    db_file = str(tmp_path / "journal_retention.db")
+    journal = ProactiveJournal(db_path=db_file, max_ram_entries=500)
+    fixed_now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
+
+    # Seed events across multiple months + today (including > 250 entries to ensure no 200-cap truncation)
+    dates = [
+        ("ev-today", "2026-12-10T09:00:00+00:00"),
+        ("ev-yest", "2026-12-09T18:00:00+00:00"),
+        ("ev-nov", "2026-11-20T12:00:00+00:00"),
+        ("ev-sep", "2026-09-25T12:00:00+00:00"),
+        ("ev-jul", "2026-07-15T12:00:00+00:00"),
+        ("ev-jan", "2026-01-10T12:00:00+00:00"),
+    ]
+    for eid, ts in dates:
+        journal.record(
+            event_id=eid,
+            event_type="sys.test.event",
+            source="TEST",
+            severity="info",
+            payload={},
+            delivered_text=eid,
+            channels=["webui_chat"],
+            created_at_override=ts,
+            retention="forever",
+        )
+
+    # 1. Forever retains all 6 entries across Jan/Jul/Sep/Nov/Dec
+    all_forever = journal.get_recent(limit=2000, retention="forever", now_dt=fixed_now)
+    assert {e["event_id"] for e in all_forever} == {d[0] for d in dates}
+
+    # 2. 6_months (180 days from 2026-12-10 -> 2026-06-13) keeps Jul..Dec, filters Jan
+    ids_6m = {e["event_id"] for e in journal.get_recent(retention="6_months", now_dt=fixed_now)}
+    assert ids_6m == {"ev-today", "ev-yest", "ev-nov", "ev-sep", "ev-jul"}
+
+    # 3. 3_months (90 days -> 2026-09-11) keeps Sep..Dec, filters Jul & Jan
+    ids_3m = {e["event_id"] for e in journal.get_recent(retention="3_months", now_dt=fixed_now)}
+    assert ids_3m == {"ev-today", "ev-yest", "ev-nov", "ev-sep"}
+
+    # 4. 1_month (30 days -> 2026-11-10) keeps Nov & Dec
+    ids_1m = {e["event_id"] for e in journal.get_recent(retention="1_month", now_dt=fixed_now)}
+    assert ids_1m == {"ev-today", "ev-yest", "ev-nov"}
+
+    # 5. today_only keeps only today's events; apply_retention prunes older rows from SQLite
+    ids_today = {e["event_id"] for e in journal.get_recent(retention="today_only", now_dt=fixed_now)}
+    assert ids_today == {"ev-today"}
+    pruned = journal.apply_retention("1_month", now_dt=fixed_now)
+    assert pruned == 3  # ev-sep, ev-jul, ev-jan pruned
+    assert {e["event_id"] for e in journal.get_recent(retention="forever", now_dt=fixed_now)} == {
+        "ev-today", "ev-yest", "ev-nov"
+    }
+
+    # 6. Flask REST endpoint POST /api/ext/companion/journal/retention + GET /journal
+    app = Flask(__name__)
+    app.secret_key = "test-journal-ret"
+    app.config["LOGIN_DISABLED"] = True
+    LoginManager().init_app(app)
+    orig_cfg = load_companion_config(force_reload=True)
+    try:
+        with patch("hecos.modules.web_ui.extensions.companion.main.start_proactive"):
+            init_routes(app)
+        client = app.test_client()
+        r_set = client.post("/api/ext/companion/journal/retention", json={"retention": "6_months"})
+        assert r_set.status_code == 200
+        assert r_set.get_json()["retention"] == "6_months"
+
+        r_get = client.get("/api/ext/companion/journal")
+        assert r_get.status_code == 200
+        assert r_get.get_json()["retention"] == "6_months"
+    finally:
+        save_companion_config(orig_cfg)
+
+
+def test_audit_hardening_sensors_vision_templates_and_arp_debounce(tmp_path):
+    import json
+    from hecos.core.proactive.events.pack_loader import (
+        invalidate_event_packs_cache,
+        load_installed_event_packs,
+    )
+    from hecos.core.proactive.events.registry import get_merged_event_catalog
+    from hecos.core.proactive.events_catalog import (
+        EVT_COMPANION_WELCOME_BACK,
+        EVT_HPM_UPDATES,
+        EVT_SYS_DISK_LOW,
+        EVT_SYS_ON_BATTERY,
+        EVT_SYS_THERMAL_HIGH,
+        EVT_SYS_USB_MOUNTED,
+        EVT_SYS_VRAM_CRITICAL,
+        EVT_VISION_UNKNOWN,
+    )
+    from hecos.core.proactive.generation.template_renderer import render_localized_template
+    from hecos.core.proactive.policy import PolicyDecision
+    from hecos.core.proactive.triggers.afk_monitor import AfkReturnSensor
+    from hecos.core.proactive.triggers.hpm_updates_watcher import HpmUpdatesSensor
+    from hecos.core.proactive.triggers.system_guardian import SystemGuardianSensor
+    from hecos.hpm.sys_net.watchdog.lan_arp_guard import LanArpGuard, parse_arp_output
+
+    # 1. Vision & thermal events exist in catalog and render localized natural phrases (never raw topic strings)
+    cat = get_merged_event_catalog()
+    for t in (
+        "vision.identity.recognized",
+        "vision.identity.changed",
+        "vision.identity.unknown_person",
+        "vision.presence.left",
+    ):
+        assert t in cat
+    dec_vis = PolicyDecision(allowed=True, reason="ok", event_type=EVT_VISION_UNKNOWN, severity="important", autonomy_profile="hecos")
+    rendered_vis = render_localized_template({"type": EVT_VISION_UNKNOWN, "payload": {"face_count": 1}}, dec_vis, lang="it")
+    assert "vision.identity.unknown_person" not in rendered_vis
+    assert "sconosciuta" in rendered_vis.lower()
+
+    dec_thm = PolicyDecision(allowed=True, reason="ok", event_type=EVT_SYS_THERMAL_HIGH, severity="important", autonomy_profile="hecos")
+    rendered_thm = render_localized_template({"type": EVT_SYS_THERMAL_HIGH, "payload": {"temp_c": 89, "component": "RTX GPU"}}, dec_thm, lang="de")
+    assert "89" in rendered_thm and "RTX GPU" in rendered_thm
+
+    # 2. pack_loader TTL cache + invalidation picks up new Event Pack cleanly
+    epacks_dir = tmp_path / "cached_epacks"
+    epacks_dir.mkdir(parents=True, exist_ok=True)
+    empty_pkg = tmp_path / "empty_pkg"
+    invalidate_event_packs_cache()
+    evs0, _, _ = load_installed_event_packs(packages_data_dir=str(empty_pkg), event_packs_dir=str(epacks_dir))
+    assert "custom.cache.ping" not in evs0
+    sample_dir = epacks_dir / "sample_pack"
+    sample_dir.mkdir()
+    (sample_dir / "companion_events.json").write_text(
+        json.dumps({"pack_id": "sample_pack", "events": [{"id": "custom.cache.ping", "label_en": "Ping"}]}),
+        encoding="utf-8",
+    )
+    evs_cached, _, _ = load_installed_event_packs(packages_data_dir=str(empty_pkg), event_packs_dir=str(epacks_dir))
+    assert "custom.cache.ping" not in evs_cached
+    invalidate_event_packs_cache()
+    evs_fresh, _, _ = load_installed_event_packs(packages_data_dir=str(empty_pkg), event_packs_dir=str(epacks_dir))
+    assert "custom.cache.ping" in evs_fresh
+
+    # 3. SystemGuardianSensor edge triggers + hysteresis
+    emitted_sys = []
+    disk_state = [{"drive": "C:", "free_gb": 50.0, "free_pct": 40.0}]
+    bat_state = [{"percent": 100, "power_plugged": True}]
+    usb_state = [{("C:", "OS")}]
+    gpu_state = [[{"component": "RTX", "vram_percent": 50.0, "temp_c": 60}]]
+    sg = SystemGuardianSensor(
+        emit_fn=lambda topic, payload, **kw: emitted_sys.append((topic, payload)),
+        disk_probe_fn=lambda: disk_state,
+        battery_probe_fn=lambda: bat_state[0],
+        usb_probe_fn=lambda: usb_state[0],
+        gpu_probe_fn=lambda: gpu_state[0],
+    )
+    assert sg.poll_once(now_ts=10.0) == []
+    disk_state[0] = {"drive": "C:", "free_gb": 5.2, "free_pct": 4.1}
+    bat_state[0] = {"percent": 85, "power_plugged": False}
+    usb_state[0] = {("C:", "OS"), ("E:", "BACKUP (E:)")}
+    gpu_state[0] = [{"component": "RTX", "vram_percent": 95.0, "temp_c": 88}]
+    fired = sg.poll_once(now_ts=80.0)
+    assert set(fired) == {
+        EVT_SYS_DISK_LOW,
+        EVT_SYS_ON_BATTERY,
+        EVT_SYS_USB_MOUNTED,
+        EVT_SYS_VRAM_CRITICAL,
+        EVT_SYS_THERMAL_HIGH,
+    }
+    assert sg.poll_once(now_ts=150.0) == []
+
+    # 4. AfkReturnSensor transitions idle -> active return
+    emitted_afk = []
+    idle_val = [720.0]
+    afk = AfkReturnSensor(
+        afk_threshold_sec=600.0,
+        active_reset_sec=15.0,
+        idle_probe_fn=lambda: idle_val[0],
+        emit_fn=lambda topic, payload, **kw: emitted_afk.append((topic, payload)),
+        get_missed_fn=lambda: [{"event_id": "m1"}, {"event_id": "m2"}],
+    )
+    assert afk.poll_once(now_ts=1000.0) is False
+    idle_val[0] = 2.0
+    assert afk.poll_once(now_ts=1020.0, lang="it") is True
+    assert emitted_afk[-1][0] == EVT_COMPANION_WELCOME_BACK
+    assert emitted_afk[-1][1]["missed_count"] == 2
+
+    # 5. HpmUpdatesSensor detects newer store catalog version
+    from hecos.core.package_manager.registry import PackageRegistry
+    iso_root = tmp_path / "upd_root"
+    (iso_root / "data").mkdir(parents=True, exist_ok=True)
+    reg = PackageRegistry(data_dir=str(iso_root / "data"))
+    reg.register({"id": "contacts", "name": "Contacts", "version": "1.5.0", "type": "plugin"}, install_path=str(iso_root))
+    (iso_root / "data" / "store_cache.json").write_text(
+        json.dumps({"packages": [{"id": "contacts", "name": "Contacts", "version": "1.5.1"}]}),
+        encoding="utf-8",
+    )
+    emitted_hpm = []
+    watcher = HpmUpdatesSensor(
+        packages_data_dir=str(iso_root / "data"),
+        hecos_root=str(iso_root),
+        emit_fn=lambda topic, payload, **kw: emitted_hpm.append((topic, payload)),
+    )
+    updates = watcher.check_once()
+    assert len(updates) == 1 and updates[0]["available"] == "1.5.1"
+    assert emitted_hpm[-1][0] == EVT_HPM_UPDATES
+    assert watcher.check_once() == []
+
+    # 6. LanArpGuard filters APIPA/loopback and enforces MAC debounce
+    arp_txt = "169.254.1.5 00-11-22-33-44-55 dynamic\n127.0.0.1 00-11-22-33-44-66 dynamic\n192.168.1.50 aa-bb-cc-dd-ee-01 dynamic\n"
+    parsed = parse_arp_output(arp_txt)
+    assert [d["ip"] for d in parsed] == ["192.168.1.50"]
+    guard = LanArpGuard(trusted_macs=["11:22:33:44:55:66"], auto_trust_initial_lan=False, re_alert_cooldown_sec=600.0)
+    u1 = guard.scan_once(arp_output_override=arp_txt, emit_events=False)
+    assert len(u1) == 1
+    assert guard.scan_once(arp_output_override=arp_txt, emit_events=False) == []

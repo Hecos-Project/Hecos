@@ -112,6 +112,7 @@ def init_routes(app, root_dir: str = None):
                     pass
             cfg = load_companion_config()
             eng = get_proactive_engine()
+            from hecos.modules.web_ui.extensions.companion.routes_presets import _enrich_preset_summaries
             _, _, loaded_epacks = load_installed_event_packs()
             return jsonify({
                 "ok": True,
@@ -121,7 +122,8 @@ def init_routes(app, root_dir: str = None):
                 "categories": get_category_catalog(),
                 "installed_event_packs": loaded_epacks,
                 "presets": _list_available_global_presets(),
-                "companion_presets": [p.to_summary() for p in list_companion_presets()],
+                "companion_presets": _enrich_preset_summaries(list_companion_presets(), cfg),
+                "default_companion_preset": getattr(cfg, "default_companion_preset", "hecos_default") or "hecos_default",
                 "status": eng.get_status(),
             })
         except Exception as exc:
@@ -157,9 +159,12 @@ def init_routes(app, root_dir: str = None):
                 return jsonify({"ok": False, "error": "Failed saving companion.yaml"}), 500
 
             eng = get_proactive_engine()
+            if "journal_retention" in data:
+                eng.journal.apply_retention(validated.journal_retention)
             eng.sync_sensors_with_config(validated)
             eng._broadcast_status(validated)
 
+            from hecos.modules.web_ui.extensions.companion.routes_presets import _enrich_preset_summaries
             _, _, loaded_epacks = load_installed_event_packs()
             return jsonify({
                 "ok": True,
@@ -167,7 +172,8 @@ def init_routes(app, root_dir: str = None):
                 "catalog": get_merged_event_catalog(validated.custom_events),
                 "categories": get_category_catalog(),
                 "installed_event_packs": loaded_epacks,
-                "companion_presets": [p.to_summary() for p in list_companion_presets()],
+                "companion_presets": _enrich_preset_summaries(list_companion_presets(), validated),
+                "default_companion_preset": getattr(validated, "default_companion_preset", "hecos_default") or "hecos_default",
                 "status": eng.get_status(),
             })
         except Exception as exc:
@@ -214,12 +220,46 @@ def init_routes(app, root_dir: str = None):
     @login_required
     def api_companion_journal():
         try:
-            limit = int(request.args.get("limit", "40"))
+            limit = int(request.args.get("limit", "2000"))
+            cfg = load_companion_config()
             eng = get_proactive_engine()
-            return jsonify({"ok": True, "entries": eng.journal.get_recent(limit=limit)})
+            entries = eng.journal.get_recent(limit=limit, retention=cfg.journal_retention)
+            return jsonify({
+                "ok": True,
+                "retention": cfg.journal_retention,
+                "entries": entries,
+            })
         except Exception as exc:
             logger.error(f"[Ext:Companion] GET journal error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/journal/retention", methods=["POST"])
+    @login_required
+    def api_companion_journal_retention():
+        """Update journal retention policy and immediately prune older records if narrowed."""
+        try:
+            data = request.get_json(silent=True) or {}
+            retention = str(data.get("retention") or "").strip().lower()
+            curr = load_companion_config()
+            validated = CompanionConfig.model_validate({
+                **curr.model_dump(mode="json"),
+                "journal_retention": retention,
+            })
+            if not save_companion_config(validated):
+                return jsonify({"ok": False, "error": "Failed saving journal retention"}), 500
+
+            eng = get_proactive_engine()
+            purged = eng.journal.apply_retention(validated.journal_retention)
+            entries = eng.journal.get_recent(limit=2000, retention=validated.journal_retention)
+            return jsonify({
+                "ok": True,
+                "retention": validated.journal_retention,
+                "purged": purged,
+                "entries": entries,
+            })
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST journal/retention error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 400
 
     @app.route("/api/ext/companion/journal/clear", methods=["POST"])
     @login_required

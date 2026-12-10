@@ -40,6 +40,11 @@ EVT_CARE_EVENING_CALM = "care.senior.evening_calm"
 EVT_ROUTINE_WEATHER = "routine.weather.daily_forecast"
 EVT_ROUTINE_HEALTH_DIGEST = "routine.system.daily_health"
 
+EVT_VISION_RECOGNIZED = "vision.identity.recognized"
+EVT_VISION_CHANGED = "vision.identity.changed"
+EVT_VISION_UNKNOWN = "vision.identity.unknown_person"
+EVT_VISION_LEFT = "vision.presence.left"
+
 EVT_HPM_UPDATES = "hpm.updates_available"
 
 # Namespaces handled by the ProactiveEngine
@@ -112,6 +117,14 @@ CATEGORY_CATALOG: Dict[str, Dict[str, Any]] = {
         "label_en": "HPM & Ecosystem",
         "label_it": "HPM & Ecosistema",
         "label_es": "HPM y Ecosistema",
+    },
+    "vision": {
+        "order": 8,
+        "icon": "fa-eye",
+        "color": "#22d3ee",
+        "label_en": "Vision & Identity",
+        "label_it": "Visione & Identità",
+        "label_es": "Visión e Identidad",
     },
     "other": {
         "order": 99,
@@ -680,6 +693,88 @@ BUILTIN_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
             "it": "Bollettino sistema per {user}: {action_summary}",
             "en": "System health digest for {user}: {action_summary}",
             "es": "Resumen de salud del sistema para {user}: {action_summary}",
+        },
+    },
+
+    # ── Vision & Identity ─────────────────────────────────────────────────────
+    EVT_VISION_RECOGNIZED: {
+        "id": EVT_VISION_RECOGNIZED,
+        "category": "vision",
+        "severity": "info",
+        "offline_safe": True,
+        "is_builtin": True,
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "label_en": "Known Person Recognized (Camera)",
+        "label_it": "Persona Riconosciuta alla Camera",
+        "label_es": "Persona Conocida Reconocida (Cámara)",
+        "description": "Triggers when Vision Core recognizes a registered face sitting in front of the camera.",
+        "templates": {
+            "it": "Ciao {viewer_name}, ti ho riconosciuto davanti al terminale.",
+            "en": "Hello {viewer_name}, welcome back! I recognized you at the desk.",
+            "es": "Hola {viewer_name}, te he reconocido frente a la pantalla.",
+        },
+    },
+    EVT_VISION_CHANGED: {
+        "id": EVT_VISION_CHANGED,
+        "category": "vision",
+        "severity": "important",
+        "offline_safe": True,
+        "is_builtin": True,
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "label_en": "Active Viewer Changed (Camera)",
+        "label_it": "Cambio Persona alla Camera",
+        "label_es": "Cambio de Persona en Cámara",
+        "description": "Alerts when a different person sits in front of the screen.",
+        "templates": {
+            "it": "Attenzione {user}: è cambiata la persona davanti alla camera ({viewer_name}).",
+            "en": "Notice {user}: active viewer at the camera changed ({viewer_name}).",
+            "es": "Atención {user}: ha cambiado la persona frente a la cámara ({viewer_name}).",
+        },
+    },
+    EVT_VISION_UNKNOWN: {
+        "id": EVT_VISION_UNKNOWN,
+        "category": "vision",
+        "severity": "important",
+        "offline_safe": True,
+        "is_builtin": True,
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "label_en": "Unknown Person at Camera",
+        "label_it": "Persona Sconosciuta alla Camera",
+        "label_es": "Persona Desconocida en Cámara",
+        "description": "Security notice when an unrecognized face appears on the configured camera.",
+        "templates": {
+            "it": "Avviso {user}: rilevata una persona sconosciuta davanti alla telecamera.",
+            "en": "Security notice {user}: an unrecognized person was spotted on the camera.",
+            "es": "Aviso {user}: se detectó una persona desconocida frente a la cámara.",
+        },
+    },
+    EVT_VISION_LEFT: {
+        "id": EVT_VISION_LEFT,
+        "category": "vision",
+        "severity": "info",
+        "offline_safe": True,
+        "is_builtin": True,
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "label_en": "Viewer Left Desk (Camera)",
+        "label_it": "Utente Allontanato dalla Camera",
+        "label_es": "Usuario Salió de Cámara",
+        "description": "Notes when nobody is detected in front of the camera after the absence timeout.",
+        "templates": {
+            "it": "Sembra che {viewer_name} si sia allontanato dalla postazione.",
+            "en": "Looks like {viewer_name} stepped away from the desk.",
+            "es": "Parece que {viewer_name} se ha alejado del escritorio.",
         },
     },
 

@@ -35,6 +35,11 @@ _EXTRA_TEMPLATES: Dict[str, Dict[str, str]] = {
         "sys.gpu.vram_critical": "Attention {user} : la VRAM du GPU a atteint {vram_percent}%.",
         "sys.power.on_battery": "Avis d'alimentation {user} : passage sur batterie ({battery_percent}%).",
         "sys.usb.volume_mounted": "Nouveau périphérique USB connecté ({device_name}).",
+        "sys.thermal.high": "Alerte thermique {user} : température élevée détectée ({temp_c}°C sur {component}).",
+        "vision.identity.recognized": "Bonjour {viewer_name}, je vous ai reconnu devant l'écran.",
+        "vision.identity.changed": "Attention {user} : la personne devant la caméra a changé ({viewer_name}).",
+        "vision.identity.unknown_person": "Alerte sécurité {user} : une personne non reconnue est devant la caméra.",
+        "vision.presence.left": "Il semble que {viewer_name} ait quitté le poste.",
         "companion.afk.welcome_back": "Bon retour {user} ! Pendant votre absence, j'ai enregistré {missed_count} événements système.",
         "companion.wellbeing.late_night": "Hey {user}, il se fait tard ({current_time}). Pensez à faire une pause !",
         "hpm.updates_available": "Hey {user}, {update_count} mises à jour HPM sont disponibles.",
@@ -50,6 +55,11 @@ _EXTRA_TEMPLATES: Dict[str, Dict[str, str]] = {
         "sys.gpu.vram_critical": "Achtung {user}: GPU-VRAM-Auslastung liegt bei {vram_percent}%.",
         "sys.power.on_battery": "Stromhinweis {user}: Wechsel auf Akkubetrieb ({battery_percent}%).",
         "sys.usb.volume_mounted": "Neues USB-Gerät verbunden ({device_name}).",
+        "sys.thermal.high": "Temperaturwarnung {user}: Hohe Temperatur erkannt ({temp_c}°C auf {component}).",
+        "vision.identity.recognized": "Hallo {viewer_name}, schön dich zu sehen! Ich habe dich erkannt.",
+        "vision.identity.changed": "Hinweis {user}: Eine andere Person sitzt vor der Kamera ({viewer_name}).",
+        "vision.identity.unknown_person": "Sicherheitshinweis {user}: Eine unbekannte Person wurde vor der Kamera erkannt.",
+        "vision.presence.left": "Anscheinend hat {viewer_name} den Platz verlassen.",
         "companion.afk.welcome_back": "Willkommen zurück, {user}! Während deiner Abwesenheit wurden {missed_count} Systemereignisse protokolliert.",
         "companion.wellbeing.late_night": "Hey {user}, es ist schon spät ({current_time}). Vergiss nicht, eine Pause zu machen!",
         "hpm.updates_available": "Hey {user}, es sind {update_count} HPM-Paketupdates verfügbar.",
@@ -105,6 +115,16 @@ def render_localized_template(
         "de": "einige Sekunden",
     }.get(lang[:2], "a few seconds")
 
+    primary_person = payload.get("primary_person") if isinstance(payload.get("primary_person"), dict) else {}
+    previous_person = payload.get("previous_person") if isinstance(payload.get("previous_person"), dict) else {}
+    viewer_name = (
+        payload.get("display_name")
+        or primary_person.get("display_name")
+        or previous_person.get("display_name")
+        or payload.get("current_person_key")
+        or (decision.effective_address_user_as or "Admin")
+    )
+
     fmt_vars = _SafeFormatDict(
         {
             "user": decision.effective_address_user_as or "Admin",
@@ -130,6 +150,8 @@ def render_localized_template(
             "inactive_human": payload.get("inactive_human", ""),
             "temp_c": payload.get("temp_c", "?"),
             "component": payload.get("component", "CPU/GPU"),
+            "viewer_name": str(viewer_name),
+            "face_count": payload.get("face_count", 1),
         }
     )
     fmt_vars.update({k: v for k, v in payload.items() if v is not None})

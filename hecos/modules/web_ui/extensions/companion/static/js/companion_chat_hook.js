@@ -13,7 +13,7 @@
     if (window._hecosCompanionChatHookLoaded) return;
     window._hecosCompanionChatHookLoaded = true;
 
-    const CSS_VERSION = '20261210_ab1';
+    const CSS_VERSION = '20261210_split1';
     const MAX_DEDUP_IDS = 80;
 
     let _pillState = { enabled: true, session_paused: false, preset_override: null };

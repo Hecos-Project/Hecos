@@ -10,12 +10,27 @@ strictly validated against the whitelisted `ProactiveEventDefinition` Pydantic m
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
+import threading
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from hecos.core.logging import logger
 from hecos.core.proactive.events.schema import ProactiveEventDefinition
+
+_PACK_CACHE_LOCK = threading.RLock()
+_PACK_CACHE_TTL_SEC = 15.0
+_EVENT_PACKS_CACHE: Dict[Tuple[Optional[str], Optional[str]], Tuple[float, Any]] = {}
+_PRESET_PACKS_CACHE: Dict[Tuple[Optional[str], Optional[str]], Tuple[float, Any]] = {}
+
+
+def invalidate_event_packs_cache() -> None:
+    """Clear cached Event Pack manifests & bundled presets after HPM install/uninstall."""
+    with _PACK_CACHE_LOCK:
+        _EVENT_PACKS_CACHE.clear()
+        _PRESET_PACKS_CACHE.clear()
 
 
 def _read_pack_json(manifest_file: str, fallback_pack_id: str = "") -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]], Optional[Dict[str, Any]]]:
@@ -83,12 +98,21 @@ def load_installed_event_packs(
     *,
     packages_data_dir: Optional[str] = None,
     event_packs_dir: Optional[str] = None,
+    use_cache: bool = True,
 ) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]], List[Dict[str, Any]]]:
     """
     Scan all active HPM packages (`status == 'installed'` in `packages.db`) that provide
     `companion_events.json` (plus any unpacked folders in `event_packs_dir` override for testing).
     Returns (events_catalog, extra_categories, pack_summaries).
     """
+    cache_key = (packages_data_dir, event_packs_dir)
+    now_m = time.monotonic()
+    if use_cache:
+        with _PACK_CACHE_LOCK:
+            cached = _EVENT_PACKS_CACHE.get(cache_key)
+            if cached and (now_m - cached[0]) < _PACK_CACHE_TTL_SEC:
+                return copy.deepcopy(cached[1])
+
     events_merged: Dict[str, Dict[str, Any]] = {}
     cats_merged: Dict[str, Dict[str, Any]] = {}
     summaries: List[Dict[str, Any]] = []
@@ -140,7 +164,11 @@ def load_installed_event_packs(
             except Exception as exc:
                 logger.warning(f"[PROACTIVE:EVENT_PACK] Failed loading '{cand}': {exc}")
 
-    return events_merged, cats_merged, summaries
+    result = (events_merged, cats_merged, summaries)
+    if use_cache:
+        with _PACK_CACHE_LOCK:
+            _EVENT_PACKS_CACHE[cache_key] = (now_m, copy.deepcopy(result))
+    return result
 
 
 def load_installed_pack_presets(

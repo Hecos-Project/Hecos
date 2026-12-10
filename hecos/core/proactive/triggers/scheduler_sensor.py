@@ -23,6 +23,14 @@ from hecos.core.proactive.policy import resolve_effective_companion_config
 
 _WEEKDAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
+_ACTIVITY_EVENTS = (
+    "user_message_sent",
+    "vision.person.detected",
+    "vision.identity.recognized",
+    "vision.identity.changed",
+    "vision.identity.unknown_person",
+)
+
 
 def _parse_hhmm(raw: str) -> Optional[int]:
     try:
@@ -85,8 +93,8 @@ class DynamicTriggerScheduler:
                 return True
             self._stop_evt.clear()
             self._last_user_activity_ts = time.monotonic()
-            event_bus.subscribe("user_message_sent", self.record_user_activity)
-            event_bus.subscribe("vision.person.detected", self.record_user_activity)
+            for evt_name in _ACTIVITY_EVENTS:
+                event_bus.subscribe(evt_name, self.record_user_activity)
             self._thread = threading.Thread(
                 target=self._loop,
                 daemon=True,
@@ -104,8 +112,8 @@ class DynamicTriggerScheduler:
             self._running = False
             self._stop_evt.set()
             try:
-                event_bus.unsubscribe("user_message_sent", self.record_user_activity)
-                event_bus.unsubscribe("vision.person.detected", self.record_user_activity)
+                for evt_name in _ACTIVITY_EVENTS:
+                    event_bus.unsubscribe(evt_name, self.record_user_activity)
             except Exception:
                 pass
         logger.info("[PROACTIVE:SCHEDULER] Dynamic trigger scheduler stopped.")

@@ -11,11 +11,45 @@ import os
 import sqlite3
 import threading
 from collections import deque
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Deque, Dict, List, Optional
 
 from hecos.core.constants import DATA_DIR
 from hecos.core.logging import logger
+
+VALID_JOURNAL_RETENTIONS = ("today_only", "1_month", "3_months", "6_months", "forever")
+RETENTION_DAYS: Dict[str, int] = {
+    "1_month": 30,
+    "3_months": 90,
+    "6_months": 180,
+}
+
+
+def compute_retention_cutoff_date(
+    retention: Optional[str],
+    now_dt: Optional[datetime] = None,
+) -> Optional[str]:
+    """
+    Return the inclusive earliest YYYY-MM-DD date allowed for `retention`.
+    Returns None for `'forever'` (no age-based deletion).
+    """
+    mode = str(retention or "3_months").strip().lower()
+    if mode == "forever":
+        return None
+    ref = now_dt or datetime.now().astimezone()
+    if mode == "today_only":
+        return ref.date().isoformat()
+    days = RETENTION_DAYS.get(mode, 90)
+    return (ref.date() - timedelta(days=days)).isoformat()
+
+
+def _get_configured_retention() -> str:
+    try:
+        from hecos.core.proactive.config.store import load_companion_config
+        val = str(getattr(load_companion_config(), "journal_retention", "3_months") or "3_months").strip().lower()
+        return val if val in VALID_JOURNAL_RETENTIONS else "3_months"
+    except Exception:
+        return "3_months"
 
 
 def _is_incognito_active() -> bool:
@@ -30,11 +64,56 @@ def _is_incognito_active() -> bool:
 class ProactiveJournal:
     """Thread-safe event history and missed-event accumulator."""
 
-    def __init__(self, db_path: Optional[str] = None, max_ram_entries: int = 200):
+    def __init__(self, db_path: Optional[str] = None, max_ram_entries: int = 500):
         self._db_path = db_path or os.path.join(DATA_DIR, "proactive", "journal.db")
         self._lock = threading.RLock()
         self._ram_ring: Deque[Dict[str, Any]] = deque(maxlen=max_ram_entries)
         self._db_ready = False
+
+    def _prune_ram_unlocked(self, cutoff_date: Optional[str]) -> int:
+        if not cutoff_date:
+            return 0
+        kept = [
+            e for e in self._ram_ring
+            if str(e.get("created_at") or "")[:10] >= cutoff_date
+        ]
+        removed = len(self._ram_ring) - len(kept)
+        if removed > 0:
+            self._ram_ring.clear()
+            self._ram_ring.extend(kept)
+        return removed
+
+    def _prune_conn(self, conn: sqlite3.Connection, cutoff_date: Optional[str]) -> int:
+        if not cutoff_date:
+            return 0
+        cur = conn.execute(
+            "DELETE FROM proactive_events WHERE substr(created_at, 1, 10) < ?",
+            (cutoff_date,),
+        )
+        return int(cur.rowcount or 0)
+
+    def apply_retention(
+        self,
+        retention: Optional[str] = None,
+        *,
+        now_dt: Optional[datetime] = None,
+    ) -> int:
+        """Immediately prune entries older than `retention` from RAM and SQLite."""
+        mode = str(retention or _get_configured_retention()).strip().lower()
+        cutoff = compute_retention_cutoff_date(mode, now_dt=now_dt)
+        with self._lock:
+            purged = self._prune_ram_unlocked(cutoff)
+            if _is_incognito_active() or not cutoff or not os.path.isfile(self._db_path):
+                return purged
+            try:
+                self._ensure_db()
+                with sqlite3.connect(self._db_path, check_same_thread=False) as conn:
+                    db_deleted = self._prune_conn(conn, cutoff)
+                    conn.commit()
+                return max(purged, db_deleted)
+            except Exception as exc:
+                logger.error(f"[Proactive:Journal] Retention prune error: {exc}")
+                return purged
 
     def _ensure_db(self) -> None:
         if self._db_ready:
@@ -82,9 +161,11 @@ class ProactiveJournal:
         status: str = "delivered",
         reason: str = "",
         afk_seen: bool = True,
+        created_at_override: Optional[str] = None,
+        retention: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Record an event. Writes to RAM only when Incognito mode is active."""
-        ts = datetime.now().astimezone().isoformat(timespec="seconds")
+        ts = created_at_override or datetime.now().astimezone().isoformat(timespec="seconds")
         entry = {
             "event_id": event_id,
             "event_type": event_type,
@@ -136,38 +217,53 @@ class ProactiveJournal:
                             entry["created_at"],
                         ),
                     )
-                    # Keep the journal bounded to the last 1000 records
-                    conn.execute(
-                        """
-                        DELETE FROM proactive_events
-                        WHERE id NOT IN (
-                            SELECT id FROM proactive_events ORDER BY id DESC LIMIT 1000
-                        )
-                        """
-                    )
+                    eff_ret = str(retention or _get_configured_retention()).strip().lower()
+                    cutoff = compute_retention_cutoff_date(eff_ret)
+                    self._prune_conn(conn, cutoff)
                     conn.commit()
             except Exception as exc:
                 logger.error(f"[Proactive:Journal] SQLite write error: {exc}")
 
         return entry
 
-    def get_recent(self, limit: int = 40) -> List[Dict[str, Any]]:
-        """Return most recent proactive events (newest first)."""
-        safe_limit = max(1, min(int(limit or 40), 200))
+    def get_recent(
+        self,
+        limit: int = 2000,
+        *,
+        retention: Optional[str] = None,
+        now_dt: Optional[datetime] = None,
+    ) -> List[Dict[str, Any]]:
+        """Return retained proactive events (newest first)."""
+        safe_limit = max(1, min(int(limit or 2000), 10000))
+        eff_ret = str(retention or _get_configured_retention()).strip().lower()
+        cutoff = compute_retention_cutoff_date(eff_ret, now_dt=now_dt)
+
         with self._lock:
             if _is_incognito_active():
-                return list(self._ram_ring)[:safe_limit]
+                items = list(self._ram_ring)
+                if cutoff:
+                    items = [e for e in items if str(e.get("created_at") or "")[:10] >= cutoff]
+                return items[:safe_limit]
 
             try:
                 if not os.path.isfile(self._db_path):
-                    return list(self._ram_ring)[:safe_limit]
+                    items = list(self._ram_ring)
+                    if cutoff:
+                        items = [e for e in items if str(e.get("created_at") or "")[:10] >= cutoff]
+                    return items[:safe_limit]
                 self._ensure_db()
                 with sqlite3.connect(self._db_path, check_same_thread=False) as conn:
                     conn.row_factory = sqlite3.Row
-                    rows = conn.execute(
-                        "SELECT * FROM proactive_events ORDER BY id DESC LIMIT ?",
-                        (safe_limit,),
-                    ).fetchall()
+                    if cutoff:
+                        rows = conn.execute(
+                            "SELECT * FROM proactive_events WHERE substr(created_at, 1, 10) >= ? ORDER BY id DESC LIMIT ?",
+                            (cutoff, safe_limit),
+                        ).fetchall()
+                    else:
+                        rows = conn.execute(
+                            "SELECT * FROM proactive_events ORDER BY id DESC LIMIT ?",
+                            (safe_limit,),
+                        ).fetchall()
                 out: List[Dict[str, Any]] = []
                 for row in rows:
                     try:

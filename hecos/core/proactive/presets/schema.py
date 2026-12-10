@@ -10,7 +10,7 @@ import re
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from hecos.core.proactive.config.schema import AutonomyProfile, RuleConfig, StyleMode
+from hecos.core.proactive.config.schema import AutonomyProfile, RuleConfig, RuleSeverity, StyleMode
 from hecos.core.proactive.events.schema import ProactiveEventDefinition, UsefulContactEntry
 
 _PRESET_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,62}[a-z0-9]$")
@@ -40,6 +40,7 @@ class CompanionPresetPack(BaseModel):
     is_builtin: bool = False
 
     # Companion behavior settings
+    min_severity: RuleSeverity = "info"
     autonomy_profile: AutonomyProfile = "hecos"
     default_style_mode: StyleMode = "creative_live"
     address_user_as: str = Field(default="Admin", max_length=60)
@@ -85,6 +86,7 @@ class CompanionPresetPack(BaseModel):
             "version": self.version,
             "tags": list(self.tags or []),
             "is_builtin": self.is_builtin,
+            "min_severity": self.min_severity,
             "autonomy_profile": self.autonomy_profile,
             "default_style_mode": self.default_style_mode,
             "rules_total": len(self.rules or {}),

@@ -51,12 +51,10 @@ if sys.platform == "win32":
     except Exception:
         pass
     try:
-        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
-    except AttributeError:
-        import io
-        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
-        sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+        from hecos.core.system.stdio_guard import ensure_safe_stdio_fds
+        ensure_safe_stdio_fds(reconfigure_utf8=True)
+    except Exception:
+        pass
 
 from hecos.app.application import HecosApplication
 from hecos.core.logging import logger

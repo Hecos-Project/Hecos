@@ -140,16 +140,14 @@
                             <option value="false">Force Muted (OFF)</option>
                         </select>
                     </div>
+                    <div class="cmp-control-group" style="display:none;"></div>
                     <div class="sf-control-group" style="flex: 1;">
-                        <label>Autonomy Profile Override</label>
-                        <select id="sf-cmp-profile" class="form-control" onchange="window.sfUpdateCompanionSummary(); window.sfDirty()">
-                            <option value="">Inherit Central Hub Profile</option>
-                            <option value="hecos">Hecos Native (Balanced Companion)</option>
-                            <option value="silent">Silent</option>
-                            <option value="teletraan">Teletraan-1 (Sentinel)</option>
-                            <option value="jarvis">J.A.R.V.I.S. (Operational)</option>
-                            <option value="kitt">K.I.T.T. (Voice &amp; Defense)</option>
-                            <option value="synergy">Synergy (Empathetic)</option>
+                        <label>Minimum Event Severity</label>
+                        <select id="sf-cmp-min-severity" class="form-control" onchange="window.sfUpdateCompanionSummary(); window.sfDirty()">
+                            <option value="">Inherit Central Hub Severity</option>
+                            <option value="info">All Events (Info, Important &amp; Critical)</option>
+                            <option value="important">Important &amp; Critical Only</option>
+                            <option value="critical">Critical Emergencies Only</option>
                         </select>
                     </div>
                 </div>
@@ -219,7 +217,7 @@
     window.sfUpdateCompanionSummary = function () {
         const en = document.getElementById('sf-cmp-enabled')?.value || '';
         const rulesPack = document.getElementById('sf-cmp-rules-preset')?.value || '';
-        const prof = document.getElementById('sf-cmp-profile')?.value || '';
+        const minSev = document.getElementById('sf-cmp-min-severity')?.value || '';
         const ded = document.getElementById('sf-cmp-dedicated-preset')?.value || '';
         const pill = document.getElementById('sf-companion-summary-pill');
         const badge = document.getElementById('sf-cmp-state-badge');
@@ -240,8 +238,9 @@
                 pill.textContent = 'Companion DND';
             } else if (packShort) {
                 pill.textContent = 'ON · ' + packShort;
-            } else if (prof) {
-                pill.textContent = 'ON · ' + prof.toUpperCase() + (ded ? ' + Preset' : '');
+            } else if (minSev) {
+                const sevTag = minSev === 'critical' ? 'Critical Only' : (minSev === 'important' ? 'Important+' : 'All');
+                pill.textContent = 'ON · ' + sevTag + (ded ? ' + Preset' : '');
             } else if (ded) {
                 pill.textContent = 'ON · Custom Preset';
             } else if (en === 'true') {
@@ -263,14 +262,14 @@
         ensureCompanionSectionInPresetManager();
         const enRaw = document.getElementById('sf-cmp-enabled')?.value || '';
         const packRaw = document.getElementById('sf-cmp-rules-preset')?.value || '';
-        const profRaw = document.getElementById('sf-cmp-profile')?.value || '';
+        const sevRaw = document.getElementById('sf-cmp-min-severity')?.value || '';
         const dedRaw = document.getElementById('sf-cmp-dedicated-preset')?.value || '';
         const addrRaw = (document.getElementById('sf-cmp-address')?.value || '').trim();
         const instRaw = (document.getElementById('sf-cmp-instructions')?.value || '').trim();
         return {
             proactive_enabled: enRaw === '' ? null : (enRaw === 'true'),
             companion_preset_id: packRaw === '' ? null : packRaw,
-            autonomy_profile: profRaw === '' ? null : profRaw,
+            min_severity: sevRaw === '' ? null : sevRaw,
             dedicated_preset_id: dedRaw === '' ? null : dedRaw,
             address_user_as: addrRaw === '' ? null : addrRaw,
             proactive_instructions: instRaw === '' ? null : instRaw,
@@ -282,7 +281,7 @@
         const c = cmpObj || {};
         const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
         setVal('sf-cmp-enabled', c.proactive_enabled === true ? 'true' : (c.proactive_enabled === false ? 'false' : ''));
-        setVal('sf-cmp-profile', c.autonomy_profile || '');
+        setVal('sf-cmp-min-severity', c.min_severity || '');
         loadPresetsAndStatus().then(() => {
             setVal('sf-cmp-rules-preset', c.companion_preset_id || '');
             setVal('sf-cmp-dedicated-preset', c.dedicated_preset_id || '');
@@ -338,7 +337,7 @@
                 const baseCmp = window.sfState?.baselineState?.companion || {};
                 const currCmp = readCompanionFromUI();
                 let changed = false;
-                for (const k of ['proactive_enabled', 'companion_preset_id', 'autonomy_profile', 'dedicated_preset_id', 'address_user_as', 'proactive_instructions']) {
+                for (const k of ['proactive_enabled', 'companion_preset_id', 'min_severity', 'dedicated_preset_id', 'address_user_as', 'proactive_instructions']) {
                     const a = currCmp[k] ?? null;
                     const b = baseCmp[k] ?? null;
                     if (a !== b) {

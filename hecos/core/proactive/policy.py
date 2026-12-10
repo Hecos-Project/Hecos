@@ -29,6 +29,12 @@ PROFILE_ALLOWED_SEVERITIES = {
     "synergy": {"critical", "important", "info"},
 }
 
+SEVERITY_RANK = {
+    "info": 0,
+    "important": 1,
+    "critical": 2,
+}
+
 
 @dataclass
 class PolicyDecision:
@@ -203,6 +209,10 @@ class PolicyEvaluator:
         if eff_profile not in PROFILE_ALLOWED_SEVERITIES:
             eff_profile = "hecos"
 
+        eff_min_sev = str(preset_comp.get("min_severity") or getattr(eff_cfg, "min_severity", "info") or "info").strip().lower()
+        if eff_min_sev not in SEVERITY_RANK:
+            eff_min_sev = "info"
+
         # Dedicated Global Preset dropdown cascade:
         # Preset override (if non-empty) > Central Hub dedicated_preset_id > "" (Follow Active System Preset)
         preset_dedicated = preset_comp.get("dedicated_preset_id")
@@ -251,12 +261,24 @@ class PolicyEvaluator:
                 rule=rule,
             )
 
-        # ── Step 5: Autonomy Profile Severity Gate ───────────────────────────
+        # ── Step 5: Minimum Severity & Legacy Profile Gate ───────────────────
         allowed_sevs = PROFILE_ALLOWED_SEVERITIES.get(eff_profile, {"critical", "important", "info"})
         if not ignore_rule_disabled and rule_sev not in allowed_sevs:
             return PolicyDecision(
                 allowed=False,
                 reason=f"blocked_by_profile:{eff_profile}",
+                event_type=event_type,
+                severity=rule_sev,
+                autonomy_profile=eff_profile,
+                rule=rule,
+            )
+
+        min_rank = SEVERITY_RANK.get(eff_min_sev, 0)
+        rule_rank = SEVERITY_RANK.get(rule_sev, 0)
+        if not ignore_rule_disabled and rule_rank < min_rank:
+            return PolicyDecision(
+                allowed=False,
+                reason=f"below_min_severity:{eff_min_sev}",
                 event_type=event_type,
                 severity=rule_sev,
                 autonomy_profile=eff_profile,

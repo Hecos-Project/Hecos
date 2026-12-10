@@ -11,6 +11,37 @@
     let _cmpCategories = {};
     let _globalPresetsCache = [];
 
+    const TAB_STORAGE_KEY = 'hecos_cmp_active_tab_v1';
+    const VALID_TABS = new Set(['events', 'voice_safety', 'guards_ice', 'journal']);
+
+    window.companionSwitchTab = function (tabId) {
+        const key = VALID_TABS.has(String(tabId)) ? String(tabId) : 'events';
+        document.querySelectorAll('.cmp-tab-btn[data-cmp-tab]').forEach((btn) => {
+            const active = btn.dataset.cmpTab === key;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        document.querySelectorAll('.cmp-tab-pane[data-cmp-pane]').forEach((pane) => {
+            pane.classList.toggle('is-active', pane.dataset.cmpPane === key);
+        });
+        try { localStorage.setItem(TAB_STORAGE_KEY, key); } catch (_) {}
+        if (key === 'journal' && typeof window.companionRefreshJournal === 'function') {
+            window.companionRefreshJournal();
+        }
+        if (key === 'guards_ice' && typeof NS.refreshAddressBookEmergencyBridge === 'function') {
+            NS.refreshAddressBookEmergencyBridge();
+        }
+    };
+
+    function initWorkspaceTabs() {
+        let initial = 'events';
+        try {
+            const saved = localStorage.getItem(TAB_STORAGE_KEY);
+            if (saved && VALID_TABS.has(saved)) initial = saved;
+        } catch (_) {}
+        window.companionSwitchTab(initial);
+    }
+
     const SECTION_STORAGE_KEY = 'hecos_cmp_sections_open_v1';
     const DEFAULT_SECTIONS_OPEN = {
         identity: false,
@@ -73,12 +104,12 @@
         if (!cfg) return;
         const idBadge = document.getElementById('cmp-sum-identity');
         if (idBadge) {
-            const profMap = { hecos: 'Hecos', silent: 'Silent', teletraan: 'Teletraan-1', jarvis: 'J.A.R.V.I.S.', kitt: 'K.I.T.T.', synergy: 'Synergy' };
+            const sevMap = { info: 'All Severities', important: 'Important & Critical', critical: 'Critical Only' };
             const styleMap = { creative_live: 'Creative Live', persona_llm: 'Guided LLM', template_fast: 'Static Fast' };
-            const prof = profMap[cfg.autonomy_profile] || cfg.autonomy_profile || 'Hecos';
+            const sevTxt = sevMap[cfg.min_severity || 'info'] || 'All Severities';
             const style = styleMap[cfg.default_style_mode] || cfg.default_style_mode || 'Creative Live';
             const preset = cfg.dedicated_preset_id ? ` · ${cfg.dedicated_preset_id}` : '';
-            idBadge.textContent = `${prof} · ${style}${preset}`;
+            idBadge.textContent = `${sevTxt} · ${style}${preset}`;
         }
 
         const foBadge = document.getElementById('cmp-sum-failover');
@@ -180,11 +211,12 @@
         const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
         const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
 
-        setVal('cmp-profile', cfg.autonomy_profile || 'hecos');
+        setVal('cmp-min-severity', cfg.min_severity || 'info');
         populatePresetDropdown(presets, cfg.dedicated_preset_id || '');
         setVal('cmp-style-mode', cfg.default_style_mode || 'creative_live');
         setVal('cmp-language', cfg.language || 'auto');
         setVal('cmp-voice-output', cfg.voice_output || 'auto');
+        setVal('cmp-journal-retention', cfg.journal_retention || '3_months');
         setVal('cmp-address-as', cfg.address_user_as || 'Admin');
         setVal('cmp-max-tokens', cfg.max_spoken_tokens ?? 65);
         setVal('cmp-instructions', cfg.custom_instructions || '');
@@ -215,7 +247,7 @@
         renderTelemetry(status);
     }
 
-    NS.applyFullServerPayload = function (data) {
+    NS.applyFullServerPayload = function (data, opts) {
         if (!data || typeof data !== 'object') return;
         if (data.catalog) _cmpCatalog = data.catalog;
         if (data.categories) _cmpCategories = data.categories;
@@ -226,8 +258,15 @@
         if (Array.isArray(data.companion_presets) && typeof NS.renderCompanionPresetsBar === 'function') {
             NS.renderCompanionPresetsBar(
                 data.companion_presets,
-                (data.config && data.config.active_companion_preset) || 'hecos_default'
+                (data.config && data.config.active_companion_preset) || 'hecos_default',
+                {
+                    defaultId: data.default_companion_preset || (data.config && data.config.default_companion_preset) || 'hecos_default',
+                    resetDirty: Boolean(!opts || opts.resetDirty !== false),
+                    config: data.config || _cmpConfig,
+                }
             );
+        } else if (typeof NS.updatePresetDirtyState === 'function') {
+            NS.updatePresetDirtyState();
         }
         if (Array.isArray(data.installed_event_packs) && typeof NS.renderInstalledEventPacks === 'function') {
             NS.renderInstalledEventPacks(data.installed_event_packs);
@@ -244,11 +283,12 @@
         const allowCloud = cloudUnlocked && getChk('cmp-fo-allow-cloud', false);
 
         return {
-            autonomy_profile: getVal('cmp-profile', 'hecos'),
+            min_severity: getVal('cmp-min-severity', 'info'),
             dedicated_preset_id: getVal('cmp-dedicated-preset', ''),
             default_style_mode: getVal('cmp-style-mode', 'creative_live'),
             language: getVal('cmp-language', 'auto'),
             voice_output: getVal('cmp-voice-output', 'auto'),
+            journal_retention: getVal('cmp-journal-retention', '3_months'),
             address_user_as: getVal('cmp-address-as', 'Admin').trim() || 'Admin',
             max_spoken_tokens: Math.max(16, Math.min(300, Number(getVal('cmp-max-tokens', '65')) || 65)),
             custom_instructions: getVal('cmp-instructions', ''),
@@ -322,6 +362,7 @@
                 applyCloudLockUI(Boolean(fo.cloud_failover_unlocked), Boolean(fo.allow_local_to_cloud_failover));
                 updateSectionSummaries(data.config);
                 renderTelemetry(data.status);
+                if (typeof NS.updatePresetDirtyState === 'function') NS.updatePresetDirtyState(data.config);
                 if (!silent) NS.showStatus('✓ Companion configuration saved.', false);
             } else {
                 NS.showStatus('Save error: ' + (data.error || 'Unknown error'), true);
@@ -332,7 +373,14 @@
     };
 
     window.companionResetDefaults = async function () {
-        if (!confirm('Reset Proactive Companion settings to factory defaults?')) return;
+        const confirmed = await NS.confirmModal({
+            title: 'Reset Companion Defaults',
+            message: 'Reset all Proactive Companion settings back to factory defaults?',
+            confirmLabel: 'Reset Defaults',
+            danger: true,
+            iconClass: 'fas fa-rotate-left',
+        });
+        if (!confirmed) return;
         try {
             const res = await fetch('/api/ext/companion/reset', { method: 'POST' });
             const data = await res.json();
@@ -446,6 +494,7 @@
         }
     } catch (_) {}
 
+    initWorkspaceTabs();
     initCollapsibleSections();
     window.companionLoadPanel();
 })();

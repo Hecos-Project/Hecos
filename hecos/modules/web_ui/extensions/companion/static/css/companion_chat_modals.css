@@ -1,0 +1,375 @@
+/* companion_chat_modals.css — Topbar pill, proactive chat bubbles, editor & native Hecos dialogs, responsive rules */
+
+/* Chat Topbar Status Pill (display-only, non-interactive — matches #tb-tool-mode-chip) */
+.cmp-topbar-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 12px;
+    cursor: default;
+    user-select: none;
+    border: 1px solid rgba(0, 210, 190, 0.45);
+    background: rgba(0, 210, 190, 0.12);
+    color: #00d2be;
+    box-shadow: 0 0 8px rgba(0, 210, 190, 0.15);
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    line-height: 1.2;
+    letter-spacing: 0.2px;
+}
+
+.cmp-topbar-pill.is-paused {
+    border-color: rgba(245, 158, 11, 0.55);
+    background: rgba(245, 158, 11, 0.14);
+    color: #fbbf24;
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.2);
+}
+
+.cmp-topbar-pill.is-off {
+    border-color: rgba(148, 163, 184, 0.35);
+    background: rgba(148, 163, 184, 0.12);
+    color: #94a3b8;
+    box-shadow: none;
+}
+
+/* Proactive Companion Chat Frame & Bubble Styling
+ * Intentional framed card with symmetric padding & vertically centered avatar */
+.msg.cmp-proactive-msg {
+    align-items: center;
+    gap: 14px;
+    padding: 12px 16px 14px 14px;
+    border-radius: var(--frame-radius, 12px);
+    background: linear-gradient(135deg, rgba(var(--accent-rgb, 108, 140, 255), 0.08), rgba(var(--bg2-rgb, 20, 23, 38), 0.52));
+    border: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.3);
+    color: var(--text, #e2e8f0);
+    box-sizing: border-box;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
+}
+
+.msg.cmp-proactive-msg.cmp-sev-important {
+    background: linear-gradient(135deg, rgba(var(--yellow-rgb, 251, 191, 36), 0.08), rgba(var(--bg2-rgb, 20, 23, 38), 0.52));
+    border-color: rgba(var(--yellow-rgb, 251, 191, 36), 0.36);
+}
+
+.msg.cmp-proactive-msg.cmp-sev-critical {
+    background: linear-gradient(135deg, rgba(var(--red-rgb, 248, 113, 113), 0.09), rgba(var(--bg2-rgb, 20, 23, 38), 0.55));
+    border-color: rgba(var(--red-rgb, 248, 113, 113), 0.42);
+}
+
+.msg.cmp-proactive-msg .msg-avatar {
+    align-self: center;
+    margin: 2px 0;
+    overflow: hidden;
+    box-shadow: 0 0 0 2px rgba(var(--accent-rgb, 108, 140, 255), 0.32), 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.msg.cmp-proactive-msg.cmp-sev-important .msg-avatar {
+    box-shadow: 0 0 0 2px rgba(var(--yellow-rgb, 251, 191, 36), 0.38), 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.msg.cmp-proactive-msg.cmp-sev-critical .msg-avatar {
+    box-shadow: 0 0 0 2px rgba(var(--red-rgb, 248, 113, 113), 0.44), 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.msg.cmp-proactive-msg .msg-content-wrapper {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 6px;
+}
+
+.msg.cmp-proactive-msg .msg-header {
+    align-items: center;
+    padding: 0 2px;
+}
+
+.msg.cmp-proactive-msg .msg-bubble {
+    border-left: 3px solid rgba(var(--accent-rgb, 108, 140, 255), 0.72);
+    color: var(--text, #e2e8f0);
+}
+
+.msg.cmp-proactive-msg.cmp-sev-important .msg-bubble {
+    border-left-color: rgba(var(--yellow-rgb, 251, 191, 36), 0.82);
+}
+
+.msg.cmp-proactive-msg.cmp-sev-critical .msg-bubble {
+    border-left-color: rgba(var(--red-rgb, 248, 113, 113), 0.88);
+}
+
+/* Status badge pill in chat header (non-clickable -> 20px pill matching .badge-pill) */
+.cmp-chat-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.25px;
+    line-height: 1;
+    cursor: default;
+    user-select: none;
+    border: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.35);
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.14);
+    color: var(--accent, #6c8cff);
+    vertical-align: middle;
+}
+
+.cmp-chat-badge.cmp-sev-important {
+    border-color: rgba(var(--yellow-rgb, 251, 191, 36), 0.45);
+    background: rgba(var(--yellow-rgb, 251, 191, 36), 0.14);
+    color: var(--yellow, #fbbf24);
+}
+
+.cmp-chat-badge.cmp-sev-critical {
+    border-color: rgba(var(--red-rgb, 248, 113, 113), 0.5);
+    background: rgba(var(--red-rgb, 248, 113, 113), 0.15);
+    color: var(--red, #f87171);
+}
+
+.cmp-chat-badge-glyph {
+    display: inline-block;
+    width: 1.05em;
+    height: 1.05em;
+    background-color: currentColor;
+    -webkit-mask: url('/assets/Hecos_Logo_SQR_NBG_LogoOnly.png') center/contain no-repeat;
+    mask: url('/assets/Hecos_Logo_SQR_NBG_LogoOnly.png') center/contain no-repeat;
+    flex-shrink: 0;
+}
+
+/* Clickable Voice Replay button in chat header (rectangular 6px radius matching .btn-sm) */
+.cmp-chat-audio-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+    background: var(--bg3, rgba(255, 255, 255, 0.06));
+    color: var(--text, #e2e8f0);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.cmp-chat-audio-btn:hover {
+    background: var(--glass-b, rgba(108, 140, 255, 0.14));
+    border-color: var(--accent, #6c8cff);
+    color: var(--accent, #6c8cff);
+}
+
+/* Crisp circular contact avatars inside Chat Emergency / Birthday cards */
+.msg .msg-bubble img[src*="/api/contacts/"] {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    object-fit: cover;
+    vertical-align: middle;
+    margin-right: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    display: inline-block;
+}
+
+/* Dynamic Event Editor Modal */
+.cmp-modal-card {
+    width: min(680px, calc(100vw - 28px));
+    max-height: calc(100vh - 40px);
+    display: flex;
+    flex-direction: column;
+    background: var(--bg2, #141726);
+    border: 1px solid var(--border, #252b46);
+    border-radius: 14px;
+    box-shadow: 0 20px 55px rgba(0, 0, 0, 0.6);
+    overflow: hidden;
+}
+
+.cmp-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border, #252b46);
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.cmp-modal-body {
+    padding: 16px 18px;
+    overflow-y: auto;
+    flex: 1 1 auto;
+}
+
+.cmp-modal-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--border, #252b46);
+    background: rgba(0, 0, 0, 0.16);
+}
+
+/* Native Hecos Confirm & Prompt Modals (Module Manager Aesthetic) */
+.cmp-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 999999;
+}
+
+.cmp-dialog-card {
+    background: var(--bg-secondary, var(--bg2, #141726));
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    border-radius: 12px;
+    padding: 24px 25px;
+    width: 430px;
+    max-width: 94vw;
+    box-shadow: 0 12px 38px rgba(0, 0, 0, 0.58);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.cmp-dialog-confirm {
+    width: 400px;
+    text-align: center;
+    padding: 26px 25px;
+}
+
+.cmp-dialog-hero-icon {
+    font-size: 2.85em;
+    line-height: 1;
+    margin-bottom: 4px;
+}
+
+.cmp-dialog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+}
+
+.cmp-dialog-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text, #f8fafc);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cmp-dialog-title.is-center {
+    justify-content: center;
+}
+
+.cmp-dialog-message {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    color: var(--muted, #cbd5e1);
+    white-space: pre-line;
+}
+
+.cmp-dialog-message.is-center {
+    margin-bottom: 8px;
+}
+
+.cmp-dialog-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.cmp-dialog-field label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted, #94a3b8);
+}
+
+.cmp-dialog-field input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border-radius: 7px;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.16));
+    background: var(--bg3, rgba(10, 14, 26, 0.75));
+    color: var(--text, #f8fafc);
+    font-family: inherit;
+    font-size: 0.9rem;
+}
+
+.cmp-dialog-field input:focus {
+    outline: none;
+    border-color: var(--accent, #6c8cff);
+}
+
+.cmp-dialog-error {
+    font-size: 0.8rem;
+    color: #f87171;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    border-radius: 6px;
+    padding: 6px 10px;
+}
+
+.cmp-dialog-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+/* Responsive Mobile (<= 768px) */
+@media (max-width: 768px) {
+    .cmp-contact-row {
+        grid-template-columns: 1fr 1fr;
+    }
+    .cmp-card {
+        padding: 14px 12px;
+    }
+    .cmp-form-grid {
+        grid-template-columns: 1fr;
+    }
+    .cmp-header-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .cmp-header-controls {
+        justify-content: space-between;
+    }
+    .cmp-stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .cmp-toggle-row {
+        align-items: flex-start;
+    }
+    .cmp-cat-body {
+        margin-left: 4px;
+        padding-left: 6px;
+    }
+    .cmp-cat-label {
+        font-size: 0.74rem;
+        letter-spacing: 0.6px;
+        white-space: normal;
+    }
+    .cmp-rules-head-actions {
+        justify-content: space-between;
+    }
+    .msg.cmp-proactive-msg {
+        padding: 10px 12px;
+        gap: 10px;
+    }
+}

@@ -74,6 +74,9 @@ class ProactiveEngine:
         if start_sensors:
             self._sensors.start_net_watchdog()
             self._sensors.start_dynamic_scheduler()
+            self._sensors.start_system_guardian()
+            self._sensors.start_afk_monitor()
+            self._sensors.start_hpm_updates_watcher()
             self._maybe_schedule_boot_greeting()
         return True
 
@@ -370,6 +373,7 @@ class ProactiveEngine:
             "cloud_failover_locked": not (cfg.failover.cloud_failover_unlocked and cfg.failover.allow_local_to_cloud_failover),
             "watchdog": self._sensors.get_watchdog_status(),
             "scheduler": self._sensors.get_scheduler_status(),
+            "sensors": self._sensors.get_sensors_summary(),
             "stats": stats_copy,
             "timestamp": int(time.time()),
         }

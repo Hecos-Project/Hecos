@@ -17,6 +17,11 @@ _PKG_CACHE_TTL = 30     # seconds — refreshed automatically on install/uninsta
 def invalidate_packages_cache() -> None:
     """Clear the packages list cache. Call after install / uninstall / status change."""
     _PKG_CACHE.clear()
+    try:
+        from hecos.core.proactive.events.pack_loader import invalidate_event_packs_cache
+        invalidate_event_packs_cache()
+    except Exception:
+        pass
 # ─────────────────────────────────────────────────────────────────────────────
 
 def register_list_routes(app, _hecos_src: str, cfg_mgr, log):

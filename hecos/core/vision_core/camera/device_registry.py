@@ -21,6 +21,11 @@ _SCAN_CACHE_TTL = 20.0
 
 
 def _open_capture_fast(index: int):
+    try:
+        from hecos.core.system.stdio_guard import ensure_safe_stdio_fds
+        ensure_safe_stdio_fds(reconfigure_utf8=False)
+    except Exception:
+        pass
     import cv2
     if os.name == "nt" and hasattr(cv2, "CAP_DSHOW"):
         cap = cv2.VideoCapture(index, cv2.CAP_DSHOW)

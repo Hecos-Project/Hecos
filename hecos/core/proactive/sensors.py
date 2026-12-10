@@ -50,24 +50,58 @@ class SensorSupervisor:
             logger.debug(f"[PROACTIVE:SENSORS] Sys Net Watchdog start skipped: {exc}")
             return False
 
-    def start_dynamic_scheduler(self, cfg: Optional[CompanionConfig] = None) -> bool:
-        """Start the dynamic temporal & inactivity trigger scheduler."""
+    def _start_named_sensor(self, key: str, factory: Any, cfg: Optional[CompanionConfig] = None) -> bool:
         try:
             active_cfg = cfg or load_companion_config()
             if not active_cfg.enabled:
                 return False
             with self._lock:
-                existing = self._sensors.get("dynamic_scheduler")
+                existing = self._sensors.get(key)
                 if existing and getattr(existing, "is_running", lambda: False)():
                     return True
-            from hecos.core.proactive.triggers.scheduler_sensor import DynamicTriggerScheduler
-            sched = DynamicTriggerScheduler()
-            sched.start()
-            self.register("dynamic_scheduler", sched)
+            sensor_obj = factory()
+            sensor_obj.start()
+            self.register(key, sensor_obj)
             return True
         except Exception as exc:
-            logger.debug(f"[PROACTIVE:SENSORS] Dynamic scheduler start skipped: {exc}")
+            logger.debug(f"[PROACTIVE:SENSORS] {key} start skipped: {exc}")
             return False
+
+    def start_dynamic_scheduler(self, cfg: Optional[CompanionConfig] = None) -> bool:
+        """Start the dynamic temporal & inactivity trigger scheduler."""
+        from hecos.core.proactive.triggers.scheduler_sensor import DynamicTriggerScheduler
+        return self._start_named_sensor("dynamic_scheduler", DynamicTriggerScheduler, cfg=cfg)
+
+    def start_system_guardian(self, cfg: Optional[CompanionConfig] = None) -> bool:
+        """Start hardware monitor (disk, battery, USB, GPU VRAM, thermal)."""
+        from hecos.core.proactive.triggers.system_guardian import SystemGuardianSensor
+        return self._start_named_sensor("system_guardian", SystemGuardianSensor, cfg=cfg)
+
+    def start_afk_monitor(self, cfg: Optional[CompanionConfig] = None) -> bool:
+        """Start OS idle / return monitor for `companion.afk.welcome_back`."""
+        from hecos.core.proactive.triggers.afk_monitor import AfkReturnSensor
+        return self._start_named_sensor("afk_monitor", AfkReturnSensor, cfg=cfg)
+
+    def start_hpm_updates_watcher(self, cfg: Optional[CompanionConfig] = None) -> bool:
+        """Start periodic Store version watcher for `hpm.updates_available`."""
+        from hecos.core.proactive.triggers.hpm_updates_watcher import HpmUpdatesSensor
+        return self._start_named_sensor("hpm_updates_watcher", HpmUpdatesSensor, cfg=cfg)
+
+    def _sync_simple_sensor(self, key: str, starter_fn: Any, active_cfg: CompanionConfig) -> None:
+        s_obj = self.get(key)
+        if active_cfg.enabled:
+            if s_obj is None:
+                starter_fn(active_cfg)
+            elif not getattr(s_obj, "is_running", lambda: False)():
+                try:
+                    s_obj.start()
+                except Exception:
+                    pass
+        elif s_obj is not None:
+            try:
+                s_obj.stop()
+            except Exception:
+                pass
 
     def sync_with_config(self, cfg: Optional[CompanionConfig] = None) -> None:
         """Apply live configuration changes (start, reconfigure, or stop sensors)."""
@@ -89,24 +123,25 @@ class SensorSupervisor:
             except Exception:
                 pass
 
-        sched = self.get("dynamic_scheduler")
-        if active_cfg.enabled:
-            if sched is None:
-                self.start_dynamic_scheduler(active_cfg)
-            elif not getattr(sched, "is_running", lambda: False)():
-                try:
-                    sched.start()
-                except Exception:
-                    pass
-        elif sched is not None:
-            try:
-                sched.stop()
-            except Exception:
-                pass
+        for key, starter in (
+            ("dynamic_scheduler", self.start_dynamic_scheduler),
+            ("system_guardian", self.start_system_guardian),
+            ("afk_monitor", self.start_afk_monitor),
+            ("hpm_updates_watcher", self.start_hpm_updates_watcher),
+        ):
+            self._sync_simple_sensor(key, starter, active_cfg)
 
     def get_scheduler_status(self) -> Dict[str, Any]:
         sched = self.get("dynamic_scheduler")
         return {"running": bool(sched and getattr(sched, "is_running", lambda: False)())}
+
+    def get_sensors_summary(self) -> Dict[str, bool]:
+        """Return live running status for all registered proactive sensors."""
+        keys = ("sys_net_watchdog", "dynamic_scheduler", "system_guardian", "afk_monitor", "hpm_updates_watcher")
+        return {
+            k: bool((s := self.get(k)) and getattr(s, "is_running", lambda: False)())
+            for k in keys
+        }
 
     def stop_all(self) -> None:
         """Gracefully stop all registered sensors."""
