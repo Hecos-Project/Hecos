@@ -29,10 +29,13 @@ from hecos.core.agent.guards import (
     check_netsearch_guard,
     check_reminder_guard,
     check_stream_guard,
+    check_vision_guard,
     check_weather_pro_guard,
     detect_unexecuted_file_claim,
     detect_unexecuted_messenger_claim,
     detect_unexecuted_netsearch_request,
+    detect_unexecuted_vision_request,
+    are_webcam_tools_enabled,
     emit_missing_image_gen_warning,
     extract_verified_files_from_results,
     get_messenger_unexecuted_guard_message,
@@ -47,6 +50,9 @@ __all__ = [
     "are_netsearch_tools_enabled",
     "detect_unexecuted_netsearch_request",
     "get_netsearch_unexecuted_guard_message",
+    "are_webcam_tools_enabled",
+    "detect_unexecuted_vision_request",
+    "check_vision_guard",
     "are_messenger_tools_enabled",
     "detect_unexecuted_messenger_claim",
     "get_messenger_unexecuted_guard_message",
@@ -86,15 +92,31 @@ def evaluate_plain_text_guards(
     iteration: int,
     max_iterations: int,
     retries_state: Dict[str, int],
+    images: Optional[List[Any]] = None,
+    agent_context: Optional[List[Dict[str, Any]]] = None,
 ) -> Tuple[Optional[str], Optional[str], Optional[str]]:
     """
-    Evaluate streaming, Executor, NetSearch, Messenger, Ecosystem Awareness, Reminder, Lists,
-    Weather Pro, and Mermaid anti-hallucination guards when a turn produced plain text.
+    Evaluate streaming, Vision/Webcam, Executor, NetSearch, Messenger, Ecosystem Awareness,
+    Reminder, Lists, Weather Pro, and Mermaid anti-hallucination guards when a turn produced plain text.
     Mutates `retries_state` counters in place.
     Returns `(guard_prompt_to_retry, step_trace_preview, unverified_file_notice)`.
     """
     if is_llm_error_response(extracted_text):
         return None, None, None
+
+    vision_hit = check_vision_guard(
+        user_text,
+        extracted_text,
+        accumulated_tool_results,
+        current_cfg,
+        iteration,
+        max_iterations,
+        retries_state,
+        images=images,
+        agent_context=agent_context,
+    )
+    if vision_hit:
+        return vision_hit[0], vision_hit[1], None
 
     stream_hit = check_stream_guard(
         extracted_text, accumulated_tool_results, iteration, max_iterations, retries_state

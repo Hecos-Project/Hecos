@@ -21,7 +21,7 @@
         <div class="card" id="vc-camera-card">
             <div class="card-header">
                 <div class="card-title-group">
-                    <div class="card-title" style="color:var(--accent);">
+                    <div class="card-title">
                         <i class="fas fa-video"></i> Shared Multi-Camera Hub &amp; Optical Privacy Shutter
                     </div>
                     <div class="card-desc">
@@ -104,18 +104,18 @@
 
                 <!-- Optional OmniStage / go2rtc Relay URL -->
                 <div class="field" style="margin-top:10px;">
-                    <label for="vc-omnistage-url">OmniStage / go2rtc Snapshot Relay URL (Optional — Future Piano #4 Bridge)</label>
+                    <label for="vc-omnistage-url">OmniStage / go2rtc Snapshot Relay URL (Optional)</label>
                     <input type="text" id="vc-omnistage-url" class="config-input"
                         placeholder="e.g. http://127.0.0.1:1984/api/frame.jpeg?src=webcam" onchange="window.vcSaveConfig()">
                 </div>
 
                 <!-- Custom IP / RTSP Cameras -->
                 <div style="margin-top:12px;">
-                    <label style="font-size:12px; font-weight:600; color:var(--muted);">Custom IP / RTSP / HTTP Cameras</label>
+                    <div class="vc-section-label" style="margin-bottom:6px;">Custom IP / RTSP / HTTP Cameras</div>
                     <div id="vc-custom-cams-list" style="display:flex; flex-direction:column; gap:6px; margin:6px 0;"></div>
                     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
                         <input type="text" id="vc-new-cam-name" class="config-input" placeholder="Camera Name (e.g. Desk IP Cam)" style="flex:1; min-width:150px;">
-                        <select id="vc-new-cam-kind" class="config-input" style="width:130px;">
+                        <select id="vc-new-cam-kind" class="config-input" style="width:145px;">
                             <option value="rtsp">RTSP Stream</option>
                             <option value="http_mjpeg">HTTP Snapshot</option>
                         </select>
@@ -148,7 +148,7 @@
                     <div class="vc-lock-banner">
                         <i class="fas fa-lock" id="vc-cloud-lock-icon" style="margin-top:2px; font-size:1rem;"></i>
                         <div>
-                            <strong>Privacy Lock: Camera Frames -&gt; Cloud Vision LLM</strong><br>
+                            <strong>Privacy Lock: Camera Frames &rarr; Cloud Vision LLM</strong><br>
                             <span>LOCKED BY DEFAULT. Live webcam frames are restricted strictly to local Ollama vision models (and local CPU YuNet/SFace). Unlock only if you intentionally authorize sending live camera frames to Cloud Vision models (always blocked in Incognito).</span>
                         </div>
                     </div>
@@ -224,15 +224,24 @@
         `).join('');
     };
 
+    VC.getBrowserStream = function () {
+        return _browserStream;
+    };
+
     VC.grabBrowserVideoB64 = function () {
-        const vid = document.getElementById('vc-browser-video') || document.getElementById('webcam-feed-video');
-        if (!vid || !vid.srcObject || vid.readyState < 2) return null;
+        const candidates = [
+            document.getElementById('vc-enr-live-video'),
+            document.getElementById('vc-browser-video'),
+            document.getElementById('webcam-feed-video'),
+        ];
+        const vid = candidates.find((el) => el && el.srcObject && el.readyState >= 2);
+        if (!vid) return null;
         const canvas = document.createElement('canvas');
         canvas.width = vid.videoWidth || 640;
         canvas.height = vid.videoHeight || 480;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-        return canvas.toDataURL('image/jpeg', 0.85);
+        return canvas.toDataURL('image/jpeg', 0.88);
     };
 
     window.vcOnCloudLockChange = function () {
@@ -260,6 +269,7 @@
     window.vcTestCapture = async function (saveToDisk) {
         const stage = document.getElementById('vc-preview-stage');
         const img = document.getElementById('vc-preview-img');
+        const vid = document.getElementById('vc-browser-video');
         const cap = document.getElementById('vc-preview-caption');
         const camId = document.getElementById('vc-active-camera')?.value || 'usb_0';
         const browserB64 = VC.grabBrowserVideoB64 ? VC.grabBrowserVideoB64() : null;
@@ -276,6 +286,7 @@
             const data = await res.json();
             if (res.ok && data.ok) {
                 if (stage) stage.style.display = 'flex';
+                if (vid && !_browserStream) vid.style.display = 'none';
                 if (img) { img.src = data.data_url; img.style.display = 'block'; }
                 if (cap) {
                     cap.textContent = data.saved_path
@@ -303,6 +314,7 @@
             _browserStream = null;
             if (_browserRelayTimer) { clearInterval(_browserRelayTimer); _browserRelayTimer = null; }
             if (vid) { vid.srcObject = null; vid.style.display = 'none'; }
+            if (stage && (!img || img.style.display === 'none')) stage.style.display = 'none';
             if (btn) btn.innerHTML = '<i class="fas fa-tower-broadcast"></i> Start Browser Relay';
             return;
         }

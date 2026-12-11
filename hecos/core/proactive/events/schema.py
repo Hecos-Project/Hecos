@@ -18,6 +18,7 @@ ContextActionType = Literal[
     "targeted_web_search",
     "system_health",
     "interactive_question",
+    "vision_scene_checkin",
 ]
 EventSeverity = Literal["info", "important", "critical"]
 

@@ -40,6 +40,7 @@ _EXTRA_TEMPLATES: Dict[str, Dict[str, str]] = {
         "vision.identity.changed": "Attention {user} : la personne devant la caméra a changé ({viewer_name}).",
         "vision.identity.unknown_person": "Alerte sécurité {user} : une personne non reconnue est devant la caméra.",
         "vision.presence.left": "Il semble que {viewer_name} ait quitté le poste.",
+        "vision.scene.user_checkin": "Coucou {viewer_name}, {action_summary}",
         "companion.afk.welcome_back": "Bon retour {user} ! Pendant votre absence, j'ai enregistré {missed_count} événements système.",
         "companion.wellbeing.late_night": "Hey {user}, il se fait tard ({current_time}). Pensez à faire une pause !",
         "hpm.updates_available": "Hey {user}, {update_count} mises à jour HPM sont disponibles.",
@@ -60,6 +61,7 @@ _EXTRA_TEMPLATES: Dict[str, Dict[str, str]] = {
         "vision.identity.changed": "Hinweis {user}: Eine andere Person sitzt vor der Kamera ({viewer_name}).",
         "vision.identity.unknown_person": "Sicherheitshinweis {user}: Eine unbekannte Person wurde vor der Kamera erkannt.",
         "vision.presence.left": "Anscheinend hat {viewer_name} den Platz verlassen.",
+        "vision.scene.user_checkin": "Hey {viewer_name}, {action_summary}",
         "companion.afk.welcome_back": "Willkommen zurück, {user}! Während deiner Abwesenheit wurden {missed_count} Systemereignisse protokolliert.",
         "companion.wellbeing.late_night": "Hey {user}, es ist schon spät ({current_time}). Vergiss nicht, eine Pause zu machen!",
         "hpm.updates_available": "Hey {user}, es sind {update_count} HPM-Paketupdates verfügbar.",
@@ -152,6 +154,9 @@ def render_localized_template(
             "component": payload.get("component", "CPU/GPU"),
             "viewer_name": str(viewer_name),
             "face_count": payload.get("face_count", 1),
+            "expression": payload.get("expression", ""),
+            "attire": payload.get("attire", ""),
+            "scene_observation": payload.get("scene_observation", ""),
         }
     )
     fmt_vars.update({k: v for k, v in payload.items() if v is not None})

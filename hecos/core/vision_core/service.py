@@ -133,6 +133,7 @@ class VisionCoreService:
             image_b64=image_b64,
             image_bytes=image_bytes,
             jpeg_quality=cfg.jpeg_quality,
+            allow_backoff=not explicit_user_action,
         )
 
     def enroll_face_sample(
@@ -150,18 +151,34 @@ class VisionCoreService:
     ) -> Dict[str, Any]:
         """Capture an ephemeral frame, extract 128-D embedding, store ONLY the vector, and wipe the frame."""
         if not self._engine.is_ready():
-            return {"ok": False, "error": "Local face models (YuNet + SFace) are not downloaded yet."}
+            return {
+                "ok": False,
+                "code": "models_missing",
+                "error": "Local face models (YuNet + SFace) are not downloaded yet. Click 'Download Models (~37 MB)' first.",
+            }
 
         frame = self.capture_frame(camera_id=camera_id, image_b64=image_b64, explicit_user_action=True)
         if frame is None:
-            return {"ok": False, "error": "Unable to capture camera frame. Check camera permissions or selection."}
+            return {
+                "ok": False,
+                "code": "capture_failed",
+                "error": "Unable to capture frame from camera or uploaded photo. Start Live Camera Preview, select a valid camera, or upload a photo.",
+            }
 
         try:
             faces = self._engine.detect_and_embed(frame.bgr, max_faces=3)
             if not faces:
-                return {"ok": False, "error": "No face detected in frame. Ensure good front lighting and look at the camera."}
+                return {
+                    "ok": False,
+                    "code": "no_face",
+                    "error": "No clear face detected in the image. Use a well-lit front or angled face photo without heavy occlusion.",
+                }
             if len(faces) > 1:
-                return {"ok": False, "error": f"Multiple faces ({len(faces)}) detected. Ensure only one person is visible during enrollment."}
+                return {
+                    "ok": False,
+                    "code": "multiple_faces",
+                    "error": f"Multiple faces ({len(faces)}) detected. Ensure only one person appears during enrollment.",
+                }
 
             face = faces[0]
             profile = self._vault.upsert_profile(

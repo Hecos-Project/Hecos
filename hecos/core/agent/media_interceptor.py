@@ -4,6 +4,87 @@ import base64
 import mimetypes
 from hecos.core.logging import logger
 
+_IMAGE_EXT_PATTERN = r"(?:jpg|jpeg|png|webp|gif|bmp)"
+_IMAGE_EXT_SET = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"})
+_MAX_TOOL_VISION_IMAGES = 6
+
+
+def format_image_file_inspection(file_path: str, prefix: str = "EXECUTOR") -> str | None:
+    """
+    If `file_path` is a binary image file, return clean visual metadata + Markdown link
+    instead of decoding binary bytes as UTF-8 text. Returns None for non-image files.
+    """
+    if not file_path or not isinstance(file_path, str):
+        return None
+    ext = os.path.splitext(file_path)[1].lower()
+    if ext not in _IMAGE_EXT_SET:
+        return None
+
+    abs_path = os.path.abspath(file_path)
+    if not os.path.isfile(abs_path):
+        return None
+
+    try:
+        size_bytes = os.path.getsize(abs_path)
+    except OSError as exc:
+        return f"[{prefix}] Image read error: {exc}"
+
+    if size_bytes == 0:
+        return f"[{prefix}] Error: Image file is empty (0 bytes) and cannot be inspected: {abs_path}"
+
+    dims_label = "image"
+    try:
+        from PIL import Image
+        with Image.open(abs_path) as im:
+            dims_label = f"{im.width}x{im.height} {im.format or ext.lstrip('.').upper()}"
+    except Exception:
+        pass
+
+    size_kb = max(1, size_bytes // 1024)
+    try:
+        from hecos.core.agent.traces import AgentTracer
+        AgentTracer.emit_action("read_file", f"Reading image {abs_path}", f"{dims_label} ({size_kb} KB)")
+    except Exception:
+        pass
+
+    fname = os.path.basename(abs_path)
+    return (
+        f"[{prefix}] Image file loaded for visual inspection: {abs_path} ({dims_label}, {size_kb} KB)\n"
+        f"![{fname}]({abs_path})"
+    )
+
+
+_IMAGE_PATH_RE = re.compile(
+    rf'!?\[[^\]]*\]\((?P<md>[^\)\r\n]+?\.{_IMAGE_EXT_PATTERN})\)'
+    rf'|["\'](?P<quoted>[A-Za-z]:[\\/][^"\'\r\n]+?\.{_IMAGE_EXT_PATTERN})["\']'
+    rf'|(?P<drive>[A-Za-z]:[\\/][^\r\n"\'\)\]\*<>\|]+?\.{_IMAGE_EXT_PATTERN})(?=[\s\)\]"\',;]|$)'
+    rf'|(?<![\w\\/.\-:])(?P<rel>(?:\/)?[\w.\-]+(?:[\\/][\w.\-]+)*\.{_IMAGE_EXT_PATTERN})',
+    re.IGNORECASE,
+)
+
+
+def _extract_image_paths(text: str) -> list:
+    """
+    Extract image file paths from tool outputs in a single non-overlapping scan, supporting
+    Windows/Unix paths with spaces inside Markdown links, quotes, or drive paths plus `.webp`/`.gif`/`.bmp`.
+    """
+    if not text or not isinstance(text, str):
+        return []
+
+    seen = set()
+    ordered = []
+    for match in _IMAGE_PATH_RE.finditer(text):
+        raw = match.group("md") or match.group("quoted") or match.group("drive") or match.group("rel") or ""
+        cleaned = raw.strip().strip('"\'')
+        if not cleaned or cleaned.startswith(("http://", "https://", "data:")):
+            continue
+        norm_key = os.path.normcase(os.path.normpath(cleaned))
+        if norm_key not in seen:
+            seen.add(norm_key)
+            ordered.append(cleaned)
+    return ordered
+
+
 class MediaInterceptor:
     """
     Handles intercepting rich media from tool results.
@@ -42,7 +123,7 @@ class MediaInterceptor:
                         
                 # 2. Check for raw paths from WEBCAM module (which saves to /snapshots)
                 if tag_name == "WEBCAM" or "snapshots" in out.lower():
-                    potential_paths = re.findall(r'((?:[A-Za-z]:[\\/])?[\w\.\-\\\/]+\.(?:jpg|jpeg|png))', out, re.IGNORECASE)
+                    potential_paths = _extract_image_paths(out)
                     for path in potential_paths:
                         fname = os.path.basename(path)
                         if fname in img_tags:
@@ -119,42 +200,84 @@ class MediaInterceptor:
     @staticmethod
     def load_vision_images(output_text: str, images_list: list, agent_emit) -> list:
         """
-        Intercepts image paths from the tool output, base64 encodes them, 
-        and appends them to the images_list to feed back to Vision AI.
+        Intercepts image paths from the tool output, base64 encodes non-empty images,
+        deduplicates by resolved path, and appends them for Vision AI routing.
         """
-        if output_text and isinstance(output_text, str):
-            potential_paths = re.findall(r'((?:[A-Za-z]:[\\/])?[\w\.\-\\\/]+\.(?:jpg|jpeg|png))', output_text, re.IGNORECASE)
-            for path in potential_paths:
-                if os.path.exists(path):
-                    try:
-                        with open(path, "rb") as f:
-                            img_bytes = f.read()
-                        if images_list is None:
-                            images_list = []
-                        mime, _ = mimetypes.guess_type(path)
-                        images_list.append({
-                            "data_b64": base64.b64encode(img_bytes).decode("utf-8"),
-                            "mime_type": mime or "image/jpeg",
-                            "name": os.path.basename(path)
-                        })
-                        from hecos.core.agent.traces import AgentTracer
-                        from hecos.core.agent.trace_labeler import tr
-                        v_step = AgentTracer.start_step(
-                            kind="vision",
-                            label=tr("Acquisizione immagine per analisi Vision", "Loading image for Vision analysis"),
-                            args_preview=os.path.basename(path),
-                            icon="fa-eye",
-                            level="info",
-                            module_name="Vision AI",
-                        )
-                        AgentTracer.finish_step(
-                            v_step,
-                            status="ok",
-                            result_preview=f"{os.path.basename(path)} ({len(img_bytes) // 1024} KB)",
-                        )
-                        logger.info(f"[AGENT] Vision-AI: loaded {os.path.basename(path)} ({len(img_bytes)} bytes)")
-                    except Exception as e:
-                        logger.debug(f"[MediaInterceptor] Failed to load intercepted image path {path}: {e}")
+        if not output_text or not isinstance(output_text, str):
+            return images_list
+
+        existing_paths = {
+            os.path.normcase(os.path.abspath(im["_source_path"]))
+            for im in (images_list or [])
+            if isinstance(im, dict) and im.get("_source_path")
+        }
+        potential_paths = _extract_image_paths(output_text)
+        added = 0
+
+        for path in potential_paths:
+            if added >= _MAX_TOOL_VISION_IMAGES:
+                break
+            if not os.path.isfile(path):
+                continue
+            abs_key = os.path.normcase(os.path.abspath(path))
+            if abs_key in existing_paths:
+                continue
+            try:
+                with open(path, "rb") as f:
+                    img_bytes = f.read()
+                if not img_bytes:
+                    logger.warning(f"[MediaInterceptor] Skipping empty 0-byte image file: {path}")
+                    continue
+
+                if images_list is None:
+                    images_list = []
+
+                img_dict = None
+                try:
+                    from hecos.modules.web_ui.vision import load_vision_config
+                    from hecos.modules.web_ui.vision.processor import bytes_to_b64_dict
+                    vcfg = load_vision_config() or {}
+                    img_dict = bytes_to_b64_dict(
+                        img_bytes,
+                        name=os.path.basename(path),
+                        max_px=vcfg.get("max_resolution_px", 512),
+                        quality=vcfg.get("jpeg_quality", 80),
+                    )
+                except Exception:
+                    img_dict = None
+
+                if not img_dict:
+                    mime, _ = mimetypes.guess_type(path)
+                    img_dict = {
+                        "data_b64": base64.b64encode(img_bytes).decode("utf-8"),
+                        "mime_type": mime or "image/jpeg",
+                        "name": os.path.basename(path),
+                    }
+
+                img_dict["_source_path"] = os.path.abspath(path)
+                images_list.append(img_dict)
+                existing_paths.add(abs_key)
+                added += 1
+
+                from hecos.core.agent.traces import AgentTracer
+                from hecos.core.agent.trace_labeler import tr
+                v_step = AgentTracer.start_step(
+                    kind="vision",
+                    label=tr("Acquisizione immagine per analisi Vision", "Loading image for Vision analysis"),
+                    args_preview=os.path.basename(path),
+                    icon="fa-eye",
+                    level="info",
+                    module_name="Vision AI",
+                )
+                AgentTracer.finish_step(
+                    v_step,
+                    status="ok",
+                    result_preview=f"{os.path.basename(path)} ({max(1, len(img_bytes) // 1024)} KB)",
+                )
+                logger.info(f"[AGENT] Vision-AI: loaded {os.path.basename(path)} ({len(img_bytes)} bytes)")
+            except Exception as e:
+                logger.debug(f"[MediaInterceptor] Failed to load intercepted image path {path}: {e}")
+
         return images_list
 
     @staticmethod

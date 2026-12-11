@@ -14,7 +14,7 @@ from typing import Any, Dict, Optional, Tuple
 class BrowserFrameRelay:
     """In-memory ephemeral cache for the most recent camera frame uploaded by a browser client."""
 
-    def __init__(self, default_ttl_sec: float = 15.0):
+    def __init__(self, default_ttl_sec: float = 25.0):
         self._lock = threading.RLock()
         self._jpeg_bytes: Optional[bytes] = None
         self._updated_at: float = 0.0
@@ -28,6 +28,11 @@ class BrowserFrameRelay:
             self._jpeg_bytes = bytes(jpeg_bytes)
             self._updated_at = time.time()
             self._source_label = str(source_label or "Browser Camera")[:80]
+        try:
+            from hecos.core.vision_core.camera.frame_broker import clear_capture_backoff
+            clear_capture_backoff()
+        except Exception:
+            pass
         return True
 
     def push_base64(self, data_url_or_b64: str, source_label: str = "Browser Camera") -> bool:

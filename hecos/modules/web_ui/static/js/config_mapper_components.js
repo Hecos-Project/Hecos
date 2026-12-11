@@ -145,7 +145,32 @@ function buildReminderPayload() {
 
 
 // ── Vision / Multimodal Perception ───────────────────────────────────────────
-function _populateVisionSelect(id, plainList, currentValue, backendType, richModels) {
+function _updateVisionModelBadge(selectEl, statusElId, backendType) {
+    const badgeEl = document.getElementById(statusElId);
+    if (!badgeEl || !selectEl) return;
+    const val = selectEl.value || 'default';
+    if (!val || val === 'default') {
+        badgeEl.className = 'vc-model-cap-note is-auto';
+        badgeEl.innerHTML = backendType === 'ollama'
+            ? '<i class="fas fa-wand-magic-sparkles"></i> <span>Auto-selection: uses the active chat model if it has vision weights, otherwise selects the smallest verified local vision model.</span>'
+            : '<i class="fas fa-wand-magic-sparkles"></i> <span>Follows active cloud chat model (or Gemini Flash fallback).</span>';
+        return;
+    }
+    const selOpt = selectEl.options[selectEl.selectedIndex];
+    const hasVision = selOpt?.dataset?.capVision === '1';
+    if (hasVision) {
+        badgeEl.className = 'vc-model-cap-note is-vision';
+        badgeEl.innerHTML = '<i class="fas fa-eye"></i> <span><strong>Vision Ready</strong> — Native multimodal image projector/ViT weights verified.</span>';
+    } else if (backendType === 'ollama') {
+        badgeEl.className = 'vc-model-cap-note is-text';
+        badgeEl.innerHTML = '<i class="fas fa-triangle-exclamation"></i> <span><strong>Text-Only model</strong> — No vision weights detected. Pick a <strong>[Vision Ready]</strong> model here (e.g. moondream, qwen2.5vl, gemma3/4 vision) or keep <em>Default</em>.</span>';
+    } else {
+        badgeEl.className = 'vc-model-cap-note is-auto';
+        badgeEl.innerHTML = '<i class="fas fa-circle-info"></i> <span>Cloud model capabilities depend on provider support for image inputs.</span>';
+    }
+}
+
+function _populateVisionSelect(id, plainList, currentValue, backendType, richModels, statusElId) {
     const el = document.getElementById(id);
     if (!el) return;
     el.innerHTML = '';
@@ -153,7 +178,8 @@ function _populateVisionSelect(id, plainList, currentValue, backendType, richMod
     // Add Default option at top
     const defOpt = document.createElement('option');
     defOpt.value = 'default';
-    defOpt.textContent = '🎯 Use Active Chat Model (Default)';
+    defOpt.textContent = '🎯 Use Active / Auto-Best Vision Model (Default)';
+    defOpt.dataset.capVision = 'auto';
     el.appendChild(defOpt);
 
     let items = plainList;
@@ -165,8 +191,19 @@ function _populateVisionSelect(id, plainList, currentValue, backendType, richMod
     const descMap = { 'tools': 'Tools', 'vision': 'Vision', 'thinking': 'Thinking' };
 
     if (Array.isArray(items)) {
-        items.forEach(m => {
-            if (!m) return;
+        // Put Vision Ready models first when listing local Ollama models so users spot them immediately
+        const sortedItems = backendType === 'ollama'
+            ? [...items].filter(Boolean).sort((a, b) => {
+                const ra = (richModels || []).find(rm => rm.provider === 'ollama' && rm.id === a);
+                const rb = (richModels || []).find(rm => rm.provider === 'ollama' && rm.id === b);
+                const va = Array.isArray(ra?.capabilities) && ra.capabilities.includes('vision') ? 1 : 0;
+                const vb = Array.isArray(rb?.capabilities) && rb.capabilities.includes('vision') ? 1 : 0;
+                if (vb !== va) return vb - va;
+                return String(a).localeCompare(String(b));
+            })
+            : items.filter(Boolean);
+
+        sortedItems.forEach(m => {
             const opt = document.createElement('option');
             opt.value = m;
 
@@ -175,8 +212,12 @@ function _populateVisionSelect(id, plainList, currentValue, backendType, richMod
                 return rm.provider === backendType && rm.id === m;
             });
 
+            const caps = Array.isArray(richModel?.capabilities) ? richModel.capabilities : [];
+            const hasVision = caps.includes('vision');
+            opt.dataset.capVision = hasVision ? '1' : '0';
+
             if (richModel) {
-                const prefix = richModel.type === 'cloud' ? '☁️ ' : '🖥️ ';
+                const visionTag = hasVision ? '✅ [Vision Ready] ' : (backendType === 'ollama' ? '⚠️ [Text-Only] ' : '');
                 let suffix = '';
                 let sizeTag = '';
 
@@ -188,34 +229,39 @@ function _populateVisionSelect(id, plainList, currentValue, backendType, richMod
                         parts.push(p);
                     }
                     if (richModel.size_bytes) {
-                        parts.push((richModel.size_bytes / (1024*1024*1024)).toFixed(1) + 'GB');
+                        parts.push((richModel.size_bytes / (1024 * 1024 * 1024)).toFixed(1) + 'GB');
                     }
                     sizeTag = ' [' + parts.join(' | ') + ']';
                 }
 
-                let tooltipText = richModel.name + sizeTag;
+                let tooltipText = `${richModel.name}${sizeTag}`;
+                const extraIcons = caps.filter(c => c !== 'vision').map(c => iconMap[c]).filter(Boolean).join('');
+                if (extraIcons) suffix = ' ' + extraIcons;
+                const descs = caps.map(c => descMap[c]).filter(Boolean).join(', ');
+                if (descs) tooltipText += '\nCapabilities: ' + descs;
 
-                if (richModel.capabilities && richModel.capabilities.length > 0) {
-                    const icons = richModel.capabilities.map(c => iconMap[c]).filter(Boolean).join('');
-                    if (icons) suffix = ' ' + icons;
-                    const descs = richModel.capabilities.map(c => descMap[c]).filter(Boolean).join(', ');
-                    if (descs) tooltipText += '\nCapabilities: ' + descs;
-                }
-
-                opt.textContent = prefix + richModel.name + sizeTag + suffix;
+                opt.textContent = `${visionTag}${richModel.name}${sizeTag}${suffix}`;
                 opt.title = tooltipText;
             } else {
-                opt.textContent = m;
+                const fallbackVision = /(llava|moondream|minicpm-v|pixtral|vision|-vl|_vl|vl:|gemini|gpt-4o|gpt-4\.1|claude-3|claude-4)/i.test(String(m));
+                opt.dataset.capVision = fallbackVision ? '1' : '0';
+                const tag = fallbackVision ? '✅ [Vision Ready] ' : (backendType === 'ollama' ? '⚠️ [Text-Only] ' : '');
+                opt.textContent = `${tag}${m}`;
                 opt.title = m;
             }
             el.appendChild(opt);
         });
     }
 
-    if (currentValue) {
+    if (currentValue && [...el.options].some(o => o.value === currentValue)) {
         el.value = currentValue;
     } else {
         el.value = 'default';
+    }
+
+    if (statusElId) {
+        _updateVisionModelBadge(el, statusElId, backendType);
+        el.onchange = () => _updateVisionModelBadge(el, statusElId, backendType);
     }
 }
 
@@ -238,10 +284,10 @@ async function populateVisionUI() {
     const richModels = (typeof _ensureRichModels === 'function') ? await _ensureRichModels() : [];
     
     // Cloud Inspector Select
-    _populateVisionSelect('vision-cloud-model', sysOptions.all_cloud || [], b.cloud_model || 'gemini/gemini-2.5-flash', 'cloud', richModels);
+    _populateVisionSelect('vision-cloud-model', sysOptions.all_cloud || [], b.cloud_model || 'gemini/gemini-2.5-flash', 'cloud', richModels, 'vision-cloud-model-status');
     
     // Local Ollama Select
-    _populateVisionSelect('vision-local-model', sysOptions.ollama_models || [], b.local_model || 'default', 'ollama', richModels);
+    _populateVisionSelect('vision-local-model', sysOptions.ollama_models || [], b.local_model || 'default', 'ollama', richModels, 'vision-local-model-status');
 
     // Apply visibility based on mode
     if (typeof window._applyVisionModeVisibility === 'function') {
@@ -270,7 +316,7 @@ function buildVisionPayload() {
             bridge: {
                 enabled:           getC('vision-bridge-enabled',  b.enabled ?? true),
                 mode:              getV('vision-bridge-mode',     b.mode || 'auto'),
-                cloud_model:       localModelEl && cloudModelEl ? cloudModelEl.value : (b.cloud_model || 'gemini/gemini-2.5-flash'),
+                cloud_model:       cloudModelEl ? cloudModelEl.value : (b.cloud_model || 'gemini/gemini-2.5-flash'),
                 local_model:       localModelEl ? localModelEl.value : (b.local_model || 'default'),
                 inspection_prompt: getV('vision-inspection-prompt', b.inspection_prompt || '')
             },

@@ -40,6 +40,11 @@ from .plugin_guards import (
     check_reminder_guard,
     check_weather_pro_guard,
 )
+from .vision_guard import (
+    are_webcam_tools_enabled,
+    check_vision_guard,
+    detect_unexecuted_vision_request,
+)
 
 __all__ = [
     "is_uninstalled_image_gen_request",
@@ -71,4 +76,7 @@ __all__ = [
     "check_lists_guard",
     "check_weather_pro_guard",
     "check_mermaid_guard",
+    "are_webcam_tools_enabled",
+    "detect_unexecuted_vision_request",
+    "check_vision_guard",
 ]

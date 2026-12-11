@@ -385,7 +385,7 @@
             const res = await fetch('/api/ext/companion/reset', { method: 'POST' });
             const data = await res.json();
             if (res.ok && data.ok) {
-                await window.companionLoadPanel();
+                await window.companionLoadPanel(true);
                 NS.showStatus('✓ Companion settings restored to defaults.', false);
             }
         } catch (err) {
@@ -470,17 +470,31 @@
         }
     };
 
-    window.companionLoadPanel = async function () {
-        try {
-            const res = await fetch('/api/ext/companion/config');
-            const data = await res.json();
-            if (res.ok && data.ok) {
-                NS.applyFullServerPayload(data);
-                if (typeof window.companionRefreshJournal === 'function') window.companionRefreshJournal();
+    let _loadPanelInFlight = null;
+    let _lastLoadedAt = 0;
+
+    window.companionLoadPanel = async function (force = false) {
+        if (!force && _loadPanelInFlight) return _loadPanelInFlight;
+        // Skip duplicate non-forced back-to-back calls (hub_core init + config_core_navigation showTab)
+        if (!force && _lastLoadedAt && (Date.now() - _lastLoadedAt) < 1200) return;
+
+        const run = (async () => {
+            try {
+                const res = await fetch('/api/ext/companion/config');
+                const data = await res.json();
+                if (res.ok && data.ok) {
+                    NS.applyFullServerPayload(data);
+                    _lastLoadedAt = Date.now();
+                    if (typeof window.companionRefreshJournal === 'function') window.companionRefreshJournal();
+                }
+            } catch (err) {
+                NS.showStatus('Failed loading Companion config: ' + err, true);
+            } finally {
+                if (_loadPanelInFlight === run) _loadPanelInFlight = null;
             }
-        } catch (err) {
-            NS.showStatus('Failed loading Companion config: ' + err, true);
-        }
+        })();
+        _loadPanelInFlight = run;
+        return run;
     };
 
     try {
@@ -488,7 +502,7 @@
             const ch = new BroadcastChannel('hecos_companion_sync');
             ch.onmessage = (ev) => {
                 if (ev && ev.data && ev.data.type === 'module_enabled_changed') {
-                    window.companionLoadPanel();
+                    window.companionLoadPanel(true);
                 }
             };
         }

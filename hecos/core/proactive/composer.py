@@ -144,6 +144,7 @@ def compose_announcement(
         lang=lang_code,
         user_label=decision.effective_address_user_as or "Admin",
         dry_run=dry_run,
+        is_interactive_test=is_interactive_test,
         force_offline=force_offline,
         search_fn=search_fn,
     )

@@ -44,6 +44,7 @@ from hecos.core.proactive.events_catalog import (
     EVT_VISION_CHANGED,
     EVT_VISION_LEFT,
     EVT_VISION_RECOGNIZED,
+    EVT_VISION_SCENE_CHECKIN,
     EVT_VISION_UNKNOWN,
 )
 
@@ -346,6 +347,13 @@ def build_default_rules() -> Dict[str, RuleConfig]:
             severity="info",
             cooldown_sec=300,
             channels=["webui_toast"],
+            fallback_template="",
+        ),
+        EVT_VISION_SCENE_CHECKIN: RuleConfig(
+            enabled=False,
+            severity="info",
+            cooldown_sec=5400,
+            channels=["voice_tts", "webui_chat"],
             fallback_template="",
         ),
         EVT_HPM_UPDATES: RuleConfig(

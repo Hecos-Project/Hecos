@@ -91,7 +91,7 @@ class LocalFaceEngine:
                 get_model_path("yunet"),
                 "",
                 (int(width), int(height)),
-                score_threshold=0.72,
+                score_threshold=0.68,
                 nms_threshold=0.3,
                 top_k=10,
             )
@@ -102,33 +102,82 @@ class LocalFaceEngine:
             self._recognizer = cv2.FaceRecognizerSF.create(get_model_path("sface"), "")
         return True
 
+    def _run_yunet_on(self, target_bgr: Any):
+        th, tw = target_bgr.shape[:2]
+        if not self._ensure_loaded(tw, th):
+            return None
+        _ret, raw = self._detector.detect(target_bgr)
+        return raw if (raw is not None and len(raw) > 0) else None
+
     def detect_and_embed(self, bgr: Any, max_faces: int = 5) -> List[DetectedFace]:
         """Detect faces in an in-memory BGR numpy frame and extract 128-D embeddings."""
         if bgr is None or getattr(bgr, "size", 0) == 0:
             return []
         with self._lock:
             try:
+                import cv2
                 h, w = bgr.shape[:2]
-                if not self._ensure_loaded(w, h):
+                max_dim = max(h, w)
+
+                # Pass 1: 640px max dimension (YuNet's optimal anchor scale for webcams & portrait uploads)
+                scale = (640.0 / float(max_dim)) if max_dim > 640 else 1.0
+                work_bgr = (
+                    cv2.resize(bgr, (max(64, int(round(w * scale))), max(64, int(round(h * scale)))), interpolation=cv2.INTER_AREA)
+                    if scale < 1.0 else bgr
+                )
+                if not self._ensure_loaded(work_bgr.shape[1], work_bgr.shape[0]):
                     return []
-                _ret, raw_faces = self._detector.detect(bgr)
+                pad_x = 0
+                pad_y = 0
+                raw_faces = self._run_yunet_on(work_bgr)
+
+                # Pass 2: if original image is large and distant small faces missed at 640px, retry at <= 1280px
+                if raw_faces is None and max_dim > 800:
+                    hi_scale = (1280.0 / float(max_dim)) if max_dim > 1280 else 1.0
+                    hi_bgr = (
+                        cv2.resize(bgr, (max(64, int(round(w * hi_scale))), max(64, int(round(h * hi_scale)))), interpolation=cv2.INTER_AREA)
+                        if hi_scale < 1.0 else bgr
+                    )
+                    raw_faces = self._run_yunet_on(hi_bgr)
+                    if raw_faces is not None:
+                        work_bgr = hi_bgr
+                        scale = hi_scale
+
+                # Pass 3: close-up portrait touching frame borders -> retry once with 18% replicate padding
+                if raw_faces is None:
+                    wh, ww = work_bgr.shape[:2]
+                    px = max(24, int(round(ww * 0.18)))
+                    py = max(24, int(round(wh * 0.18)))
+                    padded = cv2.copyMakeBorder(
+                        work_bgr, py, py, px, px,
+                        borderType=cv2.BORDER_REPLICATE,
+                    )
+                    raw_faces = self._run_yunet_on(padded)
+                    if raw_faces is not None:
+                        work_bgr = padded
+                        pad_x, pad_y = px, py
+
                 if raw_faces is None or len(raw_faces) == 0:
                     return []
 
                 results: List[DetectedFace] = []
                 for row in raw_faces:
-                    x, y, bw, bh = [int(round(float(v))) for v in row[:4]]
+                    bx, by, bw, bh = [float(v) for v in row[:4]]
                     score = float(row[-1])
-                    if bw < 24 or bh < 24:
+                    if bw < 20 or bh < 20:
                         continue
-                    aligned = self._recognizer.alignCrop(bgr, row)
+                    aligned = self._recognizer.alignCrop(work_bgr, row)
                     feat = self._recognizer.feature(aligned)
                     emb = normalize_embedding(feat)
+                    orig_x = max(0, int(round((bx - pad_x) / scale)))
+                    orig_y = max(0, int(round((by - pad_y) / scale)))
+                    orig_w = max(1, int(round(bw / scale)))
+                    orig_h = max(1, int(round(bh / scale)))
                     results.append(DetectedFace(
-                        bbox=[max(0, x), max(0, y), bw, bh],
+                        bbox=[orig_x, orig_y, orig_w, orig_h],
                         det_score=round(score, 4),
                         embedding=emb,
-                        area=int(bw * bh),
+                        area=int(orig_w * orig_h),
                     ))
 
                 # Primary viewer (largest / closest face) comes first

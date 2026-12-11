@@ -341,7 +341,7 @@ class AgentExecutor:
             emit_missing_image_gen_warning()
 
         iteration = 0
-        retries_state: Dict[str, int] = {"stream": 0, "file": 0, "netsearch": 0}
+        retries_state: Dict[str, int] = {"stream": 0, "file": 0, "netsearch": 0, "vision": 0}
         unverified_file_notice: Optional[str] = None
         stagnation_tracker = LoopStagnationTracker()
         agent_context: List[Dict[str, Any]] = []
@@ -394,10 +394,15 @@ class AgentExecutor:
                 if not emitted_mode_badge:
                     emitted_mode_badge = True
                     self._emit_mode_step(current_cfg)
-                    if images and iteration == 1:
-                        user_text, images = process_initial_vision(
-                            user_text, images, current_cfg, emit_callback=self._emit
-                        )
+
+                if images and any(isinstance(im, dict) and not im.get("_vision_routed") for im in images):
+                    user_text, images = process_initial_vision(
+                        user_text,
+                        images,
+                        current_cfg,
+                        emit_callback=self._emit,
+                        agent_context=agent_context,
+                    )
 
                 enforce_agent_context_budget(agent_context, current_cfg, user_text=user_text)
 
@@ -465,6 +470,7 @@ class AgentExecutor:
                         voice_status=voice_status,
                         missing_igen_detected=missing_igen_detected,
                         prior_notice=unverified_file_notice,
+                        images=images,
                     )
                     if result is not None:
                         return result

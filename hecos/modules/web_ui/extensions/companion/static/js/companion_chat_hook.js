@@ -13,7 +13,7 @@
     if (window._hecosCompanionChatHookLoaded) return;
     window._hecosCompanionChatHookLoaded = true;
 
-    const CSS_VERSION = '20261210_split1';
+    const CSS_VERSION = '20261211_glyph1';
     const MAX_DEDUP_IDS = 80;
 
     let _pillState = { enabled: true, session_paused: false, preset_override: null };
@@ -122,7 +122,7 @@
         pill.className = 'tool-mode-chip cmp-topbar-pill tool-mode-native';
         pill.setAttribute('role', 'status');
         pill.setAttribute('aria-live', 'polite');
-        pill.innerHTML = '<i class="hecos-brand-glyph" aria-hidden="true" style="display:inline-block;width:1.15em;height:1.15em;vertical-align:-0.16em;background-color:currentColor;-webkit-mask:url(\'/assets/Hecos_Logo_SQR_NBG_LogoOnly.png\') center/contain no-repeat;mask:url(\'/assets/Hecos_Logo_SQR_NBG_LogoOnly.png\') center/contain no-repeat;"></i> <span class="cmp-pill-lbl">Companion: ON</span>';
+        pill.innerHTML = '<i class="hecos-brand-glyph" aria-hidden="true"></i> <span class="cmp-pill-lbl">Companion: ON</span>';
 
         anchor.parentNode.insertBefore(pill, anchor.nextSibling);
         fetchInitialStatus();

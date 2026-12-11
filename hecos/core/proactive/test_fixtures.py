@@ -39,6 +39,7 @@ from hecos.core.proactive.events_catalog import (
     EVT_VISION_CHANGED,
     EVT_VISION_LEFT,
     EVT_VISION_RECOGNIZED,
+    EVT_VISION_SCENE_CHECKIN,
     EVT_VISION_UNKNOWN,
 )
 
@@ -91,6 +92,13 @@ def build_test_payload(event_type: str, override: Optional[Dict[str, Any]] = Non
         },
         EVT_VISION_UNKNOWN: {"face_count": 1, "source_id": "webcam_0"},
         EVT_VISION_LEFT: {"previous_person": {"display_name": "Tony"}, "absence_sec": 60.0},
+        EVT_VISION_SCENE_CHECKIN: {
+            "current_time": now_hhmm,
+            "person_visible": True,
+            "expression": "smiling and energetic",
+            "attire": "smart casual shirt",
+            "scene_observation": "User looks relaxed and well-dressed at the desk.",
+        },
         EVT_HPM_UPDATES: {"update_count": 2},
     }
     merged = dict(defaults.get(event_type, {"current_time": now_hhmm}))

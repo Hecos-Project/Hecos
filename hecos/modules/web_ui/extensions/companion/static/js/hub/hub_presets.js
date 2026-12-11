@@ -216,7 +216,7 @@
                 if (typeof NS.applyFullServerPayload === 'function') {
                     NS.applyFullServerPayload(data);
                 } else {
-                    await window.companionLoadPanel();
+                    await window.companionLoadPanel(true);
                 }
                 NS._renderDependencyBanner(
                     data.dependency_report ? { preset_id: pid, dependency_report: data.dependency_report } : null

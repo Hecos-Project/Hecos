@@ -94,9 +94,19 @@ def process_initial_vision(
     images: Optional[List[Any]],
     current_cfg: dict,
     emit_callback=None,
+    agent_context: Optional[List[Dict[str, Any]]] = None,
 ) -> Tuple[str, Optional[List[Any]]]:
-    """Run VisionRouter on turn 1 if images are present and record the trace step."""
+    """
+    Run VisionRouter on any unrouted images (Turn 1 user attachments OR Turn 2+ tool outputs
+    like webcam snapshots, desktop screenshots, folder images, or NetSearch thumbnails).
+    When Track 2 (Vision Bridge) produces textual analysis during Turn 2+, injects it
+    into the latest tool message in `agent_context` so chronology stays coherent.
+    """
     if not images:
+        return user_text, images
+
+    pending = [im for im in images if isinstance(im, dict) and not im.get("_vision_routed")]
+    if not pending:
         return user_text, images
 
     try:
@@ -107,17 +117,39 @@ def process_initial_vision(
             from hecos.app.model_manager import ModelManager
 
         btype, mname = ModelManager.get_effective_model_info(current_cfg)
+        is_tool_turn = bool(agent_context)
+        step_label = (
+            tr("Analisi visiva immagini da tool", "Visual routing for tool-acquired images")
+            if is_tool_turn
+            else tr("Analisi visiva immagini allegate", "Visual analysis of attached images")
+        )
         v_step = AgentTracer.start_step(
             kind="vision",
-            label=tr("Analisi visiva immagini allegate", "Visual analysis of attached images"),
-            args_preview=tr(f"{len(images)} immagine/i", f"{len(images)} image(s)"),
+            label=step_label,
+            args_preview=tr(f"{len(pending)} immagine/i", f"{len(pending)} image(s)"),
             icon="fa-eye",
             level="info",
             module_name="Vision AI",
         )
-        user_text, images = VisionRouter.process_incoming_turn(
-            user_text, images, mname, btype, emit_callback=emit_callback
-        )
+
+        if is_tool_turn:
+            bridge_block, images = VisionRouter.process_incoming_turn(
+                "", images, mname, btype, emit_callback=emit_callback
+            )
+            if bridge_block and bridge_block.strip():
+                attached = False
+                for msg in reversed(agent_context or []):
+                    if isinstance(msg, dict) and msg.get("role") == "tool":
+                        msg["content"] = f"{str(msg.get('content') or '').rstrip()}\n\n{bridge_block.strip()}"
+                        attached = True
+                        break
+                if not attached:
+                    user_text = f"{user_text}\n\n{bridge_block.strip()}" if user_text else bridge_block.strip()
+        else:
+            user_text, images = VisionRouter.process_incoming_turn(
+                user_text, images, mname, btype, emit_callback=emit_callback
+            )
+
         AgentTracer.finish_step(v_step, status="ok")
     except Exception as _v_err:
         logger.debug(f"[AGENT] Vision routing exception: {_v_err}")
@@ -179,7 +211,10 @@ def eval_early_termination(
         for r in accumulated_tool_results
     )
 
-    has_pending_vision_review = bool(images and len(images) > 0 and iteration == 1 and has_search_card)
+    has_unrouted_images = bool(
+        images and any(isinstance(im, dict) and not im.get("_vision_routed") for im in images)
+    )
+    has_pending_vision_review = bool(has_unrouted_images and has_search_card)
     wants_synthesis = bool(_NETSEARCH_SYNTHESIS_INTENT_RE.search(user_text or ""))
 
     if has_generated_img and all_images_done and doc_satisfied and messenger_satisfied:

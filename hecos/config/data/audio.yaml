@@ -301,8 +301,8 @@ fish_speech:
   normalize: true
   use_memory_cache: true
   chunk_sentences: true
-  current_preset: Girl 1 (Icelandic)
-  current_inference_preset: Expressive & Dynamic
+  current_preset: default
+  current_inference_preset: ''
   model_checkpoint: s2-pro
   volume: 1.0
 fish_speech_presets:

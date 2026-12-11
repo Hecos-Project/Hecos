@@ -9,17 +9,19 @@
     const VC = (window.HecosVisionCoreHub = window.HecosVisionCoreHub || {});
 
     let _dlPollTimer = null;
+    let _enrCamStream = null;
+    let _pendingPhotoFiles = [];
 
     VC.renderIdentityCard = function () {
         return `
         <div class="card" id="vc-identity-card">
             <div class="card-header">
                 <div class="card-title-group">
-                    <div class="card-title" style="color:var(--accent);">
+                    <div class="card-title">
                         <i class="fas fa-user-check"></i> Local Face Identity Vault, Chat Awareness &amp; Face Login
                     </div>
                     <div class="card-desc">
-                        Recognize who is physically sitting in front of the screen (Owner, Family, Friends like Bob, or Unknown Visitor)
+                        Recognize who is physically sitting in front of the screen (Owner, Family, Friends, or Unknown Visitor)
                         and optionally unlock Hecos via Face Login. Runs 100% locally on CPU (0 MB VRAM, vector-only SQLite vault — zero photos saved).
                     </div>
                 </div>
@@ -28,8 +30,10 @@
             <!-- 1. Local ONNX Models Banner -->
             <div class="vc-model-banner" id="vc-model-banner">
                 <div>
-                    <strong id="vc-model-title"><i class="fas fa-microchip"></i> Local Face Models (OpenCV YuNet + SFace ONNX)</strong>
-                    <div id="vc-model-sub" style="font-size:0.78rem; color:var(--muted); margin-top:2px;">Checking local model files...</div>
+                    <div id="vc-model-title" class="vc-model-banner-title">
+                        <i class="fas fa-microchip" style="color:var(--accent);"></i> Local Face Models (OpenCV YuNet + SFace ONNX)
+                    </div>
+                    <div id="vc-model-sub" style="font-size:12px; color:var(--muted); margin-top:3px;">Checking local model files...</div>
                 </div>
                 <button type="button" class="vc-btn-mini vc-btn-primary" id="vc-model-dl-btn" onclick="window.vcDownloadFaceModels()">
                     <i class="fas fa-download"></i> Download Models (~37 MB)
@@ -133,10 +137,12 @@
                 </div>
             </div>
 
-            <!-- 3. Enrollment Studio & Live Test -->
-            <div class="vc-enroll-box">
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                    <strong style="font-size:0.88rem;"><i class="fas fa-id-badge" style="color:var(--accent);"></i> Enroll Face Profile (Vectors Only · 3–5 Angles Recommended)</strong>
+            <!-- 3. Enrollment Studio (Live Camera + Photo Multi-Upload) -->
+            <div class="vc-enroll-box" id="vc-enroll-box">
+                <div class="vc-enroll-head">
+                    <div class="vc-enroll-title">
+                        <i class="fas fa-id-badge"></i> Enroll Face Profile (Vectors Only &middot; 3&ndash;5 Angles Recommended)
+                    </div>
                     <button type="button" class="vc-btn-mini vc-btn-primary" onclick="window.vcIdentifyNow()">
                         <i class="fas fa-user-secret"></i> Who Is Here Now? (Test)
                     </button>
@@ -166,7 +172,7 @@
                 </div>
 
                 <div class="vc-grid-2">
-                    <div class="field">
+                    <div class="field" style="margin-bottom:0;">
                         <label for="vc-enr-notes">Optional Context Note (e.g. "My friend Bob")</label>
                         <input type="text" id="vc-enr-notes" class="config-input" placeholder="Optional note for Chat awareness">
                     </div>
@@ -179,23 +185,66 @@
                     </div>
                 </div>
 
-                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                    <button type="button" class="vc-btn-mini vc-btn-primary" id="vc-enr-capture-btn" onclick="window.vcEnrollSample()">
-                        <i class="fas fa-camera-retro"></i> Capture &amp; Enroll Vector Sample
-                    </button>
-                    <span style="font-size:0.75rem; color:var(--muted);">
-                        Uses Browser Relay video if running, otherwise active PC/IP camera. Zero photos saved to disk.
-                    </span>
+                <div class="vc-enroll-studio-grid">
+                    <!-- Option A: Live Camera Capture -->
+                    <div class="vc-enr-pane">
+                        <div class="vc-enr-pane-title">
+                            <i class="fas fa-video"></i> Option 1 &middot; Live Camera Capture
+                        </div>
+                        <div class="vc-enr-cam-preview">
+                            <video id="vc-enr-live-video" autoplay playsinline muted></video>
+                            <div id="vc-enr-cam-placeholder" class="vc-enr-cam-placeholder">
+                                <i class="fas fa-camera" style="font-size:18px; color:var(--accent); display:block; margin-bottom:5px;"></i>
+                                Start Live Preview to frame yourself, or click Capture directly using active USB/IP camera.
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button type="button" class="vc-btn-mini" id="vc-enr-cam-btn" onclick="window.vcToggleEnrollPreview()">
+                                <i class="fas fa-video"></i> Start Live Preview
+                            </button>
+                            <button type="button" class="vc-btn-mini vc-btn-primary" id="vc-enr-capture-btn" onclick="window.vcEnrollSample()">
+                                <i class="fas fa-camera-retro"></i> Capture &amp; Enroll Vector Sample
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Option B: Multi-Photo File Upload (RAM-only Vector Extraction) -->
+                    <div class="vc-enr-pane">
+                        <div class="vc-enr-pane-title">
+                            <i class="fas fa-images"></i> Option 2 &middot; Upload Photos (Multi-Angle)
+                        </div>
+                        <input type="file" id="vc-enr-files" accept="image/jpeg,image/png,image/webp,image/bmp" multiple style="display:none;" onchange="window.vcHandlePhotoSelect(this.files)">
+                        <div id="vc-enr-dropzone" class="vc-dropzone"
+                            onclick="document.getElementById('vc-enr-files')?.click()"
+                            ondragover="event.preventDefault(); this.classList.add('is-dragover');"
+                            ondragleave="this.classList.remove('is-dragover');"
+                            ondrop="event.preventDefault(); this.classList.remove('is-dragover'); window.vcHandlePhotoSelect(event.dataTransfer?.files);">
+                            <i class="fas fa-cloud-arrow-up vc-dropzone-ico"></i>
+                            <div class="vc-dropzone-main">Click or Drop 1&ndash;5 Photos Here</div>
+                            <div class="vc-dropzone-sub">
+                                JPG, PNG or WebP (front, slight left/right). Processed in RAM only &mdash; only 128-D vectors are stored.
+                            </div>
+                        </div>
+                        <div id="vc-enr-thumbs" class="vc-enr-thumbs" style="display:none;"></div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                            <button type="button" class="vc-btn-mini vc-btn-primary" id="vc-enr-upload-btn" onclick="window.vcEnrollUploadedPhotos()" disabled>
+                                <i class="fas fa-file-import"></i> Enroll Selected Photos (0)
+                            </button>
+                            <button type="button" class="vc-btn-mini" id="vc-enr-clear-files-btn" onclick="window.vcClearEnrollPhotos()" style="display:none;">
+                                <i class="fas fa-xmark"></i> Clear
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
                 <div id="vc-identity-result" class="vc-result-box" style="display:none;"></div>
             </div>
 
             <!-- 4. Enrolled Profiles Vault -->
-            <div style="margin-top:14px;">
-                <strong style="font-size:0.84rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.6px;">
+            <div style="margin-top:16px;">
+                <div class="vc-section-label">
                     Enrolled Face Profiles (<span id="vc-profiles-count">0</span>)
-                </strong>
+                </div>
                 <div id="vc-profiles-list" class="vc-profiles-list"></div>
             </div>
         </div>`;
@@ -257,7 +306,7 @@
             <div class="vc-profile-card">
                 <div style="display:flex; flex-direction:column; gap:4px;">
                     <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
-                        <strong>${esc(p.display_name)}</strong>
+                        <span class="vc-profile-name">${esc(p.display_name)}</span>
                         <code style="font-size:0.74rem; color:var(--muted);">${esc(p.person_key)}</code>
                         <span class="vc-badge vc-badge-info">${esc(p.relation)}</span>
                         <span class="vc-badge ${p.sample_count >= 3 ? 'vc-badge-ok' : 'vc-badge-warn'}">${Number(p.sample_count || 0)} sample(s)</span>
@@ -285,6 +334,139 @@
         box.classList.toggle('is-err', Boolean(isErr));
         box.innerHTML = html;
     }
+
+    function showEnrollError(dataOrMsg) {
+        if (dataOrMsg && typeof dataOrMsg === 'object' && dataOrMsg.code === 'models_missing') {
+            const banner = document.getElementById('vc-model-banner');
+            if (banner) {
+                banner.classList.add('is-highlight');
+                banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                setTimeout(() => banner.classList.remove('is-highlight'), 2400);
+            }
+            showIdentityResult(
+                `${VC.escHtml(dataOrMsg.error || 'Local face models are not installed yet.')} ` +
+                `<button type="button" class="vc-btn-mini vc-btn-primary" style="margin-left:8px;" onclick="window.vcDownloadFaceModels()">` +
+                `<i class="fas fa-download"></i> Download Models (~37 MB)</button>`,
+                true
+            );
+            return;
+        }
+        const msg = (dataOrMsg && typeof dataOrMsg === 'object') ? (dataOrMsg.error || 'Enrollment failed') : String(dataOrMsg || 'Enrollment failed');
+        showIdentityResult(VC.escHtml(msg), true);
+    }
+
+    function renderEnrollPhotoQueue() {
+        const thumbs = document.getElementById('vc-enr-thumbs');
+        const upBtn = document.getElementById('vc-enr-upload-btn');
+        const clrBtn = document.getElementById('vc-enr-clear-files-btn');
+        const count = _pendingPhotoFiles.length;
+        if (upBtn) {
+            upBtn.disabled = count === 0;
+            upBtn.innerHTML = `<i class="fas fa-file-import"></i> Enroll Selected Photos (${count})`;
+        }
+        if (clrBtn) clrBtn.style.display = count > 0 ? 'inline-flex' : 'none';
+        if (!thumbs) return;
+        if (count === 0) {
+            thumbs.style.display = 'none';
+            thumbs.innerHTML = '';
+            return;
+        }
+        thumbs.style.display = 'flex';
+        thumbs.innerHTML = _pendingPhotoFiles.map((item, idx) => `
+            <div class="vc-enr-thumb" title="${VC.escHtml(item.file.name)}">
+                <img src="${item.previewUrl}" alt="Sample ${idx + 1}">
+                <button type="button" class="vc-enr-thumb-rm" onclick="window.vcRemoveEnrollPhoto(${idx})" title="Remove photo">&times;</button>
+            </div>
+        `).join('');
+    }
+
+    async function fileToNormalizedJpegB64(file, maxDim = 960) {
+        const url = URL.createObjectURL(file);
+        try {
+            const img = new Image();
+            await new Promise((resolve, reject) => {
+                img.onload = resolve;
+                img.onerror = () => reject(new Error(`Unsupported or unreadable image: ${file.name}`));
+                img.src = url;
+            });
+            const srcW = img.naturalWidth || img.width || 640;
+            const srcH = img.naturalHeight || img.height || 480;
+            const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+            const dstW = Math.max(64, Math.round(srcW * scale));
+            const dstH = Math.max(64, Math.round(srcH * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = dstW;
+            canvas.height = dstH;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, dstW, dstH);
+            return canvas.toDataURL('image/jpeg', 0.90);
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+
+    window.vcHandlePhotoSelect = function (fileList) {
+        if (!fileList || !fileList.length) return;
+        const incoming = Array.from(fileList).filter((f) => String(f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|bmp)$/i.test(f.name || ''));
+        if (!incoming.length) {
+            showIdentityResult('Please select valid image files (JPG, PNG, WebP, or BMP).', true);
+            return;
+        }
+        for (const f of incoming) {
+            if (_pendingPhotoFiles.length >= 10) break;
+            _pendingPhotoFiles.push({ file: f, previewUrl: URL.createObjectURL(f) });
+        }
+        const inputEl = document.getElementById('vc-enr-files');
+        if (inputEl) inputEl.value = '';
+        renderEnrollPhotoQueue();
+    };
+
+    window.vcRemoveEnrollPhoto = function (idx) {
+        const removed = _pendingPhotoFiles.splice(idx, 1);
+        removed.forEach((it) => { try { URL.revokeObjectURL(it.previewUrl); } catch (_) {} });
+        renderEnrollPhotoQueue();
+    };
+
+    window.vcClearEnrollPhotos = function () {
+        _pendingPhotoFiles.forEach((it) => { try { URL.revokeObjectURL(it.previewUrl); } catch (_) {} });
+        _pendingPhotoFiles = [];
+        renderEnrollPhotoQueue();
+    };
+
+    window.vcToggleEnrollPreview = async function () {
+        const vid = document.getElementById('vc-enr-live-video');
+        const ph = document.getElementById('vc-enr-cam-placeholder');
+        const btn = document.getElementById('vc-enr-cam-btn');
+        if (!vid) return;
+
+        if (_enrCamStream) {
+            if (!_enrCamStream._sharedFromHub) {
+                _enrCamStream.getTracks().forEach((t) => t.stop());
+            }
+            _enrCamStream = null;
+            vid.srcObject = null;
+            vid.style.display = 'none';
+            if (ph) ph.style.display = 'block';
+            if (btn) btn.innerHTML = '<i class="fas fa-video"></i> Start Live Preview';
+            return;
+        }
+
+        try {
+            const existingHubStream = VC.getBrowserStream ? VC.getBrowserStream() : null;
+            if (existingHubStream && existingHubStream.active) {
+                _enrCamStream = existingHubStream;
+                _enrCamStream._sharedFromHub = true;
+            } else {
+                _enrCamStream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+            }
+            vid.srcObject = _enrCamStream;
+            vid.style.display = 'block';
+            if (ph) ph.style.display = 'none';
+            if (btn) btn.innerHTML = '<i class="fas fa-stop"></i> Stop Preview';
+        } catch (err) {
+            showIdentityResult('Camera preview error: ' + VC.escHtml(err.message || String(err)), true);
+        }
+    };
 
     window.vcDownloadFaceModels = async function () {
         try {
@@ -320,20 +502,34 @@
         setVal('vc-enr-notes', prof.notes || '');
         const cb = document.getElementById('vc-enr-can-login');
         if (cb) cb.checked = Boolean(prof.can_face_login);
-        showIdentityResult(`Ready to capture another angle sample for <strong>${VC.escHtml(prof.display_name)}</strong> (${prof.sample_count} stored).`, false);
+        showIdentityResult(
+            `Ready to add another angle for <strong>${VC.escHtml(prof.display_name)}</strong> ` +
+            `(${prof.sample_count} sample(s) stored). Capture a live frame or upload photos below.`,
+            false
+        );
+        const box = document.getElementById('vc-enroll-box');
+        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('vc-enr-name')?.focus();
     };
 
+    function collectEnrollMeta() {
+        return {
+            display_name: (document.getElementById('vc-enr-name')?.value || '').trim(),
+            linked_username: document.getElementById('vc-enr-user')?.value || '',
+            relation: document.getElementById('vc-enr-rel')?.value || 'guest',
+            notes: (document.getElementById('vc-enr-notes')?.value || '').trim(),
+            can_face_login: Boolean(document.getElementById('vc-enr-can-login')?.checked),
+            camera_id: document.getElementById('vc-active-camera')?.value || 'usb_0',
+        };
+    }
+
     window.vcEnrollSample = async function () {
-        const name = (document.getElementById('vc-enr-name')?.value || '').trim();
-        if (!name) {
+        const meta = collectEnrollMeta();
+        if (!meta.display_name) {
             showIdentityResult('Please enter a Display Name (e.g. Tony or Bob) first.', true);
+            document.getElementById('vc-enr-name')?.focus();
             return;
         }
-        const linkedUser = document.getElementById('vc-enr-user')?.value || '';
-        const relation = document.getElementById('vc-enr-rel')?.value || 'guest';
-        const notes = (document.getElementById('vc-enr-notes')?.value || '').trim();
-        const canLogin = Boolean(document.getElementById('vc-enr-can-login')?.checked);
-        const camId = document.getElementById('vc-active-camera')?.value || 'usb_0';
         const browserB64 = VC.grabBrowserVideoB64 ? VC.grabBrowserVideoB64() : null;
 
         const btn = document.getElementById('vc-enr-capture-btn');
@@ -343,13 +539,9 @@
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    display_name: name,
-                    person_key: name,
-                    linked_username: linkedUser,
-                    relation,
-                    can_face_login: canLogin,
-                    notes,
-                    camera_id: camId,
+                    ...meta,
+                    person_key: meta.display_name,
+                    sample_label: 'camera_live',
                     image_b64: browserB64,
                 }),
             });
@@ -359,17 +551,86 @@
                 VC.renderProfiles(data.profiles || []);
                 const p = data.profile || {};
                 showIdentityResult(
-                    `✓ Enrolled vector sample for <strong>${VC.escHtml(p.display_name)}</strong> ` +
+                    `✓ Enrolled live vector sample for <strong>${VC.escHtml(p.display_name)}</strong> ` +
                     `(total samples: <strong>${p.sample_count}</strong>, det_score: ${Number(data.det_score || 0).toFixed(2)}, RAM-only frame wiped).`,
                     false
                 );
             } else {
-                showIdentityResult(VC.escHtml(data.error || 'Enrollment failed'), true);
+                showEnrollError(data);
             }
         } catch (err) {
             showIdentityResult('Enrollment error: ' + VC.escHtml(String(err)), true);
         } finally {
             if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-camera-retro"></i> Capture &amp; Enroll Vector Sample'; }
+        }
+    };
+
+    window.vcEnrollUploadedPhotos = async function () {
+        const meta = collectEnrollMeta();
+        if (!meta.display_name) {
+            showIdentityResult('Please enter a Display Name (e.g. Tony or Bob) before enrolling photos.', true);
+            document.getElementById('vc-enr-name')?.focus();
+            return;
+        }
+        if (!_pendingPhotoFiles.length) {
+            showIdentityResult('Please select or drop at least one face photo first.', true);
+            return;
+        }
+
+        const btn = document.getElementById('vc-enr-upload-btn');
+        const total = _pendingPhotoFiles.length;
+        if (btn) btn.disabled = true;
+
+        let okCount = 0;
+        let lastProfile = null;
+        const details = [];
+        let abortedByMissingModels = false;
+
+        try {
+            for (let i = 0; i < total; i++) {
+                const fname = _pendingPhotoFiles[i].file.name;
+                if (btn) btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Processing ${i + 1}/${total}...`;
+                showIdentityResult(`<i class="fas fa-spinner fa-spin"></i> Extracting 128-D face vector from <strong>${VC.escHtml(fname)}</strong> (${i + 1}/${total})...`, false);
+                try {
+                    const imgB64 = await fileToNormalizedJpegB64(_pendingPhotoFiles[i].file, 960);
+                    const res = await fetch('/api/ext/vision_core/identities/enroll', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            ...meta,
+                            person_key: meta.display_name,
+                            sample_label: `upload_${i + 1}`,
+                            image_b64: imgB64,
+                        }),
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.ok) {
+                        okCount++;
+                        lastProfile = data.profile || lastProfile;
+                        VC.setProfiles(data.profiles || []);
+                        VC.renderProfiles(data.profiles || []);
+                        details.push(`✓ ${VC.escHtml(fname)} (det ${Number(data.det_score || 0).toFixed(2)})`);
+                    } else {
+                        if (data && data.code === 'models_missing') {
+                            showEnrollError(data);
+                            abortedByMissingModels = true;
+                            break;
+                        }
+                        details.push(`✕ ${VC.escHtml(fname)}: ${VC.escHtml(data.error || 'No face detected')}`);
+                    }
+                } catch (err) {
+                    details.push(`✕ ${VC.escHtml(fname)}: ${VC.escHtml(err.message || String(err))}`);
+                }
+            }
+            if (!abortedByMissingModels) {
+                const summary = okCount > 0 && lastProfile
+                    ? `Enrolled <strong>${okCount}/${total}</strong> photo sample(s) for <strong>${VC.escHtml(lastProfile.display_name)}</strong> (total vectors: <strong>${lastProfile.sample_count}</strong> · RAM-only photos wiped).`
+                    : `No face vectors enrolled (${okCount}/${total}). Check details below.`;
+                showIdentityResult(`${summary}<div style="margin-top:6px; font-size:11.5px; color:var(--muted);">${details.join('<br>')}</div>`, okCount === 0);
+                if (okCount > 0) window.vcClearEnrollPhotos();
+            }
+        } finally {
+            renderEnrollPhotoQueue();
         }
     };
 

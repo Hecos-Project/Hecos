@@ -214,7 +214,8 @@ def _extract_native_tool_calls(raw_response: Any) -> Tuple[List[Tuple], bool]:
                         "web_search": ("netsearch", "web_search"),
                         "deep_search": ("netsearch", "deep_search"),
                         "search": ("netsearch", "web_search"),
-                        "take_photo": ("webcam", "take_photo"),
+                        "take_photo": ("webcam", "take_snapshot"),
+                        "take_snapshot": ("webcam", "take_snapshot"),
                         "desktop_screenshot": ("webcam", "desktop_screenshot"),
                         "add_event": ("calendar", "add_event"),
                         "list_events": ("calendar", "list_events"),
@@ -233,7 +234,7 @@ def _extract_native_tool_calls(raw_response: Any) -> Tuple[List[Tuple], bool]:
                         method = "web_search"
                     elif clean_name in ("webcam", "camera"):
                         tag = "webcam"
-                        method = "take_photo"
+                        method = "take_snapshot"
                     else:
                         # Dynamic introspection fallback from get_tools_schema
                         try:

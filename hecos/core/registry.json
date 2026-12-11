@@ -1749,12 +1749,12 @@
     "WEBCAM": {
         "description": "Access to PC or Client optical vision to take snapshots. Can use the local server webcam OR trigger the user's own device camera (phone/browser).",
         "commands": {
-            "take_snapshot": "Takes a photo. CRITICAL: Use target='server' for PC webcam, target='client' for user's phone. DO NOT use this for 'generating' AI art or drawings; use IMAGE_GEN instead.",
+            "take_snapshot": "Takes a webcam photo from the PC webcam / active Browser Feed Relay (default target='server') and feeds it directly to Vision AI. Use this whenever the user asks 'guarda la webcam', 'mi vedi?', 'cosa ho in mano?', or anything visible on webcam. DO NOT use this for generating AI art; use IMAGE_GEN instead.",
             "desktop_screenshot": "Captures the entire desktop screen (or a specific monitor) and saves it as an image file. Use this when the user asks 'what is on my screen?', 'look at my screen', 'can you see my screen?', or to debug/analyze anything displayed on the monitor."
         },
         "status": "ONLINE (DORMANT)",
         "example": "",
-        "routing_instructions": "",
+        "routing_instructions": "MULTIMODAL CAPABILITY: Whenever the user asks 'mi vedi?', 'guarda la webcam', 'cosa ho in mano', 'come sono vestito', or to inspect their face/desk/room, ALWAYS call `WEBCAM__take_snapshot(target='server')` (or omit `target` since default is `'server'`). Use `target='client'` ONLY if the user explicitly asks to take a photo from their smartphone/mobile phone. For screen/display contents, use `WEBCAM__desktop_screenshot` instead.",
         "is_class_based": true,
         "is_lazy": true,
         "icon": "",

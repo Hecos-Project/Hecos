@@ -44,6 +44,7 @@ EVT_VISION_RECOGNIZED = "vision.identity.recognized"
 EVT_VISION_CHANGED = "vision.identity.changed"
 EVT_VISION_UNKNOWN = "vision.identity.unknown_person"
 EVT_VISION_LEFT = "vision.presence.left"
+EVT_VISION_SCENE_CHECKIN = "vision.scene.user_checkin"
 
 EVT_HPM_UPDATES = "hpm.updates_available"
 
@@ -775,6 +776,38 @@ BUILTIN_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
             "it": "Sembra che {viewer_name} si sia allontanato dalla postazione.",
             "en": "Looks like {viewer_name} stepped away from the desk.",
             "es": "Parece que {viewer_name} se ha alejado del escritorio.",
+        },
+    },
+    EVT_VISION_SCENE_CHECKIN: {
+        "id": EVT_VISION_SCENE_CHECKIN,
+        "category": "vision",
+        "severity": "info",
+        "offline_safe": True,
+        "is_builtin": True,
+        "default_enabled": False,
+        "default_cooldown_sec": 5400,
+        "default_channels": ["voice_tts", "webui_chat"],
+        "trigger_type": "interval",
+        "trigger_config": {"every_minutes": 90, "active_start": "08:30", "active_end": "22:30"},
+        "context_action": "vision_scene_checkin",
+        "action_params": {},
+        "llm_directive": (
+            "React warmly and naturally in 1-2 short sentences to the verified visual check-in facts "
+            "(expression, mood, or attire/style from `scene_observation`, `expression`, `attire`). "
+            "Compliment style or gently ask how they are doing if they look tired/serious. "
+            "NEVER invent visual details beyond the observed facts."
+        ),
+        "label_en": "Optical Look & Expression Check-In (Camera)",
+        "label_it": "Commento Estetica & Espressione (Webcam)",
+        "label_es": "Comentario de Estilo y Expresión (Cámara)",
+        "description": (
+            "Opt-in RAM-only periodic webcam check-in: uses local Vision AI when a face is present "
+            "to warmly comment on outfit, mood, or expression (stays silent when away or shutter closed)."
+        ),
+        "templates": {
+            "it": "Ehi {viewer_name}, {action_summary}",
+            "en": "Hey {viewer_name}, {action_summary}",
+            "es": "Hola {viewer_name}, {action_summary}",
         },
     },
 

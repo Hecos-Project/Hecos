@@ -69,7 +69,7 @@
         sec.className = 'sf-section';
         sec.innerHTML = `
             <div class="sf-section-header" style="justify-content: space-between;">
-                <span><i class="hecos-brand-glyph" aria-hidden="true" style="display:inline-block;width:1.12em;height:1.12em;vertical-align:-0.16em;margin-right:4px;background-color:currentColor;-webkit-mask:url('/assets/Hecos_Logo_SQR_NBG_LogoOnly.png') center/contain no-repeat;mask:url('/assets/Hecos_Logo_SQR_NBG_LogoOnly.png') center/contain no-repeat;"></i> PROACTIVE COMPANION</span>
+                <span><i class="hecos-brand-glyph" aria-hidden="true" style="margin-right:4px;"></i> PROACTIVE COMPANION</span>
                 <div style="display: flex; gap: 8px; align-items: center;">
                     <span id="sf-companion-summary-pill" class="sf-inline-summary">Inherit Hub</span>
                     <button type="button" class="sf-drawer-toggle" id="sf-toggle-companion-btn"
@@ -87,7 +87,7 @@
                     <label class="sf-toggle-row">
                         <div class="sf-toggle-info">
                             <div class="sf-toggle-icon">
-                                <i class="hecos-brand-glyph" aria-hidden="true" style="display:inline-block;width:1.15em;height:1.15em;background-color:currentColor;-webkit-mask:url('/assets/Hecos_Logo_SQR_NBG_LogoOnly.png') center/contain no-repeat;mask:url('/assets/Hecos_Logo_SQR_NBG_LogoOnly.png') center/contain no-repeat;"></i>
+                                <i class="hecos-brand-glyph" aria-hidden="true" style="width:1.15em;height:1.15em;vertical-align:0;"></i>
                             </div>
                             <div class="sf-toggle-text">
                                 <span class="sf-toggle-title">

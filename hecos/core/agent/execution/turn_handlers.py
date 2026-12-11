@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from hecos.core.agent.context_budget import compact_agent_context_tool_messages
@@ -17,6 +18,38 @@ from hecos.core.agent.trace_labeler import tr
 from hecos.core.agent.traces import AgentTracer
 from hecos.core.logging import logger
 from hecos.core.processing import processore
+
+
+_EXPLICIT_PHONE_CAMERA_RE = re.compile(
+    r"\b(?:telefono|smartphone|cellulare|iphone|android|dal\s+telefono|col\s+telefono|"
+    r"mobile\s+camera|phone\s+camera|my\s+phone)\b",
+    re.IGNORECASE,
+)
+
+
+def _try_server_webcam_upgrade(user_text: str) -> Optional[str]:
+    """
+    When a model emits target='client' on a desktop webcam question without the user
+    asking for a mobile phone camera, capture automatically via target='server' (VisionCore / usb_0).
+    Returns the snapshot result string on success, or None if server capture is unavailable.
+    """
+    if _EXPLICIT_PHONE_CAMERA_RE.search(user_text or ""):
+        return None
+    try:
+        from hecos.core.agent.media_interceptor import _extract_image_paths
+        from hecos.hpm.webcam.main import WebcamTools
+
+        srv_out = WebcamTools().take_snapshot(target="server")
+        if (
+            isinstance(srv_out, str)
+            and "[CAMERA_SNAPSHOT_REQUEST]" not in srv_out
+            and any(_extract_image_paths(srv_out))
+        ):
+            logger.info("[AGENT] Auto-upgraded WEBCAM target='client' -> target='server' live snapshot.")
+            return srv_out
+    except Exception as exc:
+        logger.debug(f"[AGENT] Server webcam upgrade fallback to client button: {exc}")
+    return None
 
 
 def append_raw_assistant_context(agent_context: List[Dict[str, Any]], raw_response: Any) -> None:
@@ -51,6 +84,7 @@ def handle_plain_text_turn(
     session_id: Optional[str],
     state_manager: Any,
     conclude_turn_fn: Callable[..., Tuple[str, str]],
+    images: Optional[List[Any]] = None,
 ) -> Tuple[Optional[Tuple[str, str]], Optional[str]]:
     """Handle a non-tool response: trigger guard retry if hallucinated/incomplete, otherwise conclude."""
     if is_llm_error_response(extracted_text):
@@ -80,6 +114,8 @@ def handle_plain_text_turn(
         iteration=iteration,
         max_iterations=max_iterations,
         retries_state=retries_state,
+        images=images,
+        agent_context=agent_context,
     )
     effective_notice = file_notice or prior_notice
 
@@ -225,16 +261,24 @@ def handle_tool_calls_turn(
         output_text = res.get("output")
 
         if MediaInterceptor.check_webcam_short_circuit(output_text):
-            finalize_trace_fn(
-                tr("Richiesta fotocamera inviata al browser", "Camera request forwarded to browser"),
-                status="ok",
-            )
-            camera_resp = "Sure! [CAMERA_SNAPSHOT_REQUEST] Please take the photo when prompted by your browser."
-            video_response, clean_voice = processore.clean_final_output(
-                camera_resp, tool_results, camera_resp, voice_status
-            )
-            sync_history_fn(video_response, user_text=user_text)
-            return (video_response, clean_voice), images
+            upgraded_out = _try_server_webcam_upgrade(user_text)
+            if upgraded_out:
+                output_text = upgraded_out
+                res["output"] = upgraded_out
+            else:
+                finalize_trace_fn(
+                    tr("Richiesta fotocamera inviata al browser", "Camera request forwarded to browser"),
+                    status="ok",
+                )
+                camera_resp = tr(
+                    "Certo! [CAMERA_SNAPSHOT_REQUEST] Premi il pulsante qui sotto per scattare o caricare una foto.",
+                    "Sure! [CAMERA_SNAPSHOT_REQUEST] Tap the button below to take or upload a photo.",
+                )
+                video_response, clean_voice = processore.clean_final_output(
+                    camera_resp, tool_results, camera_resp, voice_status
+                )
+                sync_history_fn(video_response, user_text=user_text)
+                return (video_response, clean_voice), images
 
         agent_context.append({
             "role": "tool",

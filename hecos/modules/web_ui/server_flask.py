@@ -157,8 +157,8 @@ def create_flask_app(config_manager, root_dir, logger, get_state_manager):
             response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
             response.headers['Pragma'] = 'no-cache'
             response.headers['Expires'] = '0'
-        # Cache versioned static assets aggressively (JS, CSS, images, fonts)
-        elif path.startswith('/static/') or path.startswith('/assets/'):
+        # Cache versioned static assets (core, assets, and WebUI extensions) aggressively
+        elif path.startswith('/static/') or path.startswith('/assets/') or path.startswith('/ext/'):
             # If the URL contains a version/cache-bust query param, cache 1 year
             if request.args.get('v') or request.args.get('t'):
                 response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'

@@ -72,6 +72,13 @@ def read_file_tool(file_path: str, start_line: int = 1, end_line: int = -1) -> s
     if not os.path.exists(file_path):
         return f"[EXECUTOR] File not found: {file_path}"
     try:
+        from hecos.core.agent.media_interceptor import format_image_file_inspection
+        img_summary = format_image_file_inspection(file_path, prefix="CODER")
+        if img_summary is not None:
+            return img_summary
+    except ImportError:
+        pass
+    try:
         s_line = max(1, int(start_line))
         req_end = int(end_line)
 

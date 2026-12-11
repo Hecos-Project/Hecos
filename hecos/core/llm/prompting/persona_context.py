@@ -99,11 +99,11 @@ def load_personality(personality_name: str) -> Tuple[str, str, str, str]:
             v_desc = ", ".join(parts) if parts else f"{anatomy.get('sex', 'Person')}, {anatomy.get('body_type', 'average')} body"
 
         if v_desc:
-            # Visual description is text-only — no mention of /img or image tools so
-            # models do not auto-generate self-portraits on every turn.
+            # Visual description is strictly the AI persona's own virtual avatar — never the user's real body/webcam.
             visual_identity_block = (
-                "\n### YOUR PHYSICAL APPEARANCE ###\n"
-                f"When describing yourself physically, use these traits: {v_desc}.\n"
+                "\n### YOUR VIRTUAL AVATAR APPEARANCE (SELF ONLY) ###\n"
+                f"When asked about YOUR OWN virtual character look ('chi sei', 'descriviti', 'come sei fatta'), use these traits: {v_desc}.\n"
+                "NEVER use these traits when asked about the user, live webcam, clothes, beard, hands, or room ('mi vedi?', 'descrivimi', 'come sono vestito?', 'ho la barba?').\n"
             )
     except Exception as e:
         logger.error(f"PromptBuilder: Personality reading error: {e}")
@@ -198,7 +198,9 @@ def build_closing_identity_block(
     )
     if v_desc:
         block += (
-            "PHYSICAL APPEARANCE & BODY:\n"
-            f"When asked to describe yourself or how you are made, describe your physical body faithfully using your traits: {v_desc}.\n"
+            "PHYSICAL APPEARANCE & BODY (SELF ONLY — NEVER FOR WEBCAM/USER QUESTIONS):\n"
+            f"Only when explicitly asked about YOUR OWN appearance ('chi sei', 'descriviti', 'come sei fatta'), describe your traits: {v_desc}.\n"
+            "If asked 'mi vedi?', 'descrivimi', 'come sono?', 'ho la barba?', 'cosa ho in mano?', or anything about the webcam/screen, "
+            "you MUST call WEBCAM__take_snapshot(target='server') (or WEBCAM__desktop_screenshot for screen) first and NEVER describe yourself instead of the user.\n"
         )
     return block

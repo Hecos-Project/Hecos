@@ -15,6 +15,7 @@ from hecos.core.proactive.actions.contacts_card import (
     build_birthdays_context,
     build_useful_contacts_context,
 )
+from hecos.core.proactive.actions.vision_scene import collect_vision_scene_checkin
 from hecos.core.proactive.actions.web_lookup import run_targeted_web_lookup
 from hecos.core.proactive.config.schema import CompanionConfig
 from hecos.core.proactive.failover import is_network_offline
@@ -58,8 +59,10 @@ def run_event_context_action(
     lang: str = "en",
     user_label: str = "Admin",
     dry_run: bool = False,
+    is_interactive_test: bool = False,
     force_offline: Optional[bool] = None,
     search_fn: Optional[Callable[[str, int], str]] = None,
+    scene_fn: Optional[Callable[..., Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """
     Execute the event definition's whitelisted `context_action` and return a
@@ -130,6 +133,17 @@ def run_event_context_action(
             "question_hint": str(params.get("question_hint") or ""),
             "interactive_checkin": True,
         }
+
+    if action == "vision_scene_checkin":
+        res = collect_vision_scene_checkin(
+            lang=lang,
+            user_label=user_label,
+            dry_run=dry_run,
+            is_interactive_test=is_interactive_test,
+            scene_fn=scene_fn,
+        )
+        res["current_time"] = now_hhmm
+        return res
 
     logger.warning(f"[PROACTIVE:ACTION] Blocked unknown non-whitelisted context_action '{action}'.")
     return {"current_time": now_hhmm}

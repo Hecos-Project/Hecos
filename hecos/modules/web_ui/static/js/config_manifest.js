@@ -142,7 +142,7 @@ window.CONFIG_HUB = {
         { id: 'memory',       label: 'hub_mod_memory',         descKey: 'hub_desc_memory',       icon: '<i class="fas fa-database"></i>',         cat: 'INTELLIGENCE', pluginTag: 'MEMORY', isCore: true },
         { id: 'agent',        label: 'hub_mod_agent',          descKey: 'hub_desc_agent',        icon: '<i class="fas fa-robot"></i>',            cat: 'INTELLIGENCE', isCore: true },
         { id: 'awareness',    label: 'hub_mod_awareness',      descKey: 'hub_desc_awareness',    icon: '<i class="fas fa-compass"></i>',          cat: 'INTELLIGENCE', pluginTag: 'AWARENESS', isCore: true },
-        { id: 'companion',    label: 'hub_mod_companion',      descKey: 'hub_desc_companion',    icon: '<i class="hecos-brand-glyph" aria-hidden="true" style="display:inline-block;width:1.12em;height:1.12em;vertical-align:-0.16em;background-color:currentColor;-webkit-mask:url(\'/assets/Hecos_Logo_SQR_NBG_LogoOnly.png\') center/contain no-repeat;mask:url(\'/assets/Hecos_Logo_SQR_NBG_LogoOnly.png\') center/contain no-repeat;"></i>', cat: 'INTELLIGENCE', pluginTag: 'COMPANION', isCore: true },
+        { id: 'companion',    label: 'hub_mod_companion',      descKey: 'hub_desc_companion',    icon: '<i class="hecos-brand-glyph" aria-hidden="true"></i>', cat: 'INTELLIGENCE', pluginTag: 'COMPANION', isCore: true },
         { id: 'vision',       label: 'hub_mod_vision',         descKey: 'hub_desc_vision',       icon: '<i class="fas fa-eye"></i>',              cat: 'INTELLIGENCE', isCore: true },
         { id: 'payload',      label: 'hub_mod_payload',        descKey: 'hub_desc_payload',      icon: '<i class="fas fa-sliders"></i>',          cat: 'INTELLIGENCE', isCore: true },
 

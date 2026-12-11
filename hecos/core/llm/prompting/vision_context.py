@@ -18,6 +18,12 @@ _USER_ID_KEYWORDS = (
     r"\b(who am i|what do i look like|my face|my photo|my picture|my avatar|"
     r"chi sono|come sono|il mio viso|la mia foto|il mio aspetto|la mia immagine)\b"
 )
+# Skip stored profile avatar injection when user is explicitly asking about live camera/screen/folder media
+_LIVE_MEDIA_CONTEXT_RE = re.compile(
+    r"\b(webcam|camera|fotocamera|snapshot|scatt[ao]|screenshot|schermo|screen|"
+    r"cartella|folder|in\s+mano|holding|allegat[aoei])\b",
+    re.IGNORECASE,
+)
 _AI_ID_KEYWORDS = (
     r"\b(show me your face|show me your photo|show your picture|show your avatar|"
     r"mostrami la tua foto|fammi vedere la tua foto|mostrami il tuo avatar|fammi vedere il tuo avatar)\b"
@@ -46,8 +52,12 @@ def inject_vision_avatars(
     except Exception:
         return
 
-    # 1. USER IDENTITY TRIGGER (withheld in Incognito mode)
-    if not is_incognito and re.search(_USER_ID_KEYWORDS, user_text, re.IGNORECASE):
+    # 1. USER IDENTITY TRIGGER (withheld in Incognito mode or when querying live camera/screen media)
+    if (
+        not is_incognito
+        and re.search(_USER_ID_KEYWORDS, user_text, re.IGNORECASE)
+        and not _LIVE_MEDIA_CONTEXT_RE.search(user_text)
+    ):
         profile = auth_mgr.get_profile(user_id)
         if profile and profile.get("avatar_path"):
             avatar_file = os.path.join(get_vault_path(user_id), "avatar.jpg")

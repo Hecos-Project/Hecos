@@ -12,6 +12,7 @@ from typing import Dict, List, Optional, Tuple
 
 from hecos.core.logging import logger
 
+_META_CACHE_VERSION = 2
 _META_CACHE_TTL_SEC = 120
 _SHOW_PROBE_LIMIT = 15
 
@@ -293,7 +294,8 @@ def _collect_ollama_metadata(ollama_models: List[str], config: dict, fast_mode: 
             "context_length": cached.get("context_length") or 0,
             "has_projector": bool(cached.get("has_projector")),
             "digest": cached.get("digest") or "",
-            "show_checked": bool(cached.get("show_checked")),
+            "show_checked": bool(cached.get("show_checked")) and int(cached.get("cache_ver") or 0) >= _META_CACHE_VERSION,
+            "cache_ver": int(cached.get("cache_ver") or 0),
             "ts": cached.get("ts") or 0,
         }
         if disk:
@@ -340,9 +342,8 @@ def _collect_ollama_metadata(ollama_models: List[str], config: dict, fast_mode: 
                 entry["quantization_level"] = details.get("quantization_level") or entry.get("quantization_level") or ""
                 entry["family"] = details.get("family") or entry.get("family") or ""
 
-                if live_caps:
+                if live_caps and entry.get("show_checked"):
                     entry["capabilities"] = live_caps
-                    entry["show_checked"] = True
                 else:
                     needs_show = (
                         not entry.get("show_checked")
@@ -367,23 +368,42 @@ def _collect_ollama_metadata(ollama_models: List[str], config: dict, fast_mode: 
                                 ctx_len = _extract_context_length(s_json)
                                 if ctx_len:
                                     entry["context_length"] = ctx_len
-                                has_proj = entry.get("has_projector") or bool(s_json.get("projector_info"))
-                                entry["has_projector"] = has_proj
-                                if show_caps:
-                                    entry["capabilities"] = show_caps
-                                else:
-                                    entry["capabilities"] = _canonical_caps(
-                                        entry.get("capabilities", [])
-                                        + _infer_capabilities(
-                                            name,
-                                            family=entry["family"],
-                                            has_projector=has_proj,
-                                            template_text=s_json.get("template") or "",
-                                        )
+                                try:
+                                    from hecos.core.llm.vision.factory import (
+                                        _has_embedded_vision_weights,
+                                        _has_projector_vision_weights,
+                                        _inspect_show_vision_support,
                                     )
+                                    real_vision = _inspect_show_vision_support(s_json, model_name=name)
+                                    has_proj = (
+                                        entry.get("has_projector")
+                                        or _has_projector_vision_weights(s_json.get("projector_info"))
+                                        or _has_embedded_vision_weights(s_json.get("model_info"))
+                                    )
+                                except Exception:
+                                    has_proj = entry.get("has_projector") or bool(s_json.get("projector_info"))
+                                    real_vision = has_proj or ("vision" in show_caps)
+                                entry["has_projector"] = bool(has_proj)
+                                resolved_caps = list(show_caps) if show_caps else _canonical_caps(
+                                    entry.get("capabilities", [])
+                                    + _infer_capabilities(
+                                        name,
+                                        family=entry["family"],
+                                        has_projector=bool(has_proj),
+                                        template_text=s_json.get("template") or "",
+                                    )
+                                )
+                                if real_vision and "vision" not in resolved_caps:
+                                    resolved_caps.append("vision")
+                                elif not real_vision and "vision" in resolved_caps:
+                                    resolved_caps = [c for c in resolved_caps if c != "vision"]
+                                entry["capabilities"] = _canonical_caps(resolved_caps)
                                 entry["show_checked"] = True
+                                entry["cache_ver"] = _META_CACHE_VERSION
                         except Exception:
                             pass
+                    elif live_caps and not entry.get("capabilities"):
+                        entry["capabilities"] = live_caps
 
                 if not entry.get("capabilities"):
                     entry["capabilities"] = _infer_capabilities(
