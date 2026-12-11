@@ -131,10 +131,39 @@ def _inspect_show_vision_support(info: Dict[str, Any], model_name: str = "") -> 
     return has_weights
 
 
+def _check_verified_offline_vision_cache(clean_name: str) -> Optional[bool]:
+    """
+    When Ollama is offline or still booting, consult previously verified /api/show
+    metadata on disk (cache_ver >= 2, show_checked=True) or local manifest projectors.
+    """
+    try:
+        from hecos.core.llm.hybrid_model_manager import (
+            _META_CACHE_VERSION,
+            _load_meta_cache,
+            _read_local_ollama_manifest,
+        )
+        target_low = clean_name.lower()
+        cache = _load_meta_cache() or {}
+        for k, entry in cache.items():
+            if not isinstance(entry, dict):
+                continue
+            k_low = str(k).lower()
+            if k_low == target_low or (":" not in target_low and k_low == f"{target_low}:latest"):
+                if entry.get("show_checked") and int(entry.get("cache_ver") or 0) >= _META_CACHE_VERSION:
+                    return "vision" in [str(c).lower() for c in (entry.get("capabilities") or [])]
+        manifest = _read_local_ollama_manifest(clean_name) or {}
+        if manifest.get("has_projector"):
+            return True
+    except Exception:
+        pass
+    return None
+
+
 def ollama_model_has_vision_capability(model_name: str, ollama_url: str = "", force_refresh: bool = False) -> bool:
     """
     Verify whether an Ollama model genuinely supports image inputs using live /api/show
-    (capabilities + projector_info + model_info vision tensors), with strict offline fallback.
+    (capabilities + projector_info + model_info vision tensors), with verified offline cache
+    and strict keyword fallback.
     """
     clean = _normalize_ollama_model_name(model_name)
     if not clean:
@@ -161,7 +190,10 @@ def ollama_model_has_vision_capability(model_name: str, ollama_url: str = "", fo
         _OLLAMA_CAP_CACHE[cache_key] = (has_v, now)
         return has_v
     except Exception:
-        # Offline / daemon unavailable fallback only (do not cache transient outages)
+        # Offline / cold-boot fallback: check verified disk metadata first, then strict offline keywords
+        cached_verified = _check_verified_offline_vision_cache(clean)
+        if cached_verified is not None:
+            return cached_verified
         key_low = clean.lower()
         return any(vk in key_low for vk in _STRICT_OFFLINE_VISION_KEYWORDS)
 
