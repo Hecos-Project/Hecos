@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/assets/css/core/variables.css?v={{ version }}&t=20261201_cyber1">
   <link rel="stylesheet" href="/assets/css/core/prose.css?v={{ version }}&t=20261201_cyber1">
   <link rel="stylesheet" href="/assets/css/chat.css?v={{ version }}&t=20261201_cyber1">
-  <link rel="stylesheet" href="/assets/css/chat_agent_frames.css?v={{ version }}&t=20261201_cyber1">
+  <link rel="stylesheet" href="/assets/css/chat_agent_frames.css?v={{ version }}&t=20261211_split1">
   <link rel="stylesheet" href="/static/css/welcome_screen.css?v={{ version }}&t=20261106_mob_ws2">
   <link rel="stylesheet" href="/assets/css/core/components.css?v={{ version }}&t=20261127_icons1">
   <!-- GridStack.js — Widget Grid Library -->
@@ -434,6 +434,8 @@
   <script src="/static/js/action_plans_chat/apc_widget.js?v={{ version }}&t=20261210_split1"></script>
   <script src="/static/js/action_plans_chat/apc_bootstrap.js?v={{ version }}&t=20261119_mdexport2"></script>
   <script src="/static/js/chat_media_processor.js?v={{ version }}&t=20261116_fixblink1"></script>
+  <link rel="stylesheet" href="/netsearch_static/css/search_chat_card.css?v={{ version }}&t=20261211_split1">
+  <script src="/netsearch_static/js/search/search_chat_card_media.js?v={{ version }}&t=20261211_split1"></script>
   <script src="/netsearch_static/js/search/search_chat_card.js?v={{ version }}&t=20261031_v2"></script>
   <script>
     // Expose the global history to window so the renderer can read it
@@ -503,6 +505,8 @@
   <!-- Control Room Module A -->
   <script src="https://cdn.jsdelivr.net/npm/gridstack@10/dist/gridstack-all.js"></script>
   <script src="/static/js/control_room_grid_sync.js?v={{ version }}&t=20261120_pages1"></script>
+  <script src="/static/js/control_room_pages_modals.js?v={{ version }}&t=20261211_split1"></script>
+  <script src="/static/js/control_room_pages_popover.js?v={{ version }}&t=20261211_split1"></script>
   <script src="/static/js/control_room_pages.js?v={{ version }}&t=20261120_pages_kb1"></script>
   <script src="/static/js/control_room_grid_render.js?v={{ version }}&t=20261120_pages2"></script>
   <script src="/static/js/control_room_grid_drag.js?v={{ version }}"></script>
@@ -519,7 +523,11 @@
   <script src="/ext/presenter/static/js/presenter_stats.js?v={{ version }}&t=20261209_pr_mod1"></script>
   <script src="/ext/presenter/static/js/presenter_stats_ui.js?v={{ version }}&t=20261209_pr_mod1"></script>
   <script src="/ext/presenter/static/js/presenter_detach.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter_ui_feed.js?v={{ version }}&t=20261211_split1"></script>
+  <script src="/ext/presenter/static/js/presenter_ui_playbook_pill.js?v={{ version }}&t=20261211_split1"></script>
   <script src="/ext/presenter/static/js/presenter_ui.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter_playbook.js?v={{ version }}&t=20261211_split1"></script>
+  <script src="/ext/presenter/static/js/presenter_events.js?v={{ version }}&t=20261211_split1"></script>
   <script src="/ext/presenter/static/js/presenter.js?v={{ version }}&t=20261209_pr_mod1"></script>
   <!-- Modular Extension Hook: Proactive Companion (Topbar Pill + Live SSE Alerts & Chat Delivery) -->
   <script defer src="/ext/companion/static/js/companion_chat_hook.js?v={{ version }}&t=20261210_frame2"></script>

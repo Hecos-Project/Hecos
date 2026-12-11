@@ -1,0 +1,543 @@
+/* ============================================================================
+ * hecos/assets/css/chat_agent_frames/action_plan_modal_float.css
+ * Blueprint Modal, Header Controls, Resize Grips, Detached Mini-Bar & Floating Host
+ * ============================================================================ */
+
+/* ── Blueprint Modal (Implementation Plan Viewer) ────────────────────────── */
+.ap-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.ap-modal-dialog {
+  width: min(920px, 95vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 4px 14px 14px 4px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-left: var(--frame-border-l, 3px) solid var(--state-active);
+  box-shadow: var(--shadow-glow-active, 0 24px 60px rgba(0, 0, 0, 0.65));
+  color: var(--text);
+  overflow: hidden;
+}
+
+.ap-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg3);
+}
+
+.ap-modal-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.ap-modal-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-strong, var(--text));
+}
+
+.ap-modal-meta {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.ap-modal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ap-modal-close-btn {
+  background: var(--glass);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.ap-modal-close-btn:hover {
+  background: rgba(var(--state-err-rgb), 0.15);
+  border-color: rgba(var(--state-err-rgb), 0.5);
+  color: var(--state-err);
+}
+
+.ap-modal-rev-history {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 18px;
+  font-size: 11px;
+  color: var(--muted);
+  background: rgba(var(--bg-rgb), 0.45);
+  border-bottom: 1px solid var(--border);
+}
+
+.ap-modal-rev-chip {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(var(--state-synth-rgb), 0.14);
+  border: 1px solid rgba(var(--state-synth-rgb), 0.35);
+  color: var(--state-synth);
+}
+
+.ap-modal-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 18px 22px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* Typography inside .ap-modal-markdown is handled by core/prose.css */
+.ap-modal-markdown {
+  font-size: 13.5px;
+}
+
+.ap-modal-edit-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+}
+
+.ap-modal-md-editor {
+  width: 100%;
+  min-height: 360px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 12.5px;
+  line-height: 1.5;
+  resize: vertical;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.ap-modal-md-editor:focus {
+  border-color: var(--accent);
+}
+
+.ap-modal-edit-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ap-modal-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--bg3);
+}
+
+.ap-modal-revise-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.ap-live-status-ack {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px;
+  border-radius: 7px;
+  background: rgba(var(--accent-rgb), 0.1);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  color: var(--accent);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* ── Header Size / Rows / Detach Controls & Resize Grips ─────────────────── */
+.ap-header-right-controls {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  flex-shrink: 0;
+}
+
+.ap-header-size-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  cursor: default;
+}
+
+.ap-ctrl-label {
+  color: var(--muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  user-select: none;
+  font-size: 11px;
+}
+
+.ap-ctrl-label input[type="checkbox"] {
+  accent-color: var(--accent);
+  cursor: pointer;
+  margin: 0;
+}
+
+.ap-max-rows-box {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg2);
+  border-radius: 5px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.ap-max-rows-box span {
+  color: var(--muted);
+  margin-right: 4px;
+  white-space: nowrap;
+  user-select: none;
+  font-size: 11px;
+}
+
+.ap-max-rows-box input.ap-dark-input {
+  width: 38px;
+  min-width: 34px;
+  max-width: 48px;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: 11px;
+  outline: none;
+  text-align: center;
+  padding: 0 2px;
+  -moz-appearance: textfield;
+}
+
+.ap-max-rows-box button {
+  background: var(--glass-b);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 10.5px;
+  font-weight: 600;
+  margin-left: 5px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.ap-max-rows-box button:hover {
+  background: rgba(var(--accent-rgb), 0.18);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ap-resize-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 12px;
+  margin: 6px -14px -4px;
+  border-radius: 0 0 10px 4px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  transition: background 0.15s ease;
+}
+
+.ap-resize-handle:hover,
+.ap-resize-handle.is-active {
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+.agent-plan-card.is-confirm .ap-resize-handle:hover,
+.agent-plan-card.is-confirm .ap-resize-handle.is-active {
+  background: rgba(var(--state-warn-rgb), 0.12);
+}
+
+.ap-resize-grip {
+  display: block;
+  width: 44px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: width 0.15s ease, background 0.15s ease;
+}
+
+.ap-resize-handle:hover .ap-resize-grip,
+.ap-resize-handle.is-active .ap-resize-grip {
+  width: 68px;
+  background: var(--accent);
+}
+
+.agent-plan-card.is-confirm .ap-resize-handle:hover .ap-resize-grip,
+.agent-plan-card.is-confirm .ap-resize-handle.is-active .ap-resize-grip {
+  background: var(--state-warn);
+}
+
+.ap-icon-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.ap-icon-action-btn:hover {
+  background: var(--glass-b);
+  border-color: rgba(var(--accent-rgb), 0.55);
+  color: var(--accent);
+}
+
+.ap-icon-action-btn.is-dock {
+  background: rgba(var(--state-ok-rgb), 0.14);
+  border-color: rgba(var(--state-ok-rgb), 0.42);
+  color: var(--state-ok);
+}
+
+.ap-icon-action-btn.is-dock:hover {
+  background: rgba(var(--state-ok-rgb), 0.24);
+}
+
+/* ── Compact Detached Mini-Bar inside #agent-plan-slot ───────────────────── */
+.ap-detached-bar {
+  margin: 8px 24px 0;
+  padding: 6px 12px;
+  border-radius: 4px var(--frame-radius, 11px) var(--frame-radius, 11px) 4px;
+  background: rgba(var(--bg2-rgb), 0.92);
+  border: 1px solid var(--border);
+  border-left: var(--frame-border-l, 3px) solid var(--state-active);
+  color: var(--text);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  backdrop-filter: blur(10px);
+}
+
+.ap-detached-bar.is-confirm {
+  border-left-color: var(--state-warn);
+  background: linear-gradient(90deg, rgba(var(--state-warn-rgb), 0.08) 0%, rgba(var(--bg2-rgb), 0.94) 38%);
+}
+
+.ap-detached-bar.is-confirm .agent-plan-status-pill {
+  background: rgba(var(--state-warn-rgb), 0.16);
+  border-color: rgba(var(--state-warn-rgb), 0.48);
+  color: var(--state-warn);
+}
+
+.ap-detached-bar.is-completed {
+  border-left-color: var(--state-ok);
+}
+
+.ap-detached-bar.is-completed .agent-plan-status-pill {
+  background: rgba(var(--state-ok-rgb), 0.15);
+  border-color: rgba(var(--state-ok-rgb), 0.45);
+  color: var(--state-ok);
+}
+
+.ap-detached-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.ap-detached-title {
+  font-weight: 600;
+  color: var(--text-strong, var(--text));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 320px;
+}
+
+.ap-detached-meta {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.ap-detached-progress {
+  width: 72px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ap-detached-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-g);
+  transition: width 0.25s ease;
+}
+
+.ap-detached-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.ap-detached-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ap-detached-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.ap-detached-btn:hover {
+  background: var(--glass-b);
+  border-color: rgba(var(--accent-rgb), 0.55);
+  color: var(--accent);
+}
+
+.ap-detached-btn.is-primary {
+  background: rgba(var(--accent-rgb), 0.16);
+  border-color: rgba(var(--accent-rgb), 0.52);
+  color: var(--accent);
+}
+
+.ap-detached-btn.is-primary:hover {
+  background: rgba(var(--accent-rgb), 0.26);
+  color: var(--text-strong, var(--text));
+}
+
+/* ── Draggable In-Page Floating Panel Host ───────────────────────────────── */
+.ap-floating-host {
+  position: fixed;
+  z-index: 1200;
+  max-width: calc(100vw - 24px);
+  border-radius: 4px 12px 12px 4px;
+  box-shadow: var(--shadow-glow-active, 0 18px 48px rgba(0, 0, 0, 0.72));
+}
+
+.ap-floating-host .agent-plan-card {
+  margin: 0;
+  position: relative;
+  background: rgba(var(--bg2-rgb), 0.96);
+  backdrop-filter: blur(14px);
+}
+
+.ap-floating-host .agent-plan-card.is-confirm {
+  background: linear-gradient(90deg, rgba(var(--state-warn-rgb), 0.1) 0%, rgba(var(--bg2-rgb), 0.97) 40%);
+}
+
+.ap-floating-host .agent-plan-header {
+  cursor: grab;
+}
+
+.ap-floating-host.is-dragging .agent-plan-header {
+  cursor: grabbing;
+}
+
+.ap-float-corner-resize {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  touch-action: none;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  border-radius: 0 0 4px 0;
+  opacity: 0.65;
+  transition: opacity 0.15s, border-color 0.15s;
+}
+
+.ap-float-corner-resize:hover {
+  opacity: 1;
+  border-color: var(--accent);
+}
+
+.agent-plan-card.is-collapsed .ap-float-corner-resize {
+  display: none;
+}
+
+@keyframes apFocusPulse {
+  0%   { box-shadow: 0 18px 48px rgba(0, 0, 0, 0.7), 0 0 0 2px var(--accent); }
+  100% { box-shadow: 0 18px 48px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--border); }
+}
+
+.ap-floating-host.is-focus-pulse,
+.ap-viewer-topbar.is-focus-pulse {
+  animation: apFocusPulse 0.7s ease-out;
+}

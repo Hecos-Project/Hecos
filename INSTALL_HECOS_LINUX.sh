@@ -210,6 +210,8 @@ FILES=(
     "hecos/setup/i18n.py"
     "hecos/setup/install_registry.py"
     "hecos/setup/utils.py"
+    "hecos/setup/unified_env.py"
+    "hecos/setup/unified_fetch.py"
     "hecos/setup/unified_installer.py"
     "hecos/setup/web_ui/__init__.py"
     "hecos/setup/web_ui/state.py"
