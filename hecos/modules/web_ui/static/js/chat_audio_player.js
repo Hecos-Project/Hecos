@@ -117,6 +117,9 @@ function _resolveAudioMeta(bubble, meta = null) {
 }
 
 function _notifySpeakingStart(audioMeta) {
+  if (typeof window.companionStopAudio === 'function') {
+    try { window.companionStopAudio({ fromStopAll: true }); } catch (_) {}
+  }
   if (window.HecosAudioBus) window.HecosAudioBus.claim('main_chat', audioMeta || {});
   if (window.HecosChatStatus && audioMeta && audioMeta.sessionId) {
     window.HecosChatStatus.setLocalState(audioMeta.sessionId, 'speaking', audioMeta);
@@ -172,6 +175,10 @@ async function tryLoadAudio(bubble, autoplay = true, forceUrl = null, meta = nul
     blobUrl = URL.createObjectURL(blob);
     console.log("[Audio] Blob created successfully for:", audioId || 'live');
   } catch (e) {
+    if (meta && meta.silentOnError) {
+      console.debug("[Audio] Clip unavailable on restore (pruned/expired):", url);
+      return;
+    }
     console.error("[Audio] Fetch failed (possibly SSL/CORS):", e);
     badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Audio Error (Click to retry)';
     badge.style.cursor = 'pointer';
@@ -325,9 +332,10 @@ function handleAudioChunk(bubble, ev) {
 }
 
 function showStopVoiceBtn(visible) {
+  const effectiveVisible = Boolean(visible || (typeof window.companionIsAudioPlaying === 'function' && window.companionIsAudioPlaying()));
   const btn1 = document.getElementById('sidebar-stop-voice-btn');
   const btn2 = document.getElementById('topbar-stop-voice-btn');
-  const display = visible ? 'inline-flex' : 'none';
+  const display = effectiveVisible ? 'inline-flex' : 'none';
   if (btn1) btn1.style.display = display;
   if (btn2) btn2.style.display = display;
   if (window.updateStopAllBtn) window.updateStopAllBtn();
@@ -349,6 +357,9 @@ function _stopLocalChatAudioOnly() {
     window._lastAiBubble._audioChunks = [];
     window._lastAiBubble._isCurrentlyPlaying = false;
     window._lastAiBubble._chunksFinished = true;
+  }
+  if (typeof window.companionStopAudio === 'function') {
+    try { window.companionStopAudio({ fromBus: true }); } catch (_) {}
   }
   window.showStopVoiceBtn(false);
 }

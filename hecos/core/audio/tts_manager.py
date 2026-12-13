@@ -532,7 +532,12 @@ class TTSManager:
 
     @classmethod
     def stop(cls):
-        """Stop all engines just to be safe."""
+        """Stop all TTS engines and any active Proactive Companion audio playback."""
+        try:
+            from hecos.core.proactive.voice_dispatcher import ProactiveVoiceDispatcher
+            ProactiveVoiceDispatcher.stop_active_playback()
+        except Exception:
+            pass
         get_piper().stop()
         get_kokoro().stop()
         get_xtts().stop()

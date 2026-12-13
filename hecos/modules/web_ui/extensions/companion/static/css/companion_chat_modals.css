@@ -134,29 +134,6 @@
     vertical-align: -0.14em;
 }
 
-/* Clickable Voice Replay button in chat header (rectangular 6px radius matching .btn-sm) */
-.cmp-chat-audio-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 3px 8px;
-    border-radius: 6px;
-    border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
-    background: var(--bg3, rgba(255, 255, 255, 0.06));
-    color: var(--text, #e2e8f0);
-    font-family: inherit;
-    font-size: 11px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.16s ease;
-}
-
-.cmp-chat-audio-btn:hover {
-    background: var(--glass-b, rgba(108, 140, 255, 0.14));
-    border-color: var(--accent, #6c8cff);
-    color: var(--accent, #6c8cff);
-}
-
 /* Crisp circular contact avatars inside Chat Emergency / Birthday cards */
 .msg .msg-bubble img[src*="/api/contacts/"] {
     width: 28px;

@@ -194,6 +194,9 @@ window.stopAudioPlayback = function() {
     }
     window.currentAudio = null;
   }
+  if (typeof window.companionStopAudio === 'function') {
+    try { window.companionStopAudio({ fromStopAll: true }); } catch (_) {}
+  }
   try { fetch('/api/audio/stop', {method: 'POST'}).catch(()=>{}); } catch(e) {}
 };
 
@@ -204,7 +207,9 @@ window.stopAudioPlayback = function() {
  * Returns true if there was audio to stop, false otherwise.
  */
 window.stopTTS = function() {
-  let hadAudio = !!(window.currentAudio && !window.currentAudio.paused);
+  const hasMainAudio = !!(window.currentAudio && !window.currentAudio.paused);
+  const hasCompanionAudio = !!(typeof window.companionIsAudioPlaying === 'function' && window.companionIsAudioPlaying());
+  let hadAudio = hasMainAudio || hasCompanionAudio;
   console.log("[Audio] stopTTS triggered, hadAudio:", hadAudio);
   window.stopAudioPlayback();
   if (window.HecosAudioBus) window.HecosAudioBus.stopAll('main_chat');
@@ -293,7 +298,8 @@ window.stopVoice = async function() {
 window.updateStopAllBtn = function() {
   const btn = document.getElementById('stop-all-btn');
   if (!btn) return;
-  const isTTSActive = !!(window.currentAudio && !window.currentAudio.paused);
+  const isCompanionActive = !!(typeof window.companionIsAudioPlaying === 'function' && window.companionIsAudioPlaying());
+  const isTTSActive = !!(window.currentAudio && !window.currentAudio.paused) || isCompanionActive;
   const isLLMActive = !!window.isStreaming;
   const isActive = isTTSActive || isLLMActive;
   btn.disabled = !isActive;

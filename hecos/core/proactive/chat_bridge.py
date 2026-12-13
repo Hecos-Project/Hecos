@@ -67,6 +67,7 @@ def append_proactive_message_to_active_session(
     persona_name: str = "",
     backend_used: str = "",
     style_used: str = "",
+    audio_url: str = "",
 ) -> Optional[str]:
     """
     Persist a proactive `webui_chat` announcement into the active chat session.
@@ -94,21 +95,21 @@ def append_proactive_message_to_active_session(
         # resolves the exact character avatar via /api/persona/avatar on restore/reload.
         persona_label = (persona_name or preset_name or preset_id or "Hecos_System_Soul").strip()
         preset_label = (preset_name or preset_id or persona_label).strip()
-        model_info_str = json.dumps(
-            {
-                "proactive": True,
-                "event_id": event_id,
-                "event_type": event_type,
-                "severity": severity,
-                "source": source,
-                "global_preset": preset_label,
-                "persona_name": persona_label,
-                "backend": backend_used or "proactive",
-                "backend_label": f"Proactive Companion ({style_used or 'auto'})",
-                "model": backend_used or "companion",
-            },
-            ensure_ascii=False,
-        )
+        model_info_payload = {
+            "proactive": True,
+            "event_id": event_id,
+            "event_type": event_type,
+            "severity": severity,
+            "source": source,
+            "global_preset": preset_label,
+            "persona_name": persona_label,
+            "backend": backend_used or "proactive",
+            "backend_label": f"Proactive Companion ({style_used or 'auto'})",
+            "model": backend_used or "companion",
+        }
+        if audio_url:
+            model_info_payload["audio_url"] = str(audio_url)
+        model_info_str = json.dumps(model_info_payload, ensure_ascii=False)
 
         # 1. Incognito sessions -> strictly RAM-only (zero SQLite/disk writes)
         if privacy_manager.is_session_incognito(session_id):

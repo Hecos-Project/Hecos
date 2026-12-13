@@ -8,6 +8,46 @@
 
     let _statusTimer = null;
     let _activeAudio = null;
+    let _hubBusBound = false;
+
+    window.companionIsAudioPlaying = function () {
+        return Boolean(_activeAudio && !_activeAudio.paused && !_activeAudio.ended);
+    };
+
+    window.companionStopAudio = function (opts) {
+        const had = window.companionIsAudioPlaying();
+        if (_activeAudio) {
+            const ref = _activeAudio;
+            _activeAudio = null;
+            try { ref.pause(); } catch (_) {}
+            try { ref.currentTime = 0; } catch (_) {}
+            try { ref.removeAttribute('src'); } catch (_) {}
+        }
+        if (!(opts && (opts.fromBus || opts.fromStopAll))) {
+            try { window.HecosAudioBus?.stopAll?.('companion_hub'); } catch (_) {}
+            try { fetch('/api/audio/stop', { method: 'POST' }).catch(() => {}); } catch (_) {}
+        }
+        return had;
+    };
+
+    function _bindHubStopHooks() {
+        if (_hubBusBound) return;
+        _hubBusBound = true;
+        try {
+            window.HecosAudioBus?.onStopAll?.(() => window.companionStopAudio({ fromBus: true }));
+            window.HecosAudioBus?.onClaim?.((msg) => {
+                if (!msg || msg.owner !== 'companion_hub') {
+                    window.companionStopAudio({ fromBus: true });
+                }
+            });
+        } catch (_) {}
+        // Hook HKS ESC Priority 10 when running in Central Hub (where chat_ui.js is absent)
+        if (typeof window.stopTTS !== 'function') {
+            window.stopTTS = function () {
+                return window.companionStopAudio();
+            };
+        }
+    }
 
     NS.escHtml = function (str) {
         return String(str ?? '')
@@ -59,13 +99,18 @@
     window.companionPlayAudio = function (audioUrl) {
         if (!audioUrl) return;
         try {
-            if (_activeAudio) {
-                _activeAudio.pause();
-                _activeAudio = null;
-            }
+            _bindHubStopHooks();
+            window.companionStopAudio({ fromStopAll: true });
+            try { window.HecosAudioBus?.claim?.('companion_hub'); } catch (_) {}
             const audio = new Audio(audioUrl);
             _activeAudio = audio;
+            const clearRef = () => {
+                if (_activeAudio === audio) _activeAudio = null;
+            };
+            audio.addEventListener('ended', clearRef);
+            audio.addEventListener('error', clearRef);
             audio.play().catch((err) => {
+                clearRef();
                 NS.showToast('Audio ready — click Replay if browser blocked autoplay.', true);
                 console.debug('[Companion] Audio play notice:', err);
             });

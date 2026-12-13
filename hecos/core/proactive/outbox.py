@@ -126,6 +126,7 @@ class ProactiveOutbox:
                 persona_name=composed.persona_name,
                 backend_used=composed.backend_used,
                 style_used=composed.style_used,
+                audio_url=audio_url,
             )
             if chat_session_id and "webui_chat" not in delivered_channels:
                 delivered_channels.append("webui_chat")
