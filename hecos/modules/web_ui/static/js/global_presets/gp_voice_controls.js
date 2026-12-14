@@ -163,6 +163,64 @@ window.sfApplyFishInferencePreset = function(presetName) {
     window.sfDirty();
 };
 
+window.sfApplyPiperPreset = function(presetName) {
+    if (!presetName || !window.sfState.piperPresets || !window.sfState.piperPresets[presetName]) {
+        const pInfSel = document.getElementById('sf-piper-inference-preset-select');
+        if (pInfSel) pInfSel.value = '';
+        if (window.sfUpdateCloneState) window.sfUpdateCloneState();
+        window.sfDirty();
+        return;
+    }
+    const p = window.sfState.piperPresets[presetName];
+    const setVal = window._sfSetSliderVal;
+
+    if (p.onnx_model) {
+        const modelName = String(p.onnx_model).split(/[/\\]/).pop().replace(/\.onnx$/i, '');
+        const vSel = document.getElementById('sf-tts-voice-select');
+        if (vSel) vSel.dataset.prevRealVoice = modelName;
+    }
+
+    setVal('sf-piper-speed', p.speed ?? 1.0);
+    setVal('sf-piper-silence', p.sentence_silence ?? 0.2);
+    setVal('sf-piper-noise-scale', p.noise_scale ?? 0.67);
+    setVal('sf-piper-noise-w', p.noise_w ?? 0.8);
+    setVal('sf-piper-volume', p.volume ?? 1.0);
+
+    let matchedInf = p.inference_preset || '';
+    if (!matchedInf && window.sfState.piperInferencePresets) {
+        for (const [k, inf] of Object.entries(window.sfState.piperInferencePresets)) {
+            if (
+                (!p.speed || Math.abs(inf.speed - p.speed) < 0.01) &&
+                (p.noise_scale === undefined || Math.abs(inf.noise_scale - p.noise_scale) < 0.02) &&
+                (p.noise_w === undefined || Math.abs(inf.noise_w - p.noise_w) < 0.02) &&
+                (p.sentence_silence === undefined || Math.abs(inf.sentence_silence - p.sentence_silence) < 0.01)
+            ) {
+                matchedInf = k;
+                break;
+            }
+        }
+    }
+    const pInfSel = document.getElementById('sf-piper-inference-preset-select');
+    if (pInfSel) pInfSel.value = matchedInf;
+
+    if (window.sfUpdateCloneState) window.sfUpdateCloneState();
+    window.sfDirty();
+};
+
+window.sfApplyPiperInferencePreset = function(presetName) {
+    if (!presetName || !window.sfState.piperInferencePresets || !window.sfState.piperInferencePresets[presetName]) return;
+    const p = window.sfState.piperInferencePresets[presetName];
+    const setVal = window._sfSetSliderVal;
+
+    setVal('sf-piper-speed', p.speed);
+    setVal('sf-piper-silence', p.sentence_silence);
+    setVal('sf-piper-noise-scale', p.noise_scale);
+    setVal('sf-piper-noise-w', p.noise_w);
+    setVal('sf-piper-volume', p.volume);
+
+    window.sfDirty();
+};
+
 window.sfUpdateCloneState = function() {
     const engine = document.getElementById('sf-tts-engine-select')?.value;
     const voiceSelect = document.getElementById('sf-tts-voice-select');
@@ -211,15 +269,28 @@ window.sfUpdateCloneState = function() {
                 customOptionValue = 'KOKORO_PRESET';
             }
         }
+    } else if (engine === 'piper') {
+        const piperPresetSel = document.getElementById('sf-piper-preset-select');
+        const presetName = piperPresetSel ? piperPresetSel.value.trim() : '';
+        if (presetName !== '') {
+            const p = (window.sfState && window.sfState.piperPresets) ? window.sfState.piperPresets[presetName] : null;
+            const rawModel = (p && p.onnx_model) ? String(p.onnx_model).split(/[/\\]/).pop().replace(/\.onnx$/i, '') : '';
+            if (rawModel) {
+                isCloneOrPreset = true;
+                titleDesc = `Piper Preset '${presetName}' (Model: ${rawModel})`;
+                customOptionLabel = `-- Preset Model (${rawModel}) --`;
+                customOptionValue = 'PIPER_PRESET';
+            }
+        }
     }
 
     if (isCloneOrPreset) {
-        if (voiceSelect.value && !['CLONE', 'MIXED', 'KOKORO_PRESET'].includes(voiceSelect.value)) {
+        if (voiceSelect.value && !['CLONE', 'MIXED', 'KOKORO_PRESET', 'PIPER_PRESET'].includes(voiceSelect.value)) {
             voiceSelect.dataset.prevRealVoice = voiceSelect.value;
         }
         voiceSelect.disabled = true;
         voiceSelect.title = titleDesc;
-        let opt = Array.from(voiceSelect.options).find(o => o.dataset?.virtual === 'true' || ['CLONE', 'MIXED', 'KOKORO_PRESET'].includes(o.value));
+        let opt = Array.from(voiceSelect.options).find(o => o.dataset?.virtual === 'true' || ['CLONE', 'MIXED', 'KOKORO_PRESET', 'PIPER_PRESET'].includes(o.value));
         if (!opt) {
             opt = document.createElement('option');
             opt.dataset.virtual = 'true';
@@ -229,11 +300,11 @@ window.sfUpdateCloneState = function() {
         opt.textContent = customOptionLabel;
         voiceSelect.value = customOptionValue;
     } else {
-        const wasVirtual = ['CLONE', 'MIXED', 'KOKORO_PRESET'].includes(voiceSelect.value);
+        const wasVirtual = ['CLONE', 'MIXED', 'KOKORO_PRESET', 'PIPER_PRESET'].includes(voiceSelect.value);
         voiceSelect.disabled = false;
         voiceSelect.title = '';
         Array.from(voiceSelect.options).forEach(o => {
-            if (o.dataset?.virtual === 'true' || o.value === 'CLONE' || o.value === 'MIXED' || o.value === 'KOKORO_PRESET') {
+            if (o.dataset?.virtual === 'true' || o.value === 'CLONE' || o.value === 'MIXED' || o.value === 'KOKORO_PRESET' || o.value === 'PIPER_PRESET') {
                 o.remove();
             }
         });

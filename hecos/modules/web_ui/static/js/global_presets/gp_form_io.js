@@ -142,6 +142,20 @@ window.sfApplySoulToUI = async function(soul) {
     setVal('sf-kokoro-beta', soul.voice?.kokoro_beta ?? 1.0);
     setVal('sf-kokoro-volume', soul.voice?.kokoro_volume ?? 1.0);
 
+    // Piper
+    const sfPiperPresetSel = document.getElementById('sf-piper-preset-select');
+    if (sfPiperPresetSel) {
+        const pp = soul.voice?.piper_preset || '';
+        sfPiperPresetSel.value = (pp && Array.from(sfPiperPresetSel.options).some(o => o.value === pp)) ? pp : '';
+    }
+    const sfPiperInfSel = document.getElementById('sf-piper-inference-preset-select');
+    if (sfPiperInfSel) sfPiperInfSel.value = soul.voice?.piper_inference_preset || '';
+    setVal('sf-piper-speed', soul.voice?.piper_speed ?? 1.0);
+    setVal('sf-piper-silence', soul.voice?.piper_sentence_silence ?? 0.2);
+    setVal('sf-piper-noise-scale', soul.voice?.piper_noise_scale ?? 0.67);
+    setVal('sf-piper-noise-w', soul.voice?.piper_noise_w ?? 0.8);
+    setVal('sf-piper-volume', soul.voice?.piper_volume ?? 1.0);
+
     window._sfApplyingSoul = false;
     window.sfRefreshUIVisibilityAndSummaries();
 };
@@ -259,6 +273,16 @@ window.sfApplySessionOverridesToUI = async function(cfg) {
         setVal('sf-kokoro-alpha', cfg.voice.kokoro_alpha);
         setVal('sf-kokoro-beta', cfg.voice.kokoro_beta);
         setVal('sf-kokoro-volume', cfg.voice.kokoro_volume);
+
+        const sfPiperPresetSel = document.getElementById('sf-piper-preset-select');
+        if (sfPiperPresetSel && cfg.voice.piper_preset !== undefined) sfPiperPresetSel.value = cfg.voice.piper_preset || '';
+        const sfPiperInfSel = document.getElementById('sf-piper-inference-preset-select');
+        if (sfPiperInfSel && cfg.voice.piper_inference_preset !== undefined) sfPiperInfSel.value = cfg.voice.piper_inference_preset || '';
+        setVal('sf-piper-speed', cfg.voice.piper_speed);
+        setVal('sf-piper-silence', cfg.voice.piper_sentence_silence);
+        setVal('sf-piper-noise-scale', cfg.voice.piper_noise_scale);
+        setVal('sf-piper-noise-w', cfg.voice.piper_noise_w);
+        setVal('sf-piper-volume', cfg.voice.piper_volume);
     }
 };
 
@@ -270,7 +294,7 @@ window.sfCollectUIState = function() {
     const resolvedVoice = (() => {
         const eng = getVal('sf-tts-engine-select');
         const rawVoice = getVal('sf-tts-voice-select');
-        const cleanVoice = (rawVoice === 'CLONE' || rawVoice === 'MIXED' || rawVoice === 'KOKORO_PRESET') ? '' : rawVoice;
+        const cleanVoice = (rawVoice === 'CLONE' || rawVoice === 'MIXED' || rawVoice === 'KOKORO_PRESET' || rawVoice === 'PIPER_PRESET') ? '' : rawVoice;
         if (eng === 'fish_speech' || eng === 'fish') {
             return getVal('sf-fish-speaker-wav') || cleanVoice || 'default';
         }
@@ -282,6 +306,12 @@ window.sfCollectUIState = function() {
             if (pName && window.sfState?.kokoroPresets?.[pName]) {
                 const p = window.sfState.kokoroPresets[pName];
                 return p.voice || cleanVoice;
+            }
+        }
+        if (eng === 'piper') {
+            const pName = getVal('sf-piper-preset-select');
+            if (pName && window.sfState?.piperPresets?.[pName]?.onnx_model) {
+                return String(window.sfState.piperPresets[pName].onnx_model).split(/[/\\]/).pop().replace(/\.onnx$/i, '');
             }
         }
         return cleanVoice;
@@ -363,7 +393,14 @@ window.sfCollectUIState = function() {
             kokoro_silence: getNum('sf-kokoro-silence'),
             kokoro_alpha: getNum('sf-kokoro-alpha'),
             kokoro_beta: getNum('sf-kokoro-beta'),
-            kokoro_volume: getNum('sf-kokoro-volume')
+            kokoro_volume: getNum('sf-kokoro-volume'),
+            piper_preset: getVal('sf-piper-preset-select'),
+            piper_inference_preset: getVal('sf-piper-inference-preset-select'),
+            piper_speed: getNum('sf-piper-speed'),
+            piper_sentence_silence: getNum('sf-piper-silence'),
+            piper_noise_scale: getNum('sf-piper-noise-scale'),
+            piper_noise_w: getNum('sf-piper-noise-w'),
+            piper_volume: getNum('sf-piper-volume')
         }
     };
 };

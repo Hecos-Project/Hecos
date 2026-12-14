@@ -298,6 +298,29 @@ class PiperEngine(BaseTTSEngine):
         piper_path = overrides.get("piper_path") or audio_cfg.get("piper_path", default_piper)
         if not os.path.isfile(piper_path):
             piper_path = default_piper
+        piper_dir = os.path.dirname(piper_path) if piper_path else os.path.join(root, "bin", "piper")
+        bin_piper_dir = os.path.join(root, "bin", "piper")
+
+        def _resolve_onnx_candidate(cand):
+            if not cand:
+                return None
+            raw = str(cand).strip()
+            if not raw or raw.lower() in ("default", "unknown", "none"):
+                return None
+            if os.path.isfile(raw):
+                return raw
+            if not raw.lower().endswith(".onnx") and os.path.isfile(raw + ".onnx"):
+                return raw + ".onnx"
+            base = os.path.basename(raw)
+            names = [base] if base.lower().endswith(".onnx") else [base, f"{base}.onnx"]
+            for directory in (piper_dir, bin_piper_dir):
+                if not directory:
+                    continue
+                for fname in names:
+                    joined = os.path.join(directory, fname)
+                    if os.path.isfile(joined):
+                        return joined
+            return None
 
         model_candidate = (
             overrides.get("onnx_model")
@@ -305,13 +328,7 @@ class PiperEngine(BaseTTSEngine):
             or overrides.get("tts_voice")
             or audio_cfg.get("onnx_model", default_model)
         )
-        if not model_candidate or not os.path.isfile(str(model_candidate)):
-            basename = os.path.basename(str(model_candidate))
-            if basename and os.path.isfile(os.path.join(root, "bin", "piper", basename)):
-                model_candidate = os.path.join(root, "bin", "piper", basename)
-            else:
-                model_candidate = default_model
-        model_path = model_candidate
+        model_path = _resolve_onnx_candidate(model_candidate) or _resolve_onnx_candidate(audio_cfg.get("onnx_model")) or default_model
 
         def _get_num(*keys, default=0.0):
             for k in keys:
@@ -320,6 +337,7 @@ class PiperEngine(BaseTTSEngine):
                         return float(overrides[k])
                     except (ValueError, TypeError):
                         pass
+            for k in keys:
                 if k in audio_cfg and audio_cfg[k] is not None:
                     try:
                         return float(audio_cfg[k])
@@ -332,9 +350,9 @@ class PiperEngine(BaseTTSEngine):
             speed = 1.0
         length_scale = round(1.0 / speed, 3)
 
-        noise_scale = round(_get_num("noise_scale", "noise", "piper_noise", default=0.667), 3)
-        noise_w = round(_get_num("noise_w", "noisew", "piper_noisew", default=0.8), 3)
-        sentence_silence = round(_get_num("sentence_silence", "silence", "piper_silence", default=0.2), 3)
+        noise_scale = round(_get_num("noise_scale", "noise", "piper_noise_scale", "piper_noise", default=0.667), 3)
+        noise_w = round(_get_num("noise_w", "noisew", "piper_noise_w", "piper_noisew", default=0.8), 3)
+        sentence_silence = round(_get_num("sentence_silence", "silence", "piper_sentence_silence", "piper_silence", default=0.2), 3)
         volume = round(_get_num("volume", "piper_volume", default=1.0), 2)
 
         timeout = _get_num("piper_timeout", default=180.0)

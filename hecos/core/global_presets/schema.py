@@ -67,9 +67,13 @@ class SoulVoice(BaseModel):
     xtts_speed: Optional[float] = None
     xtts_length_penalty: Optional[float] = None
     xtts_speaker_wav: Optional[str] = None
+    piper_preset: Optional[str] = None
+    piper_inference_preset: Optional[str] = None
     piper_speed: Optional[float] = None
     piper_noise_scale: Optional[float] = None
     piper_noise_w: Optional[float] = None
+    piper_sentence_silence: Optional[float] = None
+    piper_volume: Optional[float] = None
     kokoro_preset: Optional[str] = None
     kokoro_inference_preset: Optional[str] = None
     kokoro_speed: Optional[float] = None

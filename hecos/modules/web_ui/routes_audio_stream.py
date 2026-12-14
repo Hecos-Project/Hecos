@@ -198,7 +198,7 @@ def init_audio_stream_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                         if k.startswith("xtts_") or k.startswith("piper_") or k.startswith("kokoro_") or k.startswith("fish_"):
                             session_overrides[k] = v
 
-                if preset_voice_overrides:
+                if preset_voice_overrides and not draft_data:
                     for k, v in preset_voice_overrides.items():
                         if v not in (None, "", "unknown"):
                             session_overrides[k] = v
@@ -216,6 +216,7 @@ def init_audio_stream_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                     session_overrides["xtts_speed"] = voice_config["speed"]
                 if "sentence_silence" in voice_config:
                     session_overrides["kokoro_silence"] = voice_config["sentence_silence"]
+                    session_overrides["piper_sentence_silence"] = voice_config["sentence_silence"]
                     session_overrides["piper_silence"] = voice_config["sentence_silence"]
 
             # Preempt any in-progress server TTS playback/synthesis so two generations do not collide

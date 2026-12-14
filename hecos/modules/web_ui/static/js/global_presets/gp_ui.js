@@ -158,6 +158,7 @@ window.sfComputeDiff = function() {
     }
     const voiceKeys = [
         'tts_engine', 'tts_voice',
+        'piper_preset', 'piper_inference_preset', 'piper_speed', 'piper_sentence_silence', 'piper_noise_scale', 'piper_noise_w', 'piper_volume',
         'xtts_preset', 'xtts_inference_preset', 'xtts_speaker_wav', 'xtts_temperature', 'xtts_speed', 'xtts_top_k', 'xtts_repetition_penalty', 'xtts_top_p', 'xtts_length_penalty',
         'fish_preset', 'fish_inference_preset', 'fish_reference_audio', 'fish_temperature', 'fish_top_p', 'fish_repetition_penalty', 'fish_chunk_length', 'fish_max_new_tokens',
         'kokoro_preset', 'kokoro_inference_preset', 'kokoro_blend_voice', 'kokoro_speed', 'kokoro_silence', 'kokoro_alpha', 'kokoro_beta', 'kokoro_volume'
@@ -181,6 +182,7 @@ window.sfRefreshUIVisibilityAndSummaries = function() {
     showEl('sf-fish-fine', ttsEngine === 'fish_speech' || ttsEngine === 'fish');
     showEl('sf-kokoro-controls', ttsEngine === 'kokoro');
     showEl('sf-kokoro-fine', ttsEngine === 'kokoro');
+    showEl('sf-piper-controls', ttsEngine === 'piper');
     showEl('sf-piper-fine', ttsEngine === 'piper');
 
     // 2. Check and update clone / preset disabled state on voice select
@@ -392,6 +394,8 @@ window.sfPopulateDropdowns = function(optData) {
     populatePresetSel('sf-fish-inference-preset-select', '-- No Inference Preset --', window.sfState.fishSpeechInferencePresets);
     populatePresetSel('sf-kokoro-preset-select', '-- No Kokoro Preset --', window.sfState.kokoroPresets);
     populatePresetSel('sf-kokoro-inference-preset-select', '-- No Inference Preset --', window.sfState.kokoroInferencePresets);
+    populatePresetSel('sf-piper-preset-select', '-- No Piper Preset --', window.sfState.piperPresets);
+    populatePresetSel('sf-piper-inference-preset-select', '-- No Inference Preset --', window.sfState.piperInferencePresets);
 
     if (optData && optData.ok) {
         const pSel = document.getElementById('sf-persona-select');

@@ -372,6 +372,19 @@
                 </div>
             </div>
 
+            <!-- Piper Preset Row (Level 1) -->
+            <div id="sf-piper-controls" style="display:none; margin-top:12px;">
+                <div class="sf-controls-row">
+                    <div class="sf-control-group" style="flex: 1;">
+                        <label>Piper Preset</label>
+                        <select id="sf-piper-preset-select" class="form-control"
+                            onchange="window.sfApplyPiperPreset(this.value)">
+                            <option value="">-- No Piper Preset --</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
             <!-- Voice Fine-Tuning Drawer (Level 2 Sliders for active TTS engine) -->
             <div id="sf-voice-fine-drawer" class="sf-drawer" style="display:none; margin-top:12px;">
                 <!-- XTTS Sliders -->
@@ -502,9 +515,45 @@
                     </div>
                 </div>
 
-                <!-- Piper Hint -->
-                <div id="sf-piper-fine" style="display:none; font-size:12px; color:var(--text-muted);">
-                    Piper uses the selected ONNX model with default fast parameters.
+                <!-- Piper Sliders -->
+                <div id="sf-piper-fine" style="display:none;">
+                    <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                        <span>Piper Inference Parameters</span>
+                        <div style="display:flex; gap:4px; align-items:center;">
+                            <select id="sf-piper-inference-preset-select" class="form-control"
+                                onchange="window.sfApplyPiperInferencePreset(this.value)"
+                                style="padding: 2px 5px; font-size:11px; width:150px;">
+                                <option value="">-- Inference Preset --</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="sf-sliders-grid">
+                        <div class="sf-slider-item">
+                            <label>Speed <span id="sf-val-piper-speed">1.0</span></label>
+                            <input type="range" id="sf-piper-speed" min="0.5" max="2.0" step="0.05" value="1.0"
+                                oninput="window.sfUpdateSliderVal(this, 'sf-val-piper-speed'); window.sfDirty()">
+                        </div>
+                        <div class="sf-slider-item">
+                            <label>Sentence Silence (s) <span id="sf-val-piper-silence">0.2</span></label>
+                            <input type="range" id="sf-piper-silence" min="0.0" max="2.0" step="0.05" value="0.2"
+                                oninput="window.sfUpdateSliderVal(this, 'sf-val-piper-silence'); window.sfDirty()">
+                        </div>
+                        <div class="sf-slider-item">
+                            <label>Noise Scale <span id="sf-val-piper-noise-scale">0.67</span></label>
+                            <input type="range" id="sf-piper-noise-scale" min="0.0" max="2.0" step="0.01" value="0.67"
+                                oninput="window.sfUpdateSliderVal(this, 'sf-val-piper-noise-scale'); window.sfDirty()">
+                        </div>
+                        <div class="sf-slider-item">
+                            <label>Noise W <span id="sf-val-piper-noise-w">0.8</span></label>
+                            <input type="range" id="sf-piper-noise-w" min="0.0" max="2.0" step="0.05" value="0.8"
+                                oninput="window.sfUpdateSliderVal(this, 'sf-val-piper-noise-w'); window.sfDirty()">
+                        </div>
+                        <div class="sf-slider-item">
+                            <label>Volume <span id="sf-val-piper-volume">1.0</span></label>
+                            <input type="range" id="sf-piper-volume" min="0.1" max="2.0" step="0.05" value="1.0"
+                                oninput="window.sfUpdateSliderVal(this, 'sf-val-piper-volume'); window.sfDirty()">
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
