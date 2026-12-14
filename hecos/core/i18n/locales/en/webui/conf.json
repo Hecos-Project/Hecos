@@ -234,5 +234,15 @@
     "webui_agent_action_console_off": "Disabled",
     "webui_agent_action_console_desc": "Displays low-level command and script execution logs (Executor, Sandbox, SwarmUI).",
     "webui_agent_cli_traces": "Terminal Console Traces (CLI)",
-    "webui_agent_cli_traces_desc": "Prints colored step logs in the local Hecos system terminal window."
+    "webui_agent_cli_traces_desc": "Prints colored step logs in the local Hecos system terminal window.",
+    "webui_agent_trace_style": "Step & Trace Style (Chat UX)",
+    "webui_agent_trace_style_natural": "Natural (Messenger) — Show steps only when using real tools (Recommended)",
+    "webui_agent_trace_style_technical": "Technical — Concise operational phases + tool actions",
+    "webui_agent_trace_style_debug": "Debug — Full telemetry (loaded schemas, LLM steps, parameters)",
+    "webui_agent_trace_style_help": "Natural hides robotic \"Analyzing request...\" messages during normal conversation and only displays the timeline when Hecos executes real tools (webcam, web search, images, files).",
+    "chatui_cursor_style_label": "Typing / Waiting Indicator Style",
+    "chatui_cursor_style_console": "Console — Blinking Terminal Bar",
+    "chatui_cursor_style_cli_squares": "CLI Grid — Spinning Mini Squares (Antigravity Style)",
+    "chatui_cursor_style_dots": "Messenger — Three Animated Dots",
+    "chatui_cursor_style_help": "Indicator shown inside the AI reply bubble while waiting or streaming."
 }

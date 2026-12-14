@@ -17,7 +17,7 @@
     'use strict';
 
     const V = window.VERSION || window.HECOS_VERSION || Date.now();
-    const VER = `?v=${V}-pr-mod1`;
+    const VER = `?v=${V}-ux2`;
 
     // ── Phase 2 script list — loaded AFTER hub menu is visible ────────────────
     // Order matters within each batch (dependency chain).

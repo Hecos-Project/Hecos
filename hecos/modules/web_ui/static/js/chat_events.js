@@ -164,7 +164,7 @@ window.initEvents = function() {
           
           if (window.addBubble) {
               const { bubble: aiBubble } = window.addBubble('ai', '', 'ai-live-'+Date.now());
-              aiBubble.innerHTML = '<span class="cursor"></span>';
+              aiBubble.innerHTML = (typeof window.getTypingCursorHtml === 'function') ? window.getTypingCursorHtml() : '<span class="cursor"></span>';
               window._liveBackendAiBubble = aiBubble;
           }
           
@@ -311,6 +311,13 @@ window.initEvents = function() {
       }
       if (window.HecosChatExport && typeof window.HecosChatExport.applyConfigUpdate === 'function') {
         window.HecosChatExport.applyConfigUpdate({ ...ev, persisted: true });
+      }
+      if (ev.chatui_cursor_style && typeof window.applyTypingCursorStyle === 'function') {
+        window.applyTypingCursorStyle(ev.chatui_cursor_style);
+      }
+    } else if (ev.type === 'agent_config_updated' && ev.agent) {
+      if (typeof window.applyAgentConfigLive === 'function') {
+        window.applyAgentConfigLive(ev.agent);
       }
     }
   };

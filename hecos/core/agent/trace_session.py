@@ -96,6 +96,7 @@ def build_turn_meta(sess: Optional[TraceSession], cfg: Dict[str, Any]) -> Dict[s
     return {
         "step_count": len(sess.steps) if sess else 1,
         "elapsed_ms": sess.elapsed_ms() if sess else 0,
+        "trace_style": cfg.get("trace_style", "natural"),
         "trace_mode": cfg.get("trace_mode", "detailed"),
         "trace_after_done": cfg.get("trace_after_done", "summary"),
         "trace_show_args": cfg.get("trace_show_args", True),

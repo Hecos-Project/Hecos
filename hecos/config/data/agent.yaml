@@ -1,6 +1,7 @@
 enabled: true
 max_iterations: 24
 verbose_traces: true
+trace_style: natural
 trace_mode: detailed
 trace_after_done: summary
 trace_show_args: true

@@ -46,7 +46,7 @@ def _build_self_awareness(config: dict, personality_name: str, user_text: str) -
         elif personality_name.lower() != "hecos_coder":
             block += (
                 "Note: This system awareness applies only to the Hecos platform architecture. "
-                "When interacting in character, stay strictly true to your character's physical persona.\n"
+                "When interacting in character, stay true to your character's voice and personality without reciting physical appearance details unless asked.\n"
             )
 
         try:

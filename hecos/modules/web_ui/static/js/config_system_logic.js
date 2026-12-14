@@ -37,8 +37,12 @@ function populateSystemUI() {
     setCheck('wui-control-room-panel', webUiPlug.control_room_panel ?? true);
     setCheck('wui-control-room-home', webUiPlug.control_room_home ?? true);
     setVal('chatui-welcome-mode', webUiPlug.chatui_welcome_mode || 'hybrid');
+    setVal('chatui-cursor-style', webUiPlug.chatui_cursor_style || 'console');
     if (typeof window._updateWelcomeModeDesc === 'function') {
         window._updateWelcomeModeDesc(webUiPlug.chatui_welcome_mode || 'hybrid');
+    }
+    if (typeof window._updateCursorStylePreview === 'function') {
+        window._updateCursorStylePreview(webUiPlug.chatui_cursor_style || 'console');
     }
     setCheck('wui-dcc-new-first', webUiPlug.dcc_new_first ?? true);
     setVal('wui-dcc-highlight-hours', webUiPlug.dcc_new_highlight_hours || 72);
@@ -153,6 +157,7 @@ function buildSystemPayload() {
                 control_room_panel: getC('wui-control-room-panel', wui.control_room_panel ?? true),
                 control_room_home: getC('wui-control-room-home', wui.control_room_home ?? true),
                 chatui_welcome_mode: getV('chatui-welcome-mode', wui.chatui_welcome_mode || 'hybrid'),
+                chatui_cursor_style: getV('chatui-cursor-style', getV('agent-cursor-style', wui.chatui_cursor_style || 'console')),
                 dcc_new_first: getC('wui-dcc-new-first', wui.dcc_new_first ?? true),
                 dcc_new_highlight_hours: parseInt(getV('wui-dcc-highlight-hours', wui.dcc_new_highlight_hours || 72)),
                 chatui_show_msg_save_btn: getC('wui-show-msg-save-btn', wui.chatui_show_msg_save_btn ?? true),

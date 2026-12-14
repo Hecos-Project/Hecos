@@ -15,6 +15,78 @@ window.sendBtn = sendBtn;
 
 window.isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
+// --- Typing / Streaming Cursor Variants (console | cli_squares | dots) ---
+window.getTypingCursorStyle = function() {
+    const raw = (window.cfg && window.cfg.plugins && window.cfg.plugins.WEB_UI)
+        ? window.cfg.plugins.WEB_UI.chatui_cursor_style
+        : 'console';
+    return ['console', 'cli_squares', 'dots'].includes(raw) ? raw : 'console';
+};
+
+window.createTypingCursor = function(styleOverride) {
+    const style = ['console', 'cli_squares', 'dots'].includes(styleOverride)
+        ? styleOverride
+        : window.getTypingCursorStyle();
+    const el = document.createElement('span');
+    el.className = `cursor cursor-${style}`;
+    if (style === 'cli_squares') {
+        el.innerHTML = '<i></i><i></i><i></i><i></i>';
+    } else if (style === 'dots') {
+        el.innerHTML = '<i></i><i></i><i></i>';
+    }
+    return el;
+};
+
+window.getTypingCursorHtml = function(styleOverride) {
+    return window.createTypingCursor(styleOverride).outerHTML;
+};
+
+window.applyTypingCursorStyle = function(style) {
+    const norm = ['console', 'cli_squares', 'dots'].includes(style) ? style : 'console';
+    window.cfg = window.cfg || {};
+    window.cfg.plugins = window.cfg.plugins || {};
+    window.cfg.plugins.WEB_UI = Object.assign(window.cfg.plugins.WEB_UI || {}, {
+        chatui_cursor_style: norm
+    });
+    document.querySelectorAll('#chat-area .cursor').forEach(oldEl => {
+        const fresh = window.createTypingCursor(norm);
+        if (oldEl.parentNode) oldEl.parentNode.replaceChild(fresh, oldEl);
+    });
+};
+
+window.applyAgentConfigLive = function(agentCfg) {
+    if (!agentCfg || typeof agentCfg !== 'object') return;
+    window.cfg = window.cfg || {};
+    window.cfg.agent = Object.assign(window.cfg.agent || {}, agentCfg);
+};
+
+// Cross-tab instant sync from Settings panel without page reload
+try {
+    if (typeof BroadcastChannel !== 'undefined') {
+        const _chUi = new BroadcastChannel('hecos_chat_ui');
+        _chUi.onmessage = (e) => {
+            const d = e && e.data;
+            if (!d) return;
+            if (d.type === 'chat_ui_config_updated' && d.chatui_cursor_style) {
+                window.applyTypingCursorStyle(d.chatui_cursor_style);
+            } else if (d.type === 'agent_config_updated' && d.agent) {
+                window.applyAgentConfigLive(d.agent);
+            }
+        };
+    }
+    window.addEventListener('storage', (e) => {
+        if (!e || e.key !== 'hecos_chat_ui_sync' || !e.newValue) return;
+        try {
+            const d = JSON.parse(e.newValue);
+            if (d && d.type === 'chat_ui_config_updated' && d.chatui_cursor_style) {
+                window.applyTypingCursorStyle(d.chatui_cursor_style);
+            } else if (d && d.type === 'agent_config_updated' && d.agent) {
+                window.applyAgentConfigLive(d.agent);
+            }
+        } catch (_) {}
+    });
+} catch (_) {}
+
 // --- Input History Logic ---
 window._ihIndex = -1;
 window._ihDraft = "";

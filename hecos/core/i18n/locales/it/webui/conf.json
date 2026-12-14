@@ -235,5 +235,15 @@
     "webui_agent_action_console_off": "Disattivata",
     "webui_agent_action_console_desc": "Mostra i comandi shell, file e script eseguiti dai moduli operativi (Executor, Sandbox, SwarmUI).",
     "webui_agent_cli_traces": "Log Agent Trace nel Terminale (CLI)",
-    "webui_agent_cli_traces_desc": "Stampa i passaggi colorati nella finestra terminale di sistema di Hecos."
+    "webui_agent_cli_traces_desc": "Stampa i passaggi colorati nella finestra terminale di sistema di Hecos.",
+    "webui_agent_trace_style": "Stile Passaggi & Timeline (Chat UX)",
+    "webui_agent_trace_style_natural": "Naturale (Messenger) — Mostra i passaggi solo quando usa tool reali (Consigliato)",
+    "webui_agent_trace_style_technical": "Tecnica — Fasi operative sintetiche + azioni dei tool",
+    "webui_agent_trace_style_debug": "Debug — Telemetria completa (schemi caricati, step LLM, parametri)",
+    "webui_agent_trace_style_help": "Naturale nasconde i messaggi robotici come \"Analyzing request...\" durante le normali conversazioni e mostra la timeline solo quando Hecos esegue azioni reali (webcam, ricerca web, immagini, file).",
+    "chatui_cursor_style_label": "Stile Cursore / Indicatore di Attesa",
+    "chatui_cursor_style_console": "Console — Barra lampeggiante classica",
+    "chatui_cursor_style_cli_squares": "Griglia CLI — Quadratini rotanti (Stile Antigravity)",
+    "chatui_cursor_style_dots": "Messenger — Tre puntini animati",
+    "chatui_cursor_style_help": "Indicatore mostrato nella bolla di risposta mentre l'IA sta scrivendo o elaborando."
 }

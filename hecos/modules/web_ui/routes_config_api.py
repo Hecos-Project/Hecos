@@ -157,6 +157,7 @@ def register_config_api_routes(app, cfg_mgr, get_sm=None):
                     new_wui = (cfg_mgr.config.get("plugins") or {}).get("WEB_UI") or {}
                     chat_ui_keys = (
                         "chatui_welcome_mode",
+                        "chatui_cursor_style",
                         "dcc_new_first",
                         "dcc_new_highlight_hours",
                         "chatui_show_msg_save_btn",
@@ -173,6 +174,7 @@ def register_config_api_routes(app, cfg_mgr, get_sm=None):
                         if sm_live and hasattr(sm_live, "add_event"):
                             sm_live.add_event("chat_ui_config_updated", {
                                 "chatui_welcome_mode": new_wui.get("chatui_welcome_mode", "hybrid"),
+                                "chatui_cursor_style": new_wui.get("chatui_cursor_style", "console"),
                                 "dcc_new_first": bool(new_wui.get("dcc_new_first", True)),
                                 "dcc_new_highlight_hours": int(new_wui.get("dcc_new_highlight_hours", 72)),
                                 "chatui_show_msg_save_btn": bool(new_wui.get("chatui_show_msg_save_btn", True)),

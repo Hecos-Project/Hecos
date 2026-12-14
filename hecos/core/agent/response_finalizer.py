@@ -240,12 +240,20 @@ def eval_early_termination(
             except Exception:
                 pass
         if plan_allows_early_stop:
-            return True, tr("Immagine generata e risposta formulata", "Image generated and response formulated")
+            from hecos.core.agent.traces import get_agent_config
+            _ts = str((get_agent_config() or {}).get("trace_style") or "natural").strip().lower()
+            if _ts == "debug":
+                return True, tr("Immagine generata e risposta formulata", "Image generated and response formulated")
+            return True, tr("Immagine generata", "Image ready")
 
     if has_search_card and not has_pending_vision_review and doc_satisfied and messenger_satisfied and has_text:
         if iteration == 1 and wants_synthesis:
             return False, ""
-        return True, tr("Ricerca completata e risposta formulata", "Search completed and response formulated")
+        from hecos.core.agent.traces import get_agent_config
+        _ts = str((get_agent_config() or {}).get("trace_style") or "natural").strip().lower()
+        if _ts == "debug":
+            return True, tr("Ricerca completata e risposta formulata", "Search completed and response formulated")
+        return True, tr("Ricerca completata", "Search completed")
 
     # Early termination as soon as Plan-Only (Architect) mode created or revised the Action Plan
     has_plan_only_created = any(

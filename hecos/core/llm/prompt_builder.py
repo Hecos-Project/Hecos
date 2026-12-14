@@ -111,6 +111,7 @@ class PromptBuilder:
             personality_name=personality_name,
             display_name=display_name,
             v_desc=v_desc,
+            is_presenter=is_presenter,
         )
 
         capabilities_block = f"{capabilities}\n" if capabilities else ""

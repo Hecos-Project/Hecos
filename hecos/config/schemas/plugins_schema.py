@@ -116,6 +116,8 @@ class PluginWebUI(BaseModel):
 
     chatui_welcome_mode: str = "hybrid"
 
+    chatui_cursor_style: str = "console"
+
     dcc_new_first: bool = True
 
     dcc_new_highlight_hours: int = 72
@@ -140,6 +142,12 @@ class PluginWebUI(BaseModel):
         return str(v or "").strip()
 
 
+
+    @field_validator("chatui_cursor_style", mode="before")
+    @classmethod
+    def _validate_cursor_style(cls, v):
+        val = str(v or "").strip().lower()
+        return val if val in ("console", "cli_squares", "dots") else "console"
 
     @field_validator("chatui_welcome_mode", mode="before")
 

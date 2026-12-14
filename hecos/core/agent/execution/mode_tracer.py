@@ -6,7 +6,7 @@ from typing import Any, Dict
 
 from hecos.core.agent.context_budget import _is_coding_loop_active
 from hecos.core.agent.trace_labeler import tr
-from hecos.core.agent.traces import AgentTracer
+from hecos.core.agent.traces import AgentTracer, get_agent_config
 from hecos.core.logging import logger
 
 
@@ -83,17 +83,20 @@ def emit_mode_step(executor: Any, current_cfg: Dict[str, Any]) -> None:
         )
         m_icon = "fa-bolt"
 
-    mode_step = AgentTracer.start_step(
-        kind="system",
-        label=m_label,
-        detail=m_detail,
-        icon=m_icon,
-        level="info",
-        module_name=tr("Configurazione Payload", "Payload Control"),
-        close_previous=False,
-        print_cli=False,
-    )
-    AgentTracer.finish_step(mode_step, status="ok", result_preview=m_detail)
+    trace_style = str((getattr(executor, "agent_config", None) or get_agent_config() or {}).get("trace_style") or "natural").strip().lower()
+
+    if trace_style == "debug":
+        mode_step = AgentTracer.start_step(
+            kind="system",
+            label=m_label,
+            detail=m_detail,
+            icon=m_icon,
+            level="info",
+            module_name=tr("Configurazione Payload", "Payload Control"),
+            close_previous=False,
+            print_cli=False,
+        )
+        AgentTracer.finish_step(mode_step, status="ok", result_preview=m_detail)
 
     try:
         is_exec_turn = bool(current_cfg.get("_turn_execute_plan") or current_cfg.get("_turn_fast_code"))

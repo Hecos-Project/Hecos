@@ -76,6 +76,7 @@ def get_agent_config() -> Dict[str, Any]:
                 "enabled": True,
                 "max_iterations": 15,
                 "verbose_traces": True,
+                "trace_style": "natural",
                 "trace_mode": "detailed",
                 "trace_after_done": "summary",
                 "trace_show_args": True,
@@ -400,16 +401,18 @@ class AgentTracer:
             if msg.get("type") == "think":
                 think_txt = str(msg.get("text") or "").strip()
                 if think_txt and sess:
-                    from hecos.core.agent.trace_labeler import tr
-                    preview = (think_txt[:70].rstrip() + "…") if len(think_txt) > 70 else think_txt
-                    s = AgentTracer.start_step(
-                        kind="think",
-                        label=tr("Ragionamento interno del modello", "Model internal reasoning"),
-                        icon="fa-lightbulb",
-                        level="info",
-                        print_cli=False,
-                    )
-                    AgentTracer.finish_step(s, status="ok", result_preview=preview)
+                    style = str((sess.config or {}).get("trace_style") or "natural").strip().lower()
+                    if style != "natural":
+                        from hecos.core.agent.trace_labeler import tr
+                        preview = (think_txt[:70].rstrip() + "…") if len(think_txt) > 70 else think_txt
+                        s = AgentTracer.start_step(
+                            kind="think",
+                            label=tr("Ragionamento interno del modello", "Model internal reasoning"),
+                            icon="fa-lightbulb",
+                            level="info",
+                            print_cli=False,
+                        )
+                        AgentTracer.finish_step(s, status="ok", result_preview=preview)
                 if sess and sess.trace_callback:
                     try:
                         sess.trace_callback(msg, "think")
@@ -451,6 +454,10 @@ class AgentTracer:
             return
 
         kind = "error" if level == "error" else ("tool" if level == "tool" else "llm")
+        style = str(((sess.config if sess else get_agent_config()) or {}).get("trace_style") or "natural").strip().lower()
+        if style == "natural" and kind == "llm" and level not in ("error", "tool", "warning"):
+            AgentTracer._print_cli(text, level=level, sess=sess)
+            return
         icon = "fa-circle-exclamation" if level == "error" else ("fa-wrench" if level == "tool" else "fa-brain")
         step = AgentTracer.start_step(kind=kind, label=text, level=level, icon=icon)
         if level == "error":
@@ -579,6 +586,7 @@ class AgentTracer:
             "tools_used": tools_used,
             "duration_ms": total_ms,
             "status": "error" if has_error else "ok",
+            "trace_style": cfg.get("trace_style", "natural"),
             "trace_mode": cfg.get("trace_mode", "detailed"),
             "trace_after_done": cfg.get("trace_after_done", "summary"),
             "trace_show_args": cfg.get("trace_show_args", True),

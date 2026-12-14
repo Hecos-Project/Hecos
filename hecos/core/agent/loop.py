@@ -406,19 +406,36 @@ class AgentExecutor:
 
                 enforce_agent_context_budget(agent_context, current_cfg, user_text=user_text)
 
-                llm_label = (
-                    tr("Elaborazione richiesta", "Analyzing request & generating response")
-                    if iteration == 1
-                    else tr(f"Sintesi risultati ed elaborazione (Step {iteration})", f"Synthesizing tool results (Step {iteration})")
-                )
-                llm_step = AgentTracer.start_step(
-                    kind="llm",
-                    label=llm_label,
-                    detail=resolve_short_model_label(current_cfg),
-                    icon="fa-brain",
-                    level="info",
-                    module_name="AI Brain",
-                )
+                trace_style = str((getattr(self, "agent_config", None) or {}).get("trace_style") or "natural").strip().lower()
+                if trace_style == "natural":
+                    llm_step = {}
+                else:
+                    if trace_style == "technical":
+                        llm_label = (
+                            tr("Elaborazione...", "Thinking...")
+                            if iteration == 1
+                            else tr(f"Integrazione risultati (Fase {iteration})", f"Integrating results (Step {iteration})")
+                        )
+                        llm_detail = ""
+                        llm_icon = "fa-circle-notch"
+                    else:
+                        llm_label = (
+                            tr("Elaborazione richiesta", "Analyzing request & generating response")
+                            if iteration == 1
+                            else tr(f"Sintesi risultati ed elaborazione (Step {iteration})", f"Synthesizing tool results (Step {iteration})")
+                        )
+                        llm_detail = resolve_short_model_label(current_cfg)
+                        llm_icon = "fa-brain"
+
+                    llm_step = AgentTracer.start_step(
+                        kind="llm",
+                        label=llm_label,
+                        detail=llm_detail,
+                        icon=llm_icon,
+                        level="info",
+                        module_name="AI Brain",
+                    )
+
                 try:
                     raw_response = brain.generate_response(
                         user_text,
@@ -431,10 +448,22 @@ class AgentExecutor:
                         sender_tab_id=self.sender_tab_id,
                     )
                 except Exception as llm_exc:
-                    AgentTracer.finish_step(llm_step, status="error", result_preview=str(llm_exc))
+                    if llm_step:
+                        AgentTracer.finish_step(llm_step, status="error", result_preview=str(llm_exc))
+                    else:
+                        err_step = AgentTracer.start_step(
+                            kind="error",
+                            label=tr("Errore generazione", "Generation error"),
+                            detail=str(llm_exc),
+                            icon="fa-circle-exclamation",
+                            level="error",
+                            module_name="AI Brain",
+                        )
+                        AgentTracer.finish_step(err_step, status="error", result_preview=str(llm_exc))
                     raise
 
-                AgentTracer.finish_step(llm_step, status="ok")
+                if llm_step:
+                    AgentTracer.finish_step(llm_step, status="ok")
 
                 if self._is_cancelled():
                     logger.info(f"[AGENT] Turn '{self.turn_id or 'legacy'}' aborted immediately after LLM return.")

@@ -568,8 +568,9 @@ window.sendMessage = async function(opts = {}) {
   window.chatHistory.push({role:'assistant', content:''});
   const pendingSid = window.chatHistoryState?.activeSessionId || null;
   const { bubble: aiBubble } = window.addBubble('ai', '', 'ai-'+Date.now(), { persona_name: window.HecosPersonaName || null, streaming: true });
-  const cursor = document.createElement('span');
-  cursor.className = 'cursor';
+  const cursor = (typeof window.createTypingCursor === 'function')
+    ? window.createTypingCursor()
+    : Object.assign(document.createElement('span'), { className: 'cursor' });
   aiBubble.appendChild(cursor);
   
   if (window.HecosChatStatus && pendingSid) {
@@ -680,8 +681,9 @@ window.sendInternalMessage = async function(text, opts = {}) {
   window.chatHistory.push({role:'assistant', content:''});
   const pendingSid = window.chatHistoryState?.activeSessionId || null;
   const { bubble: aiBubble } = window.addBubble('ai', '', 'ai-'+Date.now(), { persona_name: window.HecosPersonaName || null, streaming: true });
-  const cursor = document.createElement('span');
-  cursor.className = 'cursor';
+  const cursor = (typeof window.createTypingCursor === 'function')
+    ? window.createTypingCursor()
+    : Object.assign(document.createElement('span'), { className: 'cursor' });
   aiBubble.appendChild(cursor);
   
   if (window.HecosChatStatus && pendingSid) {

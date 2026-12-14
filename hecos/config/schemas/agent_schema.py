@@ -12,6 +12,7 @@ class AgentConfig(BaseModel):
     enabled: bool = True
     max_iterations: int = Field(default=15, ge=1, le=50)
     verbose_traces: bool = True
+    trace_style: Literal["natural", "technical", "debug"] = "natural"
     trace_mode: Literal["off", "minimal", "detailed"] = "detailed"
     trace_after_done: Literal["summary", "hide", "expanded"] = "summary"
     trace_show_args: bool = True

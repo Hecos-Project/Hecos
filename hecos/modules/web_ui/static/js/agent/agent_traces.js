@@ -16,6 +16,7 @@ class AgentTraceUI {
     this.turnStartMs = 0;
     this.timerInterval = null;
     this.turnMeta = {
+      trace_style: 'natural',
       trace_mode: 'detailed',
       trace_after_done: 'summary',
       trace_show_args: true,
@@ -26,11 +27,21 @@ class AgentTraceUI {
   _getConfig() {
     const a = (window.cfg && window.cfg.agent) ? window.cfg.agent : {};
     return {
+      trace_style: a.trace_style || 'natural',
       trace_mode: a.trace_mode || (a.verbose_traces === false ? 'off' : 'detailed'),
       trace_after_done: a.trace_after_done || 'summary',
       trace_show_args: a.trace_show_args !== undefined ? a.trace_show_args : true,
       action_console_mode: a.action_console_mode || (a.action_console_enabled === false ? 'off' : 'inline'),
     };
+  }
+
+  _isStepHiddenForStyle(stepObj, style) {
+    if (!stepObj || style !== 'natural') return false;
+    const kind = String(stepObj.kind || '').toLowerCase();
+    const mod = String(stepObj.module_name || '').toLowerCase();
+    if (kind === 'llm' || kind === 'think') return true;
+    if (kind === 'system' && (mod === 'payload control' || mod === 'configurazione payload')) return true;
+    return false;
   }
 
   _isItalian() {
@@ -182,6 +193,12 @@ class AgentTraceUI {
     const stepObj = payload.step || (payload.data ? payload.data.step : null);
 
     if (!msg && !stepObj) return;
+
+    const traceStyle = this.turnMeta.trace_style || 'natural';
+    if (traceStyle === 'natural') {
+      if (stepObj && this._isStepHiddenForStyle(stepObj, 'natural')) return;
+      if (!stepObj && level !== 'tool' && level !== 'error' && level !== 'warning') return;
+    }
 
     const card = this._ensureCard(anchorEl);
     if (!card) return;
@@ -385,6 +402,7 @@ class AgentTraceUI {
     this.activeCard = null;
 
     const cfg = Object.assign({}, this._getConfig(), this.turnMeta);
+    const traceStyle = cfg.trace_style || 'natural';
     const afterDone = (summaryOverride && summaryOverride.trace_after_done) || cfg.trace_after_done || 'summary';
 
     if (afterDone === 'hide' || cfg.trace_mode === 'minimal') {
@@ -405,6 +423,14 @@ class AgentTraceUI {
         if (s && s.status === 'running') s.status = 'ok';
         return s;
       }).filter(Boolean);
+    }
+
+    if (traceStyle === 'natural') {
+      steps = steps.filter(s => !this._isStepHiddenForStyle(s, 'natural'));
+      if (steps.length === 0) {
+        if (card.parentNode) card.remove();
+        return;
+      }
     }
 
     const hasError = (summaryOverride && summaryOverride.status === 'error')
@@ -478,6 +504,12 @@ class AgentTraceUI {
       return;
     }
 
+    const traceStyle = cfg.trace_style || 'natural';
+    const visibleSteps = traceStyle === 'natural'
+      ? traceSummary.steps.filter(s => !this._isStepHiddenForStyle(s, 'natural'))
+      : traceSummary.steps;
+    if (visibleSteps.length === 0) return;
+
     // Avoid duplicating if already present
     if (msgEl.querySelector('.agent-trace-card')) return;
 
@@ -485,11 +517,11 @@ class AgentTraceUI {
     const bubble = msgEl.querySelector('.msg-bubble');
     if (!wrapper) return;
 
-    const hasError = traceSummary.status === 'error' || traceSummary.steps.some(s => s.status === 'error');
+    const hasError = traceSummary.status === 'error' || visibleSteps.some(s => s.status === 'error');
     const toolsUsed = Array.isArray(traceSummary.tools_used) ? traceSummary.tools_used : [];
-    const stepsSumMs = traceSummary.steps.reduce((acc, s) => acc + (Number(s && s.duration_ms) || 0), 0);
+    const stepsSumMs = visibleSteps.reduce((acc, s) => acc + (Number(s && s.duration_ms) || 0), 0);
     const totalMs = Number(traceSummary.duration_ms) > 0 ? Number(traceSummary.duration_ms) : stepsSumMs;
-    const summaryTitle = this._buildSummaryTitle(traceSummary.steps, toolsUsed, hasError);
+    const summaryTitle = this._buildSummaryTitle(visibleSteps, toolsUsed, hasError);
 
     const card = document.createElement('div');
     card.className = `agent-trace-card finished${hasError ? ' has-error' : ''}`;
@@ -520,7 +552,7 @@ class AgentTraceUI {
       card.classList.toggle('expanded');
     };
 
-    this._renderTimeline(card, traceSummary.steps, cfg.trace_show_args !== false, totalMs);
+    this._renderTimeline(card, visibleSteps, cfg.trace_show_args !== false, totalMs);
 
     if (bubble) {
       wrapper.insertBefore(card, bubble);

@@ -207,5 +207,15 @@
     "option_none": "Ninguno",
     "option_voice": "Solo Voz",
     "option_text": "Solo Texto",
-    "option_both": "Ambos"
+    "option_both": "Ambos",
+    "webui_agent_trace_style": "Estilo de Pasos y Timeline (Chat UX)",
+    "webui_agent_trace_style_natural": "Natural (Messenger) — Mostrar pasos solo al usar herramientas reales (Recomendado)",
+    "webui_agent_trace_style_technical": "Técnico — Fases operativas breves + acciones",
+    "webui_agent_trace_style_debug": "Debug — Telemetría completa (esquemas cargados, pasos LLM, parámetros)",
+    "webui_agent_trace_style_help": "Natural oculta los mensajes robóticos durante conversaciones normales y muestra la línea de tiempo solo cuando Hecos ejecuta herramientas reales.",
+    "chatui_cursor_style_label": "Estilo del Cursor / Indicador de Espera",
+    "chatui_cursor_style_console": "Consola — Barra parpadeante clásica",
+    "chatui_cursor_style_cli_squares": "Cuadrícula CLI — Cuadrados giratorios (Estilo Antigravity)",
+    "chatui_cursor_style_dots": "Messenger — Tres puntos animados",
+    "chatui_cursor_style_help": "Indicador mostrado en la burbuja de respuesta mientras la IA está escribiendo."
 }

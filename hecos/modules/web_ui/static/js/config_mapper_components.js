@@ -18,6 +18,7 @@ function populateWebUIConfig() {
     setCheck('wui-control-room-panel', w.control_room_panel    ?? true);
     setCheck('wui-control-room-home',  w.control_room_home     ?? true);
     setVal('chatui-welcome-mode',    w.chatui_welcome_mode     || 'hybrid');
+    setVal('chatui-cursor-style',    w.chatui_cursor_style     || 'console');
     setCheck('wui-dcc-new-first',    w.dcc_new_first           ?? true);
     setVal('wui-dcc-highlight-hours', w.dcc_new_highlight_hours || 72);
     setCheck('wui-show-msg-save-btn',      w.chatui_show_msg_save_btn      ?? true);
@@ -30,6 +31,9 @@ function populateWebUIConfig() {
     setVal('wui-export-default-dir',       w.chatui_export_default_dir     || '');
     if (typeof window._updateWelcomeModeDesc === 'function') {
         window._updateWelcomeModeDesc(w.chatui_welcome_mode || 'hybrid');
+    }
+    if (typeof window._updateCursorStylePreview === 'function') {
+        window._updateCursorStylePreview(w.chatui_cursor_style || 'console');
     }
 }
 
@@ -47,6 +51,7 @@ function buildWebUIPayload() {
                 control_room_panel:            getC('wui-control-room-panel',     w.control_room_panel      ?? true),
                 control_room_home:             getC('wui-control-room-home',      w.control_room_home       ?? true),
                 chatui_welcome_mode:           getV('chatui-welcome-mode',        w.chatui_welcome_mode     || 'hybrid'),
+                chatui_cursor_style:           getV('chatui-cursor-style',        getV('agent-cursor-style', w.chatui_cursor_style || 'console')),
                 dcc_new_first:                 getC('wui-dcc-new-first',          w.dcc_new_first           ?? true),
                 dcc_new_highlight_hours:       parseInt(getV('wui-dcc-highlight-hours', w.dcc_new_highlight_hours || 72), 10) || 72,
                 chatui_show_msg_save_btn:      getC('wui-show-msg-save-btn',      w.chatui_show_msg_save_btn      ?? true),
@@ -82,6 +87,12 @@ function populateAgentUI() {
 
     setCheck('agent-enabled',           a.enabled                ?? true);
     setVal('agent-max-iter',            a.max_iterations         ?? 15);
+    setVal('agent-trace-style',         a.trace_style            || 'natural');
+    const cStyle = (c.plugins && c.plugins.WEB_UI && c.plugins.WEB_UI.chatui_cursor_style) || 'console';
+    setVal('agent-cursor-style',        cStyle);
+    if (typeof window._updateCursorStylePreview === 'function') {
+        window._updateCursorStylePreview(cStyle);
+    }
     setVal('agent-trace-mode',          traceMode);
     setVal('agent-trace-after-done',    a.trace_after_done       || 'summary');
     setCheck('agent-trace-show-args',   a.trace_show_args        ?? true);
@@ -102,6 +113,7 @@ function buildAgentPayload() {
             enabled:                getC('agent-enabled',          a.enabled                ?? true),
             max_iterations:         maxIter,
             verbose_traces:         traceMode !== 'off',
+            trace_style:            getV('agent-trace-style', a.trace_style || 'natural'),
             trace_mode:             traceMode,
             trace_after_done:       getV('agent-trace-after-done', a.trace_after_done       || 'summary'),
             trace_show_args:        getC('agent-trace-show-args',  a.trace_show_args        ?? true),

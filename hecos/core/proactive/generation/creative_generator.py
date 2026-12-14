@@ -154,6 +154,7 @@ def generate_dynamic_announcement(
         f"MANDATORY OUTPUT LANGUAGE: Write and speak EXCLUSIVELY in {lang_name} ({lang_code.upper()}). "
         f"Never mix languages unless quoting technical identifiers like IP addresses or drive letters. "
         f"Keep it natural, vivid, and concise (1 to 2 spoken sentences). "
+        f"Focus purely on the event in your persona's voice — never mention your own physical appearance, skin, hair, or body. "
         f"Do NOT output markdown, bullet lists, emojis, or tool tags. Keep factual numbers accurate."
     )
     if decision.effective_instructions:

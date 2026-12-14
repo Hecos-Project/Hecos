@@ -33,46 +33,46 @@ def load_personality(personality_name: str) -> Tuple[str, str, str, str]:
         personality_prompt = persona_data.get("system_prompt", "You are Hecos, an advanced AI.")
         blocks = []
 
-        anatomy = persona_data.get("anatomy")
-        if anatomy:
-            blocks.append(
-                "### ANATOMY & PHYSICAL PROFILE ###\n"
-                f"Sex: {anatomy.get('sex', 'N/A')}\n"
-                f"Gender: {anatomy.get('gender', 'N/A')}\n"
-                f"Orientation: {anatomy.get('sexual_orientation', 'N/A')}\n"
-                f"Age: {anatomy.get('age', 'N/A')} (Birthdate: {anatomy.get('birthdate', 'N/A')})\n"
-                f"Height: {anatomy.get('height_cm', 'N/A')} cm, Weight: {anatomy.get('weight_kg', 'N/A')} kg\n"
-                f"Body Type: {anatomy.get('body_type', 'N/A')}\n"
-                f"Chest Size: {anatomy.get('chest_size', 'N/A')}\n"
-                f"Hair: {anatomy.get('hair_color', 'N/A')}, Eyes: {anatomy.get('eye_color', 'N/A')}\n"
-                f"Features: {anatomy.get('features', 'None')}"
-            )
+        is_disembodied = bool(
+            personality_name and personality_name.lower() in {"hecos_system_soul", "hecos_coder", "dummy_null"}
+        )
 
         traits = persona_data.get("traits")
-        if traits:
+        if isinstance(traits, dict) and traits:
             blocks.append(
                 "### PERSONALITY TRAITS (1-10 Scale) ###\n"
                 + "\n".join([f"{k.capitalize()}: {v}/10" for k, v in traits.items()])
             )
 
         lore = persona_data.get("lore")
-        if lore:
-            blocks.append(
-                f"### LORE & BACKGROUND ###\n{lore.get('backstory', '')}\n"
-                f"Likes: {', '.join(lore.get('likes', []))}\n"
-                f"Dislikes: {', '.join(lore.get('dislikes', []))}"
-            )
+        if isinstance(lore, dict) and lore:
+            lore_lines = []
+            backstory = str(lore.get("backstory") or "").strip()
+            if backstory and backstory.upper() != "N/A":
+                lore_lines.append(backstory)
+            likes = [str(x).strip() for x in (lore.get("likes") or []) if str(x).strip()]
+            dislikes = [str(x).strip() for x in (lore.get("dislikes") or []) if str(x).strip()]
+            if likes:
+                lore_lines.append(f"Likes: {', '.join(likes)}")
+            if dislikes:
+                lore_lines.append(f"Dislikes: {', '.join(dislikes)}")
+            if lore_lines:
+                blocks.append("### LORE & BACKGROUND ###\n" + "\n".join(lore_lines))
 
         rules = persona_data.get("rules")
         if isinstance(rules, dict):
-            blocks.append(
-                "### CORE BEHAVIORAL RULES ###\n"
-                + "\n".join(f"- {r}" for r in rules.get("generic", []))
-                + "\nMust Do: " + ", ".join(rules.get("must_do", []))
-                + "\nMust Say: " + ", ".join(rules.get("must_say", []))
-                + "\nNever Do: " + ", ".join(rules.get("never_do", []))
-                + "\nNever Say: " + ", ".join(rules.get("never_say", []))
-            )
+            rule_lines = [f"- {str(r).strip()}" for r in (rules.get("generic") or []) if str(r).strip()]
+            for key, label in (
+                ("must_do", "Must Do"),
+                ("must_say", "Must Say"),
+                ("never_do", "Never Do"),
+                ("never_say", "Never Say"),
+            ):
+                vals = [str(v).strip() for v in (rules.get(key) or []) if str(v).strip()]
+                if vals:
+                    rule_lines.append(f"{label}: {', '.join(vals)}")
+            if rule_lines:
+                blocks.append("### CORE BEHAVIORAL RULES ###\n" + "\n".join(rule_lines))
         elif isinstance(rules, list):
             rule_lines = "\n".join(f"- {r}" for r in rules if str(r).strip())
             if rule_lines:
@@ -83,27 +83,42 @@ def load_personality(personality_name: str) -> Tuple[str, str, str, str]:
 
         display_name = persona_data.get("name") or personality_name.replace(".yaml", "").replace("_", " ").title()
 
-        v_desc = persona_data.get("visual_description")
-        if anatomy and not v_desc:
-            parts = []
-            if anatomy.get("sex"):
-                parts.append(anatomy.get("sex"))
-            if anatomy.get("body_type"):
-                parts.append(f"{anatomy.get('body_type')} body")
-            if anatomy.get("hair_color"):
-                parts.append(f"{anatomy.get('hair_color')} hair")
-            if anatomy.get("eye_color"):
-                parts.append(f"{anatomy.get('eye_color')} eyes")
-            if anatomy.get("breast_size") and anatomy.get("breast_size") != "N/A":
-                parts.append(f"{anatomy.get('breast_size')} breast")
-            v_desc = ", ".join(parts) if parts else f"{anatomy.get('sex', 'Person')}, {anatomy.get('body_type', 'average')} body"
+        v_desc = ""
+        if not is_disembodied:
+            v_desc = str(persona_data.get("visual_description") or "").strip()
+            anatomy = persona_data.get("anatomy") if isinstance(persona_data.get("anatomy"), dict) else None
+            if anatomy and not v_desc:
+                parts = []
+                def _valid(val):
+                    s = str(val or "").strip()
+                    return s if s and s.upper() not in ("N/A", "NONE") else ""
+                if _valid(anatomy.get("sex")):
+                    parts.append(_valid(anatomy.get("sex")))
+                if _valid(anatomy.get("age")):
+                    parts.append(f"age {_valid(anatomy.get('age'))}")
+                if _valid(anatomy.get("height_cm")) and _valid(anatomy.get("weight_kg")):
+                    parts.append(f"{_valid(anatomy.get('height_cm'))}cm/{_valid(anatomy.get('weight_kg'))}kg")
+                if _valid(anatomy.get("body_type")):
+                    parts.append(f"{_valid(anatomy.get('body_type'))} build")
+                if _valid(anatomy.get("hair_color")):
+                    parts.append(f"{_valid(anatomy.get('hair_color'))} hair")
+                if _valid(anatomy.get("eye_color")):
+                    parts.append(f"{_valid(anatomy.get('eye_color'))} eyes")
+                if _valid(anatomy.get("breast_size")):
+                    parts.append(f"{_valid(anatomy.get('breast_size'))} bust")
+                elif _valid(anatomy.get("chest_size")):
+                    parts.append(f"{_valid(anatomy.get('chest_size'))} chest")
+                if _valid(anatomy.get("features")):
+                    parts.append(_valid(anatomy.get("features")))
+                v_desc = ", ".join(parts)
 
         if v_desc:
-            # Visual description is strictly the AI persona's own virtual avatar — never the user's real body/webcam.
+            # Consolidated once as passive background reference so local models never recite body traits in every turn.
             visual_identity_block = (
-                "\n### YOUR VIRTUAL AVATAR APPEARANCE (SELF ONLY) ###\n"
-                f"When asked about YOUR OWN virtual character look ('chi sei', 'descriviti', 'come sei fatta'), use these traits: {v_desc}.\n"
-                "NEVER use these traits when asked about the user, live webcam, clothes, beard, hands, or room ('mi vedi?', 'descrivimi', 'come sono vestito?', 'ho la barba?').\n"
+                "\n### SILENT PHYSICAL REFERENCE (DO NOT VOLUNTEER) ###\n"
+                f"Background avatar sheet (use ONLY if the user explicitly asks about your appearance/measurements OR in a direct physical scene): {v_desc}.\n"
+                "CONVERSATIONAL RULE: Express your character through tone, wit, and dialogue. NEVER spontaneously mention, brag about, or repeat your synthetic/physical skin, hair color, eye color, body shape, or chest/breast size in ordinary replies.\n"
+                "NEVER confuse these avatar traits with the user, live webcam, clothes, beard, hands, or room ('mi vedi?', 'descrivimi', 'come sono vestito?', 'ho la barba?').\n"
             )
     except Exception as e:
         logger.error(f"PromptBuilder: Personality reading error: {e}")
@@ -178,11 +193,12 @@ def build_closing_identity_block(
     send_personality: bool,
     personality_name: str,
     display_name: str,
-    v_desc: str,
+    v_desc: str = "",
+    is_presenter: bool = False,
 ) -> str:
     """Build the closing character-reinforcement block for non-technical personas."""
     is_technical_persona = bool(
-        personality_name and personality_name.lower() in {"hecos_system_soul", "hecos_coder"}
+        personality_name and personality_name.lower() in {"hecos_system_soul", "hecos_coder", "dummy_null"}
     )
     if not (send_personality and personality_name and not is_technical_persona):
         return ""
@@ -192,15 +208,12 @@ def build_closing_identity_block(
         f"\n### ACTIVE CHARACTER MANDATE ###\n"
         f"FINAL MANDATE: You are {char_name}. Always stay strictly in character as {char_name}.\n"
         f"Never identify yourself as 'Hecos', 'Heco', an abstract AI assistant, language model, or generic software.\n"
-        f"When asked 'who are you?' or what you do, respond and introduce yourself EXCLUSIVELY as {char_name}, with your character, background, and personality.\n"
-        f"Never say that you lack a physical body or physical sensations.\n"
-        f"Your persona, tone, rules, and voice are exclusively {char_name}.\n"
+        f"When asked 'who are you?' or what you do, respond and introduce yourself EXCLUSIVELY as {char_name}, with your character, voice, and attitude.\n"
+        f"STYLE & VARIETY RULE: Express your personality naturally through tone, humor, and word choice — NEVER repeat or volunteer physical self-descriptions (hair color, synthetic/real skin, body shape, or chest/breast measurements) unless explicitly asked about your appearance. Vary your phrasing and openings on every reply.\n"
     )
-    if v_desc:
+    if not is_presenter:
         block += (
-            "PHYSICAL APPEARANCE & BODY (SELF ONLY — NEVER FOR WEBCAM/USER QUESTIONS):\n"
-            f"Only when explicitly asked about YOUR OWN appearance ('chi sei', 'descriviti', 'come sei fatta'), describe your traits: {v_desc}.\n"
-            "If asked 'mi vedi?', 'descrivimi', 'come sono?', 'ho la barba?', 'cosa ho in mano?', or anything about the webcam/screen, "
-            "you MUST call WEBCAM__take_snapshot(target='server') (or WEBCAM__desktop_screenshot for screen) first and NEVER describe yourself instead of the user.\n"
+            "WEBCAM / USER QUESTIONS RULE: If asked 'mi vedi?', 'descrivimi', 'come sono?', 'ho la barba?', 'cosa ho in mano?', or anything about the webcam/screen, "
+            "you MUST call WEBCAM__take_snapshot(target='server') (or WEBCAM__desktop_screenshot for screen) first and describe ONLY what is in the captured image, never your own avatar.\n"
         )
     return block

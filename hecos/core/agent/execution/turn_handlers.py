@@ -120,7 +120,7 @@ def handle_plain_text_turn(
     effective_notice = file_notice or prior_notice
 
     if guard_prompt:
-        if step_preview:
+        if step_preview and isinstance(llm_step, dict) and llm_step:
             llm_step["result_preview"] = step_preview
             AgentTracer.update_step(llm_step, detail=step_preview)
         agent_context.append({"role": "assistant", "content": str(raw_response or extracted_text or "")})
@@ -176,8 +176,16 @@ def handle_plain_text_turn(
         except Exception as pg_err:
             logger.debug(f"[AGENT] Plan continuation guard skipped: {pg_err}")
 
-    done_msg = tr("Risposta formulata", "Response formulated")
-    llm_step["result_preview"] = done_msg
+    from hecos.core.agent.traces import get_agent_config
+    trace_style = str((get_agent_config() or {}).get("trace_style") or "natural").strip().lower()
+    if trace_style == "natural":
+        done_msg = tr("Completato", "Completed") if accumulated_tool_results else ""
+    elif trace_style == "technical":
+        done_msg = tr("Pronto", "Ready")
+    else:
+        done_msg = tr("Risposta formulata", "Response formulated")
+    if isinstance(llm_step, dict) and llm_step and done_msg:
+        llm_step["result_preview"] = done_msg
 
     # In Plan-Only mode, extract fallback checklist if model wrote a text plan without calling create_plan
     try:
@@ -249,7 +257,7 @@ def handle_tool_calls_turn(
 ) -> Tuple[Optional[Tuple[str, str]], Optional[List[Any]]]:
     """Process executed tools, compact history, evaluate stagnation/termination, and conclude or continue."""
     called_tags = ", ".join(sorted({str(r.get("tag", "")) for r in tool_results if r.get("tag")}))
-    if called_tags:
+    if called_tags and isinstance(llm_step, dict) and llm_step:
         llm_step["result_preview"] = tr(f"Attivazione: {called_tags}", f"Triggered: {called_tags}")
 
     append_raw_assistant_context(agent_context, raw_response)
