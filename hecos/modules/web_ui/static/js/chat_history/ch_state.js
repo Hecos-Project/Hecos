@@ -51,26 +51,61 @@ window._historyPost = _historyPost;
 // ─── Init ─────────────────────────────────────────────────────────────────────
 
 document.addEventListener('DOMContentLoaded', async () => {
-    // 1. Try to restore active session from localStorage
-    const localSid = localStorage.getItem('hecos_active_session_id');
+    const localSid   = localStorage.getItem('hecos_active_session_id');
+    const storedBoot = localStorage.getItem('hecos_server_boot_id');
 
-    // 2. Check current server active session
-    const res = await _historyGet('/api/chat/sessions/active');
+    // 1. Check current server active session & server boot_id
+    const res          = await _historyGet('/api/chat/sessions/active');
+    const serverBootId = (res && res.boot_id) ? String(res.boot_id) : '';
+    const isRestart    = Boolean(serverBootId && storedBoot !== serverBootId);
 
-    if (res.ok && res.session_id) {
-        localStorage.setItem('hecos_active_session_id', res.session_id);
+    if (serverBootId) {
+        localStorage.setItem('hecos_server_boot_id', serverBootId);
+    }
+
+    const defMode = window.getDefaultPrivacyMode ? window.getDefaultPrivacyMode() : 'normal';
+    let targetSid = null;
+
+    if (isRestart) {
+        // Fresh server boot: open a clean empty chat ready to type
+        if (typeof window.newChatSession === 'function') {
+            await window.newChatSession(defMode);
+            return;
+        }
+        const created = await _historyPost('/api/chat/sessions', { title: null, privacy_mode: defMode });
+        if (created.ok && created.session_id) {
+            targetSid = created.session_id;
+            localStorage.setItem('hecos_active_session_id', targetSid);
+        }
+    } else if (res.ok && res.session_id) {
+        // Same server run (browser refresh): keep active session and hydrate its messages
+        targetSid = res.session_id;
+        localStorage.setItem('hecos_active_session_id', targetSid);
     } else if (localSid) {
         console.log(`[HISTORY] Server lost active session. Attempting to reclaim: ${localSid}`);
         const reclaim = await _historyPost('/api/chat/sessions/active', { session_id: localSid });
-        if (!reclaim.ok) {
-            const defMode = window.getDefaultPrivacyMode ? window.getDefaultPrivacyMode() : 'normal';
-            await _historyPost('/api/chat/sessions', { title: null, privacy_mode: defMode });
+        if (reclaim.ok && reclaim.session_id) {
+            targetSid = reclaim.session_id;
+        } else {
+            const created = await _historyPost('/api/chat/sessions', { title: null, privacy_mode: defMode });
+            if (created.ok && created.session_id) {
+                targetSid = created.session_id;
+                localStorage.setItem('hecos_active_session_id', targetSid);
+            }
         }
     } else {
-        // No session anywhere, create fresh using configured default privacy mode
-        const defMode = window.getDefaultPrivacyMode ? window.getDefaultPrivacyMode() : 'normal';
-        await _historyPost('/api/chat/sessions', { title: null, privacy_mode: defMode });
+        // No session anywhere: create fresh using configured default privacy mode
+        const created = await _historyPost('/api/chat/sessions', { title: null, privacy_mode: defMode });
+        if (created.ok && created.session_id) {
+            targetSid = created.session_id;
+            localStorage.setItem('hecos_active_session_id', targetSid);
+        }
     }
 
     if (window.loadChatSessions) await window.loadChatSessions();
+
+    const activeId = targetSid || window.chatHistoryState.activeSessionId;
+    if (activeId && !window.chatHistoryState.isUIRendered && typeof window.activateChatSession === 'function') {
+        await window.activateChatSession(activeId);
+    }
 });

@@ -57,8 +57,8 @@ def format_image_file_inspection(file_path: str, prefix: str = "EXECUTOR") -> st
 _IMAGE_PATH_RE = re.compile(
     rf'!?\[[^\]]*\]\((?P<md>[^\)\r\n]+?\.{_IMAGE_EXT_PATTERN})\)'
     rf'|["\'](?P<quoted>[A-Za-z]:[\\/][^"\'\r\n]+?\.{_IMAGE_EXT_PATTERN})["\']'
-    rf'|(?P<drive>[A-Za-z]:[\\/][^\r\n"\'\)\]\*<>\|]+?\.{_IMAGE_EXT_PATTERN})(?=[\s\)\]"\',;]|$)'
-    rf'|(?<![\w\\/.\-:])(?P<rel>(?:\/)?[\w.\-]+(?:[\\/][\w.\-]+)*\.{_IMAGE_EXT_PATTERN})',
+    rf'|(?P<drive>[A-Za-z]:[\\/][^\r\n"\'\)\]\*<>\|]+?\.{_IMAGE_EXT_PATTERN})(?=(?:\.(?:\s|$)|[\s\)\]"\',;!?:]|$))'
+    rf'|(?<![\w\\/.\-:])(?P<rel>(?:\/)?[\w.\-]+(?:[\\/][\w.\-]+)*\.{_IMAGE_EXT_PATTERN})(?=(?:\.(?:\s|$)|[\s\)\]"\',;!?:]|$))',
     re.IGNORECASE,
 )
 

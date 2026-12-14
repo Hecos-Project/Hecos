@@ -4,10 +4,12 @@ DESCRIPTION: Flask blueprint for managing named chat sessions.
              Provides CRUD API for session list, messages, rename, delete, wipe.
 """
 
+import uuid
 from flask import Blueprint, jsonify, request
 from hecos.core.logging import logger
 
 history_bp = Blueprint("history", __name__)
+_SERVER_BOOT_ID = uuid.uuid4().hex[:12]
 
 
 def _sm():
@@ -65,13 +67,14 @@ def create_session():
 
 @history_bp.route("/api/chat/sessions/active", methods=["GET"])
 def get_active_session():
-    """Returns the currently active session ID and mode."""
+    """Returns the currently active session ID, mode, and server boot_id."""
     try:
         pm = _pm()
         return jsonify({
             "ok": True,
             "session_id": pm.get_session_id(),
-            "mode": pm.get_mode()
+            "mode": pm.get_mode(),
+            "boot_id": _SERVER_BOOT_ID,
         })
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500

@@ -409,3 +409,29 @@ def test_small_face_roi_crop_upscaling_for_sface():
     assert captured_crops[0][0][0] > 60 and captured_crops[0][1][2] > 70.0
 
 
+def test_media_interceptor_webcam_snapshot_sentence_period(tmp_path):
+    from hecos.core.agent.media_interceptor import MediaInterceptor, _extract_image_paths
+
+    snap = tmp_path / "snapshots" / "hecos_snap_12345.jpg"
+    snap.parent.mkdir(parents=True, exist_ok=True)
+    img_bytes = base64.b64decode(_make_jpeg_b64(seed=9).split(",", 1)[1])
+    snap.write_bytes(img_bytes)
+
+    en_out = f"Snapshot acquired. File stored at: {snap}. You look interesting today, Admin."
+    it_out = f"Istantanea acquisita. File archiviato in: {snap}. Sembri interessante oggi, Admin."
+
+    assert _extract_image_paths(en_out) == [str(snap)]
+    assert _extract_image_paths(it_out) == [str(snap)]
+    # Ensure backup suffix like .jpg.bak is NOT matched
+    assert _extract_image_paths(f"File: {snap}.bak") == []
+
+    loaded = MediaInterceptor.load_vision_images(en_out, None, None)
+    assert loaded and len(loaded) == 1
+    assert loaded[0]["name"] == "hecos_snap_12345.jpg"
+    assert loaded[0]["data_b64"]
+
+    ui_txt = MediaInterceptor.append_ui_media_to_text("Ecco cosa vedo:", [{"tag": "WEBCAM", "output": en_out}])
+    assert "![Snapshot](/snapshots/hecos_snap_12345.jpg)" in ui_txt
+
+
+

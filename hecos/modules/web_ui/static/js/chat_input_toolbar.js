@@ -36,6 +36,19 @@ function handleFiles(files, type) {
   if (i) i.value = '';
   if (window.showToast) showToast(`📎 ${arr.length} file(s) attached`);
   if (typeof window.updateSendBtnState === 'function') window.updateSendBtnState();
+  focusChatInputSoon();
+}
+
+function focusChatInputSoon() {
+  const doFocus = () => {
+    try { window.focus(); } catch (_) {}
+    const uInput = document.getElementById('user-input');
+    if (uInput && typeof uInput.focus === 'function') {
+      try { uInput.focus({ preventScroll: true }); } catch (_) { uInput.focus(); }
+    }
+  };
+  requestAnimationFrame(doFocus);
+  setTimeout(doFocus, 60);
 }
 
 function addUploadChip(entry) {
@@ -250,11 +263,30 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
   if (typeof window.updateSendBtnState === 'function') window.updateSendBtnState();
+
+  // Allow pressing Enter right after attaching a file (even before clicking inside #user-input)
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    if (!window.pendingAttachments || window.pendingAttachments.length === 0 || window.isStreaming) return;
+
+    const t = e.target;
+    if (t) {
+      if (t.id === 'user-input' || t.id === 'send-btn' || t.id === 'deposit-btn') return;
+      if (t.closest && t.closest('#control-room-panel, #sidebar, .modal.open, #paste-modal.open, .upload-chip-remove, [role="dialog"]')) return;
+      const tag = (t.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable) return;
+    }
+    if (document.querySelector('#paste-modal.open, .modal.open')) return;
+
+    e.preventDefault();
+    if (typeof window.sendMessage === 'function') window.sendMessage();
+  });
 });
 
-// ── Send Button State Sync (Deposit Mode vs Send Mode) ──────────
+// ── Send Button & Deposit Button State Sync ─────────────────────
 window.updateSendBtnState = function() {
   const sendBtn = document.getElementById('send-btn');
+  const depositBtn = document.getElementById('deposit-btn');
   const userInput = document.getElementById('user-input');
   if (!sendBtn) return;
 
@@ -265,14 +297,19 @@ window.updateSendBtnState = function() {
   const hasAttachments = window.pendingAttachments && window.pendingAttachments.length > 0;
   const hasText = userInput && userInput.value.trim().length > 0;
 
+  // Main button ALWAYS sends to AI (with text, or immediately without text if attachments exist)
+  sendBtn.innerHTML = '<i class="fas fa-paper-plane"></i>';
+  sendBtn.classList.remove('btn-deposit-mode');
   if (hasAttachments && !hasText) {
-    sendBtn.innerHTML = '<i class="fas fa-file-upload"></i>';
-    sendBtn.title = "Deposit file in chat without querying AI (Enter)";
-    sendBtn.classList.add('btn-deposit-mode');
+    sendBtn.title = "Send attachment(s) to AI now without text (Enter)";
   } else {
-    sendBtn.innerHTML = '<i class="fas fa-paper-plane"></i>';
     sendBtn.title = sendBtn.getAttribute('data-default-title') || 'Send';
-    sendBtn.classList.remove('btn-deposit-mode');
+  }
+
+  // Separate Deposit button appears ONLY while attachments are queued
+  if (depositBtn) {
+    depositBtn.style.display = hasAttachments ? 'inline-flex' : 'none';
+    depositBtn.title = "Deposit in chat without querying AI";
   }
 };
 

@@ -268,18 +268,17 @@
 #drop-overlay .drop-sub   { font-size: 13px; color: var(--muted); }
 @keyframes dropBounce { from { transform: translateY(0); } to { transform: translateY(-8px); } }
 
-/* Deposit mode styling for Send button */
-#send-btn.btn-deposit-mode {
-  background: rgba(139, 92, 246, 0.28) !important;
-  color: #c4b5fd !important;
-  border-color: rgba(139, 92, 246, 0.6) !important;
-  box-shadow: 0 0 10px rgba(139, 92, 246, 0.35);
-  animation: pulse-deposit 2.2s infinite ease-in-out;
+/* Conditional Deposit button styling (visible only while attachments are pending) */
+#deposit-btn {
+  background: rgba(139, 92, 246, 0.24);
+  color: #c4b5fd;
+  border-color: rgba(139, 92, 246, 0.55);
+  box-shadow: 0 0 8px rgba(139, 92, 246, 0.28);
 }
-@keyframes pulse-deposit {
-  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.4); }
-  70% { transform: scale(1.04); box-shadow: 0 0 0 6px rgba(139, 92, 246, 0); }
-  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(139, 92, 246, 0); }
+#deposit-btn:hover {
+  background: rgba(139, 92, 246, 0.38);
+  color: #ede9fe;
+  border-color: rgba(167, 139, 250, 0.9);
 }
 
 /* Hidden file inputs */

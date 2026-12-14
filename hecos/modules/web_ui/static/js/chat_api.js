@@ -451,7 +451,7 @@ function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
 
 window._attachChatStreamListeners = _attachChatStreamListeners;
 
-window.sendMessage = async function() {
+window.sendMessage = async function(opts = {}) {
   if (typeof window.unlockAudioContext === 'function') {
       window.unlockAudioContext();
   }
@@ -465,7 +465,7 @@ window.sendMessage = async function() {
     window._lastVoiceCmdTime = Date.now();
   }
 
-  const isDepositOnly = !text && hasAttachments;
+  const isDepositOnly = Boolean(opts && opts.depositOnly === true) && hasAttachments;
 
   // Intercept voice dictation triggers for slash commands
   const triggers = ["comando ", "command ", "slash "];
