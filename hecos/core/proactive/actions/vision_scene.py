@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Any, Callable, Dict, Optional
 
 from hecos.core.logging import logger
@@ -128,6 +129,21 @@ def collect_vision_scene_checkin(
                 "suppress_delivery_if_not_test": True,
                 "action_summary": _localized_status_msg(lang_code, "disabled"),
             }
+
+        if not is_interactive_test and vc._tracker.is_running():
+            tstate = vc._tracker.get_state()
+            checked_ts = float(tstate.get("checked_ts") or 0.0)
+            if (
+                tstate.get("status") not in ("shutter_closed", "paused")
+                and not tstate.get("present")
+                and checked_ts > 0.0
+                and (time.time() - checked_ts) < 30.0
+            ):
+                return {
+                    "person_visible": False,
+                    "suppress_delivery_if_not_test": True,
+                    "action_summary": _localized_status_msg(lang_code, "no_person"),
+                }
 
         frame = vc.capture_frame(explicit_user_action=bool(is_interactive_test))
         if frame is None:

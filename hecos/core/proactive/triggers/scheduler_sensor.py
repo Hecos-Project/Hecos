@@ -141,6 +141,7 @@ class DynamicTriggerScheduler:
         weekday_str = _WEEKDAY_KEYS[dt.weekday()]
         cur_min = dt.hour * 60 + dt.minute
         emitted = 0
+        interval_fired_this_tick = 0
 
         # Prune stale daily markers when day rolls over
         with self._lock:
@@ -184,15 +185,24 @@ class DynamicTriggerScheduler:
                 every_min = int(t_cfg.get("every_minutes") or 0)
                 if every_min < 1 or not _within_active_window(t_cfg, dt):
                     continue
+                interval_sec = float(every_min * 60)
                 with self._lock:
                     last = self._last_interval_ts.get(topic)
                     if last is None:
-                        # Anchor baseline on first observation so intervals don't burst at boot
-                        self._last_interval_ts[topic] = mono
+                        # Stagger initial interval baselines per topic so boot timers don't synchronize
+                        slot = sum((idx + 1) * ord(ch) for idx, ch in enumerate(str(topic))) % 7
+                        stagger_sec = min(float(slot) * 180.0, interval_sec * 0.35)
+                        self._last_interval_ts[topic] = mono - stagger_sec
                         continue
-                    if (mono - last) < (every_min * 60):
+                    if (mono - last) < interval_sec:
+                        continue
+                    if interval_fired_this_tick >= 1:
+                        # Space out simultaneous overdue interval triggers so TTS/LLM bursts don't collide
+                        self._last_interval_ts[topic] = mono - interval_sec + (90.0 * interval_fired_this_tick)
+                        interval_fired_this_tick += 1
                         continue
                     self._last_interval_ts[topic] = mono
+                interval_fired_this_tick += 1
                 self._emit_fn(
                     topic,
                     {"interval_minutes": every_min, "current_time": dt.strftime("%H:%M")},

@@ -7,9 +7,10 @@ Manager cascade (`SoulCompanion.companion_preset_id`).
 from __future__ import annotations
 
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 _REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 if _REPO_ROOT not in sys.path:
@@ -650,3 +651,90 @@ def test_audit_hardening_sensors_vision_templates_and_arp_debounce(tmp_path):
     u1 = guard.scan_once(arp_output_override=arp_txt, emit_events=False)
     assert len(u1) == 1
     assert guard.scan_once(arp_output_override=arp_txt, emit_events=False) == []
+
+
+def test_scheduler_staggers_intervals_and_spaces_overdue_ticks():
+    from hecos.core.proactive.config.schema import CompanionConfig, RuleConfig
+    from hecos.core.proactive.events import ProactiveEventDefinition
+    from hecos.core.proactive.triggers import DynamicTriggerScheduler
+
+    emitted = []
+    sched = DynamicTriggerScheduler(poll_interval_sec=10.0, emit_fn=lambda t, p, **kw: emitted.append((t, p)))
+    ev_a = ProactiveEventDefinition(
+        id="care.test.checkin_alpha",
+        category="care",
+        label_en="Alpha",
+        trigger_type="interval",
+        trigger_config={"every_minutes": 90, "active_start": "00:00", "active_end": "23:59"},
+        default_enabled=True,
+    )
+    ev_b = ProactiveEventDefinition(
+        id="care.test.checkin_omega",
+        category="care",
+        label_en="Omega",
+        trigger_type="interval",
+        trigger_config={"every_minutes": 90, "active_start": "00:00", "active_end": "23:59"},
+        default_enabled=True,
+    )
+    cfg = CompanionConfig(
+        enabled=True,
+        custom_events={ev_a.id: ev_a, ev_b.id: ev_b},
+        rules={
+            ev_a.id: RuleConfig(enabled=True, severity="info", channels=["webui_chat"]),
+            ev_b.id: RuleConfig(enabled=True, severity="info", channels=["webui_chat"]),
+        },
+    )
+
+    with patch("hecos.core.proactive.triggers.scheduler_sensor.load_companion_config", return_value=cfg), \
+         patch("hecos.core.proactive.triggers.scheduler_sensor.resolve_effective_companion_config", return_value=(cfg, "test")):
+        # Boot tick anchors baselines without firing
+        assert sched.tick(now_dt=datetime(2026, 12, 10, 9, 0), now_mono=1000.0) == 0
+        # Different staggered baselines prevent synchronized bursts
+        assert sched._last_interval_ts[ev_a.id] != sched._last_interval_ts[ev_b.id]
+
+        # Even if both become overdue after 90m+, only 1 fires on the same tick; 2nd spaces out +90s later
+        n_due = sched.tick(now_dt=datetime(2026, 12, 10, 10, 35), now_mono=1000.0 + 5700.0)
+        assert n_due == 1
+        n_spaced = sched.tick(now_dt=datetime(2026, 12, 10, 10, 36), now_mono=1000.0 + 5795.0)
+        assert n_spaced == 1
+        assert {t for t, _ in emitted} == {ev_a.id, ev_b.id}
+
+
+def test_afk_locale_resolution_and_vision_scene_skip_when_absent():
+    from hecos.core.proactive.actions.vision_scene import collect_vision_scene_checkin
+    from hecos.core.proactive.config.schema import CompanionConfig
+    from hecos.core.proactive.generation.creative_generator import _build_facts_summary
+    from hecos.core.proactive.triggers.afk_monitor import AfkReturnSensor
+
+    emitted_afk = []
+    idle_vals = iter([700.0, 2.0])
+    afk = AfkReturnSensor(
+        afk_threshold_sec=600.0,
+        active_reset_sec=10.0,
+        idle_probe_fn=lambda: next(idle_vals, 0.0),
+        emit_fn=lambda t, p, **kw: emitted_afk.append((t, p)),
+        get_missed_fn=lambda: [],
+    )
+    it_cfg = CompanionConfig(enabled=True, language="it")
+    with patch("hecos.core.proactive.config.store.load_companion_config", return_value=it_cfg), \
+         patch("hecos.core.proactive.policy.resolve_effective_companion_config", return_value=(it_cfg, "test")):
+        assert afk.poll_once(now_ts=100.0) is False
+        assert afk.poll_once(now_ts=160.0) is True
+    assert "minut" in emitted_afk[-1][1]["downtime_human"].lower()
+    assert "minutes" not in emitted_afk[-1][1]["downtime_human"].lower()
+    # Facts summary preserves who left & excludes raw dict noise
+    facts = _build_facts_summary({"type": "vision.presence.left", "payload": {"previous_person": {"display_name": "Tony"}, "absence_sec": 45.0}}, "it")
+    assert "who_left=Tony" in facts
+    assert "previous_person=" not in facts
+
+    # Vision scene scheduled check-in skips capturing frame if tracker recently confirmed desk empty
+    fake_vc = MagicMock()
+    fake_vc.get_config.return_value = MagicMock(enabled=True, optical_privacy=MagicMock(shutter_open=True))
+    fake_vc._tracker.is_running.return_value = True
+    fake_vc._tracker.get_state.return_value = {"present": False, "status": "absent", "checked_ts": time.time()}
+    with patch("hecos.core.vision_core.get_vision_core", return_value=fake_vc), \
+         patch("hecos.core.proactive.actions.vision_scene.is_incognito", return_value=False):
+        res = collect_vision_scene_checkin(lang="it", is_interactive_test=False)
+    assert res["person_visible"] is False and res["suppress_delivery_if_not_test"] is True
+    fake_vc.capture_frame.assert_not_called()
+

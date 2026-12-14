@@ -218,6 +218,7 @@ class VisionCoreService:
         explicit_user_action: bool = False,
         update_tracker: bool = True,
         emit_events: bool = True,
+        allow_hysteresis: bool = False,
     ) -> Dict[str, Any]:
         """Capture an ephemeral frame and identify all visible faces against FaceIdentityVault."""
         cfg = self.get_config()
@@ -236,15 +237,29 @@ class VisionCoreService:
         try:
             faces = self._engine.detect_and_embed(frame.bgr, max_faces=5)
             threshold = float(cfg.face_identity.similarity_threshold)
+            cont_delta = float(getattr(cfg.face_identity, "continuity_threshold_delta", 0.06))
+            cont_window = float(getattr(cfg.face_identity, "continuity_window_sec", 120.0))
+            min_px = int(getattr(cfg.face_identity, "min_face_px_for_unknown", 44))
+            min_det = float(getattr(cfg.face_identity, "min_det_score_for_unknown", 0.78))
+            anchor_key = self._tracker.get_continuity_anchor(window_sec=cont_window)
+            cont_threshold = max(0.20, threshold - cont_delta) if anchor_key else None
+
             all_faces: List[Dict[str, Any]] = []
             primary_person: Optional[Dict[str, Any]] = None
 
             for idx, f in enumerate(faces):
-                match = self._vault.match_embedding(f.embedding, threshold=threshold, require_face_login=False)
+                match = self._vault.match_embedding(
+                    f.embedding,
+                    threshold=threshold,
+                    require_face_login=False,
+                    continuity_person_key=anchor_key if idx == 0 else None,
+                    continuity_threshold=cont_threshold if idx == 0 else None,
+                )
                 entry = {
                     "bbox": f.bbox,
                     "det_score": f.det_score,
                     "matched": bool(match.get("matched")),
+                    "continuity_match": bool(match.get("continuity_match")),
                     "confidence": match.get("confidence", 0.0),
                     "person_key": match.get("person_key") if match.get("matched") else None,
                     "display_name": match.get("display_name") if match.get("matched") else "Unknown",
@@ -255,6 +270,11 @@ class VisionCoreService:
                 all_faces.append(entry)
                 if idx == 0 and entry["matched"]:
                     primary_person = entry
+
+            primary_quality_ok = True
+            if faces and not primary_person:
+                bw, bh = faces[0].bbox[2], faces[0].bbox[3]
+                primary_quality_ok = (min(bw, bh) >= min_px) and (float(faces[0].det_score) >= min_det)
 
             if not faces:
                 status = "absent"
@@ -275,12 +295,17 @@ class VisionCoreService:
                 "face_count": len(faces),
                 "primary_person": primary_person,
                 "all_faces": all_faces,
+                "inconclusive": bool(faces and not primary_person and not primary_quality_ok),
                 "matches_logged_in_user": matches_logged_in if uname else None,
                 "source_id": frame.source_id,
                 "source_kind": frame.source_kind,
             }
             if update_tracker:
-                self._tracker.record_observation(obs, emit_events=emit_events)
+                self._tracker.record_observation(
+                    obs,
+                    emit_events=emit_events,
+                    allow_hysteresis=allow_hysteresis,
+                )
             return obs
         finally:
             frame.wipe()
@@ -414,6 +439,7 @@ class VisionCoreService:
                     explicit_user_action=False,
                     update_tracker=True,
                     emit_events=True,
+                    allow_hysteresis=True,
                 )
             except Exception as exc:
                 logger.debug(f"[VISION:CHAT] On-demand viewer check skipped: {exc}")
@@ -421,7 +447,12 @@ class VisionCoreService:
         return self._tracker.format_prompt_viewer_block(logged_in_username=logged_in_username)
 
     def _poll_presence_tick(self) -> Dict[str, Any]:
-        return self.identify_now(explicit_user_action=False, update_tracker=True, emit_events=True)
+        return self.identify_now(
+            explicit_user_action=False,
+            update_tracker=True,
+            emit_events=True,
+            allow_hysteresis=True,
+        )
 
 
 _SERVICE_LOCK = threading.RLock()

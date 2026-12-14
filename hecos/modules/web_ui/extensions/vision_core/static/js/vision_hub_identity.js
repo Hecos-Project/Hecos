@@ -634,6 +634,93 @@
         }
     };
 
+    window.vcSaveProfile = async function () {
+        const meta = collectEnrollMeta();
+        if (!meta.display_name) {
+            showIdentityResult('Please select a profile (click Edit) or enter a Display Name before saving.', true);
+            document.getElementById('vc-enr-name')?.focus();
+            return;
+        }
+        if (meta.can_face_login && !meta.linked_username) {
+            showIdentityResult(
+                'Please choose a <strong>Linked Hecos Account</strong> (e.g. <code>admin</code>) before enabling biometric Face Login.',
+                true
+            );
+            document.getElementById('vc-enr-user')?.focus();
+            return;
+        }
+        const btn = document.getElementById('vc-enr-save-btn');
+        if (btn) btn.disabled = true;
+        try {
+            const res = await fetch('/api/ext/vision_core/identities/profile', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    ...meta,
+                    person_key: meta.display_name,
+                }),
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+                VC.setProfiles(data.profiles || []);
+                VC.renderProfiles(data.profiles || []);
+                const saved = data.profile || {};
+                const loginMsg = saved.can_face_login
+                    ? `Face Login <strong>ENABLED</strong> for account <strong>${VC.escHtml(saved.linked_username)}</strong>.`
+                    : 'Face Login disabled (requires Linked Hecos Account + checkbox).';
+                showIdentityResult(
+                    `Profile <strong>${VC.escHtml(saved.display_name || meta.display_name)}</strong> (${VC.escHtml(saved.relation || meta.relation)}) saved. ${loginMsg}`,
+                    false
+                );
+            } else {
+                showIdentityResult(VC.escHtml((data && data.error) || 'Failed to save profile settings.'), true);
+            }
+        } catch (err) {
+            showIdentityResult('Save profile error: ' + VC.escHtml(String(err)), true);
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    };
+
+    function mountSaveProfileControls() {
+        const upBtn = document.getElementById('vc-enr-upload-btn');
+        if (upBtn && upBtn.parentElement && !document.getElementById('vc-enr-save-btn')) {
+            const saveBtn = document.createElement('button');
+            saveBtn.type = 'button';
+            saveBtn.id = 'vc-enr-save-btn';
+            saveBtn.className = upBtn.className || 'vc-btn';
+            saveBtn.innerHTML = '<i class="fas fa-save"></i> Save Profile / Face Login';
+            saveBtn.title = 'Save Linked Hecos Account, Relation, and Face Login permission without capturing a new photo';
+            saveBtn.onclick = window.vcSaveProfile;
+            upBtn.parentElement.appendChild(saveBtn);
+        }
+        const card = upBtn ? (upBtn.closest('.vc-card, .vc-panel, section, div') || document) : document;
+        const loginCb = document.getElementById('vc-enr-can-login') || card.querySelector('input[type="checkbox"]');
+        if (loginCb && !loginCb.dataset.vcLoginHooked) {
+            loginCb.dataset.vcLoginHooked = '1';
+            loginCb.addEventListener('change', () => {
+                const meta = collectEnrollMeta();
+                if (meta.can_face_login && !meta.linked_username) {
+                    showIdentityResult(
+                        'Hint: select a <strong>Linked Hecos Account</strong> (e.g. <code>admin</code>) and click <strong>Save Profile / Face Login</strong> so Face Login activates on <code>/login</code>.',
+                        true
+                    );
+                }
+            });
+        }
+    }
+
+    const _origRenderProfiles = VC.renderProfiles;
+    VC.renderProfiles = function (profiles) {
+        if (typeof _origRenderProfiles === 'function') _origRenderProfiles(profiles);
+        mountSaveProfileControls();
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', mountSaveProfileControls);
+    } else {
+        setTimeout(mountSaveProfileControls, 0);
+    }
+
     window.vcDeleteProfile = async function (personKey) {
         if (!confirm(`Delete face profile '${personKey}' and all stored mathematical vectors?`)) return;
         try {

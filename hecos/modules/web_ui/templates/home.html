@@ -85,6 +85,14 @@
     </a>
     {% endif %}
     {% endif %}
+    <!-- Auto-fit row heights -->
+    <button class="home-nav-link" id="home-autofit-btn"
+            style="cursor:pointer;"
+            title="{{ t('room_autofit_heights') if t('room_autofit_heights') != 'room_autofit_heights' else 'Auto-fit widget row heights' }}"
+            aria-label="Auto-fit widget row heights">
+      <i class="fas fa-arrows-up-down"></i>
+      <span>Auto-Fit</span>
+    </button>
     <!-- Edit layout toggle -->
     <button class="home-nav-link" id="home-edit-btn"
             style="cursor:pointer;"

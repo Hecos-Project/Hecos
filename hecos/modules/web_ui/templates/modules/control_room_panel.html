@@ -14,6 +14,12 @@
               title="Toggle Size (1x / 2x)" aria-label="Toggle Size">
         <span style="font-weight:700; font-family:var(--font-mono); font-size:10px;">2x</span>
       </button>
+      <!-- Auto-fit row heights to fit full widget content -->
+      <button class="room-header-btn" id="room-autofit-btn"
+              title="{{ t('room_autofit_heights') if t('room_autofit_heights') != 'room_autofit_heights' else 'Auto-fit row heights (show full widgets)' }}"
+              aria-label="Auto-fit row heights">
+        <i class="fas fa-arrows-up-down"></i>
+      </button>
       <!-- Edit layout toggle -->
       <button class="room-header-btn" id="room-edit-btn"
               title="{{ t('room_edit_layout') or 'Edit layout' }}" aria-label="{{ t('room_edit_layout') or 'Edit layout' }}">

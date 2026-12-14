@@ -131,17 +131,23 @@ class LocalFaceEngine:
                 pad_y = 0
                 raw_faces = self._run_yunet_on(work_bgr)
 
-                # Pass 2: if original image is large and distant small faces missed at 640px, retry at <= 1280px
-                if raw_faces is None and max_dim > 800:
+                # Pass 2: if original image > 640px and Pass 1 missed or only saw tiny distant faces, retry up to 1280px
+                min_pass1_px = (
+                    min((min(float(r[2]), float(r[3])) for r in raw_faces), default=0.0)
+                    if raw_faces is not None and len(raw_faces) > 0
+                    else 0.0
+                )
+                if (raw_faces is None or min_pass1_px < 48.0) and max_dim > 640:
                     hi_scale = (1280.0 / float(max_dim)) if max_dim > 1280 else 1.0
                     hi_bgr = (
                         cv2.resize(bgr, (max(64, int(round(w * hi_scale))), max(64, int(round(h * hi_scale)))), interpolation=cv2.INTER_AREA)
                         if hi_scale < 1.0 else bgr
                     )
-                    raw_faces = self._run_yunet_on(hi_bgr)
-                    if raw_faces is not None:
+                    hi_faces = self._run_yunet_on(hi_bgr)
+                    if hi_faces is not None and len(hi_faces) > 0:
                         work_bgr = hi_bgr
                         scale = hi_scale
+                        raw_faces = hi_faces
 
                 # Pass 3: close-up portrait touching frame borders -> retry once with 18% replicate padding
                 if raw_faces is None:
@@ -157,16 +163,58 @@ class LocalFaceEngine:
                         work_bgr = padded
                         pad_x, pad_y = px, py
 
+                # Pass 4: low-res 640px frame with tiny distant face slightly below YuNet's anchor floor
+                if raw_faces is None and max_dim <= 640:
+                    up_scale = 1.5
+                    up_bgr = cv2.resize(
+                        bgr,
+                        (max(64, int(round(w * up_scale))), max(64, int(round(h * up_scale)))),
+                        interpolation=cv2.INTER_CUBIC,
+                    )
+                    up_faces = self._run_yunet_on(up_bgr)
+                    if up_faces is not None and len(up_faces) > 0:
+                        work_bgr = up_bgr
+                        scale = up_scale
+                        pad_x, pad_y = 0, 0
+                        raw_faces = up_faces
+
                 if raw_faces is None or len(raw_faces) == 0:
                     return []
 
                 results: List[DetectedFace] = []
+                wh, ww = work_bgr.shape[:2]
                 for row in raw_faces:
                     bx, by, bw, bh = [float(v) for v in row[:4]]
                     score = float(row[-1])
                     if bw < 20 or bh < 20:
                         continue
-                    aligned = self._recognizer.alignCrop(work_bgr, row)
+                    # Upscale padded ROI for small/distant faces so SFace alignCrop gets sharp 112x112 landmarks
+                    if min(bw, bh) < 72.0:
+                        pad = max(bw, bh) * 0.45
+                        rx1 = max(0, int(round(bx - pad)))
+                        ry1 = max(0, int(round(by - pad)))
+                        rx2 = min(ww, int(round(bx + bw + pad)))
+                        ry2 = min(wh, int(round(by + bh + pad)))
+                        roi = work_bgr[ry1:ry2, rx1:rx2]
+                        if roi.size > 0 and roi.shape[0] >= 20 and roi.shape[1] >= 20:
+                            roi_scale = min(3.0, 112.0 / max(16.0, min(bw, bh)))
+                            roi_up = cv2.resize(
+                                roi,
+                                (max(32, int(round(roi.shape[1] * roi_scale))), max(32, int(round(roi.shape[0] * roi_scale)))),
+                                interpolation=cv2.INTER_CUBIC,
+                            )
+                            row_adj = row.copy()
+                            row_adj[0] = (row[0] - float(rx1)) * roi_scale
+                            row_adj[1] = (row[1] - float(ry1)) * roi_scale
+                            row_adj[2] = row[2] * roi_scale
+                            row_adj[3] = row[3] * roi_scale
+                            row_adj[4:14:2] = (row[4:14:2] - float(rx1)) * roi_scale
+                            row_adj[5:14:2] = (row[5:14:2] - float(ry1)) * roi_scale
+                            aligned = self._recognizer.alignCrop(roi_up, row_adj)
+                        else:
+                            aligned = self._recognizer.alignCrop(work_bgr, row)
+                    else:
+                        aligned = self._recognizer.alignCrop(work_bgr, row)
                     feat = self._recognizer.feature(aligned)
                     emb = normalize_embedding(feat)
                     orig_x = max(0, int(round((bx - pad_x) / scale)))

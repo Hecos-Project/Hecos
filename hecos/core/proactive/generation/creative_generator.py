@@ -80,9 +80,25 @@ def _time_of_day_label() -> str:
 
 
 def _build_facts_summary(event: Dict[str, Any], lang: str) -> str:
+    event_type = str(event.get("type") or "")
     payload = dict(event.get("payload") or {})
-    if "downtime_sec" in payload and not payload.get("downtime_human"):
+    if "downtime_sec" in payload and payload.get("downtime_sec") is not None:
         payload["downtime_human"] = format_duration_human(float(payload["downtime_sec"]), lang=lang)
+
+    if event_type == "vision.presence.left":
+        prev = payload.get("previous_person")
+        if isinstance(prev, dict) and prev.get("display_name"):
+            payload["who_left"] = prev["display_name"]
+        payload.pop("previous_person", None)
+        payload["fact_note"] = "Viewer walked away or is out of camera view (not a network disconnect)."
+    elif event_type == "vision.identity.unknown_person":
+        payload["fact_note"] = "Unrecognized face detected by webcam; could be a visitor or bad lighting/distance."
+    elif event_type == "vision.identity.changed":
+        primary = payload.get("primary_person")
+        if isinstance(primary, dict) and primary.get("display_name"):
+            payload["new_viewer"] = primary["display_name"]
+        payload.pop("primary_person", None)
+
     # Exclude raw Markdown cards from spoken LLM prompt (the card is appended directly to Chat)
     skip_keys = {"contacts_card", "append_markdown_to_chat"}
     filtered = {k: v for k, v in payload.items() if v is not None and v != "" and k not in skip_keys}

@@ -224,6 +224,8 @@ class FaceIdentityVault:
         *,
         threshold: float = 0.38,
         require_face_login: bool = False,
+        continuity_person_key: Optional[str] = None,
+        continuity_threshold: Optional[float] = None,
     ) -> Dict[str, Any]:
         """
         Compare a 128-D query embedding against enrolled profiles.
@@ -281,9 +283,19 @@ class FaceIdentityVault:
         if require_face_login and len(ranked) >= 2 and (top_blended - second_score) < 0.04:
             margin_ok = False
 
-        if top_blended >= float(threshold) and margin_ok:
+        continuity_hit = (
+            not require_face_login
+            and continuity_person_key
+            and continuity_threshold is not None
+            and winner["person_key"] == str(continuity_person_key)
+            and top_blended >= float(continuity_threshold)
+            and (len(ranked) < 2 or (top_blended - second_score) >= 0.04)
+        )
+
+        if (top_blended >= float(threshold) and margin_ok) or continuity_hit:
             return {
                 "matched": True,
+                "continuity_match": bool(continuity_hit and top_blended < float(threshold)),
                 "person_key": winner["person_key"],
                 "display_name": winner["display_name"],
                 "linked_username": winner["linked_username"],

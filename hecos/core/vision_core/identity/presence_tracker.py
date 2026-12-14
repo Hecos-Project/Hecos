@@ -47,6 +47,21 @@ class PresenceTracker:
             "last_seen_ts": 0.0,
         }
         self._last_identity_key: str = ""  # "", "unknown", or person_key
+        self._last_known_person: Optional[Dict[str, Any]] = None
+        self._last_known_ts: float = 0.0
+        self._unknown_streak: int = 0
+
+    def get_continuity_anchor(self, window_sec: float = 120.0) -> Optional[str]:
+        """Return recent confirmed person_key within window_sec to stabilize full-body distance matching."""
+        now = time.time()
+        with self._lock:
+            if (
+                self._last_known_person
+                and self._last_known_ts > 0
+                and (now - self._last_known_ts) <= max(5.0, float(window_sec))
+            ):
+                return self._last_known_person.get("person_key") or None
+            return None
 
     def is_running(self) -> bool:
         with self._lock:
@@ -78,16 +93,26 @@ class PresenceTracker:
             th.join(timeout=2.0)
         logger.info("[VISION:PRESENCE] Background presence tracker stopped.")
 
-    def record_observation(self, obs: Dict[str, Any], *, emit_events: bool = True) -> Dict[str, Any]:
+    def record_observation(
+        self,
+        obs: Dict[str, Any],
+        *,
+        emit_events: bool = True,
+        allow_hysteresis: bool = False,
+    ) -> Dict[str, Any]:
         """Update cached ViewerState from an identification pass and emit Bus transitions."""
         now = time.time()
         cfg = self._get_cfg()
-        absence_timeout = float(getattr(getattr(cfg, "face_identity", None), "absence_timeout_sec", 45.0))
-        allow_emit = emit_events and bool(getattr(getattr(cfg, "face_identity", None), "emit_bus_events", True))
+        face_cfg = getattr(cfg, "face_identity", None)
+        absence_timeout = float(getattr(face_cfg, "absence_timeout_sec", 45.0))
+        confirm_misses = max(1, int(getattr(face_cfg, "confirm_unknown_misses", 3)))
+        suppress_changed_on_unknown = bool(getattr(face_cfg, "suppress_changed_on_unknown", True))
+        allow_emit = emit_events and bool(getattr(face_cfg, "emit_bus_events", True))
 
         face_count = int(obs.get("face_count") or 0)
         primary = obs.get("primary_person")
         status = str(obs.get("status") or ("absent" if face_count == 0 else "unknown"))
+        inconclusive = bool(obs.get("inconclusive", False))
 
         to_emit: List[tuple] = []
 
@@ -97,6 +122,26 @@ class PresenceTracker:
             last_seen = float(self._state.get("last_seen_ts") or 0.0)
 
             if face_count > 0:
+                if primary:
+                    self._unknown_streak = 0
+                    self._last_known_person = dict(primary)
+                    self._last_known_ts = now
+                elif allow_hysteresis:
+                    # Low-res / distant noisy frame or first unconfirmed miss: hold steady before claiming Unknown
+                    held_known = prev_present and bool(prev_key and prev_key != "unknown") and last_seen > 0 and (now - last_seen) < absence_timeout
+                    if inconclusive:
+                        self._state["checked_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
+                        self._state["checked_ts"] = now
+                        if held_known:
+                            self._state["last_seen_ts"] = now
+                        return dict(self._state)
+                    self._unknown_streak += 1
+                    if held_known and self._unknown_streak < confirm_misses:
+                        self._state["checked_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
+                        self._state["checked_ts"] = now
+                        self._state["last_seen_ts"] = now
+                        return dict(self._state)
+
                 new_key = primary["person_key"] if primary else "unknown"
                 self._state.update({
                     "present": True,
@@ -112,7 +157,7 @@ class PresenceTracker:
 
                 if allow_emit:
                     if new_key != prev_key:
-                        if prev_present and prev_key:
+                        if prev_present and prev_key and not (new_key == "unknown" and suppress_changed_on_unknown):
                             to_emit.append((EVT_VISION_CHANGED, {
                                 "previous_person_key": prev_key,
                                 "current_person_key": new_key,
@@ -123,6 +168,7 @@ class PresenceTracker:
                             to_emit.append((EVT_VISION_UNKNOWN, {
                                 "face_count": face_count,
                                 "source_id": obs.get("source_id") or "",
+                                "previous_person_key": prev_key,
                             }, "important"))
                         else:
                             to_emit.append((EVT_VISION_RECOGNIZED, {
@@ -135,13 +181,14 @@ class PresenceTracker:
                 self._last_identity_key = new_key
             else:
                 # No face visible in current frame; apply absence hysteresis before emitting left
+                self._unknown_streak = 0
                 still_recent = prev_present and last_seen > 0 and (now - last_seen) < absence_timeout
                 self._state["checked_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
                 self._state["checked_ts"] = now
                 self._state["source_id"] = obs.get("source_id") or self._state.get("source_id", "")
                 if not still_recent:
                     was_present = prev_present
-                    prev_person = self._state.get("primary_person")
+                    prev_person = self._state.get("primary_person") or self._last_known_person
                     self._state.update({
                         "present": False,
                         "status": "absent",
@@ -150,6 +197,8 @@ class PresenceTracker:
                         "face_count": 0,
                     })
                     self._last_identity_key = ""
+                    self._last_known_person = None
+                    self._last_known_ts = 0.0
                     if allow_emit and was_present:
                         to_emit.append((EVT_VISION_LEFT, {
                             "previous_person": prev_person,

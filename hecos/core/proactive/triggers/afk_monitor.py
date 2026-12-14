@@ -102,7 +102,7 @@ class AfkReturnSensor:
             except Exception as exc:
                 logger.debug(f"[PROACTIVE:AFK] Poll error: {exc}")
 
-    def poll_once(self, *, now_ts: Optional[float] = None, lang: str = "en") -> bool:
+    def poll_once(self, *, now_ts: Optional[float] = None, lang: Optional[str] = None) -> bool:
         """Inspect idle time once. Returns True if `companion.afk.welcome_back` was emitted."""
         ts = now_ts if now_ts is not None else time.monotonic()
         idle_sec = float(self._idle_probe() or 0.0)
@@ -123,6 +123,16 @@ class AfkReturnSensor:
         if not returned:
             return False
 
+        resolved_lang = str(lang or "").strip().lower()[:2]
+        if not resolved_lang:
+            try:
+                from hecos.core.proactive.config.store import load_companion_config
+                from hecos.core.proactive.policy import resolve_effective_companion_config
+                eff_cfg, _ = resolve_effective_companion_config(load_companion_config())
+                resolved_lang = str(getattr(eff_cfg, "language", "") or "en").strip().lower()[:2] or "en"
+            except Exception:
+                resolved_lang = "en"
+
         missed = []
         if self._get_missed_fn is not None:
             try:
@@ -140,7 +150,7 @@ class AfkReturnSensor:
             EVT_COMPANION_WELCOME_BACK,
             {
                 "downtime_sec": int(round(away_sec)),
-                "downtime_human": format_duration_human(away_sec, lang=lang),
+                "downtime_human": format_duration_human(away_sec, lang=resolved_lang),
                 "missed_count": len(missed),
             },
             source="PROACTIVE_AFK",

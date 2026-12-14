@@ -79,7 +79,8 @@
   text-decoration: none;
   transition: all 0.2s;
 }
-#room-header .room-header-btn:hover {
+#room-header .room-header-btn:hover,
+#room-header .room-header-btn.active {
   background: var(--glass-b);
   color: var(--accent);
   border-color: var(--accent);

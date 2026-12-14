@@ -150,6 +150,11 @@
             if (_editBtn) {
                 _editBtn.addEventListener('click', () => this.toggleEditMode());
             }
+            const autoFitBtn = document.getElementById(_context === 'standalone' ? 'home-autofit-btn' : 'room-autofit-btn');
+            if (autoFitBtn && !autoFitBtn.dataset.boundAutoFit) {
+                autoFitBtn.dataset.boundAutoFit = '1';
+                autoFitBtn.addEventListener('click', () => this.autoFitHeights(autoFitBtn));
+            }
         },
 
         getContext() { return _context; },
@@ -260,6 +265,93 @@
         },
 
         isEditing() { return _editing; },
+
+        /**
+         * Automatically expand row heights (`h`) for widgets whose full content
+         * overflows vertically inside their iframe (e.g. Weather Pro), and persist
+         * updated heights cleanly so both header and footer remain visible.
+         */
+        async autoFitHeights(btnEl) {
+            if (!_gsGrid || !_grid) return;
+            const CELL_H = 110;
+            const MAX_ROWS = 16;
+            const items = _gsGrid.getGridItems().slice();
+            if (items.length === 0) return;
+
+            this.lockRefresh(4500);
+            const btn = btnEl || document.getElementById(_context === 'standalone' ? 'home-autofit-btn' : 'room-autofit-btn');
+            const origHtml = btn ? btn.innerHTML : '';
+            if (btn) btn.disabled = true;
+
+            const updates = [];
+            try {
+                for (const item of items) {
+                    const id = item.getAttribute('gs-id') || item.dataset.id;
+                    const node = item.gridstackNode;
+                    const iframe = item.querySelector('iframe.room-widget-iframe');
+                    if (!id || !node || !iframe) continue;
+
+                    if (iframe.loading === 'lazy') iframe.loading = 'eager';
+                    let doc = null;
+                    try {
+                        doc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+                    } catch (_) {
+                        doc = null;
+                    }
+                    if (!doc) continue;
+
+                    const wrapper = doc.getElementById('main-wrapper') || doc.body;
+                    if (!wrapper) continue;
+
+                    const curRows = Math.max(1, Number(node.h) || 3);
+                    const curFrameH = iframe.clientHeight || wrapper.clientHeight || (curRows * CELL_H - 30);
+                    const overhead = Math.max(12, (curRows * CELL_H) - curFrameH);
+                    const scrollH = Math.max(wrapper.scrollHeight || 0, doc.body ? (doc.body.scrollHeight || 0) : 0);
+
+                    if (scrollH > curFrameH + 2) {
+                        const targetRows = Math.min(MAX_ROWS, Math.max(curRows, Math.ceil((scrollH + overhead + 14) / CELL_H)));
+                        if (targetRows > curRows) {
+                            updates.push({ item, id, h: targetRows });
+                        }
+                    }
+                }
+
+                if (updates.length > 0) {
+                    _isRendering = true;
+                    try {
+                        _gsGrid.batchUpdate(true);
+                        updates.forEach(({ item, h }) => {
+                            _gsGrid.update(item, { h });
+                        });
+                        _gsGrid.compact();
+                    } finally {
+                        _gsGrid.batchUpdate(false);
+                        setTimeout(() => { _isRendering = false; }, 160);
+                    }
+
+                    // Persist heights sequentially to avoid config_manager write races
+                    if (typeof global._saveHeight === 'function') {
+                        for (const { id, h } of updates) {
+                            await global._saveHeight(id, h);
+                        }
+                    }
+                    setTimeout(() => this.persistLayout(), 200);
+                }
+
+                if (btn) {
+                    btn.classList.add('active');
+                    btn.innerHTML = _context === 'standalone'
+                        ? `<i class="fas fa-check"></i><span>${updates.length > 0 ? `Fitted (${updates.length})` : 'All Fit'}</span>`
+                        : '<i class="fas fa-check"></i>';
+                    setTimeout(() => {
+                        btn.classList.remove('active');
+                        btn.innerHTML = origHtml;
+                    }, 1500);
+                }
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        },
 
         /**
          * Block automatic refreshes for `ms` milliseconds.

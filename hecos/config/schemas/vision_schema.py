@@ -42,8 +42,8 @@ class VisionCameraHubConfig(BaseModel):
         default=True,
         description="Use active browser/webcam_feed frame relay when live to avoid Windows DirectShow device-busy locks"
     )
-    capture_width: int = Field(default=640, ge=320, le=1920)
-    capture_height: int = Field(default=480, ge=240, le=1080)
+    capture_width: int = Field(default=1280, ge=320, le=1920)
+    capture_height: int = Field(default=720, ge=240, le=1080)
     warmup_frames: int = Field(default=3, ge=0, le=15)
     omnistage_relay_url: str = Field(
         default="",
@@ -97,6 +97,30 @@ class VisionFaceIdentityConfig(BaseModel):
     similarity_threshold: float = Field(
         default=0.38, ge=0.20, le=0.85,
         description="SFace cosine similarity threshold for viewer recognition (OpenCV recommended baseline: 0.363)"
+    )
+    continuity_threshold_delta: float = Field(
+        default=0.06, ge=0.0, le=0.15,
+        description="Cosine similarity grace margin to keep an already-confirmed viewer recognized at full-body distance"
+    )
+    continuity_window_sec: float = Field(
+        default=120.0, ge=10.0, le=600.0,
+        description="Seconds since last confirmed recognition during which continuity grace margin applies"
+    )
+    confirm_unknown_misses: int = Field(
+        default=3, ge=1, le=10,
+        description="Consecutive unrecognized background ticks before confirming identity transition to Unknown"
+    )
+    min_face_px_for_unknown: int = Field(
+        default=44, ge=16, le=200,
+        description="Minimum face pixel dimension required to trigger an Unknown Visitor alert"
+    )
+    min_det_score_for_unknown: float = Field(
+        default=0.78, ge=0.50, le=0.98,
+        description="Minimum YuNet detection score required to trigger an Unknown Visitor alert"
+    )
+    suppress_changed_on_unknown: bool = Field(
+        default=True,
+        description="Emit only vision.identity.unknown_person (instead of firing both changed and unknown_person) on unknown transitions"
     )
     face_login_enabled: bool = Field(
         default=False,

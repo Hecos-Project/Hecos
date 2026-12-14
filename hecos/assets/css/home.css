@@ -70,7 +70,8 @@ body {
   align-items: center;
   gap: 6px;
 }
-.home-nav-link:hover {
+.home-nav-link:hover,
+.home-nav-link.active {
   background: var(--glass-b);
   color: var(--accent);
   border-color: var(--accent);

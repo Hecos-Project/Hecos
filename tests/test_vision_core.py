@@ -264,3 +264,148 @@ def test_ollama_native_vision_for_qwen35_gemma4_and_api_chat_multipart():
     assert native[1]["content"] == "mi vedi?"
     assert native[1]["images"] == ["QUJD"]
 
+
+def test_face_login_route_exempt_from_flask_login():
+    from unittest.mock import MagicMock
+    from hecos.core.logging import logger
+    from hecos.modules.web_ui.server_flask import create_flask_app
+
+    fake_cm = MagicMock()
+    fake_cm.config = {}
+    with patch("hecos.modules.web_ui.extensions.vision_core.main.start_vision_core"):
+        app, _ = create_flask_app(fake_cm, _REPO_ROOT, logger, lambda: None)
+    client = app.test_client()
+
+    # Protected Vision Core route must still reject unauthenticated clients (Flask-Login 401)
+    protected_resp = client.get("/api/ext/vision_core/config")
+    assert protected_resp.status_code == 401
+    assert "Authentication required" in str((protected_resp.get_json() or {}).get("error") or "")
+
+    # Unauthenticated client on /login must reach face-login status & authenticate (bypass require_login)
+    resp = client.get("/api/ext/vision_core/face-login/status")
+    assert resp.status_code == 200
+    data = resp.get_json()
+    assert data["ok"] is True
+
+    auth_resp = client.post("/api/ext/vision_core/face-login/authenticate", json={})
+    auth_data = auth_resp.get_json() or {}
+    assert "Authentication required" not in str(auth_data.get("error") or "")
+    assert "ok" in auth_data
+
+
+def test_presence_continuity_hysteresis_and_last_known_person(tmp_path):
+    from hecos.core.vision_core.identity import EVT_VISION_LEFT, PresenceTracker
+
+    vault = FaceIdentityVault(db_path=str(tmp_path / "cont.db"))
+    tony_vec = _unit_vec(101)
+    bob_vec = _unit_vec(202)
+    vault.upsert_profile(
+        person_key="tony",
+        display_name="Tony",
+        linked_username="admin",
+        relation="owner",
+        can_face_login=True,
+    )
+    vault.add_embedding("tony", tony_vec, sample_label="front")
+
+    # Create a slightly noisy full-body-distance vector targeting ~0.34 cosine similarity with tony_vec
+    ortho = bob_vec - float(np.dot(bob_vec, tony_vec)) * tony_vec
+    ortho = ortho / np.linalg.norm(ortho)
+    dist_vec = 0.345 * tony_vec + float(np.sqrt(max(0.0, 1.0 - 0.345 ** 2))) * ortho
+    dist_vec = dist_vec / np.linalg.norm(dist_vec)
+
+    # Normal threshold 0.38 misses; continuity rescues ONLY tony when not biometric login
+    assert vault.match_embedding(dist_vec, threshold=0.38, require_face_login=False)["matched"] is False
+    cont_hit = vault.match_embedding(
+        dist_vec,
+        threshold=0.38,
+        require_face_login=False,
+        continuity_person_key="tony",
+        continuity_threshold=0.32,
+    )
+    assert cont_hit["matched"] is True and cont_hit["continuity_match"] is True
+    assert vault.match_embedding(
+        dist_vec,
+        threshold=0.38,
+        require_face_login=True,
+        continuity_person_key="tony",
+        continuity_threshold=0.32,
+    )["matched"] is False
+
+    # Hysteresis: inconclusive + first 2 misses keep Tony recognized; 3rd miss emits ONLY unknown (no double changed); left keeps Tony
+    cfg = VisionConfig()
+    cfg.face_identity.confirm_unknown_misses = 3
+    cfg.face_identity.suppress_changed_on_unknown = True
+    cfg.face_identity.emit_bus_events = True
+
+    tracker = PresenceTracker(lambda: {}, lambda: cfg)
+    events = []
+    sub = lambda env: events.append((env["type"], env.get("payload") or {})) if str(env.get("type", "")).startswith("vision.") else None
+    event_bus.subscribe("*", sub)
+    try:
+        tony_obs = {
+            "face_count": 1,
+            "status": "recognized",
+            "primary_person": {"person_key": "tony", "display_name": "Tony", "linked_username": "admin", "relation": "owner", "confidence": 0.62},
+            "all_faces": [{"matched": True}],
+        }
+        tracker.record_observation(tony_obs, emit_events=True, allow_hysteresis=True)
+        assert tracker.get_state()["primary_person"]["person_key"] == "tony"
+
+        # Inconclusive distant crop does NOT drop Tony
+        tracker.record_observation({"face_count": 1, "status": "unknown", "primary_person": None, "all_faces": [{"matched": False}], "inconclusive": True}, emit_events=True, allow_hysteresis=True)
+        assert tracker.get_state()["primary_person"]["person_key"] == "tony"
+
+        # Misses 1 & 2 hold Tony
+        tracker.record_observation({"face_count": 1, "status": "unknown", "primary_person": None, "all_faces": [{"matched": False}], "inconclusive": False}, emit_events=True, allow_hysteresis=True)
+        tracker.record_observation({"face_count": 1, "status": "unknown", "primary_person": None, "all_faces": [{"matched": False}], "inconclusive": False}, emit_events=True, allow_hysteresis=True)
+        assert tracker.get_state()["primary_person"]["person_key"] == "tony"
+
+        # Miss 3 confirms unknown, emits EVT_VISION_UNKNOWN WITHOUT double EVT_VISION_CHANGED
+        tracker.record_observation({"face_count": 1, "status": "unknown", "primary_person": None, "all_faces": [{"matched": False}], "inconclusive": False}, emit_events=True, allow_hysteresis=True)
+        assert tracker.get_state()["status"] == "unknown"
+        emitted_types = [t for t, _ in events]
+        assert EVT_VISION_UNKNOWN in emitted_types
+        assert EVT_VISION_CHANGED not in emitted_types
+
+        # When absence timeout expires after an unknown transition, EVT_VISION_LEFT still remembers Tony!
+        with tracker._lock:
+            tracker._state["last_seen_ts"] = 1.0
+        tracker.record_observation({"face_count": 0, "status": "absent", "primary_person": None, "all_faces": []}, emit_events=True, allow_hysteresis=True)
+        left_evts = [p for t, p in events if t == EVT_VISION_LEFT]
+        assert len(left_evts) == 1
+        assert left_evts[0]["previous_person"]["person_key"] == "tony"
+    finally:
+        event_bus.unsubscribe("*", sub)
+
+
+def test_small_face_roi_crop_upscaling_for_sface():
+    from hecos.core.vision_core.identity.face_engine import LocalFaceEngine
+
+    eng = LocalFaceEngine()
+    captured_crops = []
+
+    class _FakeRecognizer:
+        def alignCrop(self, img, row):
+            captured_crops.append((img.shape, list(row[:4])))
+            return np.zeros((112, 112, 3), dtype=np.uint8)
+
+        def feature(self, aligned):
+            return _unit_vec(7)
+
+    eng._loaded = True
+    eng._recognizer = _FakeRecognizer()
+    tiny_row = np.array([100.0, 80.0, 28.0, 34.0, 108.0, 92.0, 118.0, 92.0, 113.0, 99.0, 109.0, 106.0, 117.0, 106.0, 0.91], dtype=np.float32)
+
+    with patch.object(eng, "_ensure_loaded", return_value=True), \
+         patch.object(eng, "_run_yunet_on", return_value=np.array([tiny_row], dtype=np.float32)):
+        frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        faces = eng.detect_and_embed(frame)
+
+    assert len(faces) == 1
+    assert faces[0].bbox == [100, 80, 28, 34]
+    assert len(captured_crops) == 1
+    # Small 28x34 face must be upscaled via padded ROI before alignCrop
+    assert captured_crops[0][0][0] > 60 and captured_crops[0][1][2] > 70.0
+
+
