@@ -137,9 +137,17 @@ def generate_dynamic_announcement(
     run_cfg["payload_control"]["send_memory"] = False
     run_cfg.setdefault("ai", {})["skip_chat_playbook"] = True
 
+    token_budget = max(16, int(cfg.max_spoken_tokens or 65))
+    # Give Ollama/Kobold headroom above the target budget (for SYNCHRONIZED prefix & Italian BPE)
+    # so the model finishes its sentence cleanly without mid-word truncation.
+    hard_cap = max(token_budget + 32, int(token_budget * 1.6))
     if backend_type in run_cfg.get("backend", {}):
         b_dict = run_cfg["backend"][backend_type]
-        b_dict["max_tokens"] = max(cfg.max_spoken_tokens, 80 if is_creative else cfg.max_spoken_tokens)
+        b_dict["max_tokens"] = hard_cap
+        # Ollama reads `num_predict` (not `max_tokens`), Kobold reads `max_length`.
+        b_dict["num_predict"] = hard_cap
+        if backend_type == "kobold":
+            b_dict["max_length"] = hard_cap
         if is_creative:
             # Encourage genuine phrasing variety on every call
             cur_temp = float(b_dict.get("temperature") or 0.7)
@@ -147,13 +155,26 @@ def generate_dynamic_announcement(
             cur_rp = float(b_dict.get("repeat_penalty") or 1.05)
             b_dict["repeat_penalty"] = max(cur_rp, 1.16)
 
+    if token_budget <= 55:
+        brevity_rule = "STRICT LIMIT: Reply with ONE single short sentence (max 10-16 words), ending with a period or exclamation mark. Do NOT add a second sentence."
+        prompt_len_hint = "1 single short sentence (max 10-16 words)"
+        max_sentences = 1
+    elif token_budget <= 85:
+        brevity_rule = "Keep it concise: 1 complete sentence (max 18-26 words), zero fluff."
+        prompt_len_hint = "1 concise sentence"
+        max_sentences = 1
+    else:
+        brevity_rule = "Keep it natural, vivid, and concise (1 to 2 spoken sentences)."
+        prompt_len_hint = "1-2 sentence spoken line"
+        max_sentences = 2
+
     sys_directive = (
         f"You are Hecos Proactive System Companion (profile: {decision.autonomy_profile}). "
         f"{style_hint} "
         f"Address the user as '{decision.effective_address_user_as}'. "
         f"MANDATORY OUTPUT LANGUAGE: Write and speak EXCLUSIVELY in {lang_name} ({lang_code.upper()}). "
         f"Never mix languages unless quoting technical identifiers like IP addresses or drive letters. "
-        f"Keep it natural, vivid, and concise (1 to 2 spoken sentences). "
+        f"{brevity_rule} "
         f"Focus purely on the event in your persona's voice — never mention your own physical appearance, skin, hair, or body. "
         f"Do NOT output markdown, bullet lists, emojis, or tool tags. Keep factual numbers accurate."
     )
@@ -178,7 +199,7 @@ def generate_dynamic_announcement(
             f"Live system event: '{event_type}' (severity: {decision.severity}, time of day: {_time_of_day_label()}).\n"
             f"Observed facts: {facts}\n"
             f"{avoid_block}"
-            f"React spontaneously in character in {lang_name} with a brand-new original 1-2 sentence spoken line "
+            f"React spontaneously in character in {lang_name} with a brand-new original {prompt_len_hint} "
             f"that communicates the facts clearly."
         )
     else:
@@ -186,7 +207,7 @@ def generate_dynamic_announcement(
             f"System event triggered: '{event_type}' (severity: {decision.severity}).\n"
             f"Event facts: {facts}\n"
             f"Meaning to convey: {localized_reference}\n"
-            f"Express this naturally in character in {lang_name} as a concise 1-2 sentence spoken alert."
+            f"Express this naturally in character in {lang_name} as {prompt_len_hint}."
         )
 
     try:
@@ -209,7 +230,7 @@ def generate_dynamic_announcement(
             session_id="__proactive_ephemeral__",
         )
         elapsed_ms = int((time.perf_counter() - t0) * 1000)
-        cleaned = clean_proactive_text(str(raw or ""))
+        cleaned = clean_proactive_text(str(raw or ""), max_sentences=max_sentences)
         logger.info(
             f"[PROACTIVE:GEN] LLM ({style_mode}) responded in {elapsed_ms}ms (len={len(cleaned)}): '{cleaned}'"
         )

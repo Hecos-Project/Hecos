@@ -201,6 +201,15 @@ async function _extractAudioWaveform(blob, bins = 110) {
   }
 }
 
+function _audioTr(key, fallback) {
+  if (window.I18N && window.I18N[key]) return window.I18N[key];
+  if (typeof window.t === 'function') {
+    const val = window.t(key);
+    if (val && val !== key) return val;
+  }
+  return fallback;
+}
+
 function _formatAudioTime(sec) {
   if (!Number.isFinite(sec) || sec < 0) return '0:00';
   const total = Math.floor(sec);
@@ -216,7 +225,7 @@ function _attachProWaveformPlayer(badge, initialAudioEl, { blobUrl, peaks, decod
   const playBtn = document.createElement('button');
   playBtn.type = 'button';
   playBtn.className = 'hwf-play-btn';
-  playBtn.title = 'Play / Pausa';
+  playBtn.title = _audioTr('chat_audio_play_pause', 'Play / Pause');
   playBtn.innerHTML = '<i class="fas fa-play" style="margin-left:1px;"></i>';
 
   const waveWrap = document.createElement('div');
@@ -238,14 +247,14 @@ function _attachProWaveformPlayer(badge, initialAudioEl, { blobUrl, peaks, decod
   const speedBtn = document.createElement('button');
   speedBtn.type = 'button';
   speedBtn.className = 'hwf-chip-btn';
-  speedBtn.title = 'Velocità di riproduzione';
+  speedBtn.title = _audioTr('chat_audio_speed_tip', 'Playback speed');
   speedBtn.textContent = '1x';
 
   const dlBtn = document.createElement('a');
   dlBtn.className = 'hwf-chip-btn';
   dlBtn.href = blobUrl;
   dlBtn.download = `${audioId ? `hecos_${audioId}` : 'hecos_voice'}.wav`;
-  dlBtn.title = 'Scarica audio (.wav)';
+  dlBtn.title = _audioTr('chat_audio_download_tip', 'Download audio (.wav)');
   dlBtn.innerHTML = '<i class="fas fa-download"></i>';
 
   metaBox.appendChild(timeEl);
@@ -590,7 +599,7 @@ async function tryLoadAudio(bubble, autoplay = true, forceUrl = null, meta = nul
       return;
     }
     console.error("[Audio] Fetch failed (possibly SSL/CORS):", e);
-    badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Audio Error (Click to retry)';
+    badge.innerHTML = `<i class="fas fa-exclamation-triangle"></i> ${_audioTr('chat_audio_error_retry', 'Audio Error (Click to retry)')}`;
     badge.style.cursor = 'pointer';
     badge.onclick = () => tryLoadAudio(bubble, autoplay, forceUrl, meta);
     bubble.appendChild(badge);
@@ -698,7 +707,7 @@ async function tryLoadAudio(bubble, autoplay = true, forceUrl = null, meta = nul
       if (!badge.querySelector('.hwf-hint')) {
         const hint = document.createElement('span');
         hint.className = 'hwf-hint';
-        hint.textContent = '👆 Clicca Play per ascoltare (Blocco Autoplay Browser)';
+        hint.textContent = _audioTr('chat_audio_autoplay_blocked', '👆 Click Play to listen (Browser Autoplay Blocked)');
         badge.appendChild(hint);
       }
     });

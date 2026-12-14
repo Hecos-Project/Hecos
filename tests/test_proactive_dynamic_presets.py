@@ -738,3 +738,51 @@ def test_afk_locale_resolution_and_vision_scene_skip_when_absent():
     assert res["person_visible"] is False and res["suppress_delivery_if_not_test"] is True
     fake_vc.capture_frame.assert_not_called()
 
+
+def test_creative_generator_respects_low_max_spoken_tokens_on_ollama():
+    from types import SimpleNamespace
+    from hecos.core.proactive.generation.creative_generator import generate_dynamic_announcement
+    from hecos.core.proactive.generation.text_cleaner import clean_proactive_text
+
+    cfg = CompanionConfig(enabled=True, max_spoken_tokens=50)
+    decision = SimpleNamespace(
+        allowed=True,
+        reason="ok",
+        severity="info",
+        effective_style_mode="creative_live",
+        autonomy_profile="hecos",
+        effective_address_user_as="Admin",
+        effective_instructions="",
+        channels=["chat", "voice"],
+    )
+    effective_cfg = {
+        "ai": {},
+        "backend": {"ollama": {"model": "test:9b", "num_predict": 1024, "temperature": 0.7}},
+    }
+    captured = {}
+
+    def _fake_llm(*, user_text, external_config, save_history, tag, session_id):
+        captured["ollama"] = dict(external_config["backend"]["ollama"])
+        captured["special"] = external_config["ai"]["special_instructions"]
+        # Simulate model emitting 1 complete sentence + trailing truncated 2nd sentence
+        return "SYNCHRONIZED Connessione ripristinata, Admin! Sembra proprio che le mie retine sint"
+
+    out = generate_dynamic_announcement(
+        {"type": "net.connectivity.restored", "payload": {}},
+        decision,
+        cfg,
+        effective_cfg=effective_cfg,
+        backend_type="ollama",
+        lang_code="it",
+        localized_reference="Connessione ok",
+        style_mode="creative_live",
+        llm_generate_fn=_fake_llm,
+    )
+    assert out == "Connessione ripristinata, Admin!"
+    assert captured["ollama"]["num_predict"] >= 80
+    assert captured["ollama"]["num_predict"] < 1024
+    assert "max 10-16 words" in captured["special"]
+    # Single incomplete fragment without punctuation trims cleanly at word boundary
+    assert clean_proactive_text("Ti sei schivato come un fulmine, Admin prima di scapp", max_sentences=1) == "Ti sei schivato come un fulmine, Admin prima di."
+
+
