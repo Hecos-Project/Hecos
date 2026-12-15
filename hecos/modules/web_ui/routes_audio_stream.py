@@ -111,7 +111,11 @@ def init_audio_stream_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
             stop_voice()
             
             sm = _sm()
-            if sm: sm.system_speaking = False
+            if sm:
+                sm.system_speaking = False
+                sm.speaking_session_id = None
+                sm.speaking_persona = ""
+                sm.speaking_source = ""
             
             try:
                 from hecos.modules.web_ui.routes_chat import stop_voice_generation

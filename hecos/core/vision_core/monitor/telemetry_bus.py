@@ -1,0 +1,384 @@
+"""
+hecos/core/vision_core/monitor/telemetry_bus.py
+Thread-safe RAM-only telemetry ring buffer & SSE broadcaster for the
+Optical Telemetry HUD (face reticles, CPU motion gate, VLM capture sync,
+and structured real-time visual event stream).
+"""
+from __future__ import annotations
+
+import threading
+import time
+from collections import deque
+from datetime import datetime
+from typing import Any, Deque, Dict, List, Optional
+
+
+class VisionMonitorHub:
+    """In-memory telemetry state and bounded event ticker for live optical monitoring."""
+
+    def __init__(self, max_events: int = 40) -> None:
+        self._lock = threading.RLock()
+        self._seq: int = 0
+        self._events: Deque[Dict[str, Any]] = deque(maxlen=max(10, int(max_events)))
+        self._cond = threading.Condition(self._lock)
+        self._reset_locked()
+
+    def _reset_locked(self) -> None:
+        self._pipeline_phase: str = "standby"
+        self._active_camera_id: str = ""
+        self._active_camera_name: str = ""
+        self._frame_size: List[int] = [0, 0]
+        self._faces: List[Dict[str, Any]] = []
+        self._face_status: str = "absent"
+        self._face_updated_ts: float = 0.0
+        self._motion: Dict[str, Any] = {
+            "score": 0.0,
+            "threshold": 0.024,
+            "hit": False,
+            "camera_id": "",
+            "camera_name": "",
+            "updated_ts": 0.0,
+        }
+        self._vlm: Dict[str, Any] = {
+            "status": "idle",
+            "camera_id": "",
+            "camera_name": "",
+            "category": "",
+            "subject": "",
+            "action": "",
+            "summary": "",
+            "notable_change": "",
+            "gate_reason": "",
+            "mode_used": "local_ollama",
+            "event_type": "",
+            "last_capture_ts": 0.0,
+            "last_detect_ts": 0.0,
+        }
+
+    def clear(self) -> None:
+        """Wipe all in-memory face/scene telemetry (used on Incognito or Vision shutdown)."""
+        with self._lock:
+            self._events.clear()
+            self._reset_locked()
+            self._seq += 1
+            self._cond.notify_all()
+
+    def _append_event_locked(
+        self,
+        *,
+        kind: str,
+        severity: str,
+        title: str,
+        detail: str = "",
+        camera_id: str = "",
+        meta: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        self._seq += 1
+        now_w = time.time()
+        entry: Dict[str, Any] = {
+            "seq": self._seq,
+            "ts": round(now_w, 3),
+            "time_str": datetime.now().astimezone().strftime("%H:%M:%S"),
+            "kind": str(kind or "SYSTEM").upper(),
+            "severity": str(severity or "info").lower(),
+            "title": str(title or "")[:96],
+            "detail": str(detail or "")[:180],
+            "camera_id": str(camera_id or ""),
+        }
+        if meta:
+            entry["meta"] = dict(meta)
+        self._events.append(entry)
+        self._cond.notify_all()
+        return entry
+
+    def push_system_notice(
+        self,
+        *,
+        phase: Optional[str] = None,
+        kind: str = "SYSTEM",
+        severity: str = "info",
+        title: str,
+        detail: str = "",
+        camera_id: str = "",
+    ) -> None:
+        with self._lock:
+            if phase:
+                self._pipeline_phase = str(phase)
+            self._append_event_locked(
+                kind=kind,
+                severity=severity,
+                title=title,
+                detail=detail,
+                camera_id=camera_id,
+            )
+
+    def record_face_scan(
+        self,
+        *,
+        frame_width: int,
+        frame_height: int,
+        faces: List[Dict[str, Any]],
+        status: str,
+        camera_id: str = "",
+        inconclusive: bool = False,
+        static_ghost: bool = False,
+    ) -> None:
+        fw = max(1, int(frame_width or 1))
+        fh = max(1, int(frame_height or 1))
+        norm_faces: List[Dict[str, Any]] = []
+        for idx, item in enumerate(faces or []):
+            bx, by, bw, bh = [float(v) for v in (item.get("bbox") or [0, 0, 0, 0])[:4]]
+            matched = bool(item.get("matched"))
+            face_status = "recognized" if matched else ("ghost" if (static_ghost and idx == 0) else ("inconclusive" if (inconclusive and idx == 0) else "unknown"))
+            norm_faces.append({
+                "bbox": [int(bx), int(by), int(bw), int(bh)],
+                "norm_bbox": [
+                    round(max(0.0, min(1.0, bx / fw)), 4),
+                    round(max(0.0, min(1.0, by / fh)), 4),
+                    round(max(0.0, min(1.0, bw / fw)), 4),
+                    round(max(0.0, min(1.0, bh / fh)), 4),
+                ],
+                "label": str(item.get("display_name") or "Unknown"),
+                "person_key": item.get("person_key"),
+                "matched": matched,
+                "continuity_match": bool(item.get("continuity_match")),
+                "confidence": round(float(item.get("confidence") or 0.0), 3),
+                "det_score": round(float(item.get("det_score") or 0.0), 3),
+                "status": face_status,
+            })
+
+        with self._lock:
+            prev_status = self._face_status
+            prev_key = (self._faces[0].get("person_key") if self._faces else None)
+            new_key = (norm_faces[0].get("person_key") if norm_faces else None)
+
+            self._frame_size = [int(frame_width or 0), int(frame_height or 0)]
+            self._faces = norm_faces
+            self._face_status = str(status or "absent")
+            self._face_updated_ts = time.time()
+
+            # Log concise ticker messages only when identity state meaningfully changes or filters engage
+            if static_ghost:
+                self._append_event_locked(
+                    kind="FACE_FILTER",
+                    severity="info",
+                    title="Static background phantom filtered",
+                    detail=f"box={norm_faces[0]['bbox']} score={norm_faces[0]['det_score']:.2f}" if norm_faces else "",
+                    camera_id=camera_id,
+                )
+            elif norm_faces and (self._face_status != prev_status or new_key != prev_key):
+                primary = norm_faces[0]
+                if primary["matched"]:
+                    tag = "FACE_LOCK"
+                    sev = "ok"
+                    title = f"Identity locked: {primary['label']}"
+                    detail = f"sim={primary['confidence']:.2f} det={primary['det_score']:.2f}" + (" (continuity)" if primary["continuity_match"] else "")
+                elif inconclusive:
+                    tag = "FACE_HOLD"
+                    sev = "warn"
+                    title = "Low-confidence face (holding)"
+                    detail = f"det={primary['det_score']:.2f} sim={primary['confidence']:.2f}"
+                else:
+                    tag = "FACE_UNK"
+                    sev = "alert"
+                    title = "Unrecognized subject in frame"
+                    detail = f"det={primary['det_score']:.2f} best_sim={primary['confidence']:.2f}"
+                self._append_event_locked(
+                    kind=tag,
+                    severity=sev,
+                    title=title,
+                    detail=detail,
+                    camera_id=camera_id,
+                )
+            elif not norm_faces and prev_status != "absent":
+                self._append_event_locked(
+                    kind="FACE_CLEAR",
+                    severity="info",
+                    title="No face in frame",
+                    detail="",
+                    camera_id=camera_id,
+                )
+            else:
+                self._seq += 1
+                self._cond.notify_all()
+
+    def record_motion_tick(
+        self,
+        *,
+        camera_id: str,
+        camera_name: str,
+        motion_score: float,
+        threshold: float,
+        hit: bool,
+        reason: str = "",
+    ) -> None:
+        with self._lock:
+            prev_hit = bool(self._motion.get("hit"))
+            self._active_camera_id = camera_id
+            self._active_camera_name = camera_name
+            self._motion = {
+                "score": round(float(motion_score or 0.0), 5),
+                "threshold": round(float(threshold or 0.0), 5),
+                "hit": bool(hit),
+                "camera_id": camera_id,
+                "camera_name": camera_name,
+                "updated_ts": round(time.time(), 3),
+            }
+            if reason == "min_vlm_interval":
+                self._pipeline_phase = "cooldown"
+            elif not hit and self._vlm.get("status") != "inspecting":
+                self._pipeline_phase = "standby"
+
+            if hit and not prev_hit:
+                self._pipeline_phase = "motion_gate"
+                self._append_event_locked(
+                    kind="MOTION",
+                    severity="info",
+                    title=f"Motion spike ({motion_score:.3f} >= {threshold:.3f})",
+                    detail=camera_name or camera_id,
+                    camera_id=camera_id,
+                )
+            else:
+                self._seq += 1
+                self._cond.notify_all()
+
+    def record_vlm_start(
+        self,
+        *,
+        camera_id: str,
+        camera_name: str,
+        motion_score: float,
+        trigger: str = "motion",
+    ) -> None:
+        with self._lock:
+            now_w = round(time.time(), 3)
+            self._pipeline_phase = "vlm_inspecting"
+            self._active_camera_id = camera_id
+            self._active_camera_name = camera_name
+            self._vlm.update({
+                "status": "inspecting",
+                "camera_id": camera_id,
+                "camera_name": camera_name,
+                "last_capture_ts": now_w,
+            })
+            self._append_event_locked(
+                kind="VLM_SCAN",
+                severity="warn",
+                title="Frame captured · Analyzing scene...",
+                detail=f"{trigger} (motion={motion_score:.3f}) on {camera_name or camera_id}",
+                camera_id=camera_id,
+            )
+
+    def record_vlm_result(
+        self,
+        *,
+        ok: bool,
+        camera_id: str,
+        camera_name: str,
+        category: str = "",
+        subject: str = "",
+        action: str = "",
+        summary: str = "",
+        notable_change: str = "",
+        gate_reason: str = "",
+        emitted: bool = False,
+        event_type: str = "",
+        mode_used: str = "local_ollama",
+        error: str = "",
+    ) -> None:
+        with self._lock:
+            now_w = round(time.time(), 3)
+            if not ok:
+                self._pipeline_phase = "standby"
+                self._vlm.update({
+                    "status": "error",
+                    "gate_reason": error or "vlm_failed",
+                })
+                self._append_event_locked(
+                    kind="VLM_ERR",
+                    severity="alert",
+                    title="VLM inspection error",
+                    detail=error or "vlm_failed",
+                    camera_id=camera_id,
+                )
+                return
+
+            self._vlm.update({
+                "status": "detected" if emitted else "observed",
+                "camera_id": camera_id,
+                "camera_name": camera_name,
+                "category": str(category or "none"),
+                "subject": str(subject or ""),
+                "action": str(action or ""),
+                "summary": str(summary or ""),
+                "notable_change": str(notable_change or ""),
+                "gate_reason": str(gate_reason or "ok"),
+                "mode_used": str(mode_used or "local_ollama"),
+                "event_type": str(event_type or ""),
+                "last_detect_ts": now_w,
+            })
+
+            if emitted:
+                self._pipeline_phase = "detected"
+                cat_lbl = str(category or "scene").upper()
+                subj_act = " · ".join(p for p in [subject, action] if p).strip()
+                self._append_event_locked(
+                    kind="VLM_LOCK",
+                    severity="ok",
+                    title=f"DETECTED [{cat_lbl}]",
+                    detail=subj_act or notable_change or summary,
+                    camera_id=camera_id,
+                    meta={"event_type": event_type, "category": category},
+                )
+            else:
+                self._pipeline_phase = "cooldown" if "cooldown" in str(gate_reason) else "standby"
+                cat_lbl = str(category or "none").upper()
+                self._append_event_locked(
+                    kind="VLM_OBS",
+                    severity="info",
+                    title=f"Observed [{cat_lbl}] ({gate_reason or 'quiet'})",
+                    detail=action or notable_change or summary,
+                    camera_id=camera_id,
+                )
+
+    def wait_for_update(self, last_seq: int, timeout_sec: float = 15.0) -> int:
+        with self._cond:
+            if self._seq <= last_seq:
+                self._cond.wait(timeout=max(0.2, float(timeout_sec)))
+            return self._seq
+
+    def get_snapshot(
+        self,
+        *,
+        since_seq: int = 0,
+        max_events: int = 20,
+        hud_cfg: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        with self._lock:
+            now_w = time.time()
+            # Expire stale face boxes after 12s without presence poll so HUD does not freeze old boxes
+            active_faces = list(self._faces) if (now_w - self._face_updated_ts) <= 12.0 else []
+            ev_list = [e for e in self._events if int(e.get("seq", 0)) > int(since_seq)]
+            if max_events > 0 and len(ev_list) > max_events:
+                ev_list = ev_list[-max_events:]
+            return {
+                "ok": True,
+                "seq": self._seq,
+                "pipeline_phase": self._pipeline_phase,
+                "active_camera_id": self._active_camera_id,
+                "active_camera_name": self._active_camera_name,
+                "frame_size": list(self._frame_size),
+                "face_status": self._face_status if active_faces else "absent",
+                "faces": active_faces,
+                "motion": dict(self._motion),
+                "vlm": dict(self._vlm),
+                "events": ev_list,
+                "hud_config": dict(hud_cfg) if hud_cfg is not None else {},
+            }
+
+
+_MONITOR_SINGLETON = VisionMonitorHub()
+
+
+def get_vision_monitor() -> VisionMonitorHub:
+    return _MONITOR_SINGLETON

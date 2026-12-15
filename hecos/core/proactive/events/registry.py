@@ -127,6 +127,8 @@ def get_topic_category(
         return "system"
     if et.startswith("hpm."):
         return "ecosystem"
+    if et.startswith("vision."):
+        return "vision"
     return "other"
 
 

@@ -30,9 +30,14 @@
         Object.keys(cfg.custom_events || {}).sort().forEach((k) => {
             sortedCustom[k] = cfg.custom_events[k];
         });
+        const sortedCatStyles = {};
+        Object.keys(cfg.category_styles || {}).sort().forEach((k) => {
+            if (cfg.category_styles[k]) sortedCatStyles[k] = String(cfg.category_styles[k]);
+        });
         return JSON.stringify({
             min_severity: String(cfg.min_severity || 'info'),
             default_style_mode: String(cfg.default_style_mode || 'creative_live'),
+            category_styles: sortedCatStyles,
             address_user_as: String(cfg.address_user_as || 'Admin'),
             max_spoken_tokens: Number(cfg.max_spoken_tokens ?? 65),
             custom_instructions: String(cfg.custom_instructions || ''),

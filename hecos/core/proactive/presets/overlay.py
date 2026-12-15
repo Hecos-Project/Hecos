@@ -48,6 +48,7 @@ def build_pack_from_config(
         min_severity=getattr(cfg, "min_severity", "info"),
         autonomy_profile=cfg.autonomy_profile,
         default_style_mode=cfg.default_style_mode,
+        category_styles=dict(getattr(cfg, "category_styles", None) or {}),
         address_user_as=cfg.address_user_as,
         max_spoken_tokens=cfg.max_spoken_tokens,
         custom_instructions=cfg.custom_instructions,
@@ -79,6 +80,7 @@ def apply_preset_to_config(
     out.min_severity = getattr(pack, "min_severity", "info") or "info"
     out.autonomy_profile = pack.autonomy_profile or "hecos"
     out.default_style_mode = pack.default_style_mode
+    out.category_styles = dict(getattr(pack, "category_styles", None) or {})
     out.address_user_as = pack.address_user_as or out.address_user_as
     out.max_spoken_tokens = pack.max_spoken_tokens
     out.custom_instructions = pack.custom_instructions

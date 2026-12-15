@@ -18,6 +18,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from hecos.core.proactive.config.schema import CompanionConfig, RuleConfig, build_default_rules
+from hecos.core.proactive.events import get_topic_category
 
 # Allowed severities per autonomy profile
 PROFILE_ALLOWED_SEVERITIES = {
@@ -244,7 +245,10 @@ class PolicyEvaluator:
 
         rule_enabled = rule.enabled
         rule_channels = list(rule.channels)
-        rule_style = rule.style_mode or eff_cfg.default_style_mode
+        cat_id = get_topic_category(event_type, custom_events=getattr(eff_cfg, "custom_events", None))
+        cat_styles = getattr(eff_cfg, "category_styles", None) or {}
+        cat_style = str(cat_styles.get(cat_id) or "").strip()
+        rule_style = rule.style_mode or cat_style or eff_cfg.default_style_mode
         rule_sev = rule.severity or event_sev
 
         # Apply Global Preset per-rule overrides if configured
@@ -325,6 +329,7 @@ class PolicyEvaluator:
                         voice_muted_by_quiet = True
                     eff_channels = [ch for ch in eff_channels if ch != "voice_tts"]
 
+            rapid_voice = bool((event.get("payload") or {}).get("rapid_voice"))
             if (
                 not ignore_cooldowns
                 and "voice_tts" in eff_channels
@@ -332,6 +337,7 @@ class PolicyEvaluator:
                 and self._last_voice_ts > 0
                 and (ts - self._last_voice_ts) < guards.global_voice_cooldown_sec
                 and rule_sev != "critical"
+                and not rapid_voice
             ):
                 eff_channels = [ch for ch in eff_channels if ch != "voice_tts"]
 

@@ -7,12 +7,12 @@
 {%- endmacro -%}
 <!-- HECOS PROACTIVE COMPANION & SYSTEM SENTINEL — CENTRAL HUB PANEL (Isolated Extension) -->
 <div id="tab-companion" class="panel">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_layout.css?v=20261215_opt3">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_presets.css?v=20261215_opt3">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_forms.css?v=20261215_opt3">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_rules.css?v=20261215_opt3">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_journal.css?v=20261215_opt3">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_chat_modals.css?v=20261215_opt3">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_layout.css?v=20261215_opt4">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_presets.css?v=20261215_opt4">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_forms.css?v=20261215_opt4">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_rules.css?v=20261215_opt4">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_journal.css?v=20261215_opt4">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_chat_modals.css?v=20261215_opt4">
 
   <div class="cmp-wrap">
 
@@ -227,7 +227,7 @@
 
               <div class="cmp-field">
                 <label for="cmp-style-mode">{{ tr_cmp('cmp_style_label', 'Default Announcement Style') }} {{ cmp_tip('Creative Live invents a fresh line every time; Guided Soul LLM rephrases a localized template; Static Fast Template uses zero LLM tokens.') }}</label>
-                <select id="cmp-style-mode" onchange="window.companionSaveConfig()">
+                <select id="cmp-style-mode" onchange="window.companionUpdateGlobalStyle ? window.companionUpdateGlobalStyle(this.value) : window.companionSaveConfig()">
                   <option value="creative_live">Creative Live — Free AI (Fresh original phrase every time)</option>
                   <option value="persona_llm">{{ tr_cmp('cmp_style_llm', 'Guided Soul LLM (In-character rephrase)') }}</option>
                   <option value="template_fast">{{ tr_cmp('cmp_style_fast', 'Static Fast Template (Zero LLM, Auto-Translated)') }}</option>
@@ -547,15 +547,15 @@
 
   </div>
 </div>
-<script src="/ext/companion/static/js/hub/hub_utils.js?v=20261215_opt3"></script>
-<script src="/ext/companion/static/js/hub/hub_rules_bulk.js?v=20261215_opt3"></script>
-<script src="/ext/companion/static/js/hub/hub_rules.js?v=20261215_opt3"></script>
-<script src="/ext/companion/static/js/hub/hub_preset_deps.js?v=20261215_opt3"></script>
-<script src="/ext/companion/static/js/hub/hub_preset_bridge.js?v=20261215_opt3"></script>
-<script src="/ext/companion/static/js/hub/hub_preset_io.js?v=20261215_opt3"></script>
-<script src="/ext/companion/static/js/hub/hub_presets.js?v=20261215_opt3"></script>
-<script src="/ext/companion/static/js/hub/hub_event_editor_ui.js?v=20261215_opt3"></script>
-<script src="/ext/companion/static/js/hub/hub_event_editor.js?v=20261215_opt3"></script>
-<script src="/ext/companion/static/js/hub/hub_journal.js?v=20261215_opt3"></script>
-<script src="/ext/companion/static/js/hub/hub_telemetry_lan.js?v=20261215_opt3"></script>
-<script src="/ext/companion/static/js/hub/hub_core.js?v=20261215_opt3"></script>
+<script src="/ext/companion/static/js/hub/hub_utils.js?v=20261215_opt4"></script>
+<script src="/ext/companion/static/js/hub/hub_rules_bulk.js?v=20261215_opt4"></script>
+<script src="/ext/companion/static/js/hub/hub_rules.js?v=20261215_opt4"></script>
+<script src="/ext/companion/static/js/hub/hub_preset_deps.js?v=20261215_opt4"></script>
+<script src="/ext/companion/static/js/hub/hub_preset_bridge.js?v=20261215_opt4"></script>
+<script src="/ext/companion/static/js/hub/hub_preset_io.js?v=20261215_opt4"></script>
+<script src="/ext/companion/static/js/hub/hub_presets.js?v=20261215_opt4"></script>
+<script src="/ext/companion/static/js/hub/hub_event_editor_ui.js?v=20261215_opt4"></script>
+<script src="/ext/companion/static/js/hub/hub_event_editor.js?v=20261215_opt4"></script>
+<script src="/ext/companion/static/js/hub/hub_journal.js?v=20261215_opt4"></script>
+<script src="/ext/companion/static/js/hub/hub_telemetry_lan.js?v=20261215_opt4"></script>
+<script src="/ext/companion/static/js/hub/hub_core.js?v=20261215_opt4"></script>

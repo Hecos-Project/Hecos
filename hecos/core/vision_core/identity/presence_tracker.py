@@ -136,10 +136,13 @@ class PresenceTracker:
                             self._state["last_seen_ts"] = now
                         return dict(self._state)
                     self._unknown_streak += 1
-                    if held_known and self._unknown_streak < confirm_misses:
+                    # Require confirm_misses consecutive non-inconclusive frames BOTH when holding a known person
+                    # AND when coming from absent/startup, so a single stray frame never triggers Unknown Alert.
+                    if self._unknown_streak < confirm_misses and prev_key != "unknown":
                         self._state["checked_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
                         self._state["checked_ts"] = now
-                        self._state["last_seen_ts"] = now
+                        if held_known:
+                            self._state["last_seen_ts"] = now
                         return dict(self._state)
 
                 new_key = primary["person_key"] if primary else "unknown"
@@ -165,6 +168,10 @@ class PresenceTracker:
                                 "face_count": face_count,
                             }, "important"))
                         if new_key == "unknown":
+                            logger.info(
+                                f"[VISION:FACE] Confirmed unknown visitor transition "
+                                f"(streak={self._unknown_streak}/{confirm_misses}, prev={prev_key or 'absent'})."
+                            )
                             to_emit.append((EVT_VISION_UNKNOWN, {
                                 "face_count": face_count,
                                 "source_id": obs.get("source_id") or "",

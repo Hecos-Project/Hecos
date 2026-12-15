@@ -146,6 +146,24 @@
         setVal('vc-fi-poll', fi.poll_interval_sec ?? 8);
         setVal('vc-fi-sim', fi.similarity_threshold ?? 0.38);
         setVal('vc-fi-login-sim', fi.face_login_threshold ?? 0.45);
+        setChk('vc-fi-align-native', fi.align_crop_on_native !== false);
+        setChk('vc-fi-static-ghost', fi.static_ghost_filter_enabled !== false);
+        setChk('vc-fi-suppress-changed', fi.suppress_changed_on_unknown !== false);
+        setVal('vc-fi-ghost-motion', fi.static_ghost_min_motion ?? 0.008);
+        setVal('vc-fi-unknown-misses', fi.confirm_unknown_misses ?? 3);
+        setVal('vc-fi-absence', fi.absence_timeout_sec ?? 20);
+        setVal('vc-fi-cont-delta', fi.continuity_threshold_delta ?? 0.06);
+        setVal('vc-fi-cont-win', fi.continuity_window_sec ?? 120);
+        setVal('vc-fi-unknown-min-px', fi.min_face_px_for_unknown ?? 44);
+        setVal('vc-fi-unknown-min-score', fi.min_det_score_for_unknown ?? 0.78);
+
+        const hud = cfg.optical_hud || {};
+        setChk('vc-hud-enabled', hud.enabled !== false);
+        setChk('vc-hud-reticles', hud.show_face_reticles !== false);
+        setChk('vc-hud-motion', hud.show_motion_bar !== false);
+        setChk('vc-hud-sync', hud.show_vlm_sync_banner !== false);
+        setChk('vc-hud-log', hud.show_event_log !== false);
+        setVal('vc-hud-max-lines', hud.max_log_lines ?? 16);
 
         if (typeof VC.applyLiveVisionToUI === 'function') {
             VC.applyLiveVisionToUI(cfg, status);
@@ -157,6 +175,12 @@
     function collectPayload() {
         const getChk = (id, fb = false) => { const el = document.getElementById(id); return el ? el.checked : fb; };
         const getVal = (id, fb = '') => { const el = document.getElementById(id); return el ? el.value : fb; };
+        const getNum = (id, fb, min, max) => {
+            const raw = getVal(id, '');
+            if (raw === '' || raw === null || raw === undefined) return fb;
+            const n = Number(raw);
+            return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fb;
+        };
 
         const unlocked = getChk('vc-cloud-unlock', false);
         const allowCloud = unlocked && getChk('vc-cloud-allow', false);
@@ -198,13 +222,31 @@
                 emit_bus_events: getChk('vc-fi-bus', true),
                 face_login_enabled: getChk('vc-fi-login', false),
                 face_login_require_liveness: getChk('vc-fi-liveness', true),
-                poll_interval_sec: Math.max(2, Number(getVal('vc-fi-poll', '8')) || 8),
-                similarity_threshold: Math.max(0.20, Math.min(0.85, Number(getVal('vc-fi-sim', '0.38')) || 0.38)),
-                face_login_threshold: Math.max(0.30, Math.min(0.90, Number(getVal('vc-fi-login-sim', '0.45')) || 0.45)),
+                poll_interval_sec: Math.round(getNum('vc-fi-poll', 8, 2, 300)),
+                similarity_threshold: getNum('vc-fi-sim', 0.38, 0.20, 0.85),
+                face_login_threshold: getNum('vc-fi-login-sim', 0.45, 0.30, 0.90),
+                align_crop_on_native: getChk('vc-fi-align-native', true),
+                static_ghost_filter_enabled: getChk('vc-fi-static-ghost', true),
+                suppress_changed_on_unknown: getChk('vc-fi-suppress-changed', true),
+                static_ghost_min_motion: getNum('vc-fi-ghost-motion', 0.008, 0.001, 0.10),
+                confirm_unknown_misses: Math.round(getNum('vc-fi-unknown-misses', 3, 1, 10)),
+                absence_timeout_sec: Math.round(getNum('vc-fi-absence', 20, 5, 600)),
+                continuity_threshold_delta: getNum('vc-fi-cont-delta', 0.06, 0.0, 0.15),
+                continuity_window_sec: getNum('vc-fi-cont-win', 120, 10, 600),
+                min_face_px_for_unknown: Math.round(getNum('vc-fi-unknown-min-px', 44, 16, 200)),
+                min_det_score_for_unknown: getNum('vc-fi-unknown-min-score', 0.78, 0.50, 0.98),
             },
             live_vision: (typeof VC.collectLiveVisionPayload === 'function')
                 ? VC.collectLiveVisionPayload()
                 : undefined,
+            optical_hud: {
+                enabled: getChk('vc-hud-enabled', true),
+                show_face_reticles: getChk('vc-hud-reticles', true),
+                show_motion_bar: getChk('vc-hud-motion', true),
+                show_vlm_sync_banner: getChk('vc-hud-sync', true),
+                show_event_log: getChk('vc-hud-log', true),
+                max_log_lines: Math.round(getNum('vc-hud-max-lines', 16, 4, 40)),
+            },
         };
     }
 

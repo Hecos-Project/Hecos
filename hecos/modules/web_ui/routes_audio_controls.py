@@ -19,10 +19,29 @@ def register_audio_controls_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
     @app.route("/api/audio/speaking/start", methods=["POST"])
     def speaking_start():
         nonlocal _speaking_timer
+        data = request.get_json(silent=True) or {}
         sm = _sm()
         if sm:
             sm.system_speaking = True
-            logger.debug("[WebUI] Audio speaking started on browser, pausing system mic.")
+            sid = str(data.get("session_id") or "").strip()
+            if sid:
+                sm.speaking_session_id = sid
+            elif not getattr(sm, "speaking_session_id", None):
+                try:
+                    from hecos.core.proactive.chat_bridge import _resolve_active_session_id
+                    sm.speaking_session_id = _resolve_active_session_id() or None
+                except Exception:
+                    pass
+            persona_lbl = str(data.get("persona_name") or "").strip()
+            if persona_lbl:
+                sm.speaking_persona = persona_lbl
+            src_lbl = str(data.get("source") or "").strip()
+            if src_lbl:
+                sm.speaking_source = src_lbl
+            logger.debug(
+                f"[WebUI] Audio speaking started (session={getattr(sm, 'speaking_session_id', None)}, "
+                f"source={getattr(sm, 'speaking_source', 'chat')}), pausing system mic."
+            )
             if _speaking_timer:
                 try:
                     _speaking_timer.cancel()
@@ -32,6 +51,9 @@ def register_audio_controls_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
             def _auto_reset():
                 if sm:
                     sm.system_speaking = False
+                    sm.speaking_session_id = None
+                    sm.speaking_persona = ""
+                    sm.speaking_source = ""
                     logger.debug("[WebUI] Auto-reset system_speaking to False after safety timeout.")
 
             _speaking_timer = threading.Timer(90.0, _auto_reset)
@@ -50,7 +72,16 @@ def register_audio_controls_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
             _speaking_timer = None
         sm = _sm()
         if sm:
+            try:
+                from hecos.core.proactive.voice_dispatcher import ProactiveVoiceDispatcher
+                if ProactiveVoiceDispatcher.is_playing():
+                    return jsonify({"ok": True, "still_playing_backend": True})
+            except Exception:
+                pass
             sm.system_speaking = False
+            sm.speaking_session_id = None
+            sm.speaking_persona = ""
+            sm.speaking_source = ""
             logger.debug("[WebUI] Audio speaking stopped on browser, resuming system mic.")
         return jsonify({"ok": True})
 
@@ -174,6 +205,12 @@ def register_audio_controls_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
         try:
             from hecos.core.audio.tts_manager import TTSManager
             TTSManager.stop()
+            sm = _sm()
+            if sm:
+                sm.system_speaking = False
+                sm.speaking_session_id = None
+                sm.speaking_persona = ""
+                sm.speaking_source = ""
             return jsonify({"ok": True})
         except Exception as e:
             return jsonify({"ok": False, "error": str(e)}), 500

@@ -161,6 +161,12 @@ def generate_dynamic_announcement(
             b_dict["temperature"] = max(cur_temp, 0.88)
             cur_rp = float(b_dict.get("repeat_penalty") or 1.05)
             b_dict["repeat_penalty"] = max(cur_rp, 1.16)
+        # Mirror effective runtime inference tuning onto effective_cfg for rich chat tooltip metadata
+        orig_b = (effective_cfg.get("backend") or {}).get(backend_type)
+        if isinstance(orig_b, dict):
+            for k in ("max_tokens", "num_predict", "max_length", "temperature", "repeat_penalty"):
+                if k in b_dict:
+                    orig_b[k] = b_dict[k]
 
     if token_budget <= 55:
         brevity_rule = "STRICT LIMIT: Reply with ONE single short sentence (max 10-16 words), ending with a period or exclamation mark. Do NOT add a second sentence."

@@ -43,6 +43,7 @@ class CompanionPresetPack(BaseModel):
     min_severity: RuleSeverity = "info"
     autonomy_profile: AutonomyProfile = "hecos"
     default_style_mode: StyleMode = "creative_live"
+    category_styles: Dict[str, str] = Field(default_factory=dict)
     address_user_as: str = Field(default="Admin", max_length=60)
     max_spoken_tokens: int = Field(default=75, ge=16, le=300)
     custom_instructions: str = Field(default="", max_length=1200)

@@ -227,17 +227,21 @@
         }
 
         const personaName = d.persona_name || window.HecosPersonaName || d.preset_name || 'Hecos_System_Soul';
+        const cleanSoul = String(personaName).replace(/\.yaml$/i, '');
+        const baseModelInfo = (d && d.model_info && typeof d.model_info === 'object') ? { ...d.model_info } : {};
         const modelInfo = {
+            ...baseModelInfo,
             proactive: true,
             event_id: eventId,
-            event_type: d.event_type || '',
-            severity: d.severity || 'info',
-            source: d.source || 'HECOS_CORE',
-            global_preset: d.preset_name || d.preset_id || personaName,
+            event_type: d.event_type || baseModelInfo.event_type || '',
+            severity: d.severity || baseModelInfo.severity || 'info',
+            source: d.source || baseModelInfo.source || 'HECOS_CORE',
+            global_preset: baseModelInfo.global_preset || d.preset_name || d.preset_id || personaName,
+            persona: baseModelInfo.persona || cleanSoul,
             persona_name: personaName,
-            backend: d.backend_used || 'proactive',
-            backend_label: `Proactive Companion (${d.style_used || 'auto'})`,
-            model: d.backend_used || 'companion',
+            backend: baseModelInfo.backend || d.backend_used || 'proactive',
+            backend_label: baseModelInfo.backend_label || `Proactive Companion (${d.style_used || 'auto'})`,
+            model: baseModelInfo.model || d.backend_used || 'companion',
         };
         if (d.audio_url) modelInfo.audio_url = String(d.audio_url);
         if (d.quiet_hours_muted) {
@@ -285,7 +289,11 @@
                 ? window.HecosDateTime.formatTime(d.ts || new Date())
                 : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
             msg.querySelector('.msg-bubble').textContent = text;
+            msg.dataset.modelInfo = JSON.stringify(modelInfo);
             chatArea.appendChild(msg);
+            if (typeof window.renderModelBadge === 'function') {
+                window.renderModelBadge(msg.querySelector('.msg-bubble'), modelInfo);
+            }
             createdMsg = msg;
         }
 
@@ -305,7 +313,7 @@
         }, {
             autoplayAudio: Boolean(opts && opts.autoplayAudio),
             isLive: true,
-            sessionId: d.session_id || '',
+            sessionId: d.session_id || (window.chatHistoryState && window.chatHistoryState.activeSessionId) || '',
             personaName: personaName,
         });
 

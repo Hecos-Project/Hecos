@@ -7,9 +7,10 @@ mounted inside Multimodal Perception (#tab-vision), Browser Frame Relay, Face Va
 from __future__ import annotations
 
 import base64
+import json
 import os
 import threading
-from flask import Response, jsonify, request, send_from_directory
+from flask import Response, jsonify, request, send_from_directory, stream_with_context
 from flask_login import current_user, login_required, login_user
 
 from hecos.core.logging import logger
@@ -22,6 +23,7 @@ from hecos.core.vision_core import (
     start_vision_core,
     update_vision_core_sections,
 )
+from hecos.core.vision_core.monitor import get_vision_monitor
 
 
 def _list_auth_users() -> list:
@@ -192,6 +194,21 @@ def init_routes(app):
         except Exception as exc:
             return jsonify({"ok": False, "error": str(exc)}), 400
 
+    @app.route("/api/ext/vision_core/browser-claim", methods=["POST"])
+    @login_required
+    def api_vision_core_browser_claim():
+        try:
+            body = request.get_json(silent=True) or {}
+            claiming = body.get("claiming", True)
+            relay = get_browser_relay()
+            if claiming:
+                relay.claim_camera(ttl_sec=float(body.get("ttl_sec") or 8.0))
+            else:
+                relay.release_claim()
+            return jsonify({"ok": True, "claimed": relay.is_claimed()})
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+
     @app.route("/api/ext/vision_core/live/status", methods=["GET"])
     @login_required
     def api_vision_core_live_status():
@@ -243,6 +260,87 @@ def init_routes(app):
             return jsonify({"ok": True, "live_vision": svc.live_watcher.get_status()})
         except Exception as exc:
             return jsonify({"ok": False, "error": str(exc)}), 400
+
+    # ── Optical Telemetry HUD & Real-Time Monitor Feed ────────────────────────
+
+    @app.route("/api/ext/vision_core/monitor/snapshot", methods=["GET"])
+    @login_required
+    def api_vision_core_monitor_snapshot():
+        try:
+            svc = get_vision_core()
+            cfg = svc.get_config()
+            since_seq = int(request.args.get("since_seq", 0) or 0)
+            hud_cfg = cfg.optical_hud.model_dump(mode="json")
+            snap = get_vision_monitor().get_snapshot(
+                since_seq=since_seq,
+                max_events=int(hud_cfg.get("max_log_lines", 16) or 16),
+                hud_cfg=hud_cfg,
+            )
+            snap["vision_enabled"] = bool(cfg.enabled)
+            snap["shutter_open"] = bool(cfg.optical_privacy.shutter_open)
+            snap["live_enabled"] = bool(cfg.live_vision.enabled)
+            return jsonify(snap)
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/vision_core/monitor/clear", methods=["POST"])
+    @login_required
+    def api_vision_core_monitor_clear():
+        try:
+            get_vision_monitor().clear()
+            return jsonify({"ok": True})
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/vision_core/monitor/stream", methods=["GET"])
+    @login_required
+    def api_vision_core_monitor_stream():
+        svc = get_vision_core()
+        mon = get_vision_monitor()
+        try:
+            start_seq = int(request.args.get("since_seq", 0) or 0)
+        except Exception:
+            start_seq = 0
+
+        def _gen():
+            last_sent = max(0, start_seq - 1)
+            # Send immediate initial state snapshot
+            cfg = svc.get_config()
+            hud_cfg = cfg.optical_hud.model_dump(mode="json")
+            init_snap = mon.get_snapshot(
+                since_seq=0,
+                max_events=int(hud_cfg.get("max_log_lines", 16) or 16),
+                hud_cfg=hud_cfg,
+            )
+            init_snap["vision_enabled"] = bool(cfg.enabled)
+            init_snap["shutter_open"] = bool(cfg.optical_privacy.shutter_open)
+            init_snap["live_enabled"] = bool(cfg.live_vision.enabled)
+            last_sent = int(init_snap.get("seq", 0))
+            yield f"data: {json.dumps(init_snap)}\n\n"
+
+            while True:
+                cur_seq = mon.wait_for_update(last_sent, timeout_sec=10.0)
+                if cur_seq > last_sent:
+                    cfg_now = svc.get_config()
+                    hud_now = cfg_now.optical_hud.model_dump(mode="json")
+                    delta = mon.get_snapshot(
+                        since_seq=last_sent,
+                        max_events=int(hud_now.get("max_log_lines", 16) or 16),
+                        hud_cfg=hud_now,
+                    )
+                    delta["vision_enabled"] = bool(cfg_now.enabled)
+                    delta["shutter_open"] = bool(cfg_now.optical_privacy.shutter_open)
+                    delta["live_enabled"] = bool(cfg_now.live_vision.enabled)
+                    last_sent = int(delta.get("seq", cur_seq))
+                    yield f"data: {json.dumps(delta)}\n\n"
+                else:
+                    yield ": keepalive\n\n"
+
+        return Response(
+            stream_with_context(_gen()),
+            mimetype="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @app.route("/api/ext/vision_core/models/status", methods=["GET"])
     @login_required

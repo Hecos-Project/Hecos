@@ -171,6 +171,11 @@
                             <input type="text" id="cmp-ev-topic" placeholder="e.g. care.senior.pharmacy_check">
                         </div>
 
+                        <div class="cmp-field full-span">
+                            <label for="cmp-ev-description">Description / What This Event Does ${tipIcon('Human-readable explanation shown inside the Event Rules Matrix explaining when it triggers and what Hecos should do.', 'Event Description')}</label>
+                            <textarea id="cmp-ev-description" rows="2" maxlength="320" placeholder="Explain clearly what this event reacts to and what you want Hecos to do or say..."></textarea>
+                        </div>
+
                         <div class="cmp-field">
                             <label for="cmp-ev-category">Category</label>
                             <select id="cmp-ev-category" onchange="window.companionAutoFillEventTopic()">

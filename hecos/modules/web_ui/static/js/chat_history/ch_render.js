@@ -180,6 +180,9 @@ function renderSessionList() {
     });
 
     container.innerHTML = html;
+    if (typeof window.updateChatSessionLeds === 'function') {
+        window.updateChatSessionLeds();
+    }
 }
 
 function _getChatLedLabel(status) {

@@ -680,3 +680,166 @@ def test_proactive_outbox_chat_channel_sse_and_incognito_persistence(tmp_path):
         if prev_sid:
             privacy_manager.set_session(prev_sid, prev_mode)
 
+
+def test_proactive_three_level_style_inheritance_and_rapid_voice_bypass():
+    """Verify Global -> Section/Category -> Rule style inheritance, preset preservation, and rapid_voice bypass."""
+    from hecos.core.proactive.policy import PolicyEvaluator
+    from hecos.core.proactive.events.schema import ProactiveEventDefinition
+    from hecos.core.proactive.presets import build_pack_from_config, apply_preset_to_config
+
+    pe = PolicyEvaluator()
+    cfg = CompanionConfig(
+        enabled=True,
+        autonomy_profile="hecos",
+        default_style_mode="creative_live",
+        category_styles={"vision": "persona_llm"},
+    )
+    cfg.context_guards.quiet_hours_enabled = False
+    cfg.context_guards.global_voice_cooldown_sec = 45
+    cfg.rules["vision.live.commentary"].enabled = True
+    cfg.rules["vision.live.commentary"].style_mode = None
+    cfg.rules["vision.live.interaction"].enabled = True
+    cfg.rules["vision.live.interaction"].style_mode = "template_fast"
+    cfg.rules["net.connectivity.restored"].enabled = True
+    cfg.rules["net.connectivity.restored"].style_mode = None
+
+    # 1. Rule=None + Category(vision)=persona_llm -> inherits persona_llm from Section
+    ev_vis_c = event_bus.build_event_envelope(
+        "vision.live.commentary",
+        {"category": "pet", "scene_summary": "Cat jumped on desk.", "rapid_voice": True},
+        severity="info",
+    )
+    d_vis_c = pe.evaluate(ev_vis_c, cfg, active_preset_override={}, now_ts=1000.0)
+    assert d_vis_c.allowed is True
+    assert d_vis_c.effective_style_mode == "persona_llm"
+    assert "voice_tts" in d_vis_c.effective_channels
+
+    # 2. Rule=template_fast overrides Category(vision)=persona_llm + rapid_voice=True bypasses 45s voice cooldown (dt=5s)
+    ev_vis_i = event_bus.build_event_envelope(
+        "vision.live.interaction",
+        {"category": "object_shown", "subject": "remote", "rapid_voice": True},
+        severity="info",
+    )
+    d_vis_i = pe.evaluate(ev_vis_i, cfg, active_preset_override={}, now_ts=1005.0)
+    assert d_vis_i.allowed is True
+    assert d_vis_i.effective_style_mode == "template_fast"
+    assert "voice_tts" in d_vis_i.effective_channels
+
+    # 3. Rule=None + Category(network)=unset -> falls back to Global(creative_live), and rapid_voice=False respects 45s voice cooldown
+    ev_net = event_bus.build_event_envelope("net.connectivity.restored", {"downtime_sec": 30}, severity="important")
+    d_net = pe.evaluate(ev_net, cfg, active_preset_override={}, now_ts=1010.0)
+    assert d_net.allowed is True
+    assert d_net.effective_style_mode == "creative_live"
+    assert "voice_tts" not in d_net.effective_channels
+
+    # 4. Preset export/apply preserves category_styles & event description
+    cfg.custom_events["custom.desk_stretch"] = ProactiveEventDefinition(
+        id="custom.desk_stretch",
+        category="care",
+        description="Reminds user to stretch their back every 90 minutes.",
+        label_en="Desk Stretch",
+    )
+    pack = build_pack_from_config(cfg, preset_id="inherit_test", name="Inherit Test")
+    assert pack.category_styles == {"vision": "persona_llm"}
+    restored = apply_preset_to_config(CompanionConfig(), pack)
+    assert restored.category_styles == {"vision": "persona_llm"}
+    assert restored.custom_events["custom.desk_stretch"].description == "Reminds user to stretch their back every 90 minutes."
+
+
+def test_proactive_model_info_tooltip_parity_with_sidebar():
+    """Verify proactive model_info includes full Model/Backend/Preset/Soul/Inference/TTS fields like sidebar & normal chat."""
+    from hecos.core.proactive.chat_bridge import build_proactive_model_info
+
+    merged_cfg = {
+        "ai": {"active_personality": "Urania_9800.yaml", "tts_engine": "piper", "tts_voice": "it_IT-paola-medium.onnx"},
+        "voice": {"tts_engine": "piper", "tts_voice": "it_IT-paola-medium.onnx"},
+        "backend": {
+            "type": "ollama",
+            "ollama": {
+                "model": "masska129/gemma-4-abliterated:12b-qat",
+                "temperature": 0.88,
+                "top_p": 0.92,
+                "repeat_penalty": 1.16,
+                "num_ctx": 40960,
+                "num_predict": 104,
+                "num_gpu": 99,
+            },
+        },
+        "llm": {"temperature": 0.7, "top_p": 0.9, "repeat_penalty": 1.1, "num_ctx": 4096, "num_predict": 512},
+    }
+    info = build_proactive_model_info(
+        event_id="evt_tip1",
+        event_type="vision.live.commentary",
+        severity="info",
+        source="VISION_LIVE",
+        preset_id="urania_9800_gp",
+        preset_name="Urania 9800 GP",
+        persona_name="Urania_9800",
+        backend_used="ollama",
+        style_used="creative_live",
+        merged_config=merged_cfg,
+    )
+    assert info["proactive"] is True
+    assert info["model"] == "masska129/gemma-4-abliterated:12b-qat"
+    assert info["backend"] == "ollama"
+    assert "ollama" in info["backend_label"].lower() and "creative_live" in info["backend_label"]
+    assert info["global_preset"] == "Urania 9800 GP"
+    assert info["persona"] == "Urania_9800"
+    assert info["persona_name"] == "Urania_9800"
+    assert info["temperature"] == 0.88
+    assert info["top_p"] == 0.92
+    assert info["repeat_penalty"] == 1.16
+    assert info["num_ctx"] == 40960
+    assert info["num_predict"] == 104
+    assert info["num_gpu"] == 99
+    assert info["tts_engine"] == "piper"
+    assert "paola" in info["tts_voice"]
+
+
+def test_proactive_speaking_status_exposed_and_cleared_on_audio_stop():
+    """Verify /api/audio/speaking/start -> /hecos/status yellow speaking tracking -> /api/audio/stop reset."""
+    from types import SimpleNamespace
+    import logging
+    from flask import Flask
+    from hecos.modules.web_ui.routes_audio_controls import register_audio_controls_routes
+    from hecos.modules.web_ui.routes_system_status import init_system_status_routes
+
+    app = Flask("speaking_status_test")
+    app.secret_key = "test-secret"
+    log = logging.getLogger("speaking_status_test")
+    sm = SimpleNamespace(
+        listening_status=True,
+        voice_status=True,
+        push_to_talk=False,
+        last_tool=None,
+        last_tokens_prompt=0,
+        last_tokens_completion=0,
+        last_model="test",
+        system_speaking=False,
+        speaking_session_id=None,
+        speaking_persona="",
+        speaking_source="",
+    )
+    cfg_mgr = SimpleNamespace(config={"ai": {}, "backend": {"type": "ollama", "ollama": {"model": "gemma"}}, "routing_engine": {}}, yaml_path="")
+    register_audio_controls_routes(app, cfg_mgr, ".", log, get_sm=lambda: sm)
+    init_system_status_routes(app, cfg_mgr, ".", log, get_sm=lambda: sm, cpu_cache={"v": 0}, get_vram_usage=lambda: "0%")
+
+    cl = app.test_client()
+    r1 = cl.post("/api/audio/speaking/start", json={"session_id": "sess_proactive_99", "persona_name": "Urania_9800", "source": "companion"})
+    assert r1.status_code == 200 and r1.get_json()["ok"] is True
+
+    st1 = cl.get("/hecos/status").get_json()
+    assert st1["system_speaking"] is True
+    assert st1["speaking_session_id"] == "sess_proactive_99"
+    assert st1["speaking_persona"] == "Urania_9800"
+    assert st1["speaking_source"] == "companion"
+
+    with patch("hecos.core.audio.tts_manager.TTSManager.stop") as mock_stop:
+        r2 = cl.post("/api/audio/stop")
+        assert r2.status_code == 200 and r2.get_json()["ok"] is True
+        mock_stop.assert_called_once()
+
+    st2 = cl.get("/hecos/status").get_json()
+    assert st2["system_speaking"] is False
+    assert st2["speaking_session_id"] is None
+

@@ -21,6 +21,7 @@ from hecos.core.events import bus as event_bus
 from hecos.core.logging import logger
 from hecos.core.vision_core.camera import EphemeralFrame, capture_ephemeral_frame, list_all_cameras
 from hecos.core.vision_core.config.store import is_incognito
+from hecos.core.vision_core.monitor import get_vision_monitor
 from hecos.core.vision_core.scene.scene_analyzer import analyze_ephemeral_scene
 
 EVT_VISION_LIVE_COMMENTARY = "vision.live.commentary"
@@ -54,10 +55,10 @@ PROFILE_PRESETS: Dict[str, Dict[str, float]] = {
         "min_comment_sec": 35.0,
     },
     "live": {
-        "poll_sec": 1.6,
-        "motion_threshold": 0.014,
-        "min_vlm_sec": 3.5,
-        "min_comment_sec": 14.0,
+        "poll_sec": 1.4,
+        "motion_threshold": 0.012,
+        "min_vlm_sec": 2.5,
+        "min_comment_sec": 8.0,
     },
 }
 
@@ -305,9 +306,11 @@ class LiveVisionWatcher:
             f"{viewer_line}"
             f"Recent visual observations on this camera:\n{hist_block}\n\n"
             "Inspect the CURRENT frame carefully and compare it with recent observations.\n"
-            "Notice real-life actions, objects, animals/pets, people entering, gestures toward camera, eating/drinking, or potential alerts.\n"
+            "Pay special attention to: objects picked up or held toward the camera (e.g. mug, TV remote, phone, book, box), "
+            "hand gestures (waving, thumbs up, peace sign, pointing, funny/rude gestures), pets entering or moving, "
+            "someone entering/leaving the room, eating/drinking, or potential safety issues.\n"
             "Be truthful and strictly grounded in what is actually visible — NEVER invent unseen details.\n"
-            "Set `should_comment` to true ONLY if there is something genuinely fresh, interesting, social, or actionable a real friend/companion in the room would naturally comment on now (e.g. starting a meal/snack -> eating, pet appearing/doing something cute -> pet, holding an object up to camera -> object_shown, waving/thumbs up -> gesture, clear new activity, someone arriving, or safety alert).\n"
+            "Set `should_comment` to true whenever there is something genuinely fresh, interesting, social, or actionable a real friend/companion in the room would naturally comment on now (e.g. holding up or using a new item like a mug/remote -> object_shown, waving/gesturing -> gesture, starting a meal/snack -> eating, pet appearing/doing something cute -> pet, new person arriving -> person_entered, clear new activity, or safety alert).\n"
             "Set `should_comment` to false if the scene is essentially a continuation of what was just observed.\n\n"
             "Return ONLY one compact JSON object with these exact keys:\n"
             "{\n"
@@ -351,7 +354,14 @@ class LiveVisionWatcher:
                 return False, cat, urgency, "global_cooldown"
 
             cooldowns = getattr(live_cfg, "category_cooldowns", None) or {}
-            cat_cd = float(cooldowns.get(cat, 180))
+            base_cd = float(cooldowns.get(cat, 180))
+            profile = str(getattr(live_cfg, "reactivity_profile", "balanced") or "balanced").lower()
+            if profile == "live":
+                scale = float(getattr(live_cfg, "live_category_cooldown_scale", 0.25) or 0.25)
+                scale = max(0.05, min(1.0, scale))
+                cat_cd = max(4.0, base_cd * scale)
+            else:
+                cat_cd = base_cd
             last_cat_ts = self._last_category_ts.get(f"{camera_id}:{cat}", 0.0)
             if last_cat_ts > 0 and (now_mono - last_cat_ts) < cat_cd:
                 return False, cat, urgency, f"category_cooldown:{cat}"
@@ -386,6 +396,7 @@ class LiveVisionWatcher:
             return {"ok": False, "skipped": True, "reason": "shutter_closed"}
         if cfg.optical_privacy.pause_in_incognito and is_incognito():
             self.clear_memory()
+            get_vision_monitor().clear()
             return {"ok": False, "skipped": True, "reason": "incognito_paused"}
         if live_cfg.pause_when_llm_busy and self._is_busy_fn():
             return {"ok": False, "skipped": True, "reason": "system_busy"}
@@ -434,6 +445,14 @@ class LiveVisionWatcher:
 
             if not force_vlm:
                 if not motion_hit and not heartbeat_hit:
+                    get_vision_monitor().record_motion_tick(
+                        camera_id=cam_id,
+                        camera_name=cam_label,
+                        motion_score=motion_score,
+                        threshold=float(tuning["motion_threshold"]),
+                        hit=False,
+                        reason="below_motion_threshold",
+                    )
                     return {
                         "ok": True,
                         "camera_id": cam_id,
@@ -442,6 +461,14 @@ class LiveVisionWatcher:
                         "reason": "below_motion_threshold",
                     }
                 if last_vlm > 0 and elapsed_vlm < min_vlm_sec:
+                    get_vision_monitor().record_motion_tick(
+                        camera_id=cam_id,
+                        camera_name=cam_label,
+                        motion_score=motion_score,
+                        threshold=float(tuning["motion_threshold"]),
+                        hit=bool(motion_hit),
+                        reason="min_vlm_interval",
+                    )
                     return {
                         "ok": True,
                         "camera_id": cam_id,
@@ -450,19 +477,53 @@ class LiveVisionWatcher:
                         "reason": "min_vlm_interval",
                     }
 
+            get_vision_monitor().record_motion_tick(
+                camera_id=cam_id,
+                camera_name=cam_label,
+                motion_score=motion_score,
+                threshold=float(tuning["motion_threshold"]),
+                hit=True,
+                reason="vlm_trigger",
+            )
+            trigger_kind = "manual" if force_vlm else ("motion" if motion_hit else "heartbeat")
+            get_vision_monitor().record_vlm_start(
+                camera_id=cam_id,
+                camera_name=cam_label,
+                motion_score=motion_score,
+                trigger=trigger_kind,
+            )
+
             prompt = self._build_vlm_prompt(cam_id, cam_label, now_w)
             with self._lock:
                 self._last_vlm_ts[cam_id] = now_m
                 self._total_vlm_calls += 1
 
-            vlm_res = self._analyze_fn(frame, cfg, custom_prompt=prompt) or {}
+            if self._analyze_fn is analyze_ephemeral_scene:
+                vlm_res = self._analyze_fn(
+                    frame,
+                    cfg,
+                    custom_prompt=prompt,
+                    max_resolution_px=int(getattr(live_cfg, "vlm_max_resolution_px", 640) or 0),
+                    jpeg_quality=int(getattr(live_cfg, "vlm_jpeg_quality", 82) or 82),
+                    num_predict=int(getattr(live_cfg, "vlm_num_predict", 240) or 240),
+                    timeout_sec=int(getattr(live_cfg, "vlm_timeout_sec", 25) or 25),
+                ) or {}
+            else:
+                vlm_res = self._analyze_fn(frame, cfg, custom_prompt=prompt) or {}
         finally:
             frame.wipe()
 
         if not vlm_res.get("ok"):
             err = str(vlm_res.get("error") or "vlm_failed")
+            logger.warning(f"[VISION:LIVE] cam={cam_id} VLM check failed: {err}")
             with self._lock:
                 self._last_status_error = f"VLM: {err}"
+            get_vision_monitor().record_vlm_result(
+                ok=False,
+                camera_id=cam_id,
+                camera_name=cam_label,
+                error=err,
+            )
             return {"ok": False, "camera_id": cam_id, "vlm_called": True, "error": err}
 
         parsed = parse_live_scene_json(str(vlm_res.get("description") or ""))
@@ -507,6 +568,12 @@ class LiveVisionWatcher:
                 self._last_comment_at = datetime.now().astimezone().isoformat(timespec="seconds")
                 self._last_comment_summary = summary
 
+        logger.info(
+            f"[VISION:LIVE] cam={cam_id} motion={motion_score:.4f} cat={cat} "
+            f"comment={bool(parsed.get('should_comment', False))} gate={gate_reason} "
+            f"subj={subject!r} act={action!r} summary={summary!r}"
+        )
+
         event_type = ""
         if should_emit and bool(getattr(live_cfg, "emit_bus_events", True)):
             if urgency == "critical" or cat == "alert":
@@ -521,6 +588,10 @@ class LiveVisionWatcher:
             if viewer.get("present") and isinstance(viewer.get("primary_person"), dict):
                 viewer_name = str(viewer["primary_person"].get("display_name") or "").strip()
 
+            profile = str(getattr(live_cfg, "reactivity_profile", "balanced") or "balanced").lower()
+            bypass_cfg = getattr(live_cfg, "bypass_global_voice_cooldown", None)
+            rapid_voice = bool(bypass_cfg) if bypass_cfg is not None else (profile == "live")
+
             payload = {
                 "camera_id": cam_id,
                 "camera_name": cam_label,
@@ -532,6 +603,7 @@ class LiveVisionWatcher:
                 "suggested_reaction": reaction,
                 "viewer_name": viewer_name,
                 "urgency": urgency,
+                "rapid_voice": rapid_voice,
                 "observed_at": datetime.now().astimezone().strftime("%H:%M:%S"),
             }
             cloud_used = bool(vlm_res.get("cloud_allowed"))
@@ -546,6 +618,20 @@ class LiveVisionWatcher:
             except Exception as exc:
                 logger.debug(f"[VISION:LIVE] Event emit failed: {exc}")
 
+        get_vision_monitor().record_vlm_result(
+            ok=True,
+            camera_id=cam_id,
+            camera_name=cam_label,
+            category=cat,
+            subject=subject,
+            action=action,
+            summary=summary,
+            notable_change=notable_change,
+            gate_reason=gate_reason,
+            emitted=bool(event_type),
+            event_type=event_type,
+            mode_used=str(vlm_res.get("mode_used") or "local_ollama"),
+        )
         _emit_live_sse(self.get_status())
         return {
             "ok": True,
@@ -627,6 +713,7 @@ class LiveVisionWatcher:
                 "shutter_open": bool(cfg.optical_privacy.shutter_open),
                 "incognito_active": bool(is_incognito()),
                 "reactivity_profile": str(live_cfg.reactivity_profile or "balanced"),
+                "vlm_max_resolution_px": int(getattr(live_cfg, "vlm_max_resolution_px", 640) or 0),
                 "watched_cameras": watched,
                 "watched_camera_ids": list(live_cfg.watched_camera_ids or []),
                 "inject_scene_in_chat": bool(live_cfg.inject_scene_in_chat),

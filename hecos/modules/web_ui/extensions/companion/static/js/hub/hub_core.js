@@ -193,6 +193,7 @@
                 trusted_macs: trustedMacs,
             },
             useful_contacts: (_cmpConfig && _cmpConfig.useful_contacts) || [],
+            category_styles: (_cmpConfig && _cmpConfig.category_styles) ? _cmpConfig.category_styles : {},
             rules: (_cmpConfig && _cmpConfig.rules) ? _cmpConfig.rules : {},
         };
     }

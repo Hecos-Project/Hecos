@@ -105,6 +105,7 @@ class CompanionConfig(BaseModel):
     autonomy_profile: AutonomyProfile = "hecos"  # legacy internal field (kept for backwards compatibility)
     dedicated_preset_id: str = ""  # "" = Follow active system Global Preset
     default_style_mode: StyleMode = "creative_live"  # creative_live | persona_llm | template_fast
+    category_styles: Dict[str, str] = Field(default_factory=dict)  # per-category style override ("creative_live"|"persona_llm"|"template_fast")
     language: str = "auto"  # "auto" (infer from TTS voice / system) | "it" | "en" | "es" | "fr" | "de" | "pt"
     voice_output: VoiceOutputMode = "auto"  # auto | browser | pc_speakers | both
     address_user_as: str = "Admin"

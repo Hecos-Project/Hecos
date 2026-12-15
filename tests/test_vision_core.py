@@ -720,6 +720,315 @@ def test_core_system_multimodal_perception_toggle_disables_all_vision(tmp_path):
         get_browser_relay().clear()
 
 
+def test_native_full_res_sface_align_crop_on_hd_frame():
+    from hecos.core.vision_core.identity.face_engine import LocalFaceEngine
+
+    eng = LocalFaceEngine()
+    captured = []
+
+    class _FakeRecognizer:
+        def alignCrop(self, img, row):
+            captured.append((img.shape[:2], [round(float(v), 2) for v in row[:6]]))
+            return np.zeros((112, 112, 3), dtype=np.uint8)
+
+        def feature(self, aligned):
+            return _unit_vec(11)
+
+    eng._loaded = True
+    eng._recognizer = _FakeRecognizer()
+    # Face at 640x360 = 27x34 -> in 1920x1080 native space (3x) it is 81x102 (>= 72px!)
+    # If Pass 2 (1280x720) returns scale=1280/1920=0.6667, 54x68 -> native 81x102
+    row_1280 = np.array(
+        [400.0, 200.0, 54.0, 68.0, 416.0, 224.0, 438.0, 224.0, 427.0, 238.0, 418.0, 252.0, 436.0, 252.0, 0.89],
+        dtype=np.float32,
+    )
+    frame_hd = np.zeros((1080, 1920, 3), dtype=np.uint8)
+
+    with patch.object(eng, "_ensure_loaded", return_value=True), \
+         patch.object(eng, "_run_yunet_on", side_effect=[None, np.array([row_1280], dtype=np.float32)]):
+        faces_nat = eng.detect_and_embed(frame_hd, use_native_crop=True)
+
+    assert len(faces_nat) == 1
+    assert faces_nat[0].bbox == [600, 300, 81, 102]
+    assert len(captured) == 1
+    # Native crop must sample directly from the 1080x1920 frame at full mapped coordinates
+    assert captured[0][0] == (1080, 1920)
+    assert captured[0][1][:4] == [600.0, 300.0, 81.0, 102.0]
+
+    captured.clear()
+    with patch.object(eng, "_ensure_loaded", return_value=True), \
+         patch.object(eng, "_run_yunet_on", side_effect=[None, np.array([row_1280], dtype=np.float32)]):
+        eng.detect_and_embed(frame_hd, use_native_crop=False)
+
+    assert len(captured) == 1
+    assert captured[0][0] != (1080, 1920)
+
+
+def test_presence_unknown_hysteresis_from_absent_state():
+    from hecos.core.vision_core.identity import EVT_VISION_UNKNOWN, PresenceTracker
+
+    cfg = VisionConfig()
+    cfg.face_identity.confirm_unknown_misses = 3
+    cfg.face_identity.emit_bus_events = True
+
+    tracker = PresenceTracker(lambda: {}, lambda: cfg)
+    events = []
+    sub = lambda env: events.append((env["type"], env.get("payload") or {})) if str(env.get("type", "")).startswith("vision.") else None
+    event_bus.subscribe("*", sub)
+    try:
+        # Transition first to explicit "absent" state (as happens after user steps away)
+        tracker.record_observation({"face_count": 0, "status": "absent", "primary_person": None, "all_faces": []}, emit_events=True, allow_hysteresis=True)
+        assert tracker.get_state()["status"] == "absent"
+
+        unk_obs = {"face_count": 1, "status": "unknown", "primary_person": None, "all_faces": [{"matched": False}], "inconclusive": False}
+        # Coming from absent: misses 1 & 2 must NOT trigger Unknown Visitor yet
+        st1 = tracker.record_observation(unk_obs, emit_events=True, allow_hysteresis=True)
+        st2 = tracker.record_observation(unk_obs, emit_events=True, allow_hysteresis=True)
+        assert st1["status"] == "absent" and st2["status"] == "absent"
+        assert [t for t, _ in events] == []
+
+        # Inconclusive frame must NOT advance the streak to confirmation
+        tracker.record_observation({**unk_obs, "inconclusive": True}, emit_events=True, allow_hysteresis=True)
+        assert tracker.get_state()["status"] == "absent"
+        assert [t for t, _ in events] == []
+
+        # 3rd genuine unrecognized observation confirms Unknown Visitor
+        st3 = tracker.record_observation(unk_obs, emit_events=True, allow_hysteresis=True)
+        assert st3["status"] == "unknown"
+        assert [t for t, _ in events] == [EVT_VISION_UNKNOWN]
+    finally:
+        event_bus.unsubscribe("*", sub)
+
+
+def test_static_background_ghost_filter_vs_moving_visitor(tmp_path):
+    import time
+    from hecos.core.vision_core.camera import EphemeralFrame
+    from hecos.core.vision_core.identity import DetectedFace, EVT_VISION_UNKNOWN
+
+    def _mk_frame(arr):
+        return EphemeralFrame(bgr=arr, jpeg_bytes=b"", width=640, height=480, source_id="usb_0", source_kind="usb", captured_at=time.time())
+
+    cfg = VisionConfig()
+    cfg.enabled = True
+    cfg.optical_privacy.shutter_open = True
+    cfg.face_identity.enabled = True
+    cfg.face_identity.emit_bus_events = True
+    cfg.face_identity.confirm_unknown_misses = 3
+    cfg.face_identity.static_ghost_filter_enabled = True
+    cfg.face_identity.static_ghost_min_motion = 0.008
+
+    svc = VisionCoreService(vault_db_path=str(tmp_path / "ghost_vault.db"))
+    svc._tracker.record_observation({"face_count": 0, "status": "absent", "primary_person": None, "all_faces": []}, emit_events=False, allow_hysteresis=True)
+    events = []
+    sub = lambda env: events.append((env["type"], env.get("payload") or {})) if str(env.get("type", "")).startswith("vision.") else None
+    event_bus.subscribe("*", sub)
+
+    # Identical wall texture inside bbox [100, 100, 64, 80] across static frames
+    wall_frame = np.full((480, 640, 3), 120, dtype=np.uint8)
+    fake_face = DetectedFace(bbox=[100, 100, 64, 80], det_score=0.82, embedding=_unit_vec(77), area=5120)
+
+    try:
+        with patch.object(svc, "get_config", return_value=cfg), \
+             patch.object(svc._engine, "is_ready", return_value=True), \
+             patch.object(svc._engine, "detect_and_embed", return_value=[fake_face]), \
+             patch.object(svc, "capture_frame", side_effect=lambda **kw: _mk_frame(wall_frame.copy())):
+            obs1 = svc.identify_now(allow_hysteresis=True, emit_events=True)
+            obs2 = svc.identify_now(allow_hysteresis=True, emit_events=True)
+            obs3 = svc.identify_now(allow_hysteresis=True, emit_events=True)
+
+        assert obs1["static_ghost"] is False
+        assert obs2["static_ghost"] is True and obs2["inconclusive"] is True
+        assert obs3["static_ghost"] is True and obs3["inconclusive"] is True
+        assert svc.tracker.get_state()["status"] == "absent"
+        assert [t for t, _ in events] == []
+
+        # Real moving visitor changes luminance across consecutive frames -> reaches confirm_misses=3
+        moving_frames = []
+        for idx in range(3):
+            img = np.full((480, 640, 3), 60 + idx * 60, dtype=np.uint8)
+            moving_frames.append(_mk_frame(img))
+
+        with patch.object(svc, "get_config", return_value=cfg), \
+             patch.object(svc._engine, "is_ready", return_value=True), \
+             patch.object(svc._engine, "detect_and_embed", return_value=[fake_face]), \
+             patch.object(svc, "capture_frame", side_effect=moving_frames):
+            m1 = svc.identify_now(allow_hysteresis=True, emit_events=True)
+            m2 = svc.identify_now(allow_hysteresis=True, emit_events=True)
+            m3 = svc.identify_now(allow_hysteresis=True, emit_events=True)
+
+        assert m1["static_ghost"] is False and m2["static_ghost"] is False and m3["static_ghost"] is False
+        assert svc.tracker.get_state()["status"] == "unknown"
+        assert [t for t, _ in events] == [EVT_VISION_UNKNOWN]
+
+        # Disabling static_ghost_filter_enabled allows even static frames through
+        events.clear()
+        cfg.face_identity.static_ghost_filter_enabled = False
+        cfg.face_identity.confirm_unknown_misses = 2
+        svc._tracker = svc._tracker.__class__(lambda: {}, lambda: cfg)
+        svc._prev_unknown_roi = None
+        with patch.object(svc, "get_config", return_value=cfg), \
+             patch.object(svc._engine, "is_ready", return_value=True), \
+             patch.object(svc._engine, "detect_and_embed", return_value=[fake_face]), \
+             patch.object(svc, "capture_frame", side_effect=lambda **kw: _mk_frame(wall_frame.copy())):
+            s1 = svc.identify_now(allow_hysteresis=True, emit_events=True)
+            s2 = svc.identify_now(allow_hysteresis=True, emit_events=True)
+        assert s1["static_ghost"] is False and s2["static_ghost"] is False
+        assert svc.tracker.get_state()["status"] == "unknown"
+        assert [t for t, _ in events] == [EVT_VISION_UNKNOWN]
+    finally:
+        event_bus.unsubscribe("*", sub)
+
+
+def test_vision_core_config_api_persists_new_face_identity_knobs(tmp_path):
+    from flask import Flask
+    from flask_login import LoginManager
+    from hecos.core.vision_core.config.store import load_vision_core_config, save_vision_core_config
+    from hecos.modules.web_ui.extensions.vision_core.main import init_routes
+
+    orig_cfg = load_vision_core_config(force_reload=True)
+    svc = VisionCoreService(vault_db_path=str(tmp_path / "cfg_vault.db"))
+    app = Flask(__name__)
+    app.secret_key = "test-vision-fi-cfg"
+    app.config["LOGIN_DISABLED"] = True
+    LoginManager().init_app(app)
+    with patch("hecos.modules.web_ui.extensions.vision_core.main.start_vision_core"):
+        init_routes(app)
+    client = app.test_client()
+
+    try:
+        with patch("hecos.modules.web_ui.extensions.vision_core.main.get_vision_core", return_value=svc):
+            resp = client.post(
+                "/api/ext/vision_core/config",
+                json={
+                    "face_identity": {
+                        "align_crop_on_native": False,
+                        "static_ghost_filter_enabled": False,
+                        "static_ghost_min_motion": 0.015,
+                        "confirm_unknown_misses": 5,
+                        "absence_timeout_sec": 35,
+                        "continuity_threshold_delta": 0.08,
+                        "continuity_window_sec": 180.0,
+                        "min_face_px_for_unknown": 56,
+                        "min_det_score_for_unknown": 0.84,
+                        "suppress_changed_on_unknown": False,
+                    }
+                },
+            )
+            assert resp.status_code == 200 and resp.get_json()["ok"] is True
+            reloaded = load_vision_core_config(force_reload=True).face_identity
+            assert reloaded.align_crop_on_native is False
+            assert reloaded.static_ghost_filter_enabled is False
+            assert reloaded.static_ghost_min_motion == 0.015
+            assert reloaded.confirm_unknown_misses == 5
+            assert reloaded.absence_timeout_sec == 35
+            assert reloaded.continuity_threshold_delta == 0.08
+            assert reloaded.continuity_window_sec == 180.0
+            assert reloaded.min_face_px_for_unknown == 56
+            assert reloaded.min_det_score_for_unknown == 0.84
+            assert reloaded.suppress_changed_on_unknown is False
+    finally:
+        save_vision_core_config(orig_cfg)
+
+
+def test_optical_telemetry_hud_monitor_bus_and_routes(tmp_path):
+    from flask import Flask
+    from flask_login import LoginManager
+    from hecos.core.vision_core.config.store import load_vision_core_config, save_vision_core_config
+    from hecos.core.vision_core.monitor import get_vision_monitor
+    from hecos.modules.web_ui.extensions.vision_core.main import init_routes
+    from hecos.modules.web_ui.extensions.webcam_feed.main import init_routes as init_wf_routes
+
+    mon = get_vision_monitor()
+    mon.clear()
+    mon.record_face_scan(
+        frame_width=1920,
+        frame_height=1080,
+        faces=[{
+            "bbox": [480, 270, 192, 216],
+            "det_score": 0.91,
+            "matched": True,
+            "continuity_match": False,
+            "confidence": 0.64,
+            "person_key": "tony",
+            "display_name": "Tony",
+        }],
+        status="recognized",
+        camera_id="usb_0",
+    )
+    mon.record_motion_tick(camera_id="usb_0", camera_name="Cam 0", motion_score=0.031, threshold=0.012, hit=True, reason="vlm_trigger")
+    mon.record_vlm_start(camera_id="usb_0", camera_name="Cam 0", motion_score=0.031, trigger="motion")
+    mon.record_vlm_result(
+        ok=True,
+        camera_id="usb_0",
+        camera_name="Cam 0",
+        category="object_shown",
+        subject="Tony",
+        action="holding a wristwatch",
+        summary="Tony is holding a wristwatch toward the lens.",
+        gate_reason="ok",
+        emitted=True,
+        event_type="vision.live.interaction",
+    )
+
+    snap = mon.get_snapshot(since_seq=0, max_events=20)
+    assert snap["pipeline_phase"] == "detected"
+    assert snap["faces"][0]["norm_bbox"] == [0.25, 0.25, 0.1, 0.2]
+    assert snap["faces"][0]["status"] == "recognized"
+    kinds = [e["kind"] for e in snap["events"]]
+    assert "FACE_LOCK" in kinds and "VLM_SCAN" in kinds and "VLM_LOCK" in kinds
+
+    orig_cfg = load_vision_core_config(force_reload=True)
+    svc = VisionCoreService(vault_db_path=str(tmp_path / "hud_vault.db"))
+    app = Flask(__name__)
+    app.secret_key = "test-optical-hud-secret"
+    app.config["LOGIN_DISABLED"] = True
+    LoginManager().init_app(app)
+    with patch("hecos.modules.web_ui.extensions.vision_core.main.start_vision_core"):
+        init_routes(app)
+    init_wf_routes(app)
+    client = app.test_client()
+
+    try:
+        with patch("hecos.modules.web_ui.extensions.vision_core.main.get_vision_core", return_value=svc):
+            r_snap = client.get("/api/ext/vision_core/monitor/snapshot")
+            assert r_snap.status_code == 200
+            js_snap = r_snap.get_json()
+            assert js_snap["ok"] is True and js_snap["hud_config"]["enabled"] is True
+
+            # Persist optical_hud config toggle
+            r_cfg = client.post("/api/ext/vision_core/config", json={
+                "optical_hud": {
+                    "enabled": False,
+                    "show_face_reticles": False,
+                    "show_motion_bar": True,
+                    "show_vlm_sync_banner": False,
+                    "show_event_log": False,
+                    "max_log_lines": 10,
+                }
+            })
+            assert r_cfg.status_code == 200 and r_cfg.get_json()["ok"] is True
+            reloaded = load_vision_core_config(force_reload=True).optical_hud
+            assert reloaded.enabled is False
+            assert reloaded.show_face_reticles is False
+            assert reloaded.show_event_log is False
+            assert reloaded.max_log_lines == 10
+
+            # Clear endpoint wipes telemetry RAM buffer
+            r_clr = client.post("/api/ext/vision_core/monitor/clear")
+            assert r_clr.status_code == 200 and r_clr.get_json()["ok"] is True
+            assert mon.get_snapshot(since_seq=0)["events"] == []
+
+        # Modular webcam_feed static/hud/ assets are served cleanly
+        for rel in ("hud/hud_styles.css", "hud/hud_overlay.js", "hud/hud_ticker.js", "hud/hud_controller.js"):
+            r_asset = client.get(f"/ext/webcam_feed/{rel}")
+            assert r_asset.status_code == 200, f"Missing asset {rel}"
+    finally:
+        save_vision_core_config(orig_cfg)
+        mon.clear()
+
+
+
+
 
 
 

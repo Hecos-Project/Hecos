@@ -492,7 +492,17 @@ window.attachModelInfoTooltip = function(bubbleEl, modelInfo) {
     badge.appendChild(labelSpan);
   }
 
-  badge.setAttribute('title', tooltipText);
+  const richTip = (
+    window.HecosTooltip
+    && typeof window.HecosTooltip.setRichTip === 'function'
+    && typeof window.buildRichModelTooltip === 'function'
+  ) ? window.buildRichModelTooltip(parsed || modelInfo) : null;
+
+  if (richTip) {
+    window.HecosTooltip.setRichTip(badge, richTip);
+  } else {
+    badge.setAttribute('title', tooltipText);
+  }
   badge.setAttribute('aria-label', tooltipText.replace(/\n+/g, ' | '));
 };
 

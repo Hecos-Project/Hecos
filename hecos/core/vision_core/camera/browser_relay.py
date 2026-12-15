@@ -22,6 +22,26 @@ class BrowserFrameRelay:
         self._width: int = 0
         self._height: int = 0
         self._default_ttl = float(default_ttl_sec)
+        self._claim_until: float = 0.0
+
+    def claim_camera(self, ttl_sec: float = 8.0) -> None:
+        """Signal background DirectShow pollers that the browser is opening the webcam."""
+        try:
+            ttl = max(0.5, min(20.0, float(ttl_sec or 8.0)))
+        except (TypeError, ValueError):
+            ttl = 8.0
+        with self._lock:
+            self._claim_until = max(self._claim_until, time.monotonic() + ttl)
+
+    def release_claim(self) -> None:
+        """Release any pending browser-open hardware yield claim."""
+        with self._lock:
+            self._claim_until = 0.0
+
+    def is_claimed(self) -> bool:
+        """Return True while the browser has an active pending claim to open the webcam."""
+        with self._lock:
+            return time.monotonic() < self._claim_until
 
     def push_frame(self, jpeg_bytes: bytes, source_label: str = "Browser Camera") -> bool:
         if not jpeg_bytes:
@@ -40,6 +60,7 @@ class BrowserFrameRelay:
             self._source_label = str(source_label or "Browser Camera")[:80]
             self._width = int(w or 0)
             self._height = int(h or 0)
+            self._claim_until = 0.0
         try:
             from hecos.core.vision_core.camera.frame_broker import clear_capture_backoff
             clear_capture_backoff()
@@ -73,6 +94,7 @@ class BrowserFrameRelay:
         with self._lock:
             self._jpeg_bytes = None
             self._updated_at = 0.0
+            self._claim_until = 0.0
 
     def get_status(self) -> Dict[str, Any]:
         with self._lock:

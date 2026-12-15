@@ -12,7 +12,11 @@ from datetime import datetime
 from typing import Any, Callable, Deque, Dict, List, Optional
 
 from hecos.core.logging import logger
-from hecos.core.proactive.chat_bridge import append_proactive_message_to_active_session
+from hecos.core.proactive.chat_bridge import (
+    _resolve_active_session_id,
+    append_proactive_message_to_active_session,
+    build_proactive_model_info,
+)
 from hecos.core.proactive.composer import ComposedAnnouncement
 from hecos.core.proactive.failover import is_network_offline
 from hecos.core.proactive.journal import ProactiveJournal
@@ -103,6 +107,7 @@ class ProactiveOutbox:
 
         # 1. Voice synthesis & playback routing (use clean spoken_text without raw Markdown cards)
         tts_text = (composed.spoken_text or composed.text or "").strip()
+        target_sid = _resolve_active_session_id() or ""
         if "voice_tts" in channels and tts_text:
             audio_url, auto_play_browser = self._voice.synthesize_and_route(
                 tts_text,
@@ -110,10 +115,31 @@ class ProactiveOutbox:
                 voice_output=voice_output,
                 is_interactive_test=is_interactive_test,
                 dry_run=dry_run,
+                session_id=target_sid,
+                persona_name=composed.persona_name,
             )
             delivered_channels.append("voice_tts")
 
-        # 2. Persist into active Chat session when `webui_chat` is selected (Incognito = RAM-only)
+        # 2. Build full model_info (matching normal chat & sidebar tooltips) + persist if `webui_chat` is active
+        quiet_muted = bool(getattr(decision, "voice_muted_by_quiet_hours", False))
+        quiet_win = str(getattr(decision, "quiet_hours_window", "") or "")
+        rich_model_info = build_proactive_model_info(
+            event_id=event_id,
+            event_type=decision.event_type,
+            severity=decision.severity,
+            source=str(event.get("source") or "HECOS_CORE"),
+            preset_id=composed.preset_id,
+            preset_name=composed.preset_name,
+            persona_name=composed.persona_name,
+            backend_used=composed.backend_used,
+            style_used=composed.style_used,
+            failover_mode=composed.failover_mode,
+            merged_config=composed.merged_config,
+            audio_url=audio_url,
+            quiet_hours_muted=quiet_muted,
+            quiet_hours_window=quiet_win,
+        )
+
         chat_session_id = None
         if "webui_chat" in channels and not dry_run and composed.text:
             chat_session_id = append_proactive_message_to_active_session(
@@ -127,9 +153,12 @@ class ProactiveOutbox:
                 persona_name=composed.persona_name,
                 backend_used=composed.backend_used,
                 style_used=composed.style_used,
+                failover_mode=composed.failover_mode,
+                merged_config=composed.merged_config,
+                model_info_override=rich_model_info,
                 audio_url=audio_url,
-                quiet_hours_muted=bool(getattr(decision, "voice_muted_by_quiet_hours", False)),
-                quiet_hours_window=str(getattr(decision, "quiet_hours_window", "") or ""),
+                quiet_hours_muted=quiet_muted,
+                quiet_hours_window=quiet_win,
             )
             if chat_session_id and "webui_chat" not in delivered_channels:
                 delivered_channels.append("webui_chat")
@@ -153,8 +182,9 @@ class ProactiveOutbox:
             "channels": channels,
             "audio_url": audio_url,
             "auto_play_browser": auto_play_browser,
-            "quiet_hours_muted": bool(getattr(decision, "voice_muted_by_quiet_hours", False)),
-            "quiet_hours_window": str(getattr(decision, "quiet_hours_window", "") or ""),
+            "quiet_hours_muted": quiet_muted,
+            "quiet_hours_window": quiet_win,
+            "model_info": rich_model_info,
             "is_interactive_test": bool(is_interactive_test),
             "show_toast": "webui_toast" in channels,
             "show_in_chat": "webui_chat" in channels,

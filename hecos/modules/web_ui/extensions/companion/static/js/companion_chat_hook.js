@@ -131,7 +131,10 @@
 
         if ((!wantsChat || !d.text) && canAutoplay && typeof NS.playCompanionAudio === 'function') {
             if (!_rememberId(_playedAudioIds, dedupKey)) {
-                NS.playCompanionAudio(d.audio_url);
+                NS.playCompanionAudio(d.audio_url, {
+                    sessionId: d.session_id || (window.chatHistoryState && window.chatHistoryState.activeSessionId) || '',
+                    personaName: d.persona_name || '',
+                });
             }
         }
     }

@@ -411,3 +411,27 @@
     border-color: var(--accent, #6c8cff);
     color: var(--accent, #6c8cff);
 }
+
+.cmp-rule-desc {
+    font-size: 0.78rem;
+    line-height: 1.42;
+    color: var(--muted, #94a3b8);
+    margin: 4px 0 8px 0;
+    padding: 0 2px;
+}
+
+.cmp-toolbar-style-wrap,
+.cmp-cat-style-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.cmp-cat-bulk-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}

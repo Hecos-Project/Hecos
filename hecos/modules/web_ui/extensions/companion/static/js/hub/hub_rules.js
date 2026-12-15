@@ -6,6 +6,40 @@
     'use strict';
     const NS = (window.HecosCompanionHub = window.HecosCompanionHub || {});
 
+    const STYLE_LABELS = {
+        creative_live: 'Creative Live',
+        persona_llm: 'Guided LLM',
+        template_fast: 'Static Template',
+    };
+
+    function styleLabel(mode) {
+        return STYLE_LABELS[String(mode || '').trim()] || 'Creative Live';
+    }
+
+    function getGlobalStyle() {
+        const cfg = NS.getConfig && NS.getConfig();
+        return (cfg && cfg.default_style_mode)
+            || (document.getElementById('cmp-style-mode')?.value)
+            || 'creative_live';
+    }
+
+    function getCategoryStyle(catId) {
+        const cfg = NS.getConfig && NS.getConfig();
+        return (cfg && cfg.category_styles && catId && cfg.category_styles[catId]) || '';
+    }
+
+    function resolveInheritedStyle(catId) {
+        return getCategoryStyle(catId) || getGlobalStyle();
+    }
+
+    function pickLocalizedDescription(meta) {
+        if (!meta || typeof meta !== 'object') return '';
+        const lang = NS.getUiLang ? NS.getUiLang() : 'en';
+        if (lang === 'it' && meta.description_it) return String(meta.description_it);
+        if (lang === 'es' && meta.description_es) return String(meta.description_es);
+        return String(meta.description || meta.description_it || meta.description_es || '').trim();
+    }
+
     function renderBulkChannelPills(stats, catId) {
         const esc = NS.escHtml;
         const channels = NS.CHANNELS_ALL || [];
@@ -53,13 +87,22 @@
                 <div class="cmp-search-box">
                     <i class="fas fa-search cmp-search-ico"></i>
                     <input id="cmp-rules-search-input" type="search" value="${esc(query)}"
-                        placeholder="Filter proactive triggers by name, topic, or category..."
+                        placeholder="Filter proactive triggers by name, description, topic, or category..."
                         oninput="window.companionFilterRules(this.value)">
                     <button type="button" id="cmp-rules-search-clear" class="cmp-search-clear"
                         style="display:${query ? 'inline-flex' : 'none'};"
                         title="Clear filter" onclick="window.companionClearRulesFilter()">
                         <i class="fas fa-times"></i>
                     </button>
+                </div>
+
+                <div class="cmp-toolbar-style-wrap">
+                    <span class="cmp-bulk-lbl" title="Default generation mode inherited by every section and rule set to Inherit"><i class="fas fa-wand-magic-sparkles"></i> Global Style:</span>
+                    <select id="cmp-toolbar-global-style" class="cmp-btn-mini" onchange="window.companionUpdateGlobalStyle(this.value)">
+                        <option value="creative_live" ${getGlobalStyle() === 'creative_live' ? 'selected' : ''}>Creative Live</option>
+                        <option value="persona_llm" ${getGlobalStyle() === 'persona_llm' ? 'selected' : ''}>Guided LLM</option>
+                        <option value="template_fast" ${getGlobalStyle() === 'template_fast' ? 'selected' : ''}>Static Template</option>
+                    </select>
                 </div>
 
                 <div class="cmp-bulk-switches-group">
@@ -143,10 +186,13 @@
         return '';
     }
 
-    function renderRuleItem(topic, r, meta) {
+    function renderRuleItem(topic, r, meta, catId) {
         const esc = NS.escHtml;
         const channelsAll = NS.CHANNELS_ALL || [];
         const title = (NS.pickLocalizedLabel ? NS.pickLocalizedLabel(meta, topic) : (meta.label_en || topic));
+        const descText = pickLocalizedDescription(meta);
+        const effCat = catId || (meta && meta.category) || 'other';
+        const inheritedStyle = resolveInheritedStyle(effCat);
         const sev = r.severity || 'info';
         const channels = Array.isArray(r.channels) ? r.channels : [];
         const rStyle = r.style_mode || '';
@@ -198,9 +244,9 @@
                     ${packBadge}${customBadge}${trigPill}${actPill}${wdWarnPill}
                 </div>
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                    <select class="cmp-btn-mini" style="padding:3px 7px;" title="Per-rule generation mode override"
+                    <select class="cmp-btn-mini cmp-rule-style-select" data-rule-style-cat="${esc(effCat)}" style="padding:3px 7px;" title="Per-rule generation mode override (inherits from Section Style or Global Style)"
                         onchange="window.companionUpdateRuleStyle('${esc(topic)}', this.value)">
-                        <option value="" ${rStyle === '' ? 'selected' : ''}>Mode: Inherit</option>
+                        <option value="" ${rStyle === '' ? 'selected' : ''}>Inherit (${esc(styleLabel(inheritedStyle))})</option>
                         <option value="creative_live" ${rStyle === 'creative_live' ? 'selected' : ''}>Creative Live</option>
                         <option value="persona_llm" ${rStyle === 'persona_llm' ? 'selected' : ''}>Guided LLM</option>
                         <option value="template_fast" ${rStyle === 'template_fast' ? 'selected' : ''}>Static Template</option>
@@ -215,6 +261,7 @@
                     ${delBtnHtml}
                 </div>
             </div>
+            ${descText ? `<div class="cmp-rule-desc">${esc(descText)}</div>` : ''}
             <div class="cmp-channels-row">${chHtml}</div>
             ${customTplChip}
             <div class="cmp-rule-test-result" style="display:none; font-size:0.81rem; padding:8px 10px; border-radius:8px; background:rgba(0,210,190,0.08); border:1px solid rgba(0,210,190,0.28);"></div>
@@ -254,8 +301,10 @@
             const catColor = grp.meta.color || 'var(--accent)';
             const catIcon = grp.meta.icon || 'fa-folder';
 
+            const globalStyle = getGlobalStyle();
+            const catStyle = getCategoryStyle(grp.id);
             const itemsHtml = grp.topics.map((topic) =>
-                renderRuleItem(topic, rules[topic] || {}, (catalog && catalog[topic]) || {})
+                renderRuleItem(topic, rules[topic] || {}, (catalog && catalog[topic]) || {}, grp.id)
             ).join('');
 
             return `
@@ -285,9 +334,21 @@
                 </div>
                 <div class="cmp-cat-body">
                     <div class="cmp-cat-bulk-bar">
-                        <span class="cmp-bulk-lbl">Category channels:</span>
-                        <div class="cmp-channels-row cmp-bulk-pills-wrap" data-bulk-container="${esc(grp.id)}">
-                            ${renderBulkChannelPills(stats, grp.id)}
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <span class="cmp-bulk-lbl">Category channels:</span>
+                            <div class="cmp-channels-row cmp-bulk-pills-wrap" data-bulk-container="${esc(grp.id)}">
+                                ${renderBulkChannelPills(stats, grp.id)}
+                            </div>
+                        </div>
+                        <div class="cmp-cat-style-wrap">
+                            <span class="cmp-bulk-lbl" title="Default announcement style for every rule in ${esc(catTitle)} set to Inherit">Section Style:</span>
+                            <select class="cmp-btn-mini cmp-cat-style-select" data-cat-style="${esc(grp.id)}"
+                                onchange="window.companionUpdateCategoryStyle('${esc(grp.id)}', this.value)">
+                                <option value="" ${catStyle === '' ? 'selected' : ''}>Inherit (${esc(styleLabel(globalStyle))})</option>
+                                <option value="creative_live" ${catStyle === 'creative_live' ? 'selected' : ''}>Creative Live</option>
+                                <option value="persona_llm" ${catStyle === 'persona_llm' ? 'selected' : ''}>Guided LLM</option>
+                                <option value="template_fast" ${catStyle === 'template_fast' ? 'selected' : ''}>Static Template</option>
+                            </select>
                         </div>
                     </div>
                     <div class="cmp-cat-items">${itemsHtml}</div>
@@ -364,13 +425,34 @@
             });
         });
 
-        // Sync each rule card switch & channel pills in-place
+        // Sync Global & Category Style Inheritance dropdowns in-place
+        const gStyle = getGlobalStyle();
+        const gSel = document.getElementById('cmp-toolbar-global-style');
+        if (gSel && gSel.value !== gStyle) gSel.value = gStyle;
+        const tSel = document.getElementById('cmp-style-mode');
+        if (tSel && tSel.value !== gStyle) tSel.value = gStyle;
+
+        document.querySelectorAll('.cmp-cat-style-select[data-cat-style]').forEach((sel) => {
+            const cid = sel.getAttribute('data-cat-style');
+            const inheritOpt = sel.querySelector('option[value=""]');
+            if (inheritOpt) inheritOpt.textContent = `Inherit (${styleLabel(gStyle)})`;
+            sel.value = getCategoryStyle(cid);
+        });
+
+        // Sync each rule card switch, style inherit label & channel pills in-place
         allTopics.forEach((topic) => {
             const r = rules[topic] || {};
             const card = document.querySelector(`.cmp-rule-item[data-topic="${CSS.escape(topic)}"]`);
             if (!card) return;
             const cb = card.querySelector('.cmp-rule-enable-cb');
             if (cb) cb.checked = Boolean(r.enabled);
+            const rSel = card.querySelector('.cmp-rule-style-select');
+            if (rSel) {
+                const effCat = rSel.getAttribute('data-rule-style-cat') || 'other';
+                const inhOpt = rSel.querySelector('option[value=""]');
+                if (inhOpt) inhOpt.textContent = `Inherit (${styleLabel(resolveInheritedStyle(effCat))})`;
+                rSel.value = r.style_mode || '';
+            }
             const chs = Array.isArray(r.channels) ? r.channels : [];
             card.querySelectorAll('.cmp-ch-pill[data-rule-ch]').forEach((el) => {
                 const cid = el.getAttribute('data-rule-ch');
@@ -431,10 +513,36 @@
         window.companionSaveConfig();
     };
 
+    window.companionUpdateGlobalStyle = function (val) {
+        const nextStyle = String(val || 'creative_live').trim() || 'creative_live';
+        const cfg = NS.getConfig && NS.getConfig();
+        if (cfg) cfg.default_style_mode = nextStyle;
+        const tabSel = document.getElementById('cmp-style-mode');
+        if (tabSel) tabSel.value = nextStyle;
+        const barSel = document.getElementById('cmp-toolbar-global-style');
+        if (barSel) barSel.value = nextStyle;
+        NS.syncRulesUI();
+        window.companionSaveConfig();
+    };
+
+    window.companionUpdateCategoryStyle = function (catId, val) {
+        const cfg = NS.getConfig && NS.getConfig();
+        if (!cfg) return;
+        cfg.category_styles = cfg.category_styles || {};
+        if (val) {
+            cfg.category_styles[catId] = String(val);
+        } else {
+            delete cfg.category_styles[catId];
+        }
+        NS.syncRulesUI();
+        window.companionSaveConfig();
+    };
+
     window.companionUpdateRuleStyle = function (topic, val) {
         const cfg = NS.getConfig && NS.getConfig();
         if (!cfg || !cfg.rules || !cfg.rules[topic]) return;
         cfg.rules[topic].style_mode = val ? String(val) : null;
+        NS.syncRulesUI();
         window.companionSaveConfig();
     };
 

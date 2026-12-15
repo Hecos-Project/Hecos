@@ -271,6 +271,7 @@ function _attachProWaveformPlayer(badge, initialAudioEl, { blobUrl, peaks, decod
   let speedIdx = 0;
   let rafId = null;
   let isScrubbing = false;
+  let lastRenderedPlaying = null;
   const barPeaks = Array.isArray(peaks) && peaks.length ? peaks : _fallbackSpeechPeaks(110);
 
   function _getDuration() {
@@ -369,10 +370,16 @@ function _attachProWaveformPlayer(badge, initialAudioEl, { blobUrl, peaks, decod
     const dur = _getDuration();
     const cur = currentAudio ? (currentAudio.currentTime || 0) : 0;
     const isPlaying = Boolean(currentAudio && !currentAudio.paused && !currentAudio.ended);
-    badge.classList.toggle('is-playing', isPlaying);
-    playBtn.innerHTML = isPlaying
-      ? '<i class="fas fa-pause"></i>'
-      : '<i class="fas fa-play" style="margin-left:1px;"></i>';
+    // Only mutate play/pause button DOM when state actually changes; replacing innerHTML every
+    // 16ms RAF tick detaches the <i> target mid-click and prevents mouse pause in Chromium.
+    if (lastRenderedPlaying !== isPlaying) {
+      lastRenderedPlaying = isPlaying;
+      badge.classList.toggle('is-playing', isPlaying);
+      playBtn.setAttribute('aria-pressed', isPlaying ? 'true' : 'false');
+      playBtn.innerHTML = isPlaying
+        ? '<i class="fas fa-pause"></i>'
+        : '<i class="fas fa-play" style="margin-left:1px;"></i>';
+    }
     timeEl.textContent = `${_formatAudioTime(cur)} / ${_formatAudioTime(dur)}`;
     if (isPlaying) {
       const existingHint = badge.querySelector('.hwf-hint');
@@ -450,10 +457,37 @@ function _attachProWaveformPlayer(badge, initialAudioEl, { blobUrl, peaks, decod
   playBtn.onclick = () => {
     if (!currentAudio) return;
     if (currentAudio.paused || currentAudio.ended) {
+      // Silence any other active browser/companion/backend TTS before playing this clip
+      if (window.currentAudio && window.currentAudio !== currentAudio) {
+        try { window.currentAudio.pause(); } catch (_) {}
+      }
+      if (typeof window.companionStopAudio === 'function') {
+        try { window.companionStopAudio({ fromStopAll: true }); } catch (_) {}
+      }
+      if (window.HecosChatStatus?.isBackendSpeaking?.() && (!window.currentAudio || window.currentAudio.paused)) {
+        try { fetch('/api/audio/stop', { method: 'POST' }).catch(() => {}); } catch (_) {}
+        try { window.HecosChatStatus.syncBackendSpeaking(false); } catch (_) {}
+      }
+      if (currentAudio.ended) {
+        try { currentAudio.currentTime = 0; } catch (_) {}
+      }
       currentAudio.playbackRate = _HwfSpeedSteps[speedIdx];
       currentAudio.play().catch((err) => console.warn("[Audio] Manual play failed:", err));
     } else {
-      currentAudio.pause();
+      try { currentAudio.pause(); } catch (_) {}
+      if (typeof window.companionStopAudio === 'function') {
+        try { window.companionStopAudio({ fromStopAll: true }); } catch (_) {}
+      }
+      if (window.HecosAudioBus && typeof window.HecosAudioBus.stopAll === 'function') {
+        try { window.HecosAudioBus.stopAll('user_pause_btn'); } catch (_) {}
+      }
+      try { fetch('/api/audio/stop', { method: 'POST' }).catch(() => {}); } catch (_) {}
+      if (window.HecosChatStatus?.syncBackendSpeaking) {
+        window.HecosChatStatus.syncBackendSpeaking(false);
+      }
+      _notifySpeakingEnd(currentAudio._audioMeta);
+      window.showStopVoiceBtn(false);
+      _syncUI();
     }
   };
 
@@ -530,7 +564,17 @@ function _wireStandardAudioHandlers(audioEl, audioMeta, { notifyServerStop = tru
     window.currentAudio = audioEl;
     window.showStopVoiceBtn(true);
     if (typeof initOutVuMeter === 'function') initOutVuMeter(audioEl);
-    if (isSingleton) fetch('/api/audio/speaking/start', { method: 'POST' }).catch(() => {});
+    try {
+      fetch('/api/audio/speaking/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session_id: (audioEl._audioMeta && audioEl._audioMeta.sessionId) || '',
+          persona_name: (audioEl._audioMeta && audioEl._audioMeta.personaName) || '',
+          source: isSingleton ? 'chat' : 'chat_clip',
+        }),
+      }).catch(() => {});
+    } catch (_) {}
   };
   audioEl.onpause = () => {
     _notifySpeakingEnd(audioEl._audioMeta);
@@ -538,14 +582,13 @@ function _wireStandardAudioHandlers(audioEl, audioMeta, { notifyServerStop = tru
     if (notifyServerStop) fetch('/api/audio/speaking/stop', { method: 'POST' }).catch(() => {});
   };
   audioEl.onended = () => {
-    if (isSingleton) window.currentAudio = null;
     _notifySpeakingEnd(audioEl._audioMeta);
     window.showStopVoiceBtn(false);
     if (notifyServerStop) fetch('/api/audio/speaking/stop', { method: 'POST' }).catch(() => {});
   };
   audioEl.onerror = () => {
     console.error("[Audio] Player error:", audioEl.error ? audioEl.error.code : 'unknown');
-    if (isSingleton) window.currentAudio = null;
+    if (isSingleton && window.currentAudio === audioEl) window.currentAudio = null;
     _notifySpeakingEnd(audioEl._audioMeta);
     window.showStopVoiceBtn(false);
     if (notifyServerStop) fetch('/api/audio/speaking/stop', { method: 'POST' }).catch(() => {});
@@ -675,28 +718,11 @@ async function tryLoadAudio(bubble, autoplay = true, forceUrl = null, meta = nul
 
   window.HecosTTSPlayer.oncanplaythrough = null;
   _wireStandardAudioHandlers(window.HecosTTSPlayer, audioMeta, { notifyServerStop: true, isSingleton: true });
-  window.HecosTTSPlayer.src = blobUrl;
-  if (window.globalTTSVolume !== undefined) {
-    window.HecosTTSPlayer.volume = window.globalTTSVolume;
-  }
-  window.currentAudio = window.HecosTTSPlayer;
-
-  if (isBubbleInDom) {
-    _attachProWaveformPlayer(badge, window.HecosTTSPlayer, {
-      blobUrl,
-      peaks: wfData.peaks,
-      decodedDuration: wfData.duration,
-      audioId,
-    });
-    bubble.appendChild(badge);
-  } else {
-    const hostContainer = _ensureHecosPlayerContainer() || document.body;
-    if (window.HecosTTSPlayer.parentNode !== hostContainer) {
-      hostContainer.appendChild(window.HecosTTSPlayer);
-    }
-  }
-
-  window.HecosTTSPlayer.oncanplaythrough = () => {
+  let _autoplayStarted = false;
+  const _triggerLiveAutoplay = () => {
+    if (_autoplayStarted) return;
+    _autoplayStarted = true;
+    window.HecosTTSPlayer.oncanplaythrough = null;
     console.log("[Audio] Can play through, attempting autoplay...");
     _notifySpeakingStart(window.HecosTTSPlayer._audioMeta);
     window.HecosTTSPlayer.play().then(() => {
@@ -712,6 +738,31 @@ async function tryLoadAudio(bubble, autoplay = true, forceUrl = null, meta = nul
       }
     });
   };
+  if (isBubbleInDom) {
+    _attachProWaveformPlayer(badge, window.HecosTTSPlayer, {
+      blobUrl,
+      peaks: wfData.peaks,
+      decodedDuration: wfData.duration,
+      audioId,
+    });
+    bubble.appendChild(badge);
+  } else {
+    const hostContainer = _ensureHecosPlayerContainer() || document.body;
+    if (window.HecosTTSPlayer.parentNode !== hostContainer) {
+      hostContainer.appendChild(window.HecosTTSPlayer);
+    }
+  }
+
+  window.HecosTTSPlayer.oncanplaythrough = _triggerLiveAutoplay;
+  window.HecosTTSPlayer.src = blobUrl;
+  if (window.globalTTSVolume !== undefined) {
+    window.HecosTTSPlayer.volume = window.globalTTSVolume;
+  }
+  window.currentAudio = window.HecosTTSPlayer;
+
+  if (window.HecosTTSPlayer.readyState >= 3) {
+    _triggerLiveAutoplay();
+  }
 }
 
 // ── Audio Ready Handler (Single File) ──
@@ -729,7 +780,11 @@ function handleAudioChunk(bubble, ev) {
 }
 
 function showStopVoiceBtn(visible) {
-  const effectiveVisible = Boolean(visible || (typeof window.companionIsAudioPlaying === 'function' && window.companionIsAudioPlaying()));
+  const effectiveVisible = Boolean(
+    visible
+    || (typeof window.companionIsAudioPlaying === 'function' && window.companionIsAudioPlaying())
+    || (window.HecosChatStatus && typeof window.HecosChatStatus.isBackendSpeaking === 'function' && window.HecosChatStatus.isBackendSpeaking())
+  );
   const btn1 = document.getElementById('sidebar-stop-voice-btn');
   const btn2 = document.getElementById('topbar-stop-voice-btn');
   const display = effectiveVisible ? 'inline-flex' : 'none';

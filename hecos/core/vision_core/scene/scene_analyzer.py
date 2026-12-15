@@ -29,6 +29,10 @@ def analyze_ephemeral_scene(
     cfg: VisionConfig,
     *,
     custom_prompt: Optional[str] = None,
+    max_resolution_px: Optional[int] = None,
+    jpeg_quality: Optional[int] = None,
+    num_predict: Optional[int] = None,
+    timeout_sec: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Run privacy-gated visual inspection on a RAM-only EphemeralFrame."""
     if frame is None or not frame.jpeg_bytes:
@@ -41,6 +45,11 @@ def analyze_ephemeral_scene(
     bridge = dict(raw_cfg.get("bridge") or {})
     bridge["enabled"] = True
 
+    if num_predict is not None:
+        bridge["num_predict"] = int(num_predict)
+    if timeout_sec is not None:
+        bridge["timeout_sec"] = int(timeout_sec)
+
     allow_cloud = (
         bool(cfg.optical_privacy.cloud_vision_unlocked)
         and bool(cfg.optical_privacy.allow_cloud_vision_on_camera)
@@ -50,10 +59,18 @@ def analyze_ephemeral_scene(
         bridge["mode"] = "local_ollama"
     raw_cfg["bridge"] = copy.deepcopy(bridge)
 
+    px_limit = int(max_resolution_px) if max_resolution_px is not None else 0
+    q_val = int(jpeg_quality) if jpeg_quality is not None else int(getattr(cfg, "jpeg_quality", 85) or 85)
+
     prompt = str(custom_prompt or DEFAULT_SCENE_PROMPT).strip()
     try:
         from hecos.modules.web_ui.vision.inspector import inspect_image
-        desc = inspect_image(frame.to_b64_dict("live_optical_frame.jpg"), custom_prompt=prompt, config=raw_cfg)
+        img_dict = frame.to_b64_dict(
+            "live_optical_frame.jpg",
+            max_px=px_limit,
+            jpeg_quality=q_val,
+        )
+        desc = inspect_image(img_dict, custom_prompt=prompt, config=raw_cfg)
         if desc:
             return {
                 "ok": True,

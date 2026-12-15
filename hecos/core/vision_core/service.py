@@ -40,6 +40,7 @@ from hecos.core.vision_core.scene import (
     LiveVisionWatcher,
     analyze_ephemeral_scene,
 )
+from hecos.core.vision_core.monitor import get_vision_monitor
 
 
 class VisionCoreService:
@@ -49,6 +50,7 @@ class VisionCoreService:
         self._lock = threading.RLock()
         self._vault = FaceIdentityVault(db_path=vault_db_path)
         self._engine = get_face_engine()
+        self._prev_unknown_roi = None  # RAM-only (bbox, 64x64 BGR ROI, ts) for static background phantom filtering
         self._tracker = PresenceTracker(
             poll_callback=lambda: self._poll_presence_tick(),
             get_cfg_fn=lambda: self.get_config(),
@@ -105,6 +107,8 @@ class VisionCoreService:
     def stop(self) -> None:
         self._tracker.stop()
         self._live_watcher.stop()
+        self._prev_unknown_roi = None
+        get_vision_monitor().clear()
         get_browser_relay().clear()
         self._broadcast_live_status()
 
@@ -195,6 +199,7 @@ class VisionCoreService:
                 force_refresh=force_refresh_cameras,
             ),
             "viewer": self._tracker.get_state(),
+            "optical_hud": cfg.optical_hud.model_dump(mode="json"),
             "enrolled_count": len(self._vault.list_profiles()),
         }
 
@@ -233,6 +238,49 @@ class VisionCoreService:
         inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
         union = (aw * ah) + (bw * bh) - inter
         return (inter / union) if union > 0 else 0.0
+
+    @staticmethod
+    def _extract_roi_64(bgr: Any, bbox: list) -> Any:
+        """Crop a 64x64 BGR patch centered on bbox for RAM-only static-phantom motion comparison."""
+        try:
+            import cv2
+            h, w = bgr.shape[:2]
+            bx, by, bw, bh = [float(v) for v in bbox[:4]]
+            pad_x = max(4.0, bw * 0.25)
+            pad_y = max(4.0, bh * 0.25)
+            x1 = max(0, int(round(bx - pad_x)))
+            y1 = max(0, int(round(by - pad_y)))
+            x2 = min(w, int(round(bx + bw + pad_x)))
+            y2 = min(h, int(round(by + bh + pad_y)))
+            roi = bgr[y1:y2, x1:x2]
+            if roi is None or getattr(roi, "size", 0) == 0 or roi.shape[0] < 8 or roi.shape[1] < 8:
+                return None
+            return cv2.resize(roi, (64, 64), interpolation=cv2.INTER_AREA)
+        except Exception:
+            return None
+
+    def _check_static_ghost(self, bgr: Any, bbox: list, min_motion: float) -> tuple[bool, float]:
+        """
+        Return (is_static_ghost, motion_delta) if an unrecognized bbox sits in the exact
+        same background location with near-zero luminance change across consecutive polls.
+        """
+        cur_roi = self._extract_roi_64(bgr, bbox)
+        if cur_roi is None:
+            return False, 1.0
+        now_ts = time.time()
+        with self._lock:
+            prev = self._prev_unknown_roi
+            self._prev_unknown_roi = (list(bbox[:4]), cur_roi, now_ts)
+        if prev is None:
+            return False, 1.0
+        prev_bbox, prev_roi, prev_ts = prev
+        if (now_ts - float(prev_ts)) > 30.0:
+            return False, 1.0
+        iou = self._bbox_iou(prev_bbox, bbox)
+        if iou < 0.55:
+            return False, 1.0
+        motion_delta = compute_liveness_delta(prev_roi, cur_roi)
+        return (motion_delta < float(min_motion)), float(motion_delta)
 
     @classmethod
     def _significant_faces(cls, faces: list) -> list:
@@ -400,7 +448,12 @@ class VisionCoreService:
             return {"ok": False, "status": status, "error": f"Camera frame unavailable ({status})."}
 
         try:
-            faces = self._significant_faces(self._engine.detect_and_embed(frame.bgr, max_faces=5))
+            use_native_crop = bool(getattr(cfg.face_identity, "align_crop_on_native", True))
+            static_ghost_enabled = bool(getattr(cfg.face_identity, "static_ghost_filter_enabled", True))
+            static_ghost_min_motion = float(getattr(cfg.face_identity, "static_ghost_min_motion", 0.008))
+            faces = self._significant_faces(
+                self._engine.detect_and_embed(frame.bgr, max_faces=5, use_native_crop=use_native_crop)
+            )
             threshold = float(cfg.face_identity.similarity_threshold)
             cont_delta = float(getattr(cfg.face_identity, "continuity_threshold_delta", 0.06))
             cont_window = float(getattr(cfg.face_identity, "continuity_window_sec", 120.0))
@@ -437,9 +490,36 @@ class VisionCoreService:
                     primary_person = entry
 
             primary_quality_ok = True
+            static_ghost = False
+            ghost_motion = 1.0
             if faces and not primary_person:
                 bw, bh = faces[0].bbox[2], faces[0].bbox[3]
                 primary_quality_ok = (min(bw, bh) >= min_px) and (float(faces[0].det_score) >= min_det)
+                top_conf = float(all_faces[0].get("confidence", 0.0)) if all_faces else 0.0
+                if allow_hysteresis and primary_quality_ok and static_ghost_enabled:
+                    static_ghost, ghost_motion = self._check_static_ghost(
+                        frame.bgr,
+                        faces[0].bbox,
+                        static_ghost_min_motion,
+                    )
+                if static_ghost:
+                    logger.info(
+                        f"[VISION:FACE] Suppressed static background phantom "
+                        f"(bbox={faces[0].bbox}, score={faces[0].det_score:.2f}, motion={ghost_motion:.4f} < {static_ghost_min_motion:.4f})."
+                    )
+                elif not primary_quality_ok:
+                    logger.info(
+                        f"[VISION:FACE] Ignored inconclusive distant/low-score face "
+                        f"(bbox={faces[0].bbox}, score={faces[0].det_score:.2f}, best_sim={top_conf:.4f}, min_px={min_px}, min_det={min_det:.2f})."
+                    )
+                elif allow_hysteresis:
+                    logger.info(
+                        f"[VISION:FACE] Unrecognized face observation "
+                        f"(bbox={faces[0].bbox}, score={faces[0].det_score:.2f}, best_sim={top_conf:.4f}, threshold={threshold:.2f}, motion={ghost_motion:.4f})."
+                    )
+            else:
+                with self._lock:
+                    self._prev_unknown_roi = None
 
             if not faces:
                 status = "absent"
@@ -453,6 +533,20 @@ class VisionCoreService:
                 uname and primary_person and str(primary_person.get("linked_username") or "").strip().lower() == uname
             )
 
+            inconclusive = bool(faces and not primary_person and (not primary_quality_ok or static_ghost))
+            try:
+                fh, fw = frame.bgr.shape[:2]
+                get_vision_monitor().record_face_scan(
+                    frame_width=int(getattr(frame, "width", 0) or fw or 640),
+                    frame_height=int(getattr(frame, "height", 0) or fh or 480),
+                    faces=all_faces,
+                    status=status,
+                    camera_id=frame.source_id,
+                    inconclusive=inconclusive,
+                    static_ghost=static_ghost,
+                )
+            except Exception:
+                pass
             obs = {
                 "ok": True,
                 "status": status,
@@ -460,7 +554,8 @@ class VisionCoreService:
                 "face_count": len(faces),
                 "primary_person": primary_person,
                 "all_faces": all_faces,
-                "inconclusive": bool(faces and not primary_person and not primary_quality_ok),
+                "inconclusive": inconclusive,
+                "static_ghost": static_ghost,
                 "matches_logged_in_user": matches_logged_in if uname else None,
                 "source_id": frame.source_id,
                 "source_kind": frame.source_kind,

@@ -259,12 +259,15 @@ window.stopAudioPlayback = function() {
     window._hecosAckAudio = null;
   }
   if (window.currentAudio) {
-    window.currentAudio.pause();
-    // Only clear src for the global singleton player. Historical players must retain their src to be re-playable.
-    if (window.currentAudio === window.HecosTTSPlayer) {
-        window.currentAudio.src = '';
+    try { window.currentAudio.pause(); } catch (_) {}
+    // Keep blob-backed player src intact so the inline Play button and Spacebar can still replay/toggle
+    const src = String(window.currentAudio.src || '');
+    if (window.currentAudio === window.HecosTTSPlayer && src.startsWith('data:')) {
+      window.currentAudio.src = '';
+      window.currentAudio = null;
+    } else if (Number.isFinite(window.currentAudio.duration)) {
+      try { window.currentAudio.currentTime = 0; } catch (_) {}
     }
-    window.currentAudio = null;
   }
   if (typeof window.companionStopAudio === 'function') {
     try { window.companionStopAudio({ fromStopAll: true }); } catch (_) {}
@@ -384,13 +387,20 @@ document.addEventListener('keydown', function(e) {
   // Toggle audio with Spacebar, but not if user is typing in an input
   if (e.key === ' ' || e.code === 'Space') {
     const active = document.activeElement;
-    if (!active || (active.tagName !== 'INPUT' && active.tagName !== 'TEXTAREA' && !active.isContentEditable)) {
-      if (window.currentAudio) {
+    if (!active || (active.tagName !== 'INPUT' && active.tagName !== 'TEXTAREA' && active.tagName !== 'SELECT' && !active.isContentEditable)) {
+      const targetAudio = (window.currentAudio && window.currentAudio.src)
+        ? window.currentAudio
+        : document.querySelector('#chat-area .msg.ai:last-of-type .audio-badge audio');
+      if (targetAudio) {
         e.preventDefault();
-        if (window.currentAudio.paused) {
-          window.currentAudio.play().catch(err => console.warn('[Audio] Spacebar play blocked:', err));
+        window.currentAudio = targetAudio;
+        if (targetAudio.paused || targetAudio.ended) {
+          if (targetAudio.ended) {
+            try { targetAudio.currentTime = 0; } catch (_) {}
+          }
+          targetAudio.play().catch(err => console.warn('[Audio] Spacebar play blocked:', err));
         } else {
-          window.currentAudio.pause();
+          targetAudio.pause();
         }
       }
     }
@@ -540,6 +550,12 @@ window.refreshStatus = async function() {
     if (window._applyTTSState) window._applyTTSState(d.tts === 'ON');
     // PTT can only be ON if MIC is also ON — enforce this dependency client-side
     if (window._applyPTTState) window._applyPTTState(micIsOn && pttIsOn);
+    if (window.HecosChatStatus && typeof window.HecosChatStatus.syncBackendSpeaking === 'function') {
+        window.HecosChatStatus.syncBackendSpeaking(Boolean(d.system_speaking), {
+            sessionId: d.speaking_session_id || null,
+            personaName: d.speaking_persona || '',
+        });
+    }
     
 
 

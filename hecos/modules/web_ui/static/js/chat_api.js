@@ -96,98 +96,186 @@ function _renderBubbleWithHSearch(aiBubble, aiText, cursor, isFinal, fallbackErr
     }
 }
 
-window.formatModelTooltip = function(jsonStr) {
-    try {
-        const p = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
-        if (!p || typeof p !== 'object') return String(jsonStr || '');
+function _extractModelTelemetry(jsonStr) {
+    const p = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
+    if (!p || typeof p !== 'object') return null;
 
-        let modelName = p.model || '';
-        let backendName = p.backend || '';
-        const trace = (p.agent_trace && typeof p.agent_trace === 'object') ? p.agent_trace : null;
+    let modelName = p.model || '';
+    let backendName = p.backend || '';
+    const trace = (p.agent_trace && typeof p.agent_trace === 'object') ? p.agent_trace : null;
 
-        // Recover model/backend from trace LLM step for legacy messages without top-level metadata
-        if (!modelName && trace && Array.isArray(trace.steps)) {
-            const llmStep = trace.steps.find((s) => s && s.kind === 'llm' && s.detail);
-            if (llmStep && llmStep.detail) {
-                const m = String(llmStep.detail).match(/^(.+?)\s+\(([^)]+)\)\s*$/);
-                if (m) {
-                    modelName = m[1].trim();
-                    backendName = backendName || m[2].trim();
-                } else {
-                    modelName = String(llmStep.detail).trim();
-                }
-            }
-        }
-
-        if (!modelName && !backendName && !trace) {
-            return typeof jsonStr === 'string' ? jsonStr : JSON.stringify(jsonStr);
-        }
-
-        const lines = [];
-        const backendMeta = (window.HecosTooltip && typeof window.HecosTooltip.formatBackendMeta === 'function')
-            ? window.HecosTooltip.formatBackendMeta(backendName, modelName, p.backend_mode, p.provider)
-            : { label: p.backend_label || backendName || 'Unknown', emoji: '🔌' };
-        const backendLabel = p.backend_label || backendMeta.label;
-
-        // Line 1: Model
-        if (modelName) {
-            lines.push(`🤖 Model: ${modelName}`);
-        }
-        // Line 2: Dedicated Backend classification (Local / Cloud + provider/engine)
-        if (modelName || backendName || p.backend_mode || p.backend_label) {
-            lines.push(`${backendMeta.emoji || '🔌'} Backend: ${backendLabel}`);
-        }
-
-        // Line 2: Presets (matching sidebar tooltip format)
-        if (p.global_preset || p.session_preset) {
-            let presetLine = '🎭 Preset: ';
-            if (p.session_preset && p.session_preset !== p.global_preset) {
-                presetLine += `${p.session_preset} (override)`;
+    // Recover model/backend from trace LLM step for legacy messages without top-level metadata
+    if (!modelName && trace && Array.isArray(trace.steps)) {
+        const llmStep = trace.steps.find((s) => s && s.kind === 'llm' && s.detail);
+        if (llmStep && llmStep.detail) {
+            const m = String(llmStep.detail).match(/^(.+?)\s+\(([^)]+)\)\s*$/);
+            if (m) {
+                modelName = m[1].trim();
+                backendName = backendName || m[2].trim();
             } else {
-                presetLine += (p.global_preset || p.session_preset);
+                modelName = String(llmStep.detail).trim();
             }
-            lines.push(presetLine);
+        }
+    }
+
+    if (!modelName && !backendName && !trace) {
+        return null;
+    }
+
+    const backendMeta = (window.HecosTooltip && typeof window.HecosTooltip.formatBackendMeta === 'function')
+        ? window.HecosTooltip.formatBackendMeta(backendName, modelName, p.backend_mode, p.provider)
+        : { label: p.backend_label || backendName || 'Unknown', iconClass: 'fas fa-plug', mode: '' };
+
+    let presetVal = '';
+    if (p.global_preset || p.session_preset) {
+        presetVal = (p.session_preset && p.session_preset !== p.global_preset)
+            ? `${p.session_preset} (override)`
+            : String(p.global_preset || p.session_preset);
+    }
+
+    let voiceVal = '';
+    if (p.tts_engine) {
+        let vStr = p.tts_voice || '';
+        if (vStr && (vStr.includes('/') || vStr.includes('\\'))) {
+            vStr = vStr.split(/[/\\]/).pop().replace(/\.wav$/i, '');
+        }
+        voiceVal = `${p.tts_engine}${vStr ? ' / ' + vStr : ''}`;
+    }
+
+    let traceVal = '';
+    if (trace) {
+        const parts = [];
+        if (trace.total_steps !== undefined) parts.push(`${trace.total_steps} step(s)`);
+        if (typeof trace.duration_ms === 'number') parts.push(`${(trace.duration_ms / 1000).toFixed(1)}s`);
+        if (trace.status) parts.push(trace.status);
+        const tools = (Array.isArray(trace.tools_used) && trace.tools_used.length)
+            ? ` | Tools: ${trace.tools_used.join(', ')}`
+            : '';
+        traceVal = `${parts.join(' · ') || 'active'}${tools}`;
+    }
+
+    return {
+        p,
+        modelName,
+        backendName,
+        backendMeta,
+        backendLabel: p.backend_label || backendMeta.label,
+        presetVal,
+        cleanSoul: p.persona ? String(p.persona).replace(/\.yaml$/i, '') : '',
+        voiceVal,
+        traceVal,
+    };
+}
+
+window.buildRichModelTooltip = function(jsonStr) {
+    try {
+        const t = _extractModelTelemetry(jsonStr);
+        if (!t) return null;
+        const { p, modelName, backendMeta, backendLabel, presetVal, cleanSoul, voiceVal, traceVal } = t;
+
+        const isProactive = Boolean(p.proactive);
+        const isTemplate = String(p.backend || '').toLowerCase() === 'template';
+        const hasPreset = Boolean(p.session_preset || p.global_preset);
+        const rawHead = p.session_preset || p.global_preset || modelName || 'Response Info';
+        const title = hasPreset
+            ? String(rawHead).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+            : String(rawHead);
+
+        let badge = '';
+        let badgeColor = '';
+        if (isProactive) {
+            badge = p.style_used ? `Proactive · ${p.style_used}` : 'Proactive';
+        } else if (p.session_preset && p.session_preset !== p.global_preset) {
+            badge = 'Session Override';
+        } else if (p.global_preset) {
+            badge = 'Global Preset';
+        } else if (backendMeta.mode === 'cloud') {
+            badge = 'Cloud';
+        } else if (backendMeta.mode === 'local') {
+            badge = 'Local';
         }
 
-        // Line 3: Soul / Persona
-        if (p.persona) {
-            const cleanSoul = String(p.persona).replace(/\.yaml$/i, '');
-            lines.push(`👤 Soul: ${cleanSoul}`);
+        const metaRows = [];
+        if (modelName) {
+            metaRows.push({ icon: 'fas fa-microchip', label: 'Model', value: modelName });
         }
-
-        // Line 4: Inference Params (nullish coalescing so 0 values display cleanly)
+        if (modelName || t.backendName || p.backend_mode || p.backend_label) {
+            const bIcon = isTemplate ? 'fas fa-bolt' : (backendMeta.iconClass || 'fas fa-plug');
+            metaRows.push({ icon: bIcon, label: 'Backend', value: backendLabel });
+        }
+        if (presetVal) {
+            metaRows.push({ icon: 'fas fa-bolt', label: 'Preset', value: presetVal });
+        }
+        if (cleanSoul) {
+            metaRows.push({ icon: 'fas fa-masks-theater', label: 'Soul', value: cleanSoul });
+        }
         if (p.temperature !== undefined || p.top_p !== undefined || p.repeat_penalty !== undefined) {
-            lines.push(`⚙ Temp: ${p.temperature ?? '?'} | Top P: ${p.top_p ?? '?'} | Rep Pen: ${p.repeat_penalty ?? '?'}`);
+            metaRows.push({
+                icon: 'fas fa-gauge-high',
+                label: 'Inference',
+                value: `Temp ${p.temperature ?? '?'} · Top P ${p.top_p ?? '?'} · Rep ${p.repeat_penalty ?? '?'}`,
+            });
         }
         if (p.num_ctx !== undefined || p.num_predict !== undefined || p.num_gpu !== undefined) {
-            lines.push(`📊 Ctx: ${p.num_ctx ?? '?'} | Predict: ${p.num_predict ?? '?'} | GPU: ${p.num_gpu ?? 0}`);
+            metaRows.push({
+                icon: 'fas fa-sliders',
+                label: 'Context',
+                value: `Ctx ${p.num_ctx ?? '?'} · Predict ${p.num_predict ?? '?'} · GPU ${p.num_gpu ?? 0}`,
+            });
         }
-
-        // Line 5: TTS
-        if (p.tts_engine) {
-            let vStr = p.tts_voice || '';
-            if (vStr && (vStr.includes('/') || vStr.includes('\\'))) {
-                vStr = vStr.split(/[/\\]/).pop().replace(/\.wav$/i, '');
-            }
-            lines.push(`🔊 TTS: ${p.tts_engine}${vStr ? ' / ' + vStr : ''}`);
+        if (voiceVal) {
+            metaRows.push({ icon: 'fas fa-microphone-lines', label: 'Voice', value: voiceVal });
         }
-
-        // Line 6: Token Usage
         if (p.prompt_tokens || p.completion_tokens) {
-            lines.push(`📈 Tokens: ${p.prompt_tokens || 0} in → ${p.completion_tokens || 0} out`);
+            metaRows.push({
+                icon: 'fas fa-chart-line',
+                label: 'Tokens',
+                value: `${p.prompt_tokens || 0} in → ${p.completion_tokens || 0} out`,
+            });
+        }
+        if (isProactive && p.event_type) {
+            metaRows.push({ icon: 'fas fa-wave-square', label: 'Event', value: String(p.event_type) });
+        }
+        if (traceVal) {
+            metaRows.push({ icon: 'fas fa-magnifying-glass', label: 'Trace', value: traceVal });
         }
 
-        // Line 7: Agent Trace summary (compact summary instead of dumping raw JSON)
-        if (trace) {
-            const parts = [];
-            if (trace.total_steps !== undefined) parts.push(`${trace.total_steps} step(s)`);
-            if (typeof trace.duration_ms === 'number') parts.push(`${(trace.duration_ms / 1000).toFixed(1)}s`);
-            if (trace.status) parts.push(trace.status);
-            const tools = (Array.isArray(trace.tools_used) && trace.tools_used.length)
-                ? ` | Tools: ${trace.tools_used.join(', ')}`
-                : '';
-            lines.push(`🔍 Trace: ${parts.join(' · ') || 'active'}${tools}`);
+        return {
+            title,
+            iconHtml: (hasPreset || isProactive) ? '<i class="fas fa-bolt"></i>' : '<i class="fas fa-microchip"></i>',
+            badge,
+            badgeColor,
+            metaRows,
+        };
+    } catch (e) {
+        return null;
+    }
+};
+
+window.formatModelTooltip = function(jsonStr) {
+    try {
+        const t = _extractModelTelemetry(jsonStr);
+        if (!t) return typeof jsonStr === 'string' ? jsonStr : JSON.stringify(jsonStr);
+        const { p, modelName, backendLabel, presetVal, cleanSoul, voiceVal, traceVal } = t;
+
+        const lines = [];
+        if (modelName) lines.push(`Model: ${modelName}`);
+        if (modelName || t.backendName || p.backend_mode || p.backend_label) {
+            lines.push(`Backend: ${backendLabel}`);
         }
+        if (presetVal) lines.push(`Preset: ${presetVal}`);
+        if (cleanSoul) lines.push(`Soul: ${cleanSoul}`);
+        if (p.temperature !== undefined || p.top_p !== undefined || p.repeat_penalty !== undefined) {
+            lines.push(`Temp: ${p.temperature ?? '?'} | Top P: ${p.top_p ?? '?'} | Rep Pen: ${p.repeat_penalty ?? '?'}`);
+        }
+        if (p.num_ctx !== undefined || p.num_predict !== undefined || p.num_gpu !== undefined) {
+            lines.push(`Ctx: ${p.num_ctx ?? '?'} | Predict: ${p.num_predict ?? '?'} | GPU: ${p.num_gpu ?? 0}`);
+        }
+        if (voiceVal) lines.push(`Voice: ${voiceVal}`);
+        if (p.prompt_tokens || p.completion_tokens) {
+            lines.push(`Tokens: ${p.prompt_tokens || 0} in -> ${p.completion_tokens || 0} out`);
+        }
+        if (traceVal) lines.push(`Trace: ${traceVal}`);
 
         return lines.join('\n');
     } catch (e) {

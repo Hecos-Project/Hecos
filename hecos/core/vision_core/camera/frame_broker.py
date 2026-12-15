@@ -35,9 +35,42 @@ class EphemeralFrame:
     source_kind: str
     captured_at: float
 
-    def to_b64_dict(self, name: str = "ephemeral_camera.jpg") -> dict:
+    def to_b64_dict(
+        self,
+        name: str = "ephemeral_camera.jpg",
+        max_px: int = 0,
+        jpeg_quality: int = 85,
+    ) -> dict:
+        """Encode frame in RAM as base64 JPEG, optionally downscaling max dimension to max_px (0 = native)."""
+        raw_bytes = self.jpeg_bytes
+        try:
+            px_limit = int(max_px or 0)
+        except (TypeError, ValueError):
+            px_limit = 0
+        try:
+            q_val = max(30, min(100, int(jpeg_quality or 85)))
+        except (TypeError, ValueError):
+            q_val = 85
+
+        if px_limit > 0 and raw_bytes:
+            try:
+                import io
+                from PIL import Image
+
+                with Image.open(io.BytesIO(raw_bytes)) as img:
+                    w, h = img.size
+                    if max(w, h) > px_limit:
+                        rgb = img.convert("RGB")
+                        resampling = getattr(Image, "Resampling", Image).LANCZOS
+                        rgb.thumbnail((px_limit, px_limit), resampling)
+                        buf = io.BytesIO()
+                        rgb.save(buf, format="JPEG", quality=q_val, optimize=True)
+                        raw_bytes = buf.getvalue()
+            except Exception as exc:
+                logger.debug(f"[VISION:FRAME] RAM downscale skipped ({exc}); using native frame.")
+
         return {
-            "data_b64": base64.b64encode(self.jpeg_bytes).decode("utf-8"),
+            "data_b64": base64.b64encode(raw_bytes).decode("utf-8"),
             "mime_type": "image/jpeg",
             "name": name,
         }
@@ -231,17 +264,21 @@ def capture_ephemeral_frame(
 
     cfg = hub_cfg or VisionCameraHubConfig()
     target_id = str(camera_id or cfg.active_camera_id or "usb_0").strip()
+    relay = get_browser_relay()
 
     # 1. Explicit Browser Relay or zero-conflict fallback when browser owns USB cam
     if target_id == "browser" or (cfg.prefer_browser_relay and target_id.startswith("usb_")):
         relay_max_age = 35.0 if allow_backoff else None
-        fresh = get_browser_relay().get_fresh_frame(max_age_sec=relay_max_age)
+        fresh = relay.get_fresh_frame(max_age_sec=relay_max_age)
         if fresh:
             raw_jpg, label, _age = fresh
             frame = decode_jpeg_bytes(raw_jpg, source_id="browser", source_kind="browser_relay")
             if frame is not None:
                 return frame
         if target_id == "browser":
+            return None
+        if allow_backoff and relay.is_claimed():
+            logger.debug(f"[VISION:BROKER] Yielding '{target_id}' DirectShow capture while browser opens webcam.")
             return None
 
     # 2. Explicit OmniStage / go2rtc HTTP snapshot relay

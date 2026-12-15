@@ -413,3 +413,185 @@ def test_parse_live_scene_json_tolerates_fences():
     parsed = parse_live_scene_json("```json\n{\"scene_summary\": \"A cat\", \"category\": \"pet\", \"should_comment\": true}\n```")
     assert parsed["category"] == "pet"
     assert parsed["should_comment"] is True
+
+
+def test_live_vision_configurability_resolution_and_ollama_chat(tmp_path):
+    """Verify full user configurability (0=Native vs 640px downscale, cadence, rapid_voice, Ollama /api/chat options)."""
+    import base64
+    import io
+    from PIL import Image
+    from hecos.modules.web_ui.vision.inspector import _inspect_via_ollama
+    from hecos.modules.web_ui.extensions.vision_core.main import init_routes
+
+    # 1. Resolution control: 0 = Native 1280x720 preserved, 640 = downscaled <= 640px in RAM
+    big_frame = _make_frame((55, 110, 180), "usb_0")
+    img_big = Image.new("RGB", (1280, 720), color=(55, 110, 180))
+    buf = io.BytesIO()
+    img_big.save(buf, format="JPEG", quality=92)
+    big_frame.jpeg_bytes = buf.getvalue()
+    big_frame.width = 1280
+    big_frame.height = 720
+
+    native_b64 = big_frame.to_b64_dict(max_px=0)
+    with Image.open(io.BytesIO(base64.b64decode(native_b64["data_b64"]))) as im_nat:
+        assert im_nat.size == (1280, 720)
+
+    scaled_b64 = big_frame.to_b64_dict(max_px=640, jpeg_quality=80)
+    with Image.open(io.BytesIO(base64.b64decode(scaled_b64["data_b64"]))) as im_scaled:
+        assert max(im_scaled.size) == 640
+        assert im_scaled.size == (640, 360)
+
+    # 2. Ollama inspector uses /api/chat & forwards num_ctx, num_gpu, keep_alive, num_predict
+    captured_req = {}
+
+    class _FakeResp:
+        status_code = 200
+        text = "{}"
+
+        def json(self):
+            return {"message": {"content": "A person holding a TV remote at the desk."}}
+
+    def _fake_post(url, json=None, timeout=None):
+        captured_req["url"] = url
+        captured_req["json"] = json
+        captured_req["timeout"] = timeout
+        return _FakeResp()
+
+    fake_sys_cfg = {
+        "backend": {
+            "ollama": {
+                "url": "http://127.0.0.1:11434",
+                "model": "masska129/gemma-4-abliterated:12b-qat",
+                "num_ctx": 40960,
+                "num_gpu": 99,
+                "keep_alive": "120m",
+            }
+        }
+    }
+    with patch("hecos.modules.web_ui.vision.inspector._get_system_config", return_value=fake_sys_cfg), \
+         patch("hecos.core.llm.vision.factory.resolve_ollama_base_url", return_value="http://127.0.0.1:11434"), \
+         patch("hecos.modules.web_ui.vision.inspector._is_ollama_model_vision_capable", return_value=True), \
+         patch("requests.post", side_effect=_fake_post):
+        out = _inspect_via_ollama(
+            scaled_b64,
+            "Describe frame",
+            {"local_model": "default", "num_predict": 220, "timeout_sec": 19},
+        )
+    assert out == "A person holding a TV remote at the desk."
+    assert captured_req["url"].endswith("/api/chat")
+    assert captured_req["timeout"] == 19
+    assert captured_req["json"]["keep_alive"] == "120m"
+    assert captured_req["json"]["options"]["num_ctx"] == 40960
+    assert captured_req["json"]["options"]["num_gpu"] == 99
+    assert captured_req["json"]["options"]["num_predict"] == 220
+    assert captured_req["json"]["messages"][0]["images"] == [scaled_b64["data_b64"]]
+
+    # 3. rapid_voice toggle in LiveVisionWatcher + Flask config persistence for 0 Native vs 640px
+    emitted_rapid = []
+    cfg_live = _open_cfg(reactivity_profile="live", heartbeat_vlm_sec=0.0, bypass_global_voice_cooldown=False)
+    fr_obj = _make_frame((120, 80, 40), "usb_0")
+    watcher = LiveVisionWatcher(
+        get_cfg_fn=lambda: cfg_live,
+        capture_fn=lambda *_a, **_kw: fr_obj,
+        analyze_fn=lambda *_a, **_kw: {
+            "ok": True,
+            "description": json.dumps({
+                "scene_summary": "User holding a remote.",
+                "notable_change": "remote held up",
+                "category": "object_shown",
+                "subject": "remote",
+                "action": "showing remote",
+                "should_comment": True,
+                "urgency": "info",
+                "suggested_reaction": "inspect_object",
+            }),
+        },
+        is_busy_fn=lambda: False,
+        emit_event_fn=lambda etype, payload, **kw: emitted_rapid.append(payload),
+    )
+    with patch("hecos.core.vision_core.scene.live_watcher.is_incognito", return_value=False):
+        watcher.process_single_camera_tick(now_mono=10.0, now_wall=1010.0)
+    assert len(emitted_rapid) == 1
+    assert emitted_rapid[0]["rapid_voice"] is False
+
+    # Config persistence test through Flask /api/ext/vision_core/config
+    cfg_holder = {"cfg": VisionConfig()}
+
+    def _fake_update(patch_dict):
+        cur = cfg_holder["cfg"].model_dump(mode="json")
+        for k, v in patch_dict.items():
+            if isinstance(v, dict) and isinstance(cur.get(k), dict):
+                cur[k].update(v)
+            else:
+                cur[k] = v
+        cfg_holder["cfg"] = VisionConfig.model_validate(cur)
+        return cfg_holder["cfg"]
+
+    svc = VisionCoreService(vault_db_path=str(tmp_path / "vault_cfg.db"))
+    svc.get_config = lambda force_reload=False: cfg_holder["cfg"]
+    app = Flask("lv_cfg_test")
+    app.secret_key = "secret"
+    lm = LoginManager(app)
+
+    class _Admin(UserMixin):
+        id = "admin"
+
+    @lm.user_loader
+    def _lu(uid):
+        return _Admin() if uid == "admin" else None
+
+    @app.route("/login")
+    def _lg():
+        login_user(_Admin())
+        return "ok"
+
+    try:
+        with patch("hecos.modules.web_ui.extensions.vision_core.main.get_vision_core", return_value=svc), \
+             patch("hecos.modules.web_ui.extensions.vision_core.main.update_vision_core_sections", side_effect=_fake_update), \
+             patch("hecos.core.vision_core.service.update_vision_core_sections", side_effect=_fake_update):
+            init_routes(app)
+            cl = app.test_client()
+            cl.get("/login")
+            r_native = cl.post("/api/ext/vision_core/config", json={
+                "live_vision": {
+                    "vlm_max_resolution_px": 0,
+                    "vlm_num_predict": 320,
+                    "vlm_timeout_sec": 30,
+                    "motion_threshold": 0.01,
+                    "live_category_cooldown_scale": 0.5,
+                    "bypass_global_voice_cooldown": True,
+                }
+            }).get_json()
+            assert r_native["ok"] is True
+            lv = r_native["config"]["live_vision"]
+            assert lv["vlm_max_resolution_px"] == 0
+            assert lv["vlm_num_predict"] == 320
+            assert lv["vlm_timeout_sec"] == 30
+            assert lv["motion_threshold"] == 0.01
+            assert lv["live_category_cooldown_scale"] == 0.5
+            assert lv["bypass_global_voice_cooldown"] is True
+            assert r_native["status"]["live_vision"]["vlm_max_resolution_px"] == 0
+
+            r_640 = cl.post("/api/ext/vision_core/config", json={
+                "live_vision": {"vlm_max_resolution_px": 640}
+            }).get_json()
+            assert r_640["config"]["live_vision"]["vlm_max_resolution_px"] == 640
+
+            # Browser claim yields DirectShow usb_0 background polling without opening OpenCV
+            from hecos.core.vision_core.camera import capture_ephemeral_frame, get_browser_relay
+            from hecos.config.schemas.vision_schema import VisionCameraHubConfig
+
+            relay = get_browser_relay()
+            relay.clear()
+            c_on = cl.post("/api/ext/vision_core/browser-claim", json={"claiming": True, "ttl_sec": 6.0}).get_json()
+            assert c_on["ok"] is True and c_on["claimed"] is True
+            hub = VisionCameraHubConfig(active_camera_id="usb_0", prefer_browser_relay=True)
+            with patch("hecos.core.vision_core.camera.frame_broker._capture_opencv_source") as mock_cv:
+                res_yield = capture_ephemeral_frame(hub, camera_id="usb_0", allow_backoff=True)
+                assert res_yield is None
+                mock_cv.assert_not_called()
+
+            c_off = cl.post("/api/ext/vision_core/browser-claim", json={"claiming": False}).get_json()
+            assert c_off["ok"] is True and c_off["claimed"] is False
+    finally:
+        svc.stop()

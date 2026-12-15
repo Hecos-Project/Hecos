@@ -14,19 +14,17 @@
         <div class="card" id="vc-live-vision-card">
             <div class="card-header">
                 <div class="card-title-group">
-                    <div class="card-title">
-                        <i class="fas fa-eye"></i> Continuous Live Vision ("Eyes Always Open")
+                    <div class="card-title" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span><i class="fas fa-eye"></i> Continuous Live Vision ("Eyes Always Open")</span>
+                        <span class="vc-lock-status-pill is-inactive" id="vc-live-status-pill">
+                            <i class="fas fa-eye-slash"></i> INACTIVE
+                        </span>
                         ${tip('Lets Hecos continuously observe your selected cameras via a 2-stage RAM-only pipeline (CPU motion gate -> privacy-locked VLM semantic diff) and spontaneously comment or alert via Proactive Companion.', 'Continuous Live Vision')}
                     </div>
                     <div class="card-desc">
                         Real-time visual awareness across one or more cameras. Reactions and voice output are managed by
                         <strong>Proactive Companion</strong> (<code>vision.live.*</code> rules, Quiet Hours &amp; DND respected).
                     </div>
-                </div>
-                <div style="display:flex; gap:8px; align-items:center;">
-                    <span class="vc-lock-status-pill is-inactive" id="vc-live-status-pill">
-                        <i class="fas fa-eye-slash"></i> INACTIVE
-                    </span>
                 </div>
             </div>
 
@@ -61,6 +59,81 @@
                         <input type="number" id="vc-live-heartbeat" min="0" max="600" step="5" value="45" class="config-input" onchange="window.vcSaveConfig()">
                     </div>
                 </div>
+
+                <div class="vc-grid-3" style="margin-top:10px;">
+                    <div class="field">
+                        <label for="vc-live-max-res">VLM Frame Resolution ${tip('Choose whether Live Vision downscales frames for faster local inference or sends Native/Maximum camera resolution (0 = No Downscale).', 'VLM Frame Resolution')}</label>
+                        <select id="vc-live-max-res" class="config-input" onchange="window.vcSaveConfig()">
+                            <option value="0">Native / Maximum (No Downscale)</option>
+                            <option value="384">384 px (Ultra-Fast)</option>
+                            <option value="512">512 px (Fast)</option>
+                            <option value="640" selected>640 px (Balanced Speed)</option>
+                            <option value="768">768 px (Crisp)</option>
+                            <option value="1024">1024 px (High Detail)</option>
+                            <option value="1536">1536 px (Ultra Detail)</option>
+                            <option value="2048">2048 px (2K)</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="vc-live-jpeg-q">VLM JPEG Quality (30-100) ${tip('JPEG compression quality used when frames are resized below Native resolution.', 'VLM JPEG Quality')}</label>
+                        <input type="number" id="vc-live-jpeg-q" min="30" max="100" step="1" value="82" class="config-input" onchange="window.vcSaveConfig()">
+                    </div>
+                    <div class="field">
+                        <label for="vc-live-rapid-voice">Rapid Voice Cooldown ${tip('Auto bypasses Companion Global Voice Cooldown (45s) while in Live profile so visual reactions speak immediately.', 'Rapid Voice Cooldown')}</label>
+                        <select id="vc-live-rapid-voice" class="config-input" onchange="window.vcSaveConfig()">
+                            <option value="auto" selected>Auto (Bypass in Live Profile)</option>
+                            <option value="always">Always Bypass Global Voice Cooldown</option>
+                            <option value="respect">Respect Global Voice Cooldown</option>
+                        </select>
+                    </div>
+                </div>
+
+                <details class="vc-live-advanced" style="margin-top:12px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:rgba(0,0,0,0.16);">
+                    <summary style="cursor:pointer; font-weight:600; font-size:12.5px; color:var(--accent); display:flex; align-items:center; gap:6px;">
+                        <i class="fas fa-sliders-h"></i> Advanced Cadence, Sensitivity, Tokens &amp; Per-Category Cooldowns
+                    </summary>
+                    <div class="vc-grid-3" style="margin-top:12px;">
+                        <div class="field">
+                            <label for="vc-live-motion">Motion Threshold (0=Auto) ${tip('Normalized frame change [0.004-0.5] needed to trigger VLM inspection (0 uses profile default).', 'Motion Threshold')}</label>
+                            <input type="number" id="vc-live-motion" min="0" max="0.5" step="0.002" value="0" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-live-min-vlm">Min VLM Interval (sec, 0=Auto) ${tip('Minimum seconds between VLM calls per camera (0 uses profile default).', 'Min VLM Interval')}</label>
+                            <input type="number" id="vc-live-min-vlm" min="0" max="300" step="0.5" value="0" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-live-min-comment">Min Comment Interval (sec, 0=Auto) ${tip('Minimum global cooldown between non-critical visual comments (0 uses profile default).', 'Min Comment Interval')}</label>
+                            <input type="number" id="vc-live-min-comment" min="0" max="600" step="1" value="0" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-live-num-predict">VLM Max Output Tokens ${tip('Maximum output tokens generated per Live Vision JSON inspection (64-1024).', 'VLM Max Tokens')}</label>
+                            <input type="number" id="vc-live-num-predict" min="64" max="1024" step="16" value="240" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-live-timeout">VLM Timeout (sec) ${tip('HTTP timeout in seconds per Live Vision VLM check (5-120).', 'VLM Timeout')}</label>
+                            <input type="number" id="vc-live-timeout" min="5" max="120" step="1" value="25" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-live-cat-scale">Live Profile Cooldown Scale ${tip('Multiplier applied to per-category cooldowns when Reactivity Profile is Live (0.25 = 4x faster, 1.0 = unscaled).', 'Live Cooldown Scale')}</label>
+                            <input type="number" id="vc-live-cat-scale" min="0.05" max="1" step="0.05" value="0.25" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                    </div>
+
+                    <div class="field" style="margin-top:12px;">
+                        <label style="font-size:12px; color:var(--muted);">Per-Category Anti-Spam Cooldowns (base seconds)</label>
+                        <div class="vc-grid-3" id="vc-live-cat-cooldowns" style="margin-top:6px;">
+                            <div class="field"><label for="vc-lv-cd-object_shown" style="font-size:11px;">Object Shown</label><input type="number" min="4" max="7200" id="vc-lv-cd-object_shown" class="config-input" value="60" onchange="window.vcSaveConfig()"></div>
+                            <div class="field"><label for="vc-lv-cd-gesture" style="font-size:11px;">Gesture</label><input type="number" min="4" max="7200" id="vc-lv-cd-gesture" class="config-input" value="60" onchange="window.vcSaveConfig()"></div>
+                            <div class="field"><label for="vc-lv-cd-pet" style="font-size:11px;">Pet</label><input type="number" min="4" max="7200" id="vc-lv-cd-pet" class="config-input" value="600" onchange="window.vcSaveConfig()"></div>
+                            <div class="field"><label for="vc-lv-cd-person_entered" style="font-size:11px;">Person Entered</label><input type="number" min="4" max="7200" id="vc-lv-cd-person_entered" class="config-input" value="300" onchange="window.vcSaveConfig()"></div>
+                            <div class="field"><label for="vc-lv-cd-activity_change" style="font-size:11px;">Activity Change</label><input type="number" min="4" max="7200" id="vc-lv-cd-activity_change" class="config-input" value="420" onchange="window.vcSaveConfig()"></div>
+                            <div class="field"><label for="vc-lv-cd-eating" style="font-size:11px;">Eating</label><input type="number" min="4" max="7200" id="vc-lv-cd-eating" class="config-input" value="2700" onchange="window.vcSaveConfig()"></div>
+                            <div class="field"><label for="vc-lv-cd-drinking" style="font-size:11px;">Drinking</label><input type="number" min="4" max="7200" id="vc-lv-cd-drinking" class="config-input" value="1800" onchange="window.vcSaveConfig()"></div>
+                            <div class="field"><label for="vc-lv-cd-environment" style="font-size:11px;">Environment</label><input type="number" min="4" max="7200" id="vc-lv-cd-environment" class="config-input" value="900" onchange="window.vcSaveConfig()"></div>
+                            <div class="field"><label for="vc-lv-cd-alert" style="font-size:11px;">Safety Alert</label><input type="number" min="4" max="7200" id="vc-lv-cd-alert" class="config-input" value="30" onchange="window.vcSaveConfig()"></div>
+                        </div>
+                    </div>
+                </details>
 
                 <div class="vc-grid-3" style="margin-top:10px;">
                     <div class="toggle-row">
@@ -105,6 +178,70 @@
                     <div class="field-help">Leave unchecked to follow your Primary Camera automatically, or select multiple cameras to watch every feed together.</div>
                 </div>
 
+                <!-- Optical Telemetry HUD (Webcam Feed Monitor Configuration) -->
+                <details style="margin-top:12px;border:1px solid rgba(56,189,248,0.22);border-radius:8px;padding:10px 12px;background:rgba(15,23,42,0.38);">
+                    <summary style="cursor:pointer;font-size:12px;font-weight:600;color:#e2e8f0;user-select:none;">
+                        <i class="fas fa-crosshairs" style="margin-right:6px;color:#38bdf8;"></i>Optical Telemetry HUD (Webcam Feed Monitor)
+                    </summary>
+                    <div class="vc-grid-2" style="margin-top:10px;">
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                Enable Optical Telemetry HUD
+                                ${tip('Turns the Webcam Feed widget into a synchronized optical monitor showing live detection state, VLM frame-capture lock pulse, face tracking brackets, and scrolling event logs.', 'Optical Telemetry HUD')}
+                                <div class="toggle-sub">Master toggle for live monitor overlays in the Webcam Feed widget.</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-hud-enabled" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                Face Tracking Reticles
+                                ${tip('Draws precision corner brackets, recognized name, and similarity confidence directly over detected faces on the Webcam Feed.', 'Face Tracking Reticles')}
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-hud-reticles" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                CPU Motion Gate Meter
+                                ${tip('Shows real-time normalized CPU motion level against the active threshold bar so you know what triggers VLM inspection.', 'CPU Motion Gate Meter')}
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-hud-motion" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                VLM Capture &amp; Lock Sync Pulse
+                                ${tip('Highlights the feed frame in cyan the exact instant a VLM frame is captured and in emerald when an object/gesture/event is confirmed.', 'VLM Sync Pulse')}
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-hud-sync" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                Scrolling Event Ticker Log
+                                ${tip('Displays the live optical event console inside Webcam Feed (face locks, motion spikes, VLM captures, and detected objects/actions).', 'Event Ticker Log')}
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-hud-log" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="field">
+                            <label for="vc-hud-max-lines">Max Log Lines (4–40)</label>
+                            <input type="number" id="vc-hud-max-lines" min="4" max="40" step="1" value="16" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                    </div>
+                </details>
+
                 <!-- Live Scene Readout -->
                 <div class="vc-model-cap-note is-auto" id="vc-live-telemetry-box" style="margin-top:12px;">
                     <i class="fas fa-radar"></i>
@@ -135,22 +272,54 @@
         }).join('');
     };
 
+    const LIVE_COOLDOWN_KEYS = [
+        'object_shown', 'gesture', 'pet', 'person_entered',
+        'activity_change', 'eating', 'drinking', 'environment', 'alert'
+    ];
+
     VC.collectLiveVisionPayload = function () {
         const getChk = (id, fb = false) => { const el = document.getElementById(id); return el ? el.checked : fb; };
         const getVal = (id, fb = '') => { const el = document.getElementById(id); return el ? el.value : fb; };
         const watched = [...document.querySelectorAll('.vc-live-cam-chk:checked')]
             .map((el) => String(el.value || '').trim())
             .filter(Boolean);
-        return {
+        const rapidSel = getVal('vc-live-rapid-voice', 'auto');
+        const bypassVoice = rapidSel === 'always' ? true : (rapidSel === 'respect' ? false : null);
+        const maxResRaw = getVal('vc-live-max-res', '640');
+        const maxResVal = Number.isFinite(Number(maxResRaw)) ? Math.max(0, Math.min(4096, Number(maxResRaw))) : 640;
+
+        const categoryCooldowns = {};
+        LIVE_COOLDOWN_KEYS.forEach((cat) => {
+            const raw = getVal(`vc-lv-cd-${cat}`, '');
+            if (raw !== '') {
+                const n = Number(raw);
+                if (Number.isFinite(n) && n >= 4) categoryCooldowns[cat] = Math.round(n);
+            }
+        });
+
+        const payload = {
             enabled: getChk('vc-live-enabled', false),
             reactivity_profile: getVal('vc-live-profile', 'balanced') || 'balanced',
             poll_interval_sec: Math.max(0, Number(getVal('vc-live-poll', '0')) || 0),
+            motion_threshold: Math.max(0, Math.min(0.5, Number(getVal('vc-live-motion', '0')) || 0)),
+            min_vlm_interval_sec: Math.max(0, Number(getVal('vc-live-min-vlm', '0')) || 0),
+            min_comment_interval_sec: Math.max(0, Number(getVal('vc-live-min-comment', '0')) || 0),
             heartbeat_vlm_sec: Math.max(0, Number(getVal('vc-live-heartbeat', '45')) || 0),
+            vlm_max_resolution_px: maxResVal,
+            vlm_jpeg_quality: Math.max(30, Math.min(100, Number(getVal('vc-live-jpeg-q', '82')) || 82)),
+            vlm_num_predict: Math.max(64, Math.min(1024, Number(getVal('vc-live-num-predict', '240')) || 240)),
+            vlm_timeout_sec: Math.max(5, Math.min(120, Number(getVal('vc-live-timeout', '25')) || 25)),
+            live_category_cooldown_scale: Math.max(0.05, Math.min(1.0, Number(getVal('vc-live-cat-scale', '0.25')) || 0.25)),
+            bypass_global_voice_cooldown: bypassVoice,
             inject_scene_in_chat: getChk('vc-live-chat-inject', true),
             pause_when_llm_busy: getChk('vc-live-pause-busy', true),
             emit_bus_events: getChk('vc-live-bus', true),
             watched_camera_ids: watched,
         };
+        if (Object.keys(categoryCooldowns).length) {
+            payload.category_cooldowns = categoryCooldowns;
+        }
+        return payload;
     };
 
     VC.applyLiveVisionToUI = function (cfg, status) {
@@ -160,7 +329,23 @@
         setChk('vc-live-enabled', lv.enabled);
         setVal('vc-live-profile', lv.reactivity_profile || 'balanced');
         setVal('vc-live-poll', lv.poll_interval_sec ?? 0);
+        setVal('vc-live-motion', lv.motion_threshold ?? 0);
+        setVal('vc-live-min-vlm', lv.min_vlm_interval_sec ?? 0);
+        setVal('vc-live-min-comment', lv.min_comment_interval_sec ?? 0);
         setVal('vc-live-heartbeat', lv.heartbeat_vlm_sec ?? 45);
+        setVal('vc-live-max-res', String(lv.vlm_max_resolution_px ?? 640));
+        setVal('vc-live-jpeg-q', lv.vlm_jpeg_quality ?? 82);
+        setVal('vc-live-num-predict', lv.vlm_num_predict ?? 240);
+        setVal('vc-live-timeout', lv.vlm_timeout_sec ?? 25);
+        setVal('vc-live-cat-scale', lv.live_category_cooldown_scale ?? 0.25);
+        const bypassVal = lv.bypass_global_voice_cooldown === true
+            ? 'always'
+            : (lv.bypass_global_voice_cooldown === false ? 'respect' : 'auto');
+        setVal('vc-live-rapid-voice', bypassVal);
+        const cds = lv.category_cooldowns || {};
+        LIVE_COOLDOWN_KEYS.forEach((cat) => {
+            if (cds[cat] !== undefined) setVal(`vc-lv-cd-${cat}`, cds[cat]);
+        });
         setChk('vc-live-chat-inject', lv.inject_scene_in_chat !== false);
         setChk('vc-live-pause-busy', lv.pause_when_llm_busy !== false);
         setChk('vc-live-bus', lv.emit_bus_events !== false);

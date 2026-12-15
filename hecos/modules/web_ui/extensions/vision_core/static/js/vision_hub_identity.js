@@ -147,6 +147,80 @@
                         <span class="slider"></span>
                     </label>
                 </div>
+
+                <details style="margin-top:12px;border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:10px 12px;background:rgba(15,23,42,0.35);">
+                    <summary style="cursor:pointer;font-size:12px;font-weight:600;color:#cbd5e1;user-select:none;">
+                        <i class="fas fa-sliders-h" style="margin-right:6px;color:#38bdf8;"></i>Advanced Distance, Continuity &amp; False-Alert Filtering
+                    </summary>
+                    <div class="vc-grid-2" style="margin-top:10px;">
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                Full-Resolution Native Face Crop
+                                ${tip('Maps detected face landmarks back to the native camera resolution (1080p/4K) before SFace recognition, sharply improving identification across the room (at ~2m+ distance).', 'Full-Resolution Native Face Crop')}
+                                <div class="toggle-sub">Samples SFace directly from native Full HD/4K pixels instead of downscaled preview frames.</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-fi-align-native" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                Static Background Ghost Filter
+                                ${tip('Suppresses stationary non-human false positives (walls, posters, chairs, shadows) that remain motionless at the exact same coordinates during background presence checks.', 'Static Background Ghost Filter')}
+                                <div class="toggle-sub">Prevents motionless room objects from triggering false Unknown Visitor alerts when you step away.</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-fi-static-ghost" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                Suppress Double Changed Event on Unknown
+                                ${tip('Emits only vision.identity.unknown_person instead of firing both identity.changed and unknown_person on unknown transitions.', 'Suppress Double Changed Event')}
+                                <div class="toggle-sub">Avoids duplicate Proactive Companion triggers when an unknown person appears.</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-fi-suppress-changed" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="vc-grid-3" style="margin-top:10px;">
+                        <div class="field">
+                            <label for="vc-fi-ghost-motion">Ghost Filter Min Motion ${tip('Minimum normalized pixel luminance change inside a stationary unknown face box (0.001–0.10). Higher ignores subtle light flicker; lower reacts to subtler movement (default: 0.008).', 'Ghost Filter Min Motion')}</label>
+                            <input type="number" id="vc-fi-ghost-motion" min="0.001" max="0.10" step="0.001" value="0.008" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-fi-unknown-misses">Confirm Unknown Polls ${tip('Consecutive non-inconclusive unrecognized background polls required before confirming Unknown Visitor — applies both when leaving desk and when returning from absent (default: 3).', 'Confirm Unknown Polls')}</label>
+                            <input type="number" id="vc-fi-unknown-misses" min="1" max="10" step="1" value="3" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-fi-absence">Absence Timeout (sec) ${tip('Seconds without a visible face before emitting vision.presence.left (default: 20s).', 'Absence Timeout')}</label>
+                            <input type="number" id="vc-fi-absence" min="5" max="600" step="1" value="20" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-fi-cont-delta">Continuity Grace Delta ${tip('Cosine similarity margin (0.00–0.15) keeping an already-confirmed viewer recognized when moving farther away or holding a mic (never used on Face Login; default: 0.06).', 'Continuity Grace Delta')}</label>
+                            <input type="number" id="vc-fi-cont-delta" min="0" max="0.15" step="0.01" value="0.06" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-fi-cont-win">Continuity Window (sec) ${tip('Seconds since last confirmed recognition during which the continuity grace margin remains active (default: 120s).', 'Continuity Window')}</label>
+                            <input type="number" id="vc-fi-cont-win" min="10" max="600" step="5" value="120" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-fi-unknown-min-px">Unknown Min Face Size (px) ${tip('Minimum face pixel width/height required to trigger an Unknown Visitor alert (smaller blurry shapes are treated as inconclusive; default: 44px).', 'Unknown Min Face Size')}</label>
+                            <input type="number" id="vc-fi-unknown-min-px" min="16" max="200" step="1" value="44" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-fi-unknown-min-score">Unknown Min Det Score ${tip('Minimum YuNet face confidence score (0.50–0.98) required to trigger an Unknown Visitor alert (default: 0.78).', 'Unknown Min Det Score')}</label>
+                            <input type="number" id="vc-fi-unknown-min-score" min="0.50" max="0.98" step="0.01" value="0.78" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                    </div>
+                </details>
             </div>
 
             <!-- 3. Enrollment Studio (Live Camera + Photo Multi-Upload) -->

@@ -130,6 +130,18 @@ class VisionFaceIdentityConfig(BaseModel):
         default=True,
         description="Emit only vision.identity.unknown_person (instead of firing both changed and unknown_person) on unknown transitions"
     )
+    align_crop_on_native: bool = Field(
+        default=True,
+        description="Map YuNet landmarks back to the native full-resolution frame before SFace alignment for sharper long-distance recognition"
+    )
+    static_ghost_filter_enabled: bool = Field(
+        default=True,
+        description="Suppress stationary low-motion background false positives (walls/posters/objects) during background unknown transitions"
+    )
+    static_ghost_min_motion: float = Field(
+        default=0.008, ge=0.001, le=0.10,
+        description="Minimum normalized luminance delta inside a recurring unknown face ROI to distinguish a real visitor from a static wall phantom"
+    )
     face_login_enabled: bool = Field(
         default=False,
         description="Allow optional Face Unlock on /login for enrolled profiles with can_face_login=True"
@@ -221,6 +233,58 @@ class VisionLiveVisionConfig(BaseModel):
         },
         description="Per-category anti-spam cooldown in seconds so ongoing states (e.g. a meal) are commented once",
     )
+    vlm_max_resolution_px: int = Field(
+        default=640, ge=0, le=4096,
+        description="Max pixel dimension for Live Vision VLM frames (0 = Native / Maximum camera resolution, >0 = fast RAM downscale)",
+    )
+    vlm_jpeg_quality: int = Field(
+        default=82, ge=30, le=100,
+        description="JPEG compression quality (30-100) for Live Vision frames when downscaled",
+    )
+    vlm_num_predict: int = Field(
+        default=240, ge=64, le=1024,
+        description="Max output tokens generated per Live Vision JSON scene check",
+    )
+    vlm_timeout_sec: int = Field(
+        default=25, ge=5, le=120,
+        description="HTTP timeout in seconds per Live Vision VLM call",
+    )
+    live_category_cooldown_scale: float = Field(
+        default=0.25, ge=0.05, le=1.0,
+        description="Multiplier applied to category cooldowns when Reactivity Profile is 'live' (0.05-1.0)",
+    )
+    bypass_global_voice_cooldown: Optional[bool] = Field(
+        default=None,
+        description="Allow Live Vision voice reactions to bypass Companion global voice cooldown (None = auto enabled in 'live' profile)",
+    )
+
+
+class VisionOpticalHudConfig(BaseModel):
+    """Configurable Optical Telemetry HUD & Event Monitor for the Webcam Feed widget."""
+    enabled: bool = Field(
+        default=True,
+        description="Enable live Optical Telemetry HUD overlays, VLM capture sync pulse, and diagnostic event stream on the Webcam Feed monitor",
+    )
+    show_face_reticles: bool = Field(
+        default=True,
+        description="Draw live corner tracking reticles and identity tags over detected faces",
+    )
+    show_motion_bar: bool = Field(
+        default=True,
+        description="Display CPU motion gate meter and live threshold indicator",
+    )
+    show_vlm_sync_banner: bool = Field(
+        default=True,
+        description="Show optical frame-capture pulse and VLM inspection lock banner",
+    )
+    show_event_log: bool = Field(
+        default=True,
+        description="Show scrolling optical detection & recognition telemetry ticker",
+    )
+    max_log_lines: int = Field(
+        default=16, ge=4, le=40,
+        description="Maximum number of live telemetry entries retained in the monitor console",
+    )
 
 
 class VisionConfig(BaseModel):
@@ -240,3 +304,4 @@ class VisionConfig(BaseModel):
     optical_privacy: VisionOpticalPrivacyConfig = Field(default_factory=VisionOpticalPrivacyConfig)
     face_identity: VisionFaceIdentityConfig = Field(default_factory=VisionFaceIdentityConfig)
     live_vision: VisionLiveVisionConfig = Field(default_factory=VisionLiveVisionConfig)
+    optical_hud: VisionOpticalHudConfig = Field(default_factory=VisionOpticalHudConfig)

@@ -331,6 +331,7 @@ body::before { content:''; position:fixed; top:-200px; left:-200px; width:600px;
   transition: transform 0.14s ease, box-shadow 0.2s ease;
 }
 .hwf-play-btn:hover { transform: scale(1.06); }
+.hwf-play-btn i { pointer-events: none; }
 .audio-badge.is-playing .hwf-play-btn {
   box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.55);
 }

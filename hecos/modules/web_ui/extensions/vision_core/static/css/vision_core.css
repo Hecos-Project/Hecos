@@ -174,12 +174,15 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 2px 9px;
+    padding: 2px 8px;
     border-radius: 999px;
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 700;
-    letter-spacing: 0.5px;
+    line-height: 1.2;
+    letter-spacing: 0.45px;
     text-transform: uppercase;
+    white-space: nowrap;
+    flex-shrink: 0;
     border: 1px solid rgba(148, 163, 184, 0.35);
     background: rgba(148, 163, 184, 0.14);
     color: var(--muted, #94a3b8);

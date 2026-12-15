@@ -109,7 +109,42 @@ class LocalFaceEngine:
         _ret, raw = self._detector.detect(target_bgr)
         return raw if (raw is not None and len(raw) > 0) else None
 
-    def detect_and_embed(self, bgr: Any, max_faces: int = 5) -> List[DetectedFace]:
+    @staticmethod
+    def _align_face_roi(recognizer: Any, src_bgr: Any, row: Any, cv2_mod: Any) -> Any:
+        """Align a detected face onto SFace's 112x112 canvas, upscaling tiny ROIs with bicubic interpolation."""
+        sh, sw = src_bgr.shape[:2]
+        bx, by, bw, bh = [float(v) for v in row[:4]]
+        if min(bw, bh) < 72.0:
+            pad = max(bw, bh) * 0.45
+            rx1 = max(0, int(round(bx - pad)))
+            ry1 = max(0, int(round(by - pad)))
+            rx2 = min(sw, int(round(bx + bw + pad)))
+            ry2 = min(sh, int(round(by + bh + pad)))
+            roi = src_bgr[ry1:ry2, rx1:rx2]
+            if roi.size > 0 and roi.shape[0] >= 20 and roi.shape[1] >= 20:
+                roi_scale = min(3.0, 112.0 / max(16.0, min(bw, bh)))
+                roi_up = cv2_mod.resize(
+                    roi,
+                    (max(32, int(round(roi.shape[1] * roi_scale))), max(32, int(round(roi.shape[0] * roi_scale)))),
+                    interpolation=cv2_mod.INTER_CUBIC,
+                )
+                row_adj = row.copy()
+                row_adj[0] = (row[0] - float(rx1)) * roi_scale
+                row_adj[1] = (row[1] - float(ry1)) * roi_scale
+                row_adj[2] = row[2] * roi_scale
+                row_adj[3] = row[3] * roi_scale
+                row_adj[4:14:2] = (row[4:14:2] - float(rx1)) * roi_scale
+                row_adj[5:14:2] = (row[5:14:2] - float(ry1)) * roi_scale
+                return recognizer.alignCrop(roi_up, row_adj)
+        return recognizer.alignCrop(src_bgr, row)
+
+    def detect_and_embed(
+        self,
+        bgr: Any,
+        max_faces: int = 5,
+        *,
+        use_native_crop: bool = True,
+    ) -> List[DetectedFace]:
         """Detect faces in an in-memory BGR numpy frame and extract 128-D embeddings."""
         if bgr is None or getattr(bgr, "size", 0) == 0:
             return []
@@ -181,40 +216,19 @@ class LocalFaceEngine:
                 if raw_faces is None or len(raw_faces) == 0:
                     return []
 
+                native_map_active = bool(use_native_crop and pad_x == 0 and pad_y == 0 and 0.0 < scale < 1.0)
                 results: List[DetectedFace] = []
-                wh, ww = work_bgr.shape[:2]
                 for row in raw_faces:
                     bx, by, bw, bh = [float(v) for v in row[:4]]
                     score = float(row[-1])
                     if bw < 20 or bh < 20:
                         continue
-                    # Upscale padded ROI for small/distant faces so SFace alignCrop gets sharp 112x112 landmarks
-                    if min(bw, bh) < 72.0:
-                        pad = max(bw, bh) * 0.45
-                        rx1 = max(0, int(round(bx - pad)))
-                        ry1 = max(0, int(round(by - pad)))
-                        rx2 = min(ww, int(round(bx + bw + pad)))
-                        ry2 = min(wh, int(round(by + bh + pad)))
-                        roi = work_bgr[ry1:ry2, rx1:rx2]
-                        if roi.size > 0 and roi.shape[0] >= 20 and roi.shape[1] >= 20:
-                            roi_scale = min(3.0, 112.0 / max(16.0, min(bw, bh)))
-                            roi_up = cv2.resize(
-                                roi,
-                                (max(32, int(round(roi.shape[1] * roi_scale))), max(32, int(round(roi.shape[0] * roi_scale)))),
-                                interpolation=cv2.INTER_CUBIC,
-                            )
-                            row_adj = row.copy()
-                            row_adj[0] = (row[0] - float(rx1)) * roi_scale
-                            row_adj[1] = (row[1] - float(ry1)) * roi_scale
-                            row_adj[2] = row[2] * roi_scale
-                            row_adj[3] = row[3] * roi_scale
-                            row_adj[4:14:2] = (row[4:14:2] - float(rx1)) * roi_scale
-                            row_adj[5:14:2] = (row[5:14:2] - float(ry1)) * roi_scale
-                            aligned = self._recognizer.alignCrop(roi_up, row_adj)
-                        else:
-                            aligned = self._recognizer.alignCrop(work_bgr, row)
+                    if native_map_active:
+                        row_crop = row.copy()
+                        row_crop[0:14] = row[0:14] / float(scale)
+                        aligned = self._align_face_roi(self._recognizer, bgr, row_crop, cv2)
                     else:
-                        aligned = self._recognizer.alignCrop(work_bgr, row)
+                        aligned = self._align_face_roi(self._recognizer, work_bgr, row, cv2)
                     feat = self._recognizer.feature(aligned)
                     emb = normalize_embedding(feat)
                     orig_x = max(0, int(round((bx - pad_x) / scale)))

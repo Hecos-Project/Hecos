@@ -9,7 +9,7 @@ import os
 import json
 import logging
 import base64
-from typing import Optional, List
+from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger("hecos.web_ui.vision.inspector")
 
@@ -227,14 +227,25 @@ def _inspect_via_cloud(image_dict: dict, prompt: str, bridge_cfg: dict) -> Optio
             }
         ]
 
+        try:
+            timeout_sec = max(5, int(bridge_cfg.get("timeout_sec") or 35))
+        except (TypeError, ValueError):
+            timeout_sec = 35
+        completion_kwargs: Dict[str, Any] = {
+            "model": model_name,
+            "messages": messages,
+            "api_key": api_key,
+            "temperature": 0.2,
+            "timeout": timeout_sec,
+        }
+        if bridge_cfg.get("num_predict"):
+            try:
+                completion_kwargs["max_tokens"] = max(32, int(bridge_cfg["num_predict"]))
+            except (TypeError, ValueError):
+                pass
+
         logger.info(f"[VisionInspector] Calling cloud vision inspector: model={model_name}")
-        resp = litellm.completion(
-            model=model_name,
-            messages=messages,
-            api_key=api_key,
-            temperature=0.2,
-            timeout=35
-        )
+        resp = litellm.completion(**completion_kwargs)
 
         choice = resp.choices[0] if getattr(resp, "choices", None) else None
         if choice:
@@ -303,25 +314,60 @@ def _inspect_via_ollama(image_dict: dict, prompt: str, bridge_cfg: dict) -> Opti
 
     try:
         import requests
-        gen_url = f"{ollama_url.rstrip('/')}/api/generate"
+        chat_url = f"{ollama_url.rstrip('/')}/api/chat"
+        ollama_cfg = (cfg.get("backend") or {}).get("ollama") or {}
 
-        payload = {
+        try:
+            num_predict = max(32, int(bridge_cfg.get("num_predict") or 512))
+        except (TypeError, ValueError):
+            num_predict = 512
+        try:
+            timeout_sec = max(5, int(bridge_cfg.get("timeout_sec") or 60))
+        except (TypeError, ValueError):
+            timeout_sec = 60
+
+        options: Dict[str, Any] = {"temperature": 0.15, "num_predict": num_predict}
+        if ollama_cfg.get("num_ctx") is not None:
+            try:
+                if int(ollama_cfg["num_ctx"]) > 0:
+                    options["num_ctx"] = int(ollama_cfg["num_ctx"])
+            except (TypeError, ValueError):
+                pass
+        if ollama_cfg.get("num_gpu") is not None:
+            try:
+                options["num_gpu"] = int(ollama_cfg["num_gpu"])
+            except (TypeError, ValueError):
+                pass
+
+        payload: Dict[str, Any] = {
             "model": model_name,
-            "prompt": prompt,
-            "images": [image_dict["data_b64"]],
+            "messages": [
+                {
+                    "role": "user",
+                    "content": prompt,
+                    "images": [image_dict["data_b64"]],
+                }
+            ],
             "stream": False,
             "think": False,
-            "options": {"temperature": 0.15, "num_predict": 512},
+            "options": options,
         }
-        logger.info(f"[VisionInspector] Calling local Ollama vision inspector: model={model_name} url={gen_url}")
-        resp = requests.post(gen_url, json=payload, timeout=60)
+        if ollama_cfg.get("keep_alive") not in (None, ""):
+            payload["keep_alive"] = ollama_cfg["keep_alive"]
+
+        logger.info(
+            f"[VisionInspector] Calling local Ollama vision inspector: model={model_name} "
+            f"url={chat_url} num_ctx={options.get('num_ctx', 'default')} num_predict={num_predict}"
+        )
+        resp = requests.post(chat_url, json=payload, timeout=timeout_sec)
         if resp.status_code == 400 and "think" in (resp.text or "").lower():
             payload.pop("think", None)
-            resp = requests.post(gen_url, json=payload, timeout=60)
+            resp = requests.post(chat_url, json=payload, timeout=timeout_sec)
 
         if resp.status_code == 200:
             data = resp.json()
-            response_text = (data.get("response") or "").strip()
+            msg = data.get("message") or {}
+            response_text = (msg.get("content") or data.get("response") or "").strip()
             if response_text:
                 logger.info(f"[VisionInspector] Local Ollama inspection succeeded ({len(response_text)} chars)")
                 return response_text

@@ -69,7 +69,13 @@
                 }
             } catch (_) {}
             try { fetch('/api/audio/stop', { method: 'POST' }).catch(() => {}); } catch (_) {}
+            try { fetch('/api/audio/speaking/stop', { method: 'POST' }).catch(() => {}); } catch (_) {}
         }
+        try {
+            if (window.HecosChatStatus && typeof window.HecosChatStatus.clearSpeakingLocal === 'function') {
+                window.HecosChatStatus.clearSpeakingLocal();
+            }
+        } catch (_) {}
         return hadAudio;
     };
 
@@ -92,8 +98,10 @@
         } catch (_) {}
     };
 
-    NS.playCompanionAudio = function (audioUrl) {
+    NS.playCompanionAudio = function (audioUrl, meta) {
         if (!audioUrl) return;
+        const m = (meta && typeof meta === 'object') ? meta : {};
+        const sid = m.sessionId || (window.chatHistoryState && window.chatHistoryState.activeSessionId) || null;
         try {
             NS.bindAudioBusOnce();
             _clearUnlockListeners();
@@ -105,7 +113,7 @@
             _stopOtherBrowserAudioPlayers();
 
             if (window.HecosAudioBus && typeof window.HecosAudioBus.claim === 'function') {
-                try { window.HecosAudioBus.claim('companion_chat'); } catch (_) {}
+                try { window.HecosAudioBus.claim('companion_chat', { sessionId: sid, personaName: m.personaName || '' }); } catch (_) {}
             }
 
             const audio = new Audio(audioUrl);
@@ -114,18 +122,40 @@
             }
             _activeAudio = audio;
 
+            const markSpeaking = (speaking) => {
+                if (window.HecosChatStatus && sid && typeof window.HecosChatStatus.setLocalState === 'function') {
+                    window.HecosChatStatus.setLocalState(sid, speaking ? 'speaking' : 'idle', { personaName: m.personaName || '' });
+                }
+                if (speaking) {
+                    try {
+                        fetch('/api/audio/speaking/start', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ session_id: sid || '', persona_name: m.personaName || '', source: 'companion' }),
+                        }).catch(() => {});
+                    } catch (_) {}
+                } else {
+                    try { fetch('/api/audio/speaking/stop', { method: 'POST' }).catch(() => {}); } catch (_) {}
+                }
+            };
+
             const onFinish = () => {
                 if (_activeAudio === audio) {
                     _activeAudio = null;
                 }
                 _clearUnlockListeners();
+                markSpeaking(false);
                 _syncStopButtons();
             };
-            audio.addEventListener('playing', _syncStopButtons);
+            audio.addEventListener('playing', () => {
+                markSpeaking(true);
+                _syncStopButtons();
+            });
             audio.addEventListener('ended', onFinish);
             audio.addEventListener('error', onFinish);
             audio.addEventListener('pause', () => {
                 if (_activeAudio === audio && !audio.ended) {
+                    markSpeaking(false);
                     _syncStopButtons();
                 }
             });
@@ -160,8 +190,9 @@
 
         const autoplay = Boolean(opts && opts.autoplay);
         const silentOnError = Boolean(opts && opts.silentOnError);
+        const resolvedSid = (opts && opts.sessionId) || (window.chatHistoryState && window.chatHistoryState.activeSessionId) || undefined;
         const audioMeta = {
-            sessionId: (opts && opts.sessionId) || undefined,
+            sessionId: resolvedSid,
             personaName: (opts && opts.personaName) || undefined,
             silentOnError,
         };
@@ -174,7 +205,7 @@
             return;
         }
         if (autoplay) {
-            NS.playCompanionAudio(audioUrl);
+            NS.playCompanionAudio(audioUrl, audioMeta);
         }
     };
 })();

@@ -68,6 +68,7 @@
             ? (NS.pickLocalizedLabel ? NS.pickLocalizedLabel(existingMeta, existingMeta.id) : (existingMeta.label_en || existingMeta.id))
             : '';
         setVal('cmp-ev-label', labelDisplay);
+        setVal('cmp-ev-description', (existingMeta && existingMeta.description) || '');
         setVal('cmp-ev-category', existingMeta ? (existingMeta.category || 'care') : 'care');
         setVal('cmp-ev-severity', (existingRule && existingRule.severity) || (existingMeta && existingMeta.severity) || 'info');
         setVal('cmp-ev-trigger-type', existingMeta ? (existingMeta.trigger_type || 'manual') : 'daily_time');
@@ -194,6 +195,7 @@
                 offline_safe: aType !== 'targeted_web_search',
                 label_en: (isEditingBuiltin && _editingMeta.label_en && label === origLabel) ? _editingMeta.label_en : label,
                 label_it: (isEditingBuiltin && _editingMeta.label_it && label === origLabel) ? _editingMeta.label_it : label,
+                description: getVal('cmp-ev-description'),
                 trigger_type: tType,
                 trigger_config: tCfg,
                 context_action: aType,

@@ -376,6 +376,14 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
 
                 "disable_tools":        disable_tools,
 
+                "system_speaking":      bool(getattr(sm, "system_speaking", False)) if sm is not None else False,
+
+                "speaking_session_id":  getattr(sm, "speaking_session_id", None) if (sm is not None and getattr(sm, "system_speaking", False)) else None,
+
+                "speaking_persona":     getattr(sm, "speaking_persona", "") if (sm is not None and getattr(sm, "system_speaking", False)) else "",
+
+                "speaking_source":      getattr(sm, "speaking_source", "") if (sm is not None and getattr(sm, "system_speaking", False)) else "",
+
                 "pending_restart":     bool(pending_restart_list),
 
                 "pending_restart_packages": pending_restart_list,
