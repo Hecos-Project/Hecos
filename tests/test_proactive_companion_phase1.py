@@ -843,3 +843,95 @@ def test_proactive_speaking_status_exposed_and_cleared_on_audio_stop():
     assert st2["system_speaking"] is False
     assert st2["speaking_session_id"] is None
 
+
+def test_proactive_voice_dispatcher_respects_global_voice_toggle(tmp_path):
+    """When sidebar Voice Output toggle (`voice_status`) is OFF, Proactive Companion must skip TTS completely."""
+    from hecos.core.proactive.composer import ComposedAnnouncement
+    from hecos.core.proactive.journal import ProactiveJournal
+    from hecos.core.proactive.outbox import ProactiveOutbox
+    from hecos.core.proactive.policy import PolicyDecision
+    from hecos.core.proactive.voice_dispatcher import ProactiveVoiceDispatcher
+
+    dispatcher = ProactiveVoiceDispatcher()
+    with patch("hecos.core.proactive.voice_dispatcher.is_global_voice_enabled", return_value=False), \
+         patch("hecos.core.audio.tts_manager.TTSManager.generate_wav") as mock_gen:
+        audio_url, auto_play = dispatcher.synthesize_and_route(
+            "Vedo una tazza di caffè!",
+            {},
+            voice_output="auto",
+        )
+        assert audio_url == ""
+        assert auto_play is False
+        mock_gen.assert_not_called()
+
+    journal = ProactiveJournal(db_path=str(tmp_path / "journal.db"))
+    outbox = ProactiveOutbox(journal)
+    decision = PolicyDecision(
+        allowed=True,
+        reason="allowed",
+        event_type="vision.live.commentary",
+        severity="info",
+        autonomy_profile="hecos",
+        effective_channels=["voice_tts", "webui_chat", "webui_toast"],
+    )
+    composed = ComposedAnnouncement(
+        text="Vedo una tazza di caffè!",
+        spoken_text="Vedo una tazza di caffè!",
+        language="it",
+        preset_id="urania_9800_gp",
+        preset_name="Urania 9800 GP",
+        persona_name="Urania_9800",
+        avatar_url="",
+        avatar_type="image",
+        backend_used="ollama",
+        style_used="creative_live",
+        failover_mode="primary",
+        merged_config={},
+    )
+    with patch("hecos.core.proactive.outbox.is_global_voice_enabled", return_value=False), \
+         patch("hecos.core.proactive.voice_dispatcher.is_global_voice_enabled", return_value=False), \
+         patch("hecos.core.proactive.outbox.append_proactive_message_to_active_session", return_value="sess_1"), \
+         patch.object(ProactiveOutbox, "_emit_webui_sse", return_value=True) as mock_sse, \
+         patch("hecos.core.audio.tts_manager.TTSManager.generate_wav") as mock_gen:
+        res = outbox.dispatch(
+            {"id": "evt_mute_1", "type": "vision.live.commentary", "source": "VISION_LIVE"},
+            decision,
+            composed,
+        )
+        mock_gen.assert_not_called()
+        assert res["event"]["audio_url"] == ""
+        assert res["event"]["auto_play_browser"] is False
+        assert "voice_tts" not in res["event"]["channels"]
+        assert "voice_tts" not in res["journal_entry"]["channels"]
+        assert "webui_chat" in res["journal_entry"]["channels"]
+        mock_sse.assert_called_once()
+
+
+def test_toggle_tts_off_cancels_proactive_playback():
+    """Toggling Voice Output OFF via /api/audio/toggle/tts immediately stops any active Proactive playback."""
+    from types import SimpleNamespace
+    import logging
+    from flask import Flask
+    from hecos.modules.web_ui.routes_audio_controls import register_audio_controls_routes
+
+    app = Flask("toggle_tts_proactive_stop")
+    app.secret_key = "test-secret"
+    log = logging.getLogger("toggle_tts_proactive_stop")
+    sm = SimpleNamespace(voice_status=True, listening_status=True, push_to_talk=False)
+    cfg_mgr = SimpleNamespace(config={}, yaml_path="")
+    register_audio_controls_routes(app, cfg_mgr, ".", log, get_sm=lambda: sm)
+
+    cl = app.test_client()
+    fake_acfg = {"voice_status": True}
+    with patch("hecos.core.audio.device_manager.get_audio_config", return_value=fake_acfg), \
+         patch("hecos.core.audio.device_manager._save_audio_config", return_value=True), \
+         patch("hecos.core.proactive.voice_dispatcher.ProactiveVoiceDispatcher.stop_active_playback") as mock_stop:
+        r = cl.post("/api/audio/toggle/tts")
+        assert r.status_code == 200
+        body = r.get_json()
+        assert body["ok"] is True
+        assert body["voice_status"] is False
+        assert sm.voice_status is False
+        mock_stop.assert_called_once()
+
+

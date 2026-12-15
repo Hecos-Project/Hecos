@@ -75,6 +75,13 @@ def register_audio_settings_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                     if "push_to_talk" in data:
                         sm.push_to_talk = data["push_to_talk"]
 
+                if data.get("voice_status") is False:
+                    try:
+                        from hecos.core.proactive.voice_dispatcher import ProactiveVoiceDispatcher
+                        ProactiveVoiceDispatcher.stop_active_playback()
+                    except Exception:
+                        pass
+
                 try:
                     from hecos.core.audio import ptt_bus
                     ptt_bus.update_cache()

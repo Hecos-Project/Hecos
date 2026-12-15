@@ -168,8 +168,13 @@
         _syncExpandButtons();
     };
 
+    function _findCardById(id) {
+        const safeId = String(id || '').replace(/"/g, '\\"');
+        return document.querySelector(`.grid-stack-item[gs-id="${safeId}"], .grid-stack-item[data-id="${safeId}"]`);
+    }
+
     global._roomGridToggleExpand = function (id) {
-        const cardItem = document.querySelector(`.grid-stack-item[gs-id="${id}"], .grid-stack-item[data-id="${id}"]`);
+        const cardItem = _findCardById(id);
         if (!cardItem) return;
         const willExpand = !cardItem.classList.contains('is-widget-expanded');
         global._roomGridCollapseAll();
@@ -181,11 +186,15 @@
             if (inner) inner.classList.add('is-expanded');
             document.body.classList.add('room-has-expanded-widget');
             _syncExpandButtons();
+            const expandBtn = cardItem.querySelector('.room-card-expand-btn');
+            if (expandBtn && typeof expandBtn.focus === 'function') {
+                try { expandBtn.focus({ preventScroll: true }); } catch (_) {}
+            }
         }
     };
 
     global._roomGridNativeFullscreen = async function (id) {
-        const cardItem = document.querySelector(`.grid-stack-item[gs-id="${id}"], .grid-stack-item[data-id="${id}"]`);
+        const cardItem = _findCardById(id);
         if (!cardItem) return;
         const target = cardItem.querySelector('.room-widget-card') || cardItem;
         try {
@@ -207,11 +216,27 @@
         }
     };
 
+    function _hasExpandedWidget() {
+        return Boolean(
+            document.body.classList.contains('room-has-expanded-widget') ||
+            document.querySelector('.grid-stack-item.is-widget-expanded')
+        );
+    }
+
     if (!global._roomExpandEscBound) {
         global._roomExpandEscBound = true;
-        document.addEventListener('keydown', (ev) => {
-            if (ev.key === 'Escape' && document.body.classList.contains('room-has-expanded-widget')) {
+        // Use capture phase on window so ESC collapses expanded widget even when HKS intercepts document keydown
+        global.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Escape' && _hasExpandedWidget()) {
                 ev.preventDefault();
+                ev.stopPropagation();
+                if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+                global._roomGridCollapseAll();
+            }
+        }, true);
+        // Also collapse when ESC is pressed while keyboard focus is inside a widget iframe
+        global.addEventListener('message', (ev) => {
+            if (ev && ev.data && ev.data.type === 'hecos_widget_escape' && _hasExpandedWidget()) {
                 global._roomGridCollapseAll();
             }
         });

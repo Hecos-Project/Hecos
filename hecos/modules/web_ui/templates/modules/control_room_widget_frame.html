@@ -290,6 +290,15 @@ button:hover {
     setTimeout(_syncMetaToParent, 250);
   }
 
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape') return;
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'hecos_widget_escape', extId: EXT_ID }, '*');
+      }
+    } catch (e) {}
+  }, true);
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', _init);
   } else {

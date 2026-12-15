@@ -28,6 +28,27 @@ def is_incognito() -> bool:
         return False
 
 
+def is_global_voice_enabled() -> bool:
+    """Return True if the global sidebar/system Voice Output master toggle (`voice_status`) is ON.
+    Matches normal chat (`routes_chat_tts.py`): when Voice Output is OFF, Proactive Companion
+    must never synthesize or play TTS."""
+    try:
+        from hecos.modules.web_ui.server import get_state_manager
+        sm = get_state_manager()
+        if sm is not None and getattr(sm, "voice_status", None) is not None:
+            return bool(sm.voice_status)
+    except Exception:
+        pass
+    try:
+        from hecos.core.audio.device_manager import get_audio_config
+        acfg = get_audio_config()
+        if isinstance(acfg, dict) and "voice_status" in acfg:
+            return bool(acfg.get("voice_status", True))
+    except Exception:
+        pass
+    return True
+
+
 def extract_voice_session_overrides(merged_cfg: Dict[str, Any]) -> Dict[str, Any]:
     """Build a TTSManager-compatible session_overrides dict from merged preset config."""
     ai = (merged_cfg or {}).get("ai", {}) or {}
@@ -278,6 +299,9 @@ class ProactiveVoiceDispatcher:
     ) -> tuple[str, bool]:
         """Synthesize speech ONCE and route playback. Returns (audio_url, auto_play_browser)."""
         if dry_run or not text:
+            return "", False
+        if not is_global_voice_enabled():
+            logger.info("[PROACTIVE:VOICE] TTS skipped: global Voice Output (voice_status) is OFF.")
             return "", False
 
         overrides = extract_voice_session_overrides(merged_cfg)

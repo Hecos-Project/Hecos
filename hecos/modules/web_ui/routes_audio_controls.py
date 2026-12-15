@@ -153,6 +153,12 @@ def register_audio_controls_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                 logger.info(f"[WebUI] TTS toggled to {new_val} and saved.")
             else:
                 logger.error("[WebUI] Failed to save TTS toggle.")
+            if not new_val:
+                try:
+                    from hecos.core.proactive.voice_dispatcher import ProactiveVoiceDispatcher
+                    ProactiveVoiceDispatcher.stop_active_playback()
+                except Exception:
+                    pass
             try:
                 from hecos.core.processing import processore
                 processore.configure(cfg_mgr.config)

@@ -460,6 +460,15 @@
                     return;
                 }
 
+                // ── PRIORITY 2.3: Expanded Control Room Widget Lightbox ─────
+                if (
+                    document.body.classList.contains('room-has-expanded-widget') &&
+                    typeof window._roomGridCollapseAll === 'function'
+                ) {
+                    window._roomGridCollapseAll();
+                    return;
+                }
+
                 // ── PRIORITY 2.5: Coding Workspace Modals (Monaco / Source / Runner) ─
                 // Handled BEFORE voice/generation stops so Esc closes only the coding modal
                 // without interrupting active TTS playback or background Hecos processing.

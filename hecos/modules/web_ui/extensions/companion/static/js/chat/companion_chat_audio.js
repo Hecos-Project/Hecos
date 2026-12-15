@@ -50,6 +50,14 @@
         return Boolean((_activeAudio && !_activeAudio.paused && !_activeAudio.ended) || _pendingUnlockCleanup);
     };
 
+    window.companionSetVolume = function (vol) {
+        if (typeof vol !== 'number' || Number.isNaN(vol)) return;
+        const clamped = Math.max(0, Math.min(1, vol));
+        if (_activeAudio) {
+            try { _activeAudio.volume = clamped; } catch (_) {}
+        }
+    };
+
     window.companionStopAudio = function (opts) {
         const hadAudio = window.companionIsAudioPlaying();
         _clearUnlockListeners();
@@ -100,6 +108,7 @@
 
     NS.playCompanionAudio = function (audioUrl, meta) {
         if (!audioUrl) return;
+        if (window.currentTTSOn === false) return;
         const m = (meta && typeof meta === 'object') ? meta : {};
         const sid = m.sessionId || (window.chatHistoryState && window.chatHistoryState.activeSessionId) || null;
         try {

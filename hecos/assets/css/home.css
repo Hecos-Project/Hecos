@@ -345,21 +345,29 @@ body {
 .room-expand-backdrop.is-visible {
   display: block;
 }
+body.room-has-expanded-widget #home-grid.grid-stack > .grid-stack-item.is-widget-expanded,
+.grid-stack > .grid-stack-item.is-widget-expanded,
 .grid-stack-item.is-widget-expanded {
   position: fixed !important;
-  inset: 14px !important;
-  left: 14px !important;
-  top: 14px !important;
-  width: auto !important;
-  height: auto !important;
+  top: 16px !important;
+  right: 16px !important;
+  bottom: 16px !important;
+  left: 16px !important;
+  inset: 16px !important;
+  width: calc(100vw - 32px) !important;
+  height: calc(100vh - 32px) !important;
+  max-width: none !important;
+  max-height: none !important;
   z-index: 9995 !important;
   transform: none !important;
   margin: 0 !important;
 }
 .grid-stack-item.is-widget-expanded > .room-widget-card,
+.grid-stack-item.is-widget-expanded > .room-widget-card:hover,
 .room-widget-card:fullscreen {
   width: 100% !important;
   height: 100% !important;
+  transform: none !important;
   background: var(--bg2, #121629) !important;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65) !important;
 }

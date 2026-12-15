@@ -424,6 +424,7 @@ window.updateGlobalVolume = function(val) {
   window.globalTTSVolume = vol;
   localStorage.setItem('hecos_global_volume', val);
   if (window.HecosTTSPlayer) window.HecosTTSPlayer.volume = vol;
+  if (typeof window.companionSetVolume === 'function') window.companionSetVolume(vol);
   
   // Update all other historical players currently in the DOM
   document.querySelectorAll('.audio-badge audio').forEach(player => {

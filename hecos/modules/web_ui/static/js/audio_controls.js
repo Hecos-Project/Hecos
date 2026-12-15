@@ -117,6 +117,7 @@ window.toggleTTS = async function() {
     if (data.ok) {
         _applyTTSState(data.voice_status);
         if (!data.voice_status) {
+            if (window.companionStopAudio) window.companionStopAudio({ fromStopAll: true });
             if (window.stopAudioPlayback) window.stopAudioPlayback();
             else if (window.stopVoice) window.stopVoice();
         }
