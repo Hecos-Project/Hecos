@@ -153,7 +153,28 @@ button:hover {
     width: 100% !important;
     min-height: 100% !important;
     border-radius: 0 !important;
-    padding: 14px !important; /* MATCH SIDEBAR LOOK */
+    padding: 10px 14px 14px 14px !important;
+}
+
+/* Control Room Header Deduplication:
+   Icon + title live in the outer .room-card-topbar; keep only widget-specific
+   action controls (settings cog, LIVE pill, week arrows, mode select) inside the frame. */
+#main-wrapper .sidebar-card-title > .ql-icon,
+#main-wrapper .sidebar-card-title > .ql-title,
+#main-wrapper .sidebar-card-title > .ql-chevron,
+#main-wrapper .vv-header > .vv-title {
+    display: none !important;
+}
+#main-wrapper .sidebar-card-title {
+    cursor: default !important;
+    min-height: 0 !important;
+    margin-bottom: 4px !important;
+}
+#main-wrapper .sidebar-card-title.cr-header-hidden {
+    display: none !important;
+}
+#main-wrapper .vv-header {
+    justify-content: flex-end !important;
 }
 </style>
 
@@ -191,6 +212,91 @@ button:hover {
   <script src="/ext/{{ ext_id }}/{{ script }}?v={{ version }}"></script>
   {% endfor %}
 {% endif %}
+
+<script>
+(function () {
+  var EXT_ID = {{ ext_id | tojson }};
+  var FALLBACK_ICONS = {
+    webcam_feed: 'fas fa-video',
+    telemetry_widget: 'fas fa-tachometer-alt',
+    voice_visualizer: 'fas fa-wave-square',
+    reminder: 'fas fa-bell',
+    lists_widget: 'fas fa-list-check',
+    calendar: 'fas fa-calendar-alt',
+    weather_pro_widget: 'fas fa-cloud-sun',
+    quick_links: 'fas fa-bolt'
+  };
+
+  function _cleanText(el) {
+    if (!el) return '';
+    return String(el.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function _extractMeta() {
+    var root = document.getElementById('main-wrapper');
+    if (!root) return { iconClass: FALLBACK_ICONS[EXT_ID] || 'fas fa-cube', title: '' };
+
+    var iconEl = root.querySelector('.sidebar-card-title > .ql-icon i, .vv-header > .vv-title i');
+    var iconClass = (iconEl && iconEl.className) ? String(iconEl.className).trim() : '';
+    if (!/^fa[srbl]?\s+fa-[a-z0-9-]+/i.test(iconClass)) {
+      iconClass = FALLBACK_ICONS[EXT_ID] || 'fas fa-cube';
+    }
+
+    var titleEl = root.querySelector('.sidebar-card-title > .ql-title, .vv-header > .vv-title');
+    var title = _cleanText(titleEl);
+    return { iconClass: iconClass, title: title };
+  }
+
+  function _dedupHeaders() {
+    var root = document.getElementById('main-wrapper');
+    if (!root) return;
+    var headers = root.querySelectorAll('.sidebar-card-title');
+    headers.forEach(function (hdr) {
+      // Never collapse widget body when clicking empty space in Control Room utility bar
+      if (hdr.hasAttribute('onclick')) {
+        hdr.removeAttribute('onclick');
+      }
+      var hasControls = false;
+      Array.prototype.forEach.call(hdr.children, function (child) {
+        if (
+          child.classList.contains('ql-icon') ||
+          child.classList.contains('ql-title') ||
+          child.classList.contains('ql-chevron')
+        ) {
+          return;
+        }
+        hasControls = true;
+      });
+      hdr.classList.toggle('cr-header-hidden', !hasControls);
+    });
+  }
+
+  function _syncMetaToParent() {
+    try {
+      if (!window.parent || window.parent === window) return;
+      var meta = _extractMeta();
+      window.parent.postMessage({
+        type: 'hecos_widget_meta',
+        extId: EXT_ID,
+        iconClass: meta.iconClass,
+        title: meta.title
+      }, '*');
+    } catch (e) {}
+  }
+
+  function _init() {
+    _dedupHeaders();
+    _syncMetaToParent();
+    setTimeout(_syncMetaToParent, 250);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _init);
+  } else {
+    _init();
+  }
+})();
+</script>
 
 </body>
 </html>

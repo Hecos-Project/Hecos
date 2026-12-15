@@ -80,6 +80,49 @@ def _make_page_id(name: str, existing_ids: set) -> str:
     return candidate
 
 
+_DEFAULT_WIDGET_ICONS = {
+    "webcam_feed": "fas fa-video",
+    "telemetry_widget": "fas fa-tachometer-alt",
+    "voice_visualizer": "fas fa-wave-square",
+    "reminder": "fas fa-bell",
+    "lists_widget": "fas fa-list-check",
+    "calendar": "fas fa-calendar-alt",
+    "weather_pro_widget": "fas fa-cloud-sun",
+    "quick_links": "fas fa-bolt",
+}
+
+
+def _resolve_widget_display_name(raw_name, ext_id: str) -> str:
+    """Resolve raw manifest display_name (which may be an i18n key) into a clean human label."""
+    candidate = str(raw_name or "").strip()
+    if candidate:
+        try:
+            from hecos.core.i18n.translator import t
+            translated = t(candidate)
+            if translated and translated != candidate:
+                return str(translated).strip()
+        except Exception:
+            pass
+        # If candidate is already human-readable (contains spaces or no underscores), keep it as-is
+        if " " in candidate or "_" not in candidate:
+            return candidate
+        # Humanize untranslated snake_case i18n keys (e.g. ext_calendar_title -> Calendar)
+        cleaned = re.sub(r"^(?:ext|hub_mod|webui)_", "", candidate)
+        cleaned = re.sub(r"_title$", "", cleaned)
+        return cleaned.replace("_", " ").strip().title() or candidate
+    return str(ext_id or "").replace("_", " ").strip().title()
+
+
+def _resolve_widget_icon(raw_icon, ext_id: str) -> str:
+    if isinstance(raw_icon, str):
+        cleaned = raw_icon.strip()
+        if re.match(r"^fa[srbl]?\s+fa-[a-z0-9-]+$", cleaned):
+            return cleaned
+        if _ICON_RE.match(cleaned):
+            return f"fas {cleaned}"
+    return _DEFAULT_WIDGET_ICONS.get(ext_id, "fas fa-cube")
+
+
 def _extract_widget_prefs(cfg: dict, ext_id: str) -> dict:
     raw = cfg.get("widgets", {}).get("per_widget", {}).get(ext_id)
     return _as_dict(raw)
@@ -99,6 +142,8 @@ def _enrich_room_widget(w: dict, cfg: dict) -> dict:
     bg_image = prefs.get("bg_image", w.get("bg_image", ""))
     return {
         **w,
+        "display_name": _resolve_widget_display_name(w.get("display_name"), ext_id),
+        "icon": _resolve_widget_icon(w.get("icon"), ext_id),
         "room_visible": True,
         "room_span": room_span,
         "room_height": room_height,
@@ -273,10 +318,10 @@ def init_widget_room_routes(app, config_manager, _log, _get_config, _save_config
         for ext_id, w in active_map.items():
             available_widgets.append({
                 "extension_id": ext_id,
-                "display_name": w.get("display_name") or ext_id,
+                "display_name": _resolve_widget_display_name(w.get("display_name"), ext_id),
                 "description": w.get("description") or "",
                 "version": w.get("version") or "1.0",
-                "icon": w.get("icon") or "",
+                "icon": _resolve_widget_icon(w.get("icon"), ext_id),
                 "visible": bool(w.get("visible", False)),
                 "room_visible": bool(ext_id in widget_pages_map),
                 "pages": widget_pages_map.get(ext_id, []),

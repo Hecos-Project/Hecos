@@ -6,6 +6,62 @@
 
     const FRAME_URL = (id) => `/api/widgets/room/${id}/frame`;
     const DEFAULT_H = 3;
+    const _FA_ICON_RE = /^fa[srbl]?\s+fa-[a-z0-9-]+(?:\s+fa-[a-z0-9-]+)*$/i;
+    const _DEFAULT_WIDGET_ICONS = {
+        webcam_feed: 'fas fa-video',
+        telemetry_widget: 'fas fa-tachometer-alt',
+        voice_visualizer: 'fas fa-wave-square',
+        reminder: 'fas fa-bell',
+        lists_widget: 'fas fa-list-check',
+        calendar: 'fas fa-calendar-alt',
+        weather_pro_widget: 'fas fa-cloud-sun',
+        quick_links: 'fas fa-bolt'
+    };
+    const _widgetMetaCache = Object.create(null);
+
+    function _sanitizeIconClass(raw, extId) {
+        const cleaned = String(raw || '').trim();
+        if (_FA_ICON_RE.test(cleaned)) return cleaned;
+        if (/^fa-[a-z0-9-]+$/i.test(cleaned)) return `fas ${cleaned}`;
+        return _DEFAULT_WIDGET_ICONS[extId] || 'fas fa-cube';
+    }
+
+    function _applyWidgetMetaToDom(extId, iconClass, title) {
+        if (!extId) return;
+        const safeId = String(extId).replace(/"/g, '\\"');
+        const nodes = document.querySelectorAll(
+            `.grid-stack-item[gs-id="${safeId}"], .grid-stack-item[data-id="${safeId}"]`
+        );
+        nodes.forEach((item) => {
+            if (iconClass) {
+                const iconEl = item.querySelector('.room-card-topbar-icon i');
+                if (iconEl) iconEl.className = iconClass;
+            }
+            if (title) {
+                const titleWrap = item.querySelector('.room-card-topbar-title');
+                const nameEl = item.querySelector('.room-card-topbar-name');
+                if (nameEl) nameEl.textContent = title;
+                if (titleWrap) titleWrap.setAttribute('title', title);
+            }
+        });
+    }
+
+    if (!global._hecosWidgetMetaListenerBound) {
+        global._hecosWidgetMetaListenerBound = true;
+        global.addEventListener('message', (ev) => {
+            const data = ev && ev.data;
+            if (!data || data.type !== 'hecos_widget_meta' || !data.extId) return;
+            const extId = String(data.extId).trim();
+            if (!extId) return;
+            const iconClass = _sanitizeIconClass(data.iconClass, extId);
+            const title = typeof data.title === 'string' ? data.title.trim() : '';
+            _widgetMetaCache[extId] = {
+                iconClass,
+                title: title || (_widgetMetaCache[extId] && _widgetMetaCache[extId].title) || ''
+            };
+            _applyWidgetMetaToDom(extId, iconClass, title);
+        });
+    }
 
     function _pxToRows(px) {
         if (!px) return DEFAULT_H;
@@ -101,41 +157,56 @@
 
                 let el = gsGrid.getGridItems().find(item => (item.getAttribute('gs-id') === id || item.dataset.id === id));
 
+                const cachedMeta = _widgetMetaCache[id] || null;
+                const displayName = (cachedMeta && cachedMeta.title)
+                    ? cachedMeta.title
+                    : String(w.display_name || id || '').replace(/_/g, ' ');
+                const iconClass = (cachedMeta && cachedMeta.iconClass)
+                    ? cachedMeta.iconClass
+                    : _sanitizeIconClass(w.icon, id);
                 const contentHtml = `
-                    <div class="room-card-view-actions">
-                        <button type="button" class="room-card-expand-btn"
-                                title="Expand widget (ESC to exit)"
-                                onclick="event.stopPropagation(); _roomGridToggleExpand('${_esc(id)}', this)">
-                            <i class="fas fa-expand"></i>
-                        </button>
-                        <button type="button" class="room-card-fs-btn"
-                                title="Native browser fullscreen (ESC to exit)"
-                                onclick="event.stopPropagation(); _roomGridNativeFullscreen('${_esc(id)}')">
-                            <i class="fas fa-up-right-and-down-left-from-center"></i>
-                        </button>
-                    </div>
-                    <div class="room-card-chrome">
-                        <span class="room-card-drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span>
-                        <button class="room-card-span-btn ${w.room_span === 2 ? 'active' : ''}"
-                                title="${w.room_span === 2 ? 'Switch to 1× width' : 'Expand to 2× width'}"
-                                onclick="event.stopPropagation(); _roomGridToggleSpan('${_esc(id)}', this)">
-                            ${w.room_span === 2 ? '<i class="fas fa-compress-alt"></i> 2\u00d7' : '<i class="fas fa-expand-alt"></i> 1\u00d7'}
-                        </button>
-                        <button class="room-card-page-btn"
-                                title="${_esc(movePageTitle)}"
-                                onclick="event.stopPropagation(); _roomGridOpenPageMenu(event, '${_esc(id)}', this)">
-                            <i class="fas fa-arrow-right-arrow-left"></i>
-                        </button>
-                        <button class="room-card-aes-btn"
-                                title="Customize appearance"
-                                onclick="event.stopPropagation(); _roomGridOpenAes(event, '${_esc(id)}', this)">
-                            <i class="fas fa-magic"></i>
-                        </button>
-                        <button class="room-card-remove-btn"
-                                title="${_esc(removeTitle)}"
-                                onclick="event.stopPropagation(); _roomGridRemoveWidget('${_esc(id)}')">
-                            <i class="fas fa-times"></i>
-                        </button>
+                    <div class="room-card-topbar">
+                        <span class="room-card-topbar-title" title="${_esc(displayName)}">
+                            <span class="room-card-topbar-icon"><i class="${_esc(iconClass)}"></i></span>
+                            <span class="room-card-topbar-name">${_esc(displayName)}</span>
+                        </span>
+                        <div class="room-card-topbar-right">
+                            <div class="room-card-view-actions">
+                                <button type="button" class="room-card-expand-btn"
+                                        title="Expand widget (ESC to exit)"
+                                        onclick="event.stopPropagation(); _roomGridToggleExpand('${_esc(id)}', this)">
+                                    <i class="fas fa-expand"></i>
+                                </button>
+                                <button type="button" class="room-card-fs-btn"
+                                        title="Native browser fullscreen (ESC to exit)"
+                                        onclick="event.stopPropagation(); _roomGridNativeFullscreen('${_esc(id)}')">
+                                    <i class="fas fa-up-right-and-down-left-from-center"></i>
+                                </button>
+                            </div>
+                            <div class="room-card-chrome">
+                                <span class="room-card-drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span>
+                                <button class="room-card-span-btn ${w.room_span === 2 ? 'active' : ''}"
+                                        title="${w.room_span === 2 ? 'Switch to 1× width' : 'Expand to 2× width'}"
+                                        onclick="event.stopPropagation(); _roomGridToggleSpan('${_esc(id)}', this)">
+                                    ${w.room_span === 2 ? '<i class="fas fa-compress-alt"></i> 2\u00d7' : '<i class="fas fa-expand-alt"></i> 1\u00d7'}
+                                </button>
+                                <button class="room-card-page-btn"
+                                        title="${_esc(movePageTitle)}"
+                                        onclick="event.stopPropagation(); _roomGridOpenPageMenu(event, '${_esc(id)}', this)">
+                                    <i class="fas fa-arrow-right-arrow-left"></i>
+                                </button>
+                                <button class="room-card-aes-btn"
+                                        title="Customize appearance"
+                                        onclick="event.stopPropagation(); _roomGridOpenAes(event, '${_esc(id)}', this)">
+                                    <i class="fas fa-magic"></i>
+                                </button>
+                                <button class="room-card-remove-btn"
+                                        title="${_esc(removeTitle)}"
+                                        onclick="event.stopPropagation(); _roomGridRemoveWidget('${_esc(id)}')">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                     <iframe src="${FRAME_URL(id)}?t=${Date.now()}"
                             class="room-widget-iframe" loading="lazy" scrolling="no"

@@ -134,6 +134,8 @@ body {
 
 /* ── Widget Card (shared class name with Module A for styling consistency) ── */
 .room-widget-card {
+  display: flex !important;
+  flex-direction: column !important;
   background: transparent;
   border: 1px solid var(--border);
   border-radius: var(--radius, 14px);
@@ -199,22 +201,70 @@ body {
 
 .room-widget-iframe {
   width: 100%;
-  height: 100%;
-  min-height: 200px;
+  flex: 1 1 0%;
+  min-height: 0;
+  height: auto;
   border: none;
   display: block;
-  border-radius: inherit;
+  border-radius: 0;
   background: transparent !important;
 }
 .room-grid-editing .room-widget-iframe {
   pointer-events: none; /* Prevent iframe from stealing drag-and-drop events */
 }
 
+/* ── Dedicated Window Topbar (zero overlap with internal widget headers) ───── */
+.room-card-topbar {
+  height: 26px;
+  min-height: 26px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 7px 0 10px;
+  background: rgba(10, 14, 26, 0.48);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  user-select: none;
+}
+.room-card-topbar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted, #94a3b8);
+}
+.room-card-topbar-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  font-size: 10.5px;
+  color: var(--accent, #6c8cff);
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+.room-card-topbar-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text, #e2e8f0);
+}
+.room-card-topbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
 .room-card-chrome {
   display: none;
-  position: absolute;
-  top: 6px; right: 6px;
-  z-index: 10;
   gap: 4px;
   align-items: center;
 }
@@ -246,16 +296,12 @@ body {
 .room-card-span-btn.active, .room-card-page-btn.active { background: rgba(var(--accent-rgb),.12); color: var(--accent); border-color: var(--accent); }
 .room-card-remove-btn:hover { border-color: var(--red); color: var(--red); }
 
-/* ── View Mode Expand & Native Fullscreen Actions ───────────────────────────── */
+/* ── View Mode Expand & Native Fullscreen Actions (inside .room-card-topbar) ── */
 .room-card-view-actions {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 12;
-  display: flex;
+  display: inline-flex;
   gap: 4px;
   align-items: center;
-  opacity: 0.42;
+  opacity: 0.78;
   transition: opacity 0.16s ease;
 }
 .room-widget-card:hover .room-card-view-actions,
@@ -268,18 +314,17 @@ body {
 }
 .room-card-expand-btn,
 .room-card-fs-btn {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: rgba(15, 23, 42, 0.82);
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.72);
   color: var(--text, #e2e8f0);
-  font-size: 10px;
+  font-size: 9px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(6px);
   transition: all 0.15s ease;
 }
 .room-card-expand-btn:hover,
