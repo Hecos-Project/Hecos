@@ -68,6 +68,46 @@
         },
 
         {
+            id: 'vision.instant_read',
+            label: 'Instant Optical Read',
+            icon: 'fas fa-crosshairs',
+            category: 'chat',
+            description: 'Stop active responses, capture a camera frame, and inspect visible text or objects immediately',
+            contexts: ['global', 'chat', 'hub', 'home'],
+            handler: function () {
+                if (typeof window.triggerInstantVisionRead === 'function') {
+                    window.triggerInstantVisionRead();
+                } else {
+                    fetch('/api/ext/vision_core/instant-read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+                }
+            }
+        },
+
+        {
+            id: 'vision.toggle_live',
+            label: 'Toggle Continuous Live Vision',
+            icon: 'fas fa-eye',
+            category: 'chat',
+            description: 'Turn Continuous Live Vision Watcher ON or OFF',
+            contexts: ['global', 'chat', 'hub', 'home'],
+            handler: function () {
+                if (typeof window.toggleLiveVision === 'function') {
+                    window.toggleLiveVision();
+                } else {
+                    fetch('/api/ext/vision_core/live/toggle', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ open_shutter: true }),
+                    }).then(r => r.json()).then((data) => {
+                        if (typeof window.showToast === 'function' && data && data.ok) {
+                            window.showToast(data.enabled ? '👁️ Continuous Live Vision ON' : '👁️ Continuous Live Vision OFF', 3000, data.enabled ? 'success' : 'info');
+                        }
+                    }).catch(() => {});
+                }
+            }
+        },
+
+        {
             id: 'ui.global_defaults',
             label: 'Preset Manager',
             description: 'Open or close the unified Preset Manager panel',

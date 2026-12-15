@@ -291,13 +291,53 @@ button:hover {
   }
 
   document.addEventListener('keydown', function (ev) {
-    if (ev.key !== 'Escape') return;
+    if (ev.key === 'Escape') {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'hecos_widget_escape', extId: EXT_ID }, '*');
+        }
+      } catch (e) {}
+      return;
+    }
+    var combo = '';
+    if (ev.key === 'F2' || ev.key === 'F4' || ev.key === 'F6' || ev.key === 'F8') {
+      combo = ev.key.toLowerCase();
+    } else if (ev.altKey && (ev.key === 'v' || ev.key === 'V')) {
+      combo = 'alt+v';
+    }
+    if (combo) {
+      ev.preventDefault();
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'hecos_widget_shortcut', combo: combo, extId: EXT_ID }, '*');
+        }
+      } catch (e) {}
+    }
+  }, true);
+
+  window.addEventListener('message', function (ev) {
+    var d = ev && ev.data;
+    if (!d || d.type !== 'hecos_capture_frame_req' || !d.reqId) return;
     try {
-      if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: 'hecos_widget_escape', extId: EXT_ID }, '*');
+      var vids = document.querySelectorAll('video');
+      for (var i = 0; i < vids.length; i++) {
+        var v = vids[i];
+        if (v && v.srcObject && v.readyState >= 2) {
+          var vw = v.videoWidth || 1280;
+          var vh = v.videoHeight || 720;
+          var limit = (typeof d.maxPx === 'number' && d.maxPx > 0) ? d.maxPx : 1280;
+          var scale = Math.min(1, limit / Math.max(vw, vh));
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.max(160, Math.round(vw * scale));
+          canvas.height = Math.max(120, Math.round(vh * scale));
+          canvas.getContext('2d').drawImage(v, 0, 0, canvas.width, canvas.height);
+          var url = canvas.toDataURL('image/jpeg', 0.90);
+          window.parent.postMessage({ type: 'hecos_capture_frame_resp', reqId: d.reqId, dataUrl: url, extId: EXT_ID }, '*');
+          return;
+        }
       }
     } catch (e) {}
-  }, true);
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', _init);

@@ -1,5 +1,5 @@
 active_engine: piper
-voice_status: false
+voice_status: true
 piper_autostart: true
 piper_path: C:\Hecos\bin\piper\piper.exe
 onnx_model: C:\Hecos\bin\piper\it_IT-paola-medium.onnx

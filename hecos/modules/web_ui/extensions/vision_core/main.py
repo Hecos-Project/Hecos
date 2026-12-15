@@ -261,6 +261,27 @@ def init_routes(app):
         except Exception as exc:
             return jsonify({"ok": False, "error": str(exc)}), 400
 
+    # ── Instant Optical Read (Preemptive Snap + Voice Readout) ───────────────
+
+    @app.route("/api/ext/vision_core/instant-read", methods=["POST"])
+    @login_required
+    def api_vision_core_instant_read():
+        """Stop active voice/LLM generation, snap 1 RAM-only frame, and read aloud what is shown."""
+        try:
+            from hecos.core.vision_core.instant_read import InstantOpticalReadService
+            body = request.get_json(silent=True) or {}
+            res = InstantOpticalReadService().execute(
+                image_b64=body.get("image_b64") or body.get("data_url"),
+                camera_id=body.get("camera_id"),
+                focus_mode=body.get("focus_mode"),
+                interrupt_active=body.get("interrupt_active"),
+            )
+            status_code = 200 if res.get("ok") else 400
+            return jsonify(res), status_code
+        except Exception as exc:
+            logger.error(f"[Ext:VisionCore] instant-read error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
     # ── Optical Telemetry HUD & Real-Time Monitor Feed ────────────────────────
 
     @app.route("/api/ext/vision_core/monitor/snapshot", methods=["GET"])

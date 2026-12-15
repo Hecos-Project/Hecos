@@ -413,7 +413,7 @@ document.addEventListener('keydown', function(e) {
     window.open('/hecos/config/ui', '_blank'); 
   }
   if (e.key === 'F8') { e.preventDefault(); if(window.togglePTT) window.togglePTT(); }
-  if (e.altKey && (e.key === 'v' || e.key === 'V')) {
+  if (!window.HKS && e.altKey && (e.key === 'v' || e.key === 'V')) {
     e.preventDefault();
     if (window.toggleLiveVision) window.toggleLiveVision();
   }

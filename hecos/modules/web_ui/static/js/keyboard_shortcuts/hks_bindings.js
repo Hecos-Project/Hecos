@@ -25,15 +25,17 @@
     const STORAGE_KEY   = 'hecos_hks_bindings';
     const PREFS_KEY     = 'hecos_hks_prefs';
     const VERSION_KEY   = 'hecos_hks_version';
-    const BINDINGS_VER  = '9'; // ← increment this whenever DEFAULTS change
+    const BINDINGS_VER  = '10'; // ← increment this whenever DEFAULTS change
 
     // ── Default bindings ──────────────────────────────────────────────────────
     // Inspired by Linux terminal function key conventions.
 
     const DEFAULTS = {
         'nav.packages':      'f1',
+        'vision.instant_read':'f2',
         'ui.global_defaults':'f3',
         'ui.toggle_mic':     'f4',
+        'vision.toggle_live':'alt+v',
         'ui.toggle_voice':   'f6',
         'chat.toggle_thinking':'f7',
         'ui.toggle_ptt':     'f8',

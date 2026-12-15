@@ -15,7 +15,9 @@ from hecos.core.vision_core.config import (
     VisionCameraSourceConfig,
     VisionConfig,
     VisionFaceIdentityConfig,
+    VisionInstantReadConfig,
     VisionLiveVisionConfig,
+    VisionOpticalHudConfig,
     VisionOpticalPrivacyConfig,
     load_vision_core_config,
     save_vision_core_config,
@@ -31,6 +33,11 @@ from hecos.core.vision_core.identity import (
     get_face_engine,
     get_models_status,
     models_ready,
+)
+from hecos.core.vision_core.instant_read import (
+    InstantOpticalReadService,
+    build_instant_read_prompt,
+    interrupt_active_outputs,
 )
 from hecos.core.vision_core.scene import (
     EVT_VISION_LIVE_ALERT,
@@ -58,6 +65,11 @@ __all__ = [
     "VisionOpticalPrivacyConfig",
     "VisionFaceIdentityConfig",
     "VisionLiveVisionConfig",
+    "VisionOpticalHudConfig",
+    "VisionInstantReadConfig",
+    "InstantOpticalReadService",
+    "build_instant_read_prompt",
+    "interrupt_active_outputs",
     "LiveVisionWatcher",
     "load_vision_core_config",
     "save_vision_core_config",

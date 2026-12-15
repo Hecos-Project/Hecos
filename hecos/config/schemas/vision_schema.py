@@ -287,6 +287,47 @@ class VisionOpticalHudConfig(BaseModel):
     )
 
 
+class VisionInstantReadConfig(BaseModel):
+    """Configuration for Instant Optical Read (on-demand snap, text OCR, and immediate voice readout)."""
+    enabled: bool = Field(
+        default=True,
+        description="Enable Instant Optical Read (sidebar Look & Read button + customizable hotkey)",
+    )
+    focus_mode: Literal["auto", "ocr_text", "object_detail"] = Field(
+        default="auto",
+        description="Reading priority: auto (smart text + object) | ocr_text (verbatim text/labels) | object_detail (object & state)",
+    )
+    vlm_max_resolution_px: int = Field(
+        default=1280, ge=0, le=4096,
+        description="Max pixel dimension sent to VLM for Instant Optical Read (0 = Native / Maximum camera resolution)",
+    )
+    vlm_jpeg_quality: int = Field(
+        default=90, ge=40, le=100,
+        description="JPEG quality (40-100) for Instant Optical Read captures when downscaled",
+    )
+    vlm_num_predict: int = Field(
+        default=180, ge=64, le=1024,
+        description="Max output tokens for Instant Optical Read response",
+    )
+    vlm_timeout_sec: int = Field(
+        default=30, ge=5, le=120,
+        description="HTTP timeout in seconds per Instant Optical Read VLM request",
+    )
+    interrupt_active_speech: bool = Field(
+        default=True,
+        description="Immediately stop any playing TTS and active chat generation before inspecting the camera frame",
+    )
+    post_to_chat: bool = Field(
+        default=True,
+        description="Append the Instant Optical Read result as a rich bubble in the active chat session",
+    )
+    custom_prompt: str = Field(
+        default="",
+        max_length=1200,
+        description="Optional extra instruction appended to the Instant Optical Read VLM prompt",
+    )
+
+
 class VisionConfig(BaseModel):
     """Root schema for config/vision.yaml (Multimodal Perception + Shared Vision Core)."""
     enabled: bool = Field(default=True, description="Master switch for vision / multimodal perception")
@@ -305,3 +346,4 @@ class VisionConfig(BaseModel):
     face_identity: VisionFaceIdentityConfig = Field(default_factory=VisionFaceIdentityConfig)
     live_vision: VisionLiveVisionConfig = Field(default_factory=VisionLiveVisionConfig)
     optical_hud: VisionOpticalHudConfig = Field(default_factory=VisionOpticalHudConfig)
+    instant_read: VisionInstantReadConfig = Field(default_factory=VisionInstantReadConfig)

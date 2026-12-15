@@ -57,10 +57,12 @@
         _setTitle('topbar-flows-link',      'Open Flows',                         'nav.flows');
         _setTitle('topbar-stop-voice-btn',  'Stop Voice Output',                  'ui.close_modal');
 
-        // Sidebar audio controls
+        // Sidebar audio & vision controls
         _setTitle('mic-btn',               'Toggle Microphone',                  'ui.toggle_mic');
         _setTitle('tts-btn',               'Toggle Voice Output',                'ui.toggle_voice');
         _setTitle('ptt-btn',               'Toggle Push-To-Talk',                'ui.toggle_ptt');
+        _setTitle('vision-btn',            'Toggle Continuous Live Vision',      'vision.toggle_live');
+        _setTitle('vision-instant-btn',    'Instant Optical Read (Capture & inspect camera frame)', 'vision.instant_read');
         _setTitle('sidebar-stop-voice-btn','Stop Voice Output',                  'ui.close_modal');
 
         // Sidebar navigation (mobile only)

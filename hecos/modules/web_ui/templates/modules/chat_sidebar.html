@@ -112,11 +112,14 @@
       </button>
     </div>
     <div class="audio-toggle-row" id="vision-toggle-row" style="margin-bottom:8px;">
-      <button class="audio-toggle-btn off" id="vision-btn" onclick="toggleLiveVision && toggleLiveVision()" title="Toggle Continuous Live Vision (Alt+V)">
-        <i class="fas fa-eye-slash" id="vision-icon"></i> <span id="vision-label">VISION: OFF</span>
+      <button class="audio-toggle-btn off" id="vision-btn" onclick="toggleLiveVision && toggleLiveVision()" title="Toggle Continuous Live Vision [Alt+V]">
+        <i class="fas fa-eye-slash" id="vision-icon"></i> <span id="vision-label">OFF</span>
       </button>
-      <button class="audio-toggle-btn" id="vision-profile-btn" onclick="cycleVisionProfile && cycleVisionProfile()" style="flex:0 0 auto; min-width:68px;" title="Live Vision Reactivity (Quiet / Balanced / Live)">
+      <button class="audio-toggle-btn off" id="vision-profile-btn" onclick="cycleVisionProfile && cycleVisionProfile()" title="Live Vision Reactivity (Quiet / Balanced / Live)">
         <i class="fas fa-bolt"></i> <span id="vision-profile-label">BAL</span>
+      </button>
+      <button class="audio-toggle-btn off" id="vision-instant-btn" onclick="triggerInstantVisionRead && triggerInstantVisionRead()" title="Instant Optical Read — Capture &amp; inspect camera frame [F2]">
+        <i class="fas fa-crosshairs" id="vision-instant-icon"></i> <span id="vision-instant-label">SNAP</span>
       </button>
     </div>
     

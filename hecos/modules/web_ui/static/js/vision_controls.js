@@ -141,13 +141,13 @@
             : 'Continuous Live Vision OFF · Click or Alt+V to let Hecos see live cameras');
     }
     if (icon) icon.className = on ? 'fas fa-eye' : 'fas fa-eye-slash';
-    if (lbl) lbl.textContent = on ? 'VISION: ON' : 'VISION: OFF';
+    if (lbl) lbl.textContent = on ? 'ON' : 'OFF';
 
     const pBtn = document.getElementById('vision-profile-btn');
     const pLbl = document.getElementById('vision-profile-label');
     if (pLbl) pLbl.textContent = PROFILE_SHORT[prof] || 'BAL';
     if (pBtn) {
-      pBtn.className = 'audio-toggle-btn ' + (on ? 'on' : '');
+      pBtn.className = 'audio-toggle-btn ' + (on ? 'on' : 'off');
       pBtn.title = `Reactivity: ${PROFILE_TITLE[prof] || prof} (click to cycle)`;
     }
 

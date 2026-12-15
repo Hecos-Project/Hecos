@@ -22,8 +22,10 @@ log = logging.getLogger("hecos.web_ui.shortcuts")
 
 DEFAULT_BINDINGS = {
     "nav.packages":        "f1",
+    "vision.instant_read": "f2",
     "ui.global_defaults":  "f3",
     "ui.toggle_mic":       "f4",
+    "vision.toggle_live":  "alt+v",
     "ui.toggle_voice":     "f6",
     "chat.toggle_thinking":"f7",
     "ui.toggle_ptt":       "f8",

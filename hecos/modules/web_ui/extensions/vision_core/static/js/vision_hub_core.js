@@ -168,6 +168,9 @@
         if (typeof VC.applyLiveVisionToUI === 'function') {
             VC.applyLiveVisionToUI(cfg, status);
         }
+        if (typeof VC.applyInstantReadToUI === 'function') {
+            VC.applyInstantReadToUI(cfg);
+        }
 
         renderTelemetry(status);
     }
@@ -239,6 +242,9 @@
             live_vision: (typeof VC.collectLiveVisionPayload === 'function')
                 ? VC.collectLiveVisionPayload()
                 : undefined,
+            instant_read: (typeof VC.collectInstantReadPayload === 'function')
+                ? VC.collectInstantReadPayload()
+                : undefined,
             optical_hud: {
                 enabled: getChk('vc-hud-enabled', true),
                 show_face_reticles: getChk('vc-hud-reticles', true),
@@ -293,7 +299,8 @@
             return;
         }
         mount.dataset.vcMounted = '1';
-        mount.innerHTML = VC.renderCameraCard() + VC.renderLiveVisionCard() + VC.renderIdentityCard();
+        const irCard = (typeof VC.renderInstantReadCard === 'function') ? VC.renderInstantReadCard() : '';
+        mount.innerHTML = VC.renderCameraCard() + VC.renderLiveVisionCard() + irCard + VC.renderIdentityCard();
         VC.refreshStatus();
     }
     VC.tryMount = mountIntoMultimodalPerception;
