@@ -13,10 +13,10 @@
     if (window._hecosCompanionChatHookLoaded) return;
     window._hecosCompanionChatHookLoaded = true;
 
-    const CSS_VERSION = '20261211_glyph1';
+    const CSS_VERSION = '20261215_night1';
     const MAX_DEDUP_IDS = 80;
 
-    let _pillState = { enabled: true, session_paused: false, preset_override: null };
+    let _pillState = { enabled: true, session_paused: false, preset_override: null, quiet_hours_active: false, quiet_hours_window: '' };
     let _activeAudio = null;
     let _pendingUnlockCleanup = null;
     let _busSubscribed = false;
@@ -99,8 +99,15 @@
             pill.title = 'Proactive Companion paused (DND) — open Preset Manager to configure';
         } else {
             pill.classList.add('tool-mode-native');
-            if (lbl) lbl.textContent = 'Companion: ON';
-            pill.title = 'Proactive Companion active — open Preset Manager to configure';
+            const winTxt = _pillState.quiet_hours_window ? ` (${_pillState.quiet_hours_window})` : '';
+            if (lbl) {
+                lbl.innerHTML = _pillState.quiet_hours_active
+                    ? 'Companion: ON <i class="fas fa-moon cmp-pill-moon" aria-hidden="true"></i>'
+                    : 'Companion: ON';
+            }
+            pill.title = _pillState.quiet_hours_active
+                ? `Proactive Companion active · Night / Quiet Mode${winTxt} is muting non-critical voice`
+                : 'Proactive Companion active — open Preset Manager to configure';
         }
     }
 
@@ -108,6 +115,8 @@
         if (!patch || typeof patch !== 'object') return;
         if (typeof patch.enabled === 'boolean') _pillState.enabled = patch.enabled;
         if (typeof patch.session_paused === 'boolean') _pillState.session_paused = patch.session_paused;
+        if (typeof patch.quiet_hours_active === 'boolean') _pillState.quiet_hours_active = patch.quiet_hours_active;
+        if (typeof patch.quiet_hours_window === 'string') _pillState.quiet_hours_window = patch.quiet_hours_window;
         if ('preset_override' in patch) _pillState.preset_override = patch.preset_override;
         updatePillUI();
     };
@@ -137,6 +146,8 @@
             if (res.ok && data.ok && data.status) {
                 _pillState.enabled = Boolean(data.status.enabled);
                 _pillState.session_paused = Boolean(data.status.session_paused);
+                _pillState.quiet_hours_active = Boolean(data.status.quiet_hours_active);
+                _pillState.quiet_hours_window = String(data.status.quiet_hours_window || '');
                 updatePillUI();
             }
         } catch (_) {}
@@ -377,6 +388,23 @@
                     header.appendChild(badge);
                 }
             }
+
+            if (meta && meta.quiet_hours_muted && !header.querySelector('.cmp-quiet-badge')) {
+                const qBadge = document.createElement('span');
+                qBadge.className = 'cmp-quiet-badge';
+                const qWin = meta.quiet_hours_window ? ` (${meta.quiet_hours_window})` : '';
+                const tipTxt = `Night Mode / Quiet Hours active${qWin}: voice muted automatically. Click Listen to play audio manually.`;
+                qBadge.setAttribute('data-hecos-tip', tipTxt);
+                qBadge.setAttribute('data-hecos-tip-title', 'Quiet Hours (Night Mode)');
+                qBadge.title = tipTxt;
+                qBadge.innerHTML = '<i class="fas fa-moon" aria-hidden="true"></i> <span>Quiet</span>';
+                const timeEl = header.querySelector('.msg-time');
+                if (timeEl) {
+                    header.insertBefore(qBadge, timeEl);
+                } else {
+                    header.appendChild(qBadge);
+                }
+            }
         }
 
         if (meta && meta.audio_url) {
@@ -479,6 +507,10 @@
         if (d.audio_url) {
             modelInfo.audio_url = String(d.audio_url);
         }
+        if (d.quiet_hours_muted) {
+            modelInfo.quiet_hours_muted = true;
+            if (d.quiet_hours_window) modelInfo.quiet_hours_window = String(d.quiet_hours_window);
+        }
 
         let historyIdx = -1;
         if (Array.isArray(window.chatHistory)) {
@@ -535,6 +567,8 @@
             event_type: d.event_type || '',
             severity: d.severity || 'info',
             audio_url: d.audio_url || '',
+            quiet_hours_muted: Boolean(d.quiet_hours_muted),
+            quiet_hours_window: d.quiet_hours_window || '',
             session_id: d.session_id || '',
             persona_name: personaName,
         }, {
@@ -604,6 +638,8 @@
             const d = (ev && ev.data) || ev || {};
             if (typeof d.enabled === 'boolean') _pillState.enabled = d.enabled;
             if (typeof d.session_paused === 'boolean') _pillState.session_paused = d.session_paused;
+            if (typeof d.quiet_hours_active === 'boolean') _pillState.quiet_hours_active = d.quiet_hours_active;
+            if (typeof d.quiet_hours_window === 'string') _pillState.quiet_hours_window = d.quiet_hours_window;
             updatePillUI();
         };
 

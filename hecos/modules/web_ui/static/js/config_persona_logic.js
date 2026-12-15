@@ -31,7 +31,8 @@ async function uploadAvatar() {
     
     if (!input.files || !input.files[0]) return;
     if (!select.value) {
-        alert("Seleziona prima una personalità!");
+        const _lang = (document.documentElement.lang || 'en').toLowerCase();
+        alert(_lang.startsWith('it') ? "Seleziona prima un'Anima!" : _lang.startsWith('es') ? "¡Selecciona primero un Alma!" : "Select a Soul first!");
         return;
     }
 

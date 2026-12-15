@@ -11,6 +11,10 @@ class VisionBridgeConfig(BaseModel):
     """Configuration for the Vision Bridge / Sidecar (gives vision to text-only models)."""
     enabled: bool = Field(default=True, description="Enable vision bridge for text-only models")
     mode: str = Field(default="auto", description="Bridge mode: local_ollama | cloud | active_model | auto | disabled")
+    cloud_enabled: bool = Field(
+        default=False,
+        description="Explicit opt-in allowing Cloud Vision Inspector / Fallback (OFF by default per privacy policy)",
+    )
     cloud_model: str = Field(default="gemini/gemini-2.5-flash", description="Cloud vision model for rapid image inspection")
     local_model: str = Field(default="default", description="Ollama vision model (or 'default' to use active chat model)")
     inspection_prompt: str = Field(
@@ -42,8 +46,12 @@ class VisionCameraHubConfig(BaseModel):
         default=True,
         description="Use active browser/webcam_feed frame relay when live to avoid Windows DirectShow device-busy locks"
     )
-    capture_width: int = Field(default=1280, ge=320, le=1920)
-    capture_height: int = Field(default=720, ge=240, le=1080)
+    capture_resolution_mode: str = Field(
+        default="auto_max",
+        description="Camera capture resolution policy: auto_max | 3840x2160 | 2560x1440 | 1920x1080 | 1280x720 | 640x480 | custom"
+    )
+    capture_width: int = Field(default=1920, ge=320, le=3840)
+    capture_height: int = Field(default=1080, ge=240, le=2160)
     warmup_frames: int = Field(default=3, ge=0, le=15)
     omnistage_relay_url: str = Field(
         default="",
@@ -151,8 +159,13 @@ class VisionFaceIdentityConfig(BaseModel):
 class VisionConfig(BaseModel):
     """Root schema for config/vision.yaml (Multimodal Perception + Shared Vision Core)."""
     enabled: bool = Field(default=True, description="Master switch for vision / multimodal perception")
-    max_resolution_px: int = Field(default=512, ge=256, le=2048, description="Max width/height for image resizing")
-    jpeg_quality: int = Field(default=80, ge=30, le=100, description="JPEG quality for encoded images")
+    max_resolution_px: int = Field(
+        default=0,
+        ge=0,
+        le=4096,
+        description="Max width/height for AI vision image resizing (0 = Native / No Downscale)"
+    )
+    jpeg_quality: int = Field(default=90, ge=30, le=100, description="JPEG quality for encoded images")
     timeout_seconds: int = Field(default=5, ge=2, le=30, description="Download timeout for external images")
     bridge: VisionBridgeConfig = Field(default_factory=VisionBridgeConfig)
     net_search: VisionNetSearchConfig = Field(default_factory=VisionNetSearchConfig)

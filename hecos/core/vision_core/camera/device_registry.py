@@ -19,6 +19,52 @@ _LAST_USB_SCAN: List[Dict[str, Any]] = []
 _LAST_USB_SCAN_TS: float = 0.0
 _SCAN_CACHE_TTL = 20.0
 
+_CANDIDATE_MODES = [
+    (3840, 2160),
+    (2560, 1440),
+    (1920, 1080),
+    (1280, 720),
+    (800, 600),
+    (640, 480),
+]
+
+
+def _probe_capture_capabilities(cap) -> Dict[str, Any]:
+    """Probe supported WxH resolutions, native maximum resolution, and FPS on an opened cv2.VideoCapture."""
+    init_w = int(cap.get(3) or 0)
+    init_h = int(cap.get(4) or 0)
+    fps = round(float(cap.get(5) or 0.0), 1)
+    seen_dims = set()
+    supported: List[tuple[int, int]] = []
+
+    if init_w > 0 and init_h > 0:
+        seen_dims.add((init_w, init_h))
+        supported.append((init_w, init_h))
+
+    for tw, th in _CANDIDATE_MODES:
+        try:
+            cap.set(3, float(tw))
+            cap.set(4, float(th))
+            aw = int(cap.get(3) or 0)
+            ah = int(cap.get(4) or 0)
+            if aw > 0 and ah > 0 and (aw, ah) not in seen_dims:
+                seen_dims.add((aw, ah))
+                supported.append((aw, ah))
+        except Exception:
+            continue
+
+    supported.sort(key=lambda wh: (wh[0] * wh[1], wh[0]), reverse=True)
+    max_w, max_h = supported[0] if supported else (init_w, init_h)
+    res_labels = [f"{w}x{h}" for (w, h) in supported]
+    return {
+        "initial_resolution": f"{init_w}x{init_h}" if (init_w and init_h) else "auto",
+        "max_width": int(max_w or 0),
+        "max_height": int(max_h or 0),
+        "max_resolution": f"{max_w}x{max_h}" if (max_w and max_h) else "auto",
+        "supported_resolutions": res_labels,
+        "fps": fps if fps > 0 else None,
+    }
+
 
 def _open_capture_fast(index: int):
     try:
@@ -56,15 +102,20 @@ def probe_usb_cameras(max_indices: int = 4, force_refresh: bool = False) -> List
             try:
                 cap = _open_capture_fast(idx)
                 if cap is not None and cap.isOpened():
-                    w = int(cap.get(3) or 0)
-                    h = int(cap.get(4) or 0)
+                    caps = _probe_capture_capabilities(cap)
+                    res_str = caps["max_resolution"] if caps["max_resolution"] != "auto" else caps["initial_resolution"]
                     found.append({
                         "id": f"usb_{idx}",
                         "name": f"Local Camera #{idx}" + (" (Integrated / Primary)" if idx == 0 else " (External USB)"),
                         "kind": "usb",
                         "index": idx,
                         "url": "",
-                        "resolution": f"{w}x{h}" if (w and h) else "auto",
+                        "resolution": res_str,
+                        "max_width": caps["max_width"],
+                        "max_height": caps["max_height"],
+                        "max_resolution": caps["max_resolution"],
+                        "supported_resolutions": caps["supported_resolutions"],
+                        "fps": caps["fps"],
                         "available": True,
                         "builtin": True,
                     })
@@ -118,13 +169,17 @@ def list_all_cameras(
 
     # 2. Browser Relay source
     relay_st = get_browser_relay().get_status()
+    relay_res = relay_st.get("resolution") or "live"
     cameras.append({
         "id": "browser",
         "name": f"Browser / Webcam Feed Relay ({relay_st.get('source_label') or 'WebRTC'})",
         "kind": "browser",
         "index": None,
         "url": "",
-        "resolution": "live",
+        "resolution": relay_res,
+        "max_width": relay_st.get("width") or 0,
+        "max_height": relay_st.get("height") or 0,
+        "supported_resolutions": [relay_res] if relay_res != "live" else [],
         "available": bool(relay_st.get("active")),
         "builtin": True,
     })

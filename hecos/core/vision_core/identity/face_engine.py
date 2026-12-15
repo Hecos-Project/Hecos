@@ -131,13 +131,13 @@ class LocalFaceEngine:
                 pad_y = 0
                 raw_faces = self._run_yunet_on(work_bgr)
 
-                # Pass 2: if original image > 640px and Pass 1 missed or only saw tiny distant faces, retry up to 1280px
-                min_pass1_px = (
-                    min((min(float(r[2]), float(r[3])) for r in raw_faces), default=0.0)
+                # Pass 2: if original image > 640px and Pass 1 found NO clear face (only tiny distant face < 48px), retry up to 1280px
+                max_pass1_px = (
+                    max((min(float(r[2]), float(r[3])) for r in raw_faces), default=0.0)
                     if raw_faces is not None and len(raw_faces) > 0
                     else 0.0
                 )
-                if (raw_faces is None or min_pass1_px < 48.0) and max_dim > 640:
+                if (raw_faces is None or max_pass1_px < 48.0) and max_dim > 640:
                     hi_scale = (1280.0 / float(max_dim)) if max_dim > 1280 else 1.0
                     hi_bgr = (
                         cv2.resize(bgr, (max(64, int(round(w * hi_scale))), max(64, int(round(h * hi_scale)))), interpolation=cv2.INTER_AREA)

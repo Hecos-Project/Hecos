@@ -277,12 +277,37 @@ def capture_ephemeral_frame(
         )
 
     idx = int(desc.get("index") if desc.get("index") is not None else 0)
+    req_w, req_h = int(cfg.capture_width), int(cfg.capture_height)
+    res_mode = str(getattr(cfg, "capture_resolution_mode", "auto_max") or "auto_max").strip().lower()
+    if res_mode == "auto_max":
+        max_w = int(desc.get("max_width") or 0)
+        max_h = int(desc.get("max_height") or 0)
+        if not (max_w and max_h):
+            try:
+                from hecos.core.vision_core.camera.device_registry import probe_usb_cameras
+                for probed in probe_usb_cameras(max_indices=max(1, idx + 1), force_refresh=False):
+                    if probed.get("id") == desc.get("id"):
+                        max_w = int(probed.get("max_width") or 0)
+                        max_h = int(probed.get("max_height") or 0)
+                        break
+            except Exception:
+                pass
+        if max_w > 0 and max_h > 0:
+            req_w, req_h = max_w, max_h
+    elif "x" in res_mode and res_mode != "custom":
+        try:
+            pw, ph = res_mode.split("x", 1)
+            if int(pw) >= 320 and int(ph) >= 240:
+                req_w, req_h = int(pw), int(ph)
+        except Exception:
+            pass
+
     frame = _capture_opencv_source(
         idx,
         source_id=desc["id"],
         source_kind="usb",
-        width=cfg.capture_width,
-        height=cfg.capture_height,
+        width=req_w,
+        height=req_h,
         warmup_frames=cfg.warmup_frames,
         jpeg_quality=jpeg_quality,
         allow_backoff=allow_backoff,

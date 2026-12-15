@@ -7,11 +7,11 @@
 {%- endmacro -%}
 <!-- HECOS PROACTIVE COMPANION & SYSTEM SENTINEL — CENTRAL HUB PANEL (Isolated Extension) -->
 <div id="tab-companion" class="panel">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_layout.css?v=20261211_glyph1">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_layout.css?v=20261215_night1">
   <link rel="stylesheet" href="/ext/companion/static/css/companion_presets.css?v=20261211_glyph1">
   <link rel="stylesheet" href="/ext/companion/static/css/companion_forms.css?v=20261214_tip1">
   <link rel="stylesheet" href="/ext/companion/static/css/companion_rules.css?v=20261211_glyph1">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_chat_modals.css?v=20261211_glyph1">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_chat_modals.css?v=20261215_night1">
 
   <div class="cmp-wrap">
 
@@ -61,6 +61,10 @@
         <div class="cmp-stat-tile">
           <span class="cmp-stat-val is-locked" id="cmp-stat-cloud-lock">LOCKED</span>
           <span class="cmp-stat-lbl">{{ tr_cmp('cmp_stat_cloud_lock', 'Cloud Failover') }} {{ cmp_tip('Privacy lock state for Local-to-Cloud fallback. Locked by default so local alerts never leak to cloud APIs.') }}</span>
+        </div>
+        <div class="cmp-stat-tile" id="cmp-stat-quiet-tile">
+          <span class="cmp-stat-val" id="cmp-stat-quiet">-</span>
+          <span class="cmp-stat-lbl">{{ tr_cmp('cmp_stat_quiet', 'Night / Quiet Mode') }} {{ cmp_tip('Shows whether Quiet Hours (Night Mode) is currently active and muting non-critical proactive TTS voice.') }}</span>
         </div>
         <div class="cmp-stat-tile">
           <span class="cmp-stat-val" id="cmp-stat-delivered">0</span>
@@ -205,7 +209,7 @@
           </div>
           <div class="cmp-sec-collapse-body">
             <p class="cmp-sec-desc">
-              Companion speaks strictly using the Persona &amp; Voice from your active Global Preset (or choose a Dedicated Global Preset below). Use Minimum Event Severity to throttle noisy info alerts whenever needed.
+              Companion speaks strictly using the Soul &amp; Voice from your active Global Preset (or choose a Dedicated Global Preset below). Use Minimum Event Severity to throttle noisy info alerts whenever needed.
             </p>
 
             <div class="cmp-form-grid">
@@ -219,17 +223,17 @@
               </div>
 
               <div class="cmp-field">
-                <label for="cmp-dedicated-preset">{{ tr_cmp('cmp_preset_label', 'Dedicated Global Preset (Voice & Brain)') }} {{ cmp_tip('Optionally delegate all proactive announcements to a specific Global Preset (voice, model, and personality) instead of the currently active chat preset.') }}</label>
+                <label for="cmp-dedicated-preset">{{ tr_cmp('cmp_preset_label', 'Dedicated Global Preset (Voice & Brain)') }} {{ cmp_tip('Optionally delegate all proactive announcements to a specific Global Preset (voice, model, and Soul) instead of the currently active chat preset.') }}</label>
                 <select id="cmp-dedicated-preset" onchange="window.companionSaveConfig()">
                   <option value="">{{ tr_cmp('cmp_preset_follow', 'Follow Active System Global Preset (Default)') }}</option>
                 </select>
               </div>
 
               <div class="cmp-field">
-                <label for="cmp-style-mode">{{ tr_cmp('cmp_style_label', 'Default Announcement Style') }} {{ cmp_tip('Creative Live invents a fresh line every time; Guided Persona LLM rephrases a localized template; Static Fast Template uses zero LLM tokens.') }}</label>
+                <label for="cmp-style-mode">{{ tr_cmp('cmp_style_label', 'Default Announcement Style') }} {{ cmp_tip('Creative Live invents a fresh line every time; Guided Soul LLM rephrases a localized template; Static Fast Template uses zero LLM tokens.') }}</label>
                 <select id="cmp-style-mode" onchange="window.companionSaveConfig()">
                   <option value="creative_live">Creative Live — Free AI (Fresh original phrase every time)</option>
-                  <option value="persona_llm">{{ tr_cmp('cmp_style_llm', 'Guided Persona LLM (In-character rephrase)') }}</option>
+                  <option value="persona_llm">{{ tr_cmp('cmp_style_llm', 'Guided Soul LLM (In-character rephrase)') }}</option>
                   <option value="template_fast">{{ tr_cmp('cmp_style_fast', 'Static Fast Template (Zero LLM, Auto-Translated)') }}</option>
                 </select>
               </div>
@@ -364,7 +368,11 @@
             <div class="cmp-form-grid" style="margin-top: 4px;">
               <div class="cmp-toggle-row">
                 <div class="cmp-toggle-text">
-                  <span class="cmp-toggle-title">{{ tr_cmp('cmp_quiet_hours', 'Quiet Hours (Mute non-critical voice)') }} {{ cmp_tip('Silences spoken TTS announcements for Info and Important events during your scheduled Quiet Hours window.') }}</span>
+                  <span class="cmp-toggle-title">
+                    {{ tr_cmp('cmp_quiet_hours', 'Quiet Hours (Mute non-critical voice)') }}
+                    <span id="cmp-quiet-live-badge" class="cmp-quiet-live-pill" style="display:none;"><i class="fas fa-moon"></i> ACTIVE</span>
+                    {{ cmp_tip('Silences spoken TTS announcements for Info and Important events during your scheduled Quiet Hours window.') }}
+                  </span>
                 </div>
                 <label class="switch">
                   <input type="checkbox" id="cmp-quiet-enabled" onchange="window.companionSaveConfig()">
@@ -543,4 +551,4 @@
 <script src="/ext/companion/static/js/hub/hub_presets.js?v=20261211_glyph1"></script>
 <script src="/ext/companion/static/js/hub/hub_event_editor.js?v=20261211_glyph1"></script>
 <script src="/ext/companion/static/js/hub/hub_journal.js?v=20261211_glyph1"></script>
-<script src="/ext/companion/static/js/hub/hub_core.js?v=20261211_glyph1"></script>
+<script src="/ext/companion/static/js/hub/hub_core.js?v=20261215_night1"></script>

@@ -21,6 +21,61 @@
         } catch (_) {}
     };
 
+    VC.confirm = function (opts) {
+        const o = (typeof opts === 'string') ? { message: opts } : (opts || {});
+        const title = String(o.title || 'Confirmation');
+        const message = String(o.message || 'Proceed with this action?');
+        const confirmLabel = String(o.confirmText || 'Confirm');
+        const isDanger = Boolean(o.danger);
+
+        return new Promise((resolve) => {
+            const esc = (s) => String(s ?? '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+            document.getElementById('vc-confirm-modal')?.remove();
+            const backdrop = document.createElement('div');
+            backdrop.id = 'vc-confirm-modal';
+            backdrop.className = 'vc-lightbox-backdrop vc-confirm-backdrop';
+            backdrop.innerHTML = `
+                <div class="vc-confirm-card" role="dialog" aria-modal="true" aria-labelledby="vc-confirm-title">
+                    <div class="vc-confirm-head">
+                        <div class="vc-confirm-title" id="vc-confirm-title">
+                            <i class="fas ${isDanger ? 'fa-triangle-exclamation' : 'fa-circle-question'}" style="color:${isDanger ? 'var(--red, #ef4444)' : 'var(--accent, #6c8cff)'};"></i>
+                            <span>${esc(title)}</span>
+                        </div>
+                        <button type="button" class="vc-btn-mini vc-confirm-close" aria-label="Close"><i class="fas fa-times"></i></button>
+                    </div>
+                    <div class="vc-confirm-body">${esc(message)}</div>
+                    <div class="vc-confirm-actions">
+                        <button type="button" class="vc-btn-mini vc-confirm-cancel">Cancel</button>
+                        <button type="button" class="vc-btn-mini ${isDanger ? 'vc-btn-danger' : 'vc-btn-primary'} vc-confirm-yes">${esc(confirmLabel)}</button>
+                    </div>
+                </div>`;
+
+            let settled = false;
+            const finish = (ok) => {
+                if (settled) return;
+                settled = true;
+                document.removeEventListener('keydown', onKey);
+                backdrop.remove();
+                resolve(ok);
+            };
+            const onKey = (e) => {
+                if (e.key === 'Escape') finish(false);
+            };
+            backdrop.addEventListener('click', (e) => {
+                if (e.target === backdrop) finish(false);
+            });
+            backdrop.querySelector('.vc-confirm-close')?.addEventListener('click', () => finish(false));
+            backdrop.querySelector('.vc-confirm-cancel')?.addEventListener('click', () => finish(false));
+            backdrop.querySelector('.vc-confirm-yes')?.addEventListener('click', () => finish(true));
+            document.addEventListener('keydown', onKey);
+            document.body.appendChild(backdrop);
+            setTimeout(() => backdrop.querySelector('.vc-confirm-yes')?.focus(), 20);
+        });
+    };
+
     function renderTelemetry(status) {
         if (!status) return;
         const shEl = document.getElementById('vc-stat-shutter');
@@ -34,8 +89,8 @@
         }
         if (clEl) {
             const locked = status.cloud_vision_locked !== false;
-            clEl.textContent = locked ? 'LOCKED (LOCAL)' : 'CLOUD UNLOCKED';
-            clEl.className = 'vc-stat-val ' + (locked ? 'is-safe' : 'is-warn');
+            clEl.textContent = locked ? 'INACTIVE (LOCKED)' : 'CLOUD UNLOCKED';
+            clEl.className = 'vc-stat-val ' + (locked ? 'is-inactive' : 'is-warn');
         }
         if (vwEl) {
             const v = status.viewer || {};
@@ -71,6 +126,9 @@
         setChk('vc-prefer-browser', cam.prefer_browser_relay !== false);
         setChk('vc-pause-incognito', priv.pause_in_incognito !== false);
         setVal('vc-omnistage-url', cam.omnistage_relay_url || '');
+        if (typeof VC.applyCaptureResolutionUI === 'function') {
+            VC.applyCaptureResolutionUI(cam.capture_resolution_mode || 'auto_max', cam.capture_width || 1920, cam.capture_height || 1080);
+        }
         VC.applyCloudLockUI(Boolean(priv.cloud_vision_unlocked), Boolean(priv.allow_cloud_vision_on_camera));
         VC.populateCameraSelect((status && status.cameras) || [], cam.active_camera_id || 'usb_0');
         VC.renderCustomCamerasList(cam.custom_cameras || []);
@@ -96,10 +154,24 @@
         const unlocked = getChk('vc-cloud-unlock', false);
         const allowCloud = unlocked && getChk('vc-cloud-allow', false);
 
+        const resMode = getVal('vc-capture-res-mode', 'auto_max') || 'auto_max';
+        let capW = Math.max(320, Math.min(3840, parseInt(getVal('vc-cap-width', '1920'), 10) || 1920));
+        let capH = Math.max(240, Math.min(2160, parseInt(getVal('vc-cap-height', '1080'), 10) || 1080));
+        if (resMode.includes('x') && resMode !== 'custom') {
+            const parts = resMode.split('x').map((n) => parseInt(n, 10));
+            if (parts[0] >= 320 && parts[1] >= 240) {
+                capW = parts[0];
+                capH = parts[1];
+            }
+        }
+
         return {
             camera_hub: {
                 active_camera_id: getVal('vc-active-camera', 'usb_0'),
                 prefer_browser_relay: getChk('vc-prefer-browser', true),
+                capture_resolution_mode: resMode,
+                capture_width: capW,
+                capture_height: capH,
                 omnistage_relay_url: getVal('vc-omnistage-url', '').trim(),
                 custom_cameras: (_cfg && _cfg.camera_hub && Array.isArray(_cfg.camera_hub.custom_cameras))
                     ? _cfg.camera_hub.custom_cameras : [],

@@ -34,6 +34,33 @@
     box-shadow: none;
 }
 
+.cmp-pill-moon {
+    color: #a5b4fc;
+    margin-left: 3px;
+    font-size: 10.5px;
+}
+
+.cmp-quiet-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    color: #c7d2fe;
+    background: rgba(99, 102, 241, 0.18);
+    border: 1px solid rgba(129, 140, 248, 0.42);
+    cursor: help;
+    margin-left: 5px;
+}
+
+.cmp-quiet-badge i {
+    font-size: 10px;
+    color: #a5b4fc;
+}
+
 /* Proactive Companion Chat Frame & Bubble Styling
  * Intentional framed card with symmetric padding & vertically centered avatar */
 .msg.cmp-proactive-msg {

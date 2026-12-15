@@ -61,6 +61,8 @@ def are_webcam_tools_enabled(cfg: Optional[dict]) -> bool:
         return False
 
     plugins_cfg = cfg.get("plugins") or {}
+    if plugins_cfg.get("VISION", {}).get("enabled", True) is False:
+        return False
     if plugins_cfg.get("WEBCAM", {}).get("enabled", True) is False:
         return False
 

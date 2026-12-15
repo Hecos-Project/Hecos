@@ -206,6 +206,13 @@ class MediaInterceptor:
         if not output_text or not isinstance(output_text, str):
             return images_list
 
+        try:
+            from hecos.modules.web_ui.vision import load_vision_config
+            if not (load_vision_config() or {}).get("enabled", True):
+                return images_list
+        except Exception:
+            pass
+
         existing_paths = {
             os.path.normcase(os.path.abspath(im["_source_path"]))
             for im in (images_list or [])
@@ -237,11 +244,13 @@ class MediaInterceptor:
                     from hecos.modules.web_ui.vision import load_vision_config
                     from hecos.modules.web_ui.vision.processor import bytes_to_b64_dict
                     vcfg = load_vision_config() or {}
+                    raw_max_px = vcfg.get("max_resolution_px")
+                    raw_qual = vcfg.get("jpeg_quality")
                     img_dict = bytes_to_b64_dict(
                         img_bytes,
                         name=os.path.basename(path),
-                        max_px=vcfg.get("max_resolution_px", 512),
-                        quality=vcfg.get("jpeg_quality", 80),
+                        max_px=0 if raw_max_px is None else int(raw_max_px),
+                        quality=90 if raw_qual is None else int(raw_qual),
                     )
                 except Exception:
                     img_dict = None

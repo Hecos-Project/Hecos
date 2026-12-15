@@ -72,10 +72,17 @@ def test_builtin_starter_presets_and_senior_care_pack(tmp_path):
     packs = list_companion_presets(presets_dir=str(tmp_path))
     ids = [p.id for p in packs]
     assert "hecos_default" in ids
+    assert "all_modules" in ids
     assert "senior_care_guardian" in ids
     assert "cyber_sentinel" in ids
     assert "wellbeing_focus" in ids
     assert "minimal_essential" in ids
+
+    all_mod = get_companion_preset("all_modules", presets_dir=str(tmp_path))
+    assert all_mod is not None
+    assert all_mod.is_builtin is True
+    assert all_mod.name == "All Modules"
+    assert len(all_mod.rules) > 0 and all(r.enabled for r in all_mod.rules.values())
 
     senior = get_companion_preset("senior_care_guardian", presets_dir=str(tmp_path))
     assert senior is not None

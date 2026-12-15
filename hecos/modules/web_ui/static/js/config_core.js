@@ -78,7 +78,7 @@ function _updateWelcomeModeDesc(mode) {
     if (val === 'classic') {
         descEl.innerHTML = '<strong>Classic Mode:</strong> Always shows the System Logo and the "Capability Chips" carousel without switching to the 3D Avatar card.';
     } else if (val === 'avatar') {
-        descEl.innerHTML = '<strong>Avatar Mode:</strong> Skips the capability chips and displays only the 3D flipping Avatar card for the active persona.';
+        descEl.innerHTML = '<strong>Avatar Mode:</strong> Skips the capability chips and displays only the 3D flipping Avatar card for the active Soul.';
     } else {
         descEl.innerHTML = '<strong>Hybrid Mode:</strong> Shows the "Capability Chips" on startup. When you click the chat area or text input, they fade out to reveal the 3D Avatar card.';
     }

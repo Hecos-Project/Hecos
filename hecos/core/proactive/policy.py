@@ -51,6 +51,9 @@ class PolicyDecision:
     fallback_template: str = ""
     auto_action: str = ""
     active_companion_preset: str = ""
+    quiet_hours_active: bool = False
+    voice_muted_by_quiet_hours: bool = False
+    quiet_hours_window: str = ""
     rule: Optional[RuleConfig] = None
 
 
@@ -307,11 +310,15 @@ class PolicyEvaluator:
             # ── Step 7: Quiet Hours & Voice Cooldown Channel Filtering ───────
             eff_channels = list(rule_channels)
             guards = eff_cfg.context_guards
+            quiet_window = f"{guards.quiet_hours_start}–{guards.quiet_hours_end}" if guards.quiet_hours_enabled else ""
             in_quiet = guards.quiet_hours_enabled and is_within_quiet_hours(
                 guards.quiet_hours_start, guards.quiet_hours_end, now_dt=now_dt
             )
+            voice_muted_by_quiet = False
             if in_quiet and not ignore_quiet_hours:
                 if rule_sev != "critical" or not guards.allow_critical_during_quiet_hours:
+                    if "voice_tts" in eff_channels:
+                        voice_muted_by_quiet = True
                     eff_channels = [ch for ch in eff_channels if ch != "voice_tts"]
 
             if (
@@ -354,5 +361,8 @@ class PolicyEvaluator:
             fallback_template=rule.fallback_template,
             auto_action=rule.auto_action,
             active_companion_preset=resolved_pack_id,
+            quiet_hours_active=bool(in_quiet),
+            voice_muted_by_quiet_hours=bool(voice_muted_by_quiet),
+            quiet_hours_window=quiet_window,
             rule=rule,
         )

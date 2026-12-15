@@ -68,6 +68,8 @@ def append_proactive_message_to_active_session(
     backend_used: str = "",
     style_used: str = "",
     audio_url: str = "",
+    quiet_hours_muted: bool = False,
+    quiet_hours_window: str = "",
 ) -> Optional[str]:
     """
     Persist a proactive `webui_chat` announcement into the active chat session.
@@ -109,6 +111,10 @@ def append_proactive_message_to_active_session(
         }
         if audio_url:
             model_info_payload["audio_url"] = str(audio_url)
+        if quiet_hours_muted:
+            model_info_payload["quiet_hours_muted"] = True
+            if quiet_hours_window:
+                model_info_payload["quiet_hours_window"] = str(quiet_hours_window)
         model_info_str = json.dumps(model_info_payload, ensure_ascii=False)
 
         # 1. Incognito sessions -> strictly RAM-only (zero SQLite/disk writes)

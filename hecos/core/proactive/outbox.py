@@ -127,6 +127,8 @@ class ProactiveOutbox:
                 backend_used=composed.backend_used,
                 style_used=composed.style_used,
                 audio_url=audio_url,
+                quiet_hours_muted=bool(getattr(decision, "voice_muted_by_quiet_hours", False)),
+                quiet_hours_window=str(getattr(decision, "quiet_hours_window", "") or ""),
             )
             if chat_session_id and "webui_chat" not in delivered_channels:
                 delivered_channels.append("webui_chat")
@@ -150,6 +152,8 @@ class ProactiveOutbox:
             "channels": channels,
             "audio_url": audio_url,
             "auto_play_browser": auto_play_browser,
+            "quiet_hours_muted": bool(getattr(decision, "voice_muted_by_quiet_hours", False)),
+            "quiet_hours_window": str(getattr(decision, "quiet_hours_window", "") or ""),
             "is_interactive_test": bool(is_interactive_test),
             "show_toast": "webui_toast" in channels,
             "show_in_chat": "webui_chat" in channels,

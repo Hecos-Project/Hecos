@@ -164,8 +164,10 @@ class VisionRouter:
     def _optimize_images_list(cls, images: List[dict], cfg: dict) -> List[dict]:
         """Resizes images to config limits if raw bytes are available or decodes b64 to resize."""
         import base64
-        max_px = cfg.get("max_resolution_px", 512)
-        quality = cfg.get("jpeg_quality", 80)
+        raw_max_px = cfg.get("max_resolution_px")
+        max_px = 0 if raw_max_px is None else int(raw_max_px)
+        raw_qual = cfg.get("jpeg_quality")
+        quality = 90 if raw_qual is None else int(raw_qual)
 
         optimized = []
         for img in images:

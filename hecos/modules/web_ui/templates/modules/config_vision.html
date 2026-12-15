@@ -1,3 +1,6 @@
+{%- macro vc_tip(text, title='') -%}
+  <span class="tooltip-icon vc-help-tip"{% if title %} data-hecos-tip-title="{{ title }}"{% endif %} data-hecos-tip="{{ text }}" aria-label="{{ text }}">?</span>
+{%- endmacro -%}
 <!-- VISION / MULTIMODAL PERCEPTION PANEL -->
 <div id="tab-vision" class="panel">
     <!-- Header Banner (Central Hub Harmonized) -->
@@ -8,7 +11,10 @@
                     <i class="fas fa-eye"></i>
                 </div>
                 <div>
-                    <div class="vc-hero-title">Multimodal Perception (Vision AI)</div>
+                    <div class="vc-hero-title">
+                        Visual Perception (Vision AI)
+                        {{ vc_tip('Central visual intelligence hub controlling image scaling, Vision Bridge for text-only models, Net Search verification, Multi-Camera Hub, Optical Privacy Shutter, and local CPU Face Identity.', 'Visual Perception') }}
+                    </div>
                     <div class="vc-hero-sub">Unified visual intelligence for Chat, Webcam, Net Search, and local models</div>
                 </div>
             </div>
@@ -24,47 +30,41 @@
     <div class="card">
         <div class="card-header">
             <div class="card-title-group">
-                <div class="card-title"><i class="fas fa-sliders-h"></i> General Vision Settings</div>
+                <div class="card-title">
+                    <i class="fas fa-sliders-h"></i> General Vision Settings
+                    {{ vc_tip('Global pre-processing pipeline applied to every chat attachment, webcam snapshot, and search thumbnail before reaching any local or multimodal model.', 'General Vision Settings') }}
+                </div>
                 <div class="card-desc">Capture parameters, image scaling, and token consumption controls.</div>
             </div>
         </div>
 
         <div class="field-group">
-            <!-- Master Toggle -->
-            <div class="toggle-row">
-                <div class="toggle-info">
-                    Enable Multimodal Vision
-                    <div class="toggle-sub">Allows the AI assistant to receive, inspect, and analyze images and video frames.</div>
-                </div>
-                <label class="switch">
-                    <input type="checkbox" id="vision-enabled">
-                    <span class="slider"></span>
-                </label>
-            </div>
-
-            <div class="vc-grid-3" style="margin-top:14px;">
+            <div class="vc-grid-3">
                 <!-- Max Resolution -->
                 <div class="field">
-                    <label for="vision-max-res">Max Resolution (px)</label>
+                    <label for="vision-max-res">AI Vision Max Resolution (px) {{ vc_tip('Controls downscaling inside optimize_image_bytes() before any image (webcam, chat photo, or search thumbnail) reaches Vision AI—identical for both Local and Cloud models. Select Native / Maximum (No Downscale) for full detail, or cap pixels if you prefer lower latency and VRAM usage.', 'AI Vision Max Resolution') }}</label>
                     <select id="vision-max-res" class="config-input">
-                        <option value="384">384 px (Lowest token cost)</option>
-                        <option value="512" selected>512 px (Balanced — recommended)</option>
-                        <option value="768">768 px (High Definition)</option>
-                        <option value="1024">1024 px (Maximum detail)</option>
+                        <option value="0" selected>🔥 Native / Maximum (No Downscale — Best Detail)</option>
+                        <option value="2048">2048 px (Ultra HD)</option>
+                        <option value="1536">1536 px (Very High Detail)</option>
+                        <option value="1024">1024 px (Full Detail Cap)</option>
+                        <option value="768">768 px (Balanced)</option>
+                        <option value="512">512 px (Fast / Compact)</option>
+                        <option value="384">384 px (Lowest Bandwidth)</option>
                     </select>
-                    <div class="field-help">Images are resized proportionally using Pillow.</div>
+                    <div class="field-help">Applied uniformly to Local &amp; Cloud models via Pillow (<code>optimize_image_bytes</code>). Native keeps 100% camera resolution.</div>
                 </div>
 
                 <!-- JPEG Quality -->
                 <div class="field">
-                    <label for="vision-quality">JPEG Quality (%)</label>
-                    <input type="number" id="vision-quality" min="40" max="95" step="5" value="80" class="config-input">
-                    <div class="field-help">Compression level to optimize bandwidth and speed.</div>
+                    <label for="vision-quality">JPEG Quality (%) {{ vc_tip('Compression quality used when encoding frames/images in RAM. 90-100% preserves fine edges and small text; lower values shrink payload size.', 'JPEG Quality (%)') }}</label>
+                    <input type="number" id="vision-quality" min="40" max="100" step="5" value="90" class="config-input">
+                    <div class="field-help">Compression level to balance detail vs bandwidth (up to 100%).</div>
                 </div>
 
                 <!-- Fetch Timeout -->
                 <div class="field">
-                    <label for="vision-timeout">Download Timeout (sec)</label>
+                    <label for="vision-timeout">Download Timeout (sec) {{ vc_tip('Maximum wait time per external image or Net Search thumbnail download before skipping it so slow hosts never stall a response.', 'Download Timeout (sec)') }}</label>
                     <input type="number" id="vision-timeout" min="2" max="20" step="1" value="5" class="config-input">
                     <div class="field-help">Maximum time allowed to fetch external thumbnails.</div>
                 </div>
@@ -76,7 +76,10 @@
     <div class="card">
         <div class="card-header">
             <div class="card-title-group">
-                <div class="card-title"><i class="fas fa-brain"></i> Vision Bridge / Sidecar (Text-Only Local Models)</div>
+                <div class="card-title">
+                    <i class="fas fa-brain"></i> Vision Bridge / Sidecar (Text-Only Local Models)
+                    {{ vc_tip('Two-step visual sidecar: when the active chat model lacks native image encoders, Vision Bridge runs a verified vision model first and injects an objective description instead of letting the LLM hallucinate.', 'Vision Bridge / Sidecar') }}
+                </div>
                 <div class="card-desc">
                     Provides true vision to text-only local models (Gemma, Qwen, Llama text) by automatically analyzing images
                     and injecting verified visual context into prompts, completely eliminating hallucinations.
@@ -88,7 +91,7 @@
             <!-- Bridge Toggle -->
             <div class="toggle-row">
                 <div class="toggle-info">
-                    Enable Vision Bridge
+                    Enable Vision Bridge {{ vc_tip('Automatically intercepts images when your chat model is text-only and describes them via the configured Vision Inspector. Native multimodal chat models bypass the bridge directly.', 'Enable Vision Bridge') }}
                     <div class="toggle-sub">Automatically analyzes images and injects real visual descriptions when the chat model has no native vision weights.</div>
                 </div>
                 <label class="switch">
@@ -99,12 +102,12 @@
 
             <!-- Mode Selector -->
             <div class="field" style="margin-top:14px;">
-                <label for="vision-bridge-mode">Inspector Mode &amp; Offline Privacy Boundary</label>
+                <label for="vision-bridge-mode">Inspector Mode &amp; Offline Privacy Boundary {{ vc_tip('Defines which model inspects images for text-only LLMs: Local Offline Only strictly forbids cloud APIs; Auto stays local whenever your chat backend is local or Cloud Fallback is OFF.', 'Inspector Mode & Privacy Boundary') }}</label>
                 <select id="vision-bridge-mode" class="config-input" onchange="window._applyVisionModeVisibility(this.value)">
                     <option value="active_model">🎯 Use Active Chat Model (Default)</option>
                     <option value="local_ollama">🖥️ Local Offline Only (Ollama — No Cloud)</option>
                     <option value="cloud">☁️ Cloud Inspector (Gemini / OpenAI)</option>
-                    <option value="auto" selected>⚡ Auto (Local if vision model available, else Cloud fallback)</option>
+                    <option value="auto" selected>⚡ Auto (Local first; Cloud fallback only if enabled below)</option>
                     <option value="disabled">❌ Disabled (Only models with native vision weights can see)</option>
                 </select>
                 <div class="field-help" style="font-size:11px; color:var(--muted); margin-top:4px;">
@@ -112,15 +115,32 @@
                 </div>
             </div>
 
+            <!-- Explicit Cloud Vision Opt-In / Kill Switch (OFF by default per privacy policy) -->
+            <div class="toggle-row" id="row-vision-cloud-enabled" style="margin-top:12px;">
+                <div class="toggle-info">
+                    Allow Cloud Vision Inspector / Fallback {{ vc_tip('Privacy-first kill switch (OFF by default). Even when enabled here, Auto mode still suppresses cloud calls while a Local backend (Ollama / Llama.cpp / Kobold) is active.', 'Allow Cloud Vision Fallback') }}
+                    <span id="vision-cloud-fallback-badge" class="vc-lock-status-pill is-inactive" style="margin-left:8px;">
+                        <i class="fas fa-ban"></i> INACTIVE
+                    </span>
+                    <div class="toggle-sub">
+                        OFF by default (Hecos Privacy Policy). Must be enabled explicitly — and a Cloud/Hybrid chat backend active — before Vision Bridge can send images to Cloud models.
+                    </div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="vision-bridge-cloud-enabled" onchange="window._applyVisionModeVisibility(document.getElementById('vision-bridge-mode')?.value || 'auto')">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
             <!-- Offline Shield Banner -->
             <div id="vision-offline-notice" class="vc-offline-banner" style="display:none;">
                 <i class="fas fa-shield-alt"></i>
-                <span>100% Local &amp; Offline Mode Active — Online and Cloud AI services are strictly excluded.</span>
+                <span id="vision-offline-notice-text">100% Local &amp; Offline Mode Active — Online and Cloud AI services are strictly excluded.</span>
             </div>
 
             <!-- LOCAL OLLAMA MODEL SELECTOR (Rich Dropdown mirroring AI Backend) -->
             <div class="field" id="card-vision-local" style="margin-top:14px;">
-                <label for="vision-local-model">Local Ollama Vision Model</label>
+                <label for="vision-local-model">Local Ollama Vision Model {{ vc_tip('Ollama model used locally for image inspection. Leave on Default to auto-pick the active chat model (if vision-capable) or the smallest installed [Vision Ready] Ollama model.', 'Local Ollama Vision Model') }}</label>
                 <div style="display:flex; gap:8px; align-items:center;">
                     <select id="vision-local-model" class="config-input" style="flex:1;">
                         <!-- Dynamically populated by populateVisionUI via _populateVisionSelect -->
@@ -137,7 +157,12 @@
 
             <!-- CLOUD INSPECTOR SELECTOR (Rich Dropdown mirroring AI Backend) -->
             <div class="field" id="card-vision-cloud" style="margin-top:14px; display:none;">
-                <label for="vision-cloud-model">Cloud Vision Inspector Model</label>
+                <label for="vision-cloud-model" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span>Cloud Vision Inspector Model {{ vc_tip('Cloud model used only when Cloud Vision Inspector / Fallback is explicitly unlocked and allowed. Select Disabled to block Cloud Vision at model level as well.', 'Cloud Vision Inspector Model') }}</span>
+                    <span id="vision-cloud-card-badge" class="vc-lock-status-pill is-inactive">
+                        <i class="fas fa-ban"></i> INACTIVE
+                    </span>
+                </label>
                 <div style="display:flex; gap:8px; align-items:center;">
                     <select id="vision-cloud-model" class="config-input" style="flex:1;">
                         <!-- Dynamically populated by populateVisionUI via _populateVisionSelect -->
@@ -146,7 +171,7 @@
                         <i class="fas fa-sync"></i> Sync
                     </button>
                 </div>
-                <div id="vision-cloud-model-status" class="vc-model-cap-note is-auto"></div>
+                <div id="vision-cloud-model-status" class="vc-model-cap-note is-inactive"></div>
                 <div class="field-help">
                     High-speed cloud model for image inspection. Uses keys configured in KeyManager.
                 </div>
@@ -154,7 +179,7 @@
 
             <!-- Inspection Prompt -->
             <div class="field" id="card-vision-prompt" style="margin-top:14px;">
-                <label for="vision-inspection-prompt">Objective Inspection Prompt</label>
+                <label for="vision-inspection-prompt">Objective Inspection Prompt {{ vc_tip('System instruction sent to the Vision Bridge inspector model. Objective, literal descriptions help prevent the main persona LLM from inventing details.', 'Objective Inspection Prompt') }}</label>
                 <textarea id="vision-inspection-prompt" rows="3" class="config-input" style="resize:vertical;"></textarea>
                 <div class="field-help">Instructions sent to the visual inspector to describe subjects, actions, text, and scene details.</div>
             </div>
@@ -165,7 +190,10 @@
     <div class="card">
         <div class="card-header">
             <div class="card-title-group">
-                <div class="card-title"><i class="fas fa-satellite-dish"></i> Net Search Visual Verification</div>
+                <div class="card-title">
+                    <i class="fas fa-satellite-dish"></i> Net Search Visual Verification
+                    {{ vc_tip('Connects Net Search results with Vision AI so thumbnails returned by web queries are visually checked before answering.', 'Net Search Visual Verification') }}
+                </div>
                 <div class="card-desc">The AI visually inspects web search media thumbnails before formulating final answers.</div>
             </div>
         </div>
@@ -174,7 +202,7 @@
             <!-- Verify Toggle -->
             <div class="toggle-row">
                 <div class="toggle-info">
-                    Automatic Visual Verification of Web Results
+                    Automatic Visual Verification of Web Results {{ vc_tip('When enabled, image/video thumbnails from Net Search sessions are fetched, resized, and inspected visually so broken or off-topic hits are filtered out.', 'Automatic Visual Verification') }}
                     <div class="toggle-sub">Feeds search thumbnails to the AI's visual cortex to eliminate irrelevant or broken links.</div>
                 </div>
                 <label class="switch">
@@ -185,7 +213,7 @@
 
             <!-- Max Thumbnails -->
             <div class="field" style="max-width:300px; margin-top:12px;">
-                <label for="vision-netsearch-max">Max Thumbnails to Review per Turn</label>
+                <label for="vision-netsearch-max">Max Thumbnails to Review per Turn {{ vc_tip('Upper limit of web result thumbnails downloaded and inspected per search turn. Higher values increase latency and token/VRAM load.', 'Max Thumbnails per Turn') }}</label>
                 <input type="number" id="vision-netsearch-max" min="1" max="8" step="1" value="4" class="config-input">
                 <div class="field-help">Recommended: 3 to 5 thumbnails to maintain speed and avoid context bloat.</div>
             </div>
@@ -193,45 +221,176 @@
     </div>
 
     <!-- 4 & 5. Shared Vision Core (Multi-Camera Hub, Optical Privacy Shutter & Local Face Identity) -->
-    <link rel="stylesheet" href="/ext/vision_core/static/css/vision_core.css?v=20261211_phase6">
+    <link rel="stylesheet" href="/ext/vision_core/static/css/vision_core.css?v=20261215_modal4">
     <div id="vision-core-mount" class="vc-mount"></div>
-    <script src="/ext/vision_core/static/js/vision_hub_cameras.js?v=20261211_phase6"></script>
-    <script src="/ext/vision_core/static/js/vision_hub_identity.js?v=20261211_phase6"></script>
-    <script src="/ext/vision_core/static/js/vision_hub_core.js?v=20261211_phase6"></script>
+    <script src="/ext/vision_core/static/js/vision_hub_cameras.js?v=20261215_modal4"></script>
+    <script src="/ext/vision_core/static/js/vision_hub_identity.js?v=20261215_modal4"></script>
+    <script src="/ext/vision_core/static/js/vision_hub_core.js?v=20261215_modal4"></script>
 </div>
 
 <script>
-window._applyVisionModeVisibility = function(mode) {
+window._getVisionCloudPolicy = function() {
+    const mode = document.getElementById('vision-bridge-mode')?.value || window.cfg?.vision?.bridge?.mode || 'auto';
+    const btEl = document.getElementById('backend-type');
+    const backendType = String(
+        (btEl && btEl.value)
+        || window.cfg?.backend?.active_model_source
+        || window.cfg?.backend?.type
+        || 'ollama'
+    ).toLowerCase();
+    const isLocalBackend = backendType !== 'cloud' && backendType !== 'hybrid';
+
+    const allowCloudEl = document.getElementById('llm-allow-cloud');
+    const globalAllowCloud = allowCloudEl
+        ? Boolean(allowCloudEl.checked)
+        : (window.cfg?.llm?.allow_cloud ?? true);
+
+    const cloudToggleEl = document.getElementById('vision-bridge-cloud-enabled');
+    const cloudEnabled = cloudToggleEl
+        ? Boolean(cloudToggleEl.checked)
+        : Boolean(window.cfg?.vision?.bridge?.cloud_enabled ?? false);
+
+    const cloudModelVal = String(
+        document.getElementById('vision-cloud-model')?.value
+        || window.cfg?.vision?.bridge?.cloud_model
+        || 'disabled'
+    ).toLowerCase();
+    const cloudModelDisabled = !cloudModelVal || cloudModelVal === 'disabled' || cloudModelVal === 'none' || cloudModelVal === 'off';
+
+    const bridgeAllowsCloud = (mode === 'cloud') || (mode === 'auto' && !isLocalBackend);
+    const cloudActive = Boolean(bridgeAllowsCloud && globalAllowCloud && cloudEnabled && !cloudModelDisabled);
+
+    return {
+        mode,
+        backendType,
+        isLocalBackend,
+        globalAllowCloud,
+        cloudEnabled,
+        cloudModelDisabled,
+        cloudActive,
+    };
+};
+
+window._applyVisionModeVisibility = function(modeOverride) {
+    const modeSel = document.getElementById('vision-bridge-mode');
+    const mode = modeOverride || modeSel?.value || 'auto';
+    const policy = window._getVisionCloudPolicy();
+    policy.mode = mode;
+
     const cloudCard = document.getElementById('card-vision-cloud');
     const localCard = document.getElementById('card-vision-local');
     const promptCard = document.getElementById('card-vision-prompt');
     const offlineNotice = document.getElementById('vision-offline-notice');
-    
+    const offlineText = document.getElementById('vision-offline-notice-text');
+    const cloudRow = document.getElementById('row-vision-cloud-enabled');
+    const cloudSwitch = document.getElementById('vision-bridge-cloud-enabled');
+    const cloudFallbackBadge = document.getElementById('vision-cloud-fallback-badge');
+    const cloudCardBadge = document.getElementById('vision-cloud-card-badge');
+
+    // Reset cloud opt-in row state first
+    const showCloudOptInRow = (mode === 'auto' || mode === 'cloud');
+    if (cloudRow) {
+        cloudRow.style.display = showCloudOptInRow ? 'flex' : 'none';
+        const lockedByLocalOrGlobal = (mode === 'auto' && policy.isLocalBackend) || !policy.globalAllowCloud;
+        cloudRow.classList.toggle('vc-locked-row', lockedByLocalOrGlobal);
+        cloudRow.classList.toggle('vc-row-dimmed', !lockedByLocalOrGlobal && !policy.cloudEnabled);
+        if (cloudSwitch) cloudSwitch.disabled = lockedByLocalOrGlobal;
+    }
+
+    if (cloudFallbackBadge) {
+        if (!policy.globalAllowCloud) {
+            cloudFallbackBadge.className = 'vc-lock-status-pill is-inactive';
+            cloudFallbackBadge.innerHTML = '<i class="fas fa-ban"></i> INACTIVE (CLOUD OFF)';
+        } else if (mode === 'local_ollama' || mode === 'disabled' || mode === 'active_model') {
+            cloudFallbackBadge.className = 'vc-lock-status-pill is-inactive';
+            cloudFallbackBadge.innerHTML = '<i class="fas fa-ban"></i> INACTIVE';
+        } else if (mode === 'auto' && policy.isLocalBackend) {
+            cloudFallbackBadge.className = 'vc-lock-status-pill is-inactive';
+            cloudFallbackBadge.innerHTML = '<i class="fas fa-shield-alt"></i> INACTIVE (LOCAL BACKEND)';
+        } else if (!policy.cloudEnabled || policy.cloudModelDisabled) {
+            cloudFallbackBadge.className = 'vc-lock-status-pill is-inactive';
+            cloudFallbackBadge.innerHTML = '<i class="fas fa-ban"></i> INACTIVE';
+        } else {
+            cloudFallbackBadge.className = 'vc-lock-status-pill is-active';
+            cloudFallbackBadge.innerHTML = '<i class="fas fa-cloud"></i> ACTIVE';
+        }
+    }
+
     if (mode === 'local_ollama') {
         if (cloudCard) cloudCard.style.display = 'none';
         if (localCard) localCard.style.display = 'block';
         if (promptCard) promptCard.style.display = 'block';
         if (offlineNotice) offlineNotice.style.display = 'flex';
+        if (offlineText) offlineText.textContent = '100% Local & Offline Mode Active — Online and Cloud AI services are strictly excluded.';
     } else if (mode === 'cloud') {
-        if (cloudCard) cloudCard.style.display = 'block';
+        // Explicit Cloud Inspector selected: show card so user can see/configure it,
+        // but keep it dimmed gray & clearly labeled INACTIVE unless Cloud Vision is unlocked & enabled.
+        if (cloudCard) {
+            cloudCard.style.display = 'block';
+            cloudCard.classList.toggle('vc-cloud-inactive', !policy.cloudActive);
+        }
         if (localCard) localCard.style.display = 'none';
         if (promptCard) promptCard.style.display = 'block';
-        if (offlineNotice) offlineNotice.style.display = 'none';
+        if (offlineNotice) offlineNotice.style.display = policy.cloudActive ? 'none' : 'flex';
+        if (offlineText && !policy.cloudActive) {
+            offlineText.textContent = 'Cloud Vision Inspector is INACTIVE — enable "Allow Cloud Vision Inspector / Fallback" and select a Cloud model to activate.';
+        }
     } else if (mode === 'active_model') {
         if (cloudCard) cloudCard.style.display = 'none';
         if (localCard) localCard.style.display = 'none';
         if (promptCard) promptCard.style.display = 'block';
-        if (offlineNotice) offlineNotice.style.display = 'none';
+        if (offlineNotice) offlineNotice.style.display = policy.isLocalBackend ? 'flex' : 'none';
+        if (offlineText && policy.isLocalBackend) {
+            offlineText.textContent = 'Local Active Model Selected — Vision Bridge stays 100% local (Cloud Vision inactive).';
+        }
     } else if (mode === 'disabled') {
         if (cloudCard) cloudCard.style.display = 'none';
         if (localCard) localCard.style.display = 'none';
         if (promptCard) promptCard.style.display = 'none';
         if (offlineNotice) offlineNotice.style.display = 'none';
     } else { // 'auto'
-        if (cloudCard) cloudCard.style.display = 'block';
+        // Hecos Privacy Policy: when a Local backend is selected OR Cloud Fallback is OFF,
+        // Cloud Vision Inspector disappears completely instead of showing green Cloud/Vision Ready.
+        const showCloudCardInAuto = !policy.isLocalBackend && policy.globalAllowCloud && policy.cloudEnabled;
+        if (cloudCard) {
+            cloudCard.style.display = showCloudCardInAuto ? 'block' : 'none';
+            cloudCard.classList.toggle('vc-cloud-inactive', !policy.cloudActive);
+        }
         if (localCard) localCard.style.display = 'block';
         if (promptCard) promptCard.style.display = 'block';
-        if (offlineNotice) offlineNotice.style.display = 'none';
+        if (offlineNotice) offlineNotice.style.display = showCloudCardInAuto ? 'none' : 'flex';
+        if (offlineText && !showCloudCardInAuto) {
+            offlineText.textContent = policy.isLocalBackend
+                ? 'Local Backend Selected — Cloud Vision Inspector is hidden & inactive (Privacy Policy).'
+                : 'Cloud Vision Fallback is Disabled — Running strictly local (Cloud Vision inactive).';
+        }
+    }
+
+    if (cloudCardBadge) {
+        cloudCardBadge.className = policy.cloudActive
+            ? 'vc-lock-status-pill is-active'
+            : 'vc-lock-status-pill is-inactive';
+        cloudCardBadge.innerHTML = policy.cloudActive
+            ? '<i class="fas fa-cloud"></i> ACTIVE'
+            : '<i class="fas fa-ban"></i> INACTIVE';
+    }
+
+    if (typeof window._updateVisionModelBadge === 'function') {
+        const cloudSel = document.getElementById('vision-cloud-model');
+        if (cloudSel) window._updateVisionModelBadge(cloudSel, 'vision-cloud-model-status', 'cloud');
     }
 };
+
+(function bindVisionPrivacySync() {
+    if (window._vcPrivacySyncBound) return;
+    window._vcPrivacySyncBound = true;
+    document.addEventListener('change', function(e) {
+        const id = e?.target?.id;
+        if (id === 'backend-type' || id === 'llm-allow-cloud') {
+            if (typeof window._applyVisionModeVisibility === 'function') {
+                window._applyVisionModeVisibility(document.getElementById('vision-bridge-mode')?.value || 'auto');
+            }
+        }
+    });
+})();
 </script>

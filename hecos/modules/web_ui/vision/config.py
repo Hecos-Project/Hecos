@@ -56,12 +56,13 @@ def load_vision_config(force_reload: bool = False) -> dict:
                 # Fallback 3: hardcoded safe defaults
                 _VISION_CFG_CACHE = {
                     "enabled": True,
-                    "max_resolution_px": 512,
-                    "jpeg_quality": 80,
+                    "max_resolution_px": 0,
+                    "jpeg_quality": 90,
                     "timeout_seconds": 5,
                     "bridge": {
                         "enabled": True,
                         "mode": "auto",
+                        "cloud_enabled": False,
                         "cloud_model": "gemini/gemini-2.5-flash",
                         # "default" means: use the active Ollama model from system.yaml
                         "local_model": "default",

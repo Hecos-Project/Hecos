@@ -65,6 +65,9 @@ class VisionCoreService:
     def sync_from_config(self) -> None:
         """Start or stop background presence tracking to match current vision.yaml settings."""
         cfg = self.get_config(force_reload=True)
+        if not cfg.enabled:
+            self.stop()
+            return
         should_run = (
             cfg.enabled
             and cfg.optical_privacy.shutter_open
@@ -136,6 +139,71 @@ class VisionCoreService:
             allow_backoff=not explicit_user_action,
         )
 
+    @staticmethod
+    def _bbox_iou(box_a: list, box_b: list) -> float:
+        ax, ay, aw, ah = [float(v) for v in box_a[:4]]
+        bx, by, bw, bh = [float(v) for v in box_b[:4]]
+        ix1, iy1 = max(ax, bx), max(ay, by)
+        ix2, iy2 = min(ax + aw, bx + bw), min(ay + ah, by + bh)
+        inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+        union = (aw * ah) + (bw * bh) - inter
+        return (inter / union) if union > 0 else 0.0
+
+    @classmethod
+    def _significant_faces(cls, faces: list) -> list:
+        """
+        Keep the primary (largest) face plus only genuine secondary human faces.
+        Filters low-confidence shadows, posters, cushions, and overlapping duplicates.
+        """
+        if not faces or len(faces) <= 1:
+            return list(faces or [])
+        primary = faces[0]
+        p_area = max(1.0, float(getattr(primary, "area", 0) or (primary.bbox[2] * primary.bbox[3])))
+        kept = [primary]
+        for sec in faces[1:]:
+            sw, sh = float(sec.bbox[2]), float(sec.bbox[3])
+            s_area = max(1.0, float(getattr(sec, "area", 0) or (sw * sh)))
+            score = float(getattr(sec, "det_score", 0.0))
+            iou = cls._bbox_iou(primary.bbox, sec.bbox)
+            if iou >= 0.35 or score < 0.78 or min(sw, sh) < 38.0 or (s_area / p_area) < 0.18:
+                logger.debug(
+                    f"[VISION:FACE] Ignored phantom/minor secondary detection "
+                    f"(bbox={sec.bbox}, score={score:.2f}, ratio={s_area / p_area:.2f}, iou={iou:.2f})."
+                )
+                continue
+            kept.append(sec)
+        return kept
+
+    @staticmethod
+    def _extract_face_thumb_jpeg(bgr, bbox: list, max_px: int = 192) -> Optional[bytes]:
+        """Crop a clean square thumbnail around the detected face for Vault UI preview."""
+        try:
+            if bgr is None or not bbox or len(bbox) < 4:
+                return None
+            import cv2
+            img_h, img_w = bgr.shape[:2]
+            x, y, w, h = [int(v) for v in bbox[:4]]
+            if w <= 0 or h <= 0:
+                return None
+            pad_x = int(w * 0.35)
+            pad_top = int(h * 0.40)
+            pad_bot = int(h * 0.30)
+            x1 = max(0, x - pad_x)
+            y1 = max(0, y - pad_top)
+            x2 = min(img_w, x + w + pad_x)
+            y2 = min(img_h, y + h + pad_bot)
+            crop = bgr[y1:y2, x1:x2]
+            if crop is None or crop.size == 0:
+                return None
+            ch, cw = crop.shape[:2]
+            if max(ch, cw) > max_px:
+                scale = max_px / float(max(ch, cw))
+                crop = cv2.resize(crop, (max(32, int(cw * scale)), max(32, int(ch * scale))), interpolation=cv2.INTER_AREA)
+            ok, enc = cv2.imencode(".jpg", crop, [int(cv2.IMWRITE_JPEG_QUALITY), 84])
+            return enc.tobytes() if ok else None
+        except Exception:
+            return None
+
     def enroll_face_sample(
         self,
         *,
@@ -148,8 +216,15 @@ class VisionCoreService:
         sample_label: str = "angle",
         camera_id: Optional[str] = None,
         image_b64: Optional[str] = None,
+        save_thumbnail: bool = True,
     ) -> Dict[str, Any]:
-        """Capture an ephemeral frame, extract 128-D embedding, store ONLY the vector, and wipe the frame."""
+        """Capture an ephemeral frame, extract 128-D embedding (plus optional face crop preview), and wipe the raw frame."""
+        if not self.get_config().enabled:
+            return {
+                "ok": False,
+                "code": "vision_disabled",
+                "error": "Visual Perception is disabled in Module Manager -> Core System.",
+            }
         if not self._engine.is_ready():
             return {
                 "ok": False,
@@ -166,7 +241,8 @@ class VisionCoreService:
             }
 
         try:
-            faces = self._engine.detect_and_embed(frame.bgr, max_faces=3)
+            raw_faces = self._engine.detect_and_embed(frame.bgr, max_faces=3)
+            faces = self._significant_faces(raw_faces)
             if not faces:
                 return {
                     "ok": False,
@@ -181,6 +257,7 @@ class VisionCoreService:
                 }
 
             face = faces[0]
+            thumb_jpeg = self._extract_face_thumb_jpeg(frame.bgr, face.bbox) if save_thumbnail else None
             profile = self._vault.upsert_profile(
                 person_key=person_key,
                 display_name=display_name,
@@ -194,10 +271,11 @@ class VisionCoreService:
                 face.embedding,
                 det_score=face.det_score,
                 sample_label=sample_label,
+                thumb_jpeg=thumb_jpeg,
             )
             logger.info(
                 f"[VISION:VAULT] Enrolled vector sample for '{profile['person_key']}' "
-                f"(total_samples={profile['sample_count']}, det_score={face.det_score:.3f}, RAM-only frame wiped)."
+                f"(total_samples={profile['sample_count']}, det_score={face.det_score:.3f}, thumb={bool(thumb_jpeg)}, RAM-only frame wiped)."
             )
             return {
                 "ok": True,
@@ -222,6 +300,8 @@ class VisionCoreService:
     ) -> Dict[str, Any]:
         """Capture an ephemeral frame and identify all visible faces against FaceIdentityVault."""
         cfg = self.get_config()
+        if not cfg.enabled:
+            return {"ok": False, "status": "vision_disabled", "error": "Visual Perception is disabled in Module Manager -> Core System."}
         if not self._engine.is_ready():
             return {"ok": False, "status": "models_missing", "error": "Local face models not installed."}
 
@@ -235,7 +315,7 @@ class VisionCoreService:
             return {"ok": False, "status": status, "error": f"Camera frame unavailable ({status})."}
 
         try:
-            faces = self._engine.detect_and_embed(frame.bgr, max_faces=5)
+            faces = self._significant_faces(self._engine.detect_and_embed(frame.bgr, max_faces=5))
             threshold = float(cfg.face_identity.similarity_threshold)
             cont_delta = float(getattr(cfg.face_identity, "continuity_threshold_delta", 0.06))
             cont_window = float(getattr(cfg.face_identity, "continuity_window_sec", 120.0))
@@ -325,7 +405,7 @@ class VisionCoreService:
         """
         cfg = self.get_config(force_reload=True)
         if not (cfg.enabled and cfg.face_identity.enabled and cfg.face_identity.face_login_enabled):
-            return {"ok": False, "error": "Face Login is disabled in Multimodal Perception settings."}
+            return {"ok": False, "error": "Face Login is disabled in Visual Perception settings."}
         if not self._engine.is_ready():
             return {"ok": False, "error": "Local face recognition models are not installed."}
         if not self._vault.has_face_login_profiles():
@@ -362,10 +442,15 @@ class VisionCoreService:
                     return {"ok": False, "error": "Liveness check failed (image appears static). Move slightly and retry."}
 
             check_frame = frames[-1]
-            faces = self._engine.detect_and_embed(check_frame.bgr, max_faces=3)
+            raw_faces = self._engine.detect_and_embed(check_frame.bgr, max_faces=3)
+            faces = self._significant_faces(raw_faces)
             if not faces:
                 return {"ok": False, "error": "No face detected. Look directly at the camera."}
             if len(faces) > 1:
+                logger.warning(
+                    f"[VISION:AUTH] Face Login rejected: {len(faces)} significant faces in frame: "
+                    + ", ".join(f"(bbox={f.bbox}, score={f.det_score:.2f})" for f in faces)
+                )
                 return {"ok": False, "error": "Multiple faces visible. Only the authenticating user may be in frame."}
 
             match = self._vault.match_embedding(
@@ -409,6 +494,8 @@ class VisionCoreService:
     ) -> Dict[str, Any]:
         """Capture an ephemeral RAM-only frame and describe it via privacy-locked SceneAnalyzer."""
         cfg = self.get_config()
+        if not cfg.enabled:
+            return {"ok": False, "error": "vision_disabled", "description": ""}
         frame = self.capture_frame(
             camera_id=camera_id,
             image_b64=image_b64,

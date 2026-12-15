@@ -57,6 +57,32 @@ def _resolve_effective_backend(cfg: dict) -> tuple[str, str]:
         return src, str(m)
 
 
+def _is_cloud_vision_allowed(
+    bridge_cfg: dict,
+    sys_cfg: dict,
+    *,
+    require_cloud_backend: bool = False,
+) -> tuple[bool, str]:
+    """Verify privacy gates before sending any image to a Cloud Vision Inspector model."""
+    llm_cfg = (sys_cfg or {}).get("llm") or {}
+    if llm_cfg.get("allow_cloud") is False:
+        return False, "global_cloud_disabled"
+
+    cloud_model = str((bridge_cfg or {}).get("cloud_model") or "").strip().lower()
+    if cloud_model in ("disabled", "none", "off"):
+        return False, "cloud_model_disabled"
+
+    if not bool((bridge_cfg or {}).get("cloud_enabled", False)):
+        return False, "cloud_fallback_disabled"
+
+    if require_cloud_backend:
+        active_source, _ = _resolve_effective_backend(sys_cfg)
+        if active_source != "cloud":
+            return False, "active_backend_is_local"
+
+    return True, "ok"
+
+
 def inspect_image(
     image_dict: dict,
     custom_prompt: Optional[str] = None,
@@ -79,6 +105,10 @@ def inspect_image(
     if config is None:
         from .config import load_vision_config
         config = load_vision_config()
+
+    if not config.get("enabled", True):
+        logger.debug("[VisionInspector] Multimodal Perception is disabled in config.")
+        return None
 
     bridge_cfg = config.get("bridge", {})
     if not bridge_cfg.get("enabled", True):
@@ -103,30 +133,35 @@ def inspect_image(
         logger.info("[VisionInspector] Running in STRICT LOCAL OFFLINE mode (cloud calls forbidden).")
         return _inspect_via_ollama(image_dict, prompt, bridge_cfg)
 
-    # 3. Cloud-Only Mode
+    # 3. Cloud-Only Mode (still gated by cloud_enabled, allow_cloud, and cloud_model != 'disabled')
     if mode == "cloud":
+        sys_cfg = _get_system_config()
+        allowed, reason = _is_cloud_vision_allowed(bridge_cfg, sys_cfg, require_cloud_backend=False)
+        if not allowed:
+            logger.warning(f"[VisionInspector] Cloud mode blocked by privacy policy ({reason}).")
+            return None
         return _inspect_via_cloud(image_dict, prompt, bridge_cfg)
 
-    # 4. Auto Mode: try Local first; fallback to Cloud ONLY when active chat backend is cloud.
-    # Preserves strict local/offline boundaries when active model is local Ollama.
+    # 4. Auto Mode: try Local first; fallback to Cloud ONLY when cloud_enabled=True AND active backend is cloud.
+    # Preserves strict local/offline boundaries when active model is local Ollama or cloud fallback is off.
     if mode == "auto":
         local_m = str(bridge_cfg.get("local_model", "default") or "default").strip()
         sys_cfg = _get_system_config()
-        active_source, _ = _resolve_effective_backend(sys_cfg)
 
         if local_m.lower() != "disabled":
             desc = _inspect_via_ollama(image_dict, prompt, {**bridge_cfg, "local_model": local_m})
             if desc:
                 return desc
-            if active_source != "cloud":
-                logger.warning(
-                    "[VisionInspector] Auto mode: local Ollama inspection failed. "
-                    "Cloud fallback suppressed (active model is local). "
-                    "Hint: install a vision-capable Ollama model or switch mode to 'cloud'."
-                )
-                return None
 
-        # Cloud fallback (only if active_model_source=cloud or local_model='disabled')
+        allowed, reason = _is_cloud_vision_allowed(bridge_cfg, sys_cfg, require_cloud_backend=True)
+        if not allowed:
+            logger.warning(
+                f"[VisionInspector] Auto mode: cloud fallback suppressed ({reason}). "
+                "Local privacy boundary preserved."
+            )
+            return None
+
+        # Cloud fallback (explicitly opted-in AND active chat backend is cloud)
         logger.info("[VisionInspector] Auto mode: falling back to cloud inspector.")
         return _inspect_via_cloud(image_dict, prompt, bridge_cfg)
 
@@ -142,6 +177,9 @@ def _inspect_via_active_model(image_dict: dict, prompt: str) -> Optional[str]:
 
         cloud_prefix = active_m.split("/", 1)[0].lower() if "/" in active_m else ""
         if btype == "cloud" or (btype != "ollama" and cloud_prefix in ("gemini", "openai", "anthropic", "groq")):
+            if ((cfg or {}).get("llm") or {}).get("allow_cloud") is False:
+                logger.warning("[VisionInspector] Active model cloud inspection blocked (llm.allow_cloud=False).")
+                return None
             return _inspect_via_cloud(image_dict, prompt, {"cloud_model": active_m})
         return _inspect_via_ollama(image_dict, prompt, {"local_model": active_m})
     except Exception as e:

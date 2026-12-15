@@ -58,6 +58,18 @@ def _rules_from_enabled(
     return base
 
 
+def _rules_all_enabled() -> Dict[str, RuleConfig]:
+    """Enable every catalog rule across all core delivery channels for full visibility & testing."""
+    all_channels = ["voice_tts", "webui_chat", "webui_toast", "presenter_feed", "os_tray"]
+    base = build_default_rules()
+    for topic, rule in list(base.items()):
+        merged = rule.model_dump()
+        merged["enabled"] = True
+        merged["channels"] = list(all_channels)
+        base[topic] = RuleConfig.model_validate(merged)
+    return base
+
+
 def build_builtin_companion_presets() -> Dict[str, CompanionPresetPack]:
     """Build the canonical factory starter packs."""
 
@@ -300,8 +312,28 @@ def build_builtin_companion_presets() -> Dict[str, CompanionPresetPack]:
         ),
     )
 
+    # 6. All Modules (Full Visibility & Testing)
+    all_modules = CompanionPresetPack(
+        id="all_modules",
+        name="All Modules",
+        description="Enables every Companion rule and delivery channel (Voice, Chat, Toast, Presenter, Tray) — ideal for full visibility and testing.",
+        icon="fa-layer-group",
+        author="Hecos",
+        version="1.0.0",
+        tags=["all", "full", "testing", "modules"],
+        is_builtin=True,
+        min_severity="info",
+        autonomy_profile="hecos",
+        default_style_mode="creative_live",
+        address_user_as="Admin",
+        max_spoken_tokens=70,
+        custom_instructions="",
+        rules=_rules_all_enabled(),
+    )
+
     return {
         hecos_default.id: hecos_default,
+        all_modules.id: all_modules,
         senior_care_guardian.id: senior_care_guardian,
         cyber_sentinel.id: cyber_sentinel,
         wellbeing_focus.id: wellbeing_focus,

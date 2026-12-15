@@ -1013,23 +1013,24 @@
         ]
     },
     "CONTACTS": {
-        "description": "Centralized Address Book plugin for Hecos with Emergency (ICE) packs, Smart Merge CSV/JSON/vCard import, A-Z & Grid views, WhatsApp/Messenger hooks, and Proactive Companion integration.",
+        "description": "Address Book plugin",
         "commands": {
-            "find_contact": "Searches the address book and returns matching contacts. Use when the user asks 'chi è X?', 'find the number of Y', 'qual è il telefono di Z', 'cerca il contatto', 'who is...'.",
-            "add_contact": "Creates a new contact in the address book. Use when the user says 'aggiungi contatto', 'salva questo numero', 'add a contact', 'registra il numero di X'.",
-            "update_contact": "Updates fields of an existing contact. IMPORTANT: ALWAYS use find_contact first to get the exact ID or display name before calling this.",
+            "add_contact": "Creates a new contact in the address book.",
+            "add_contact_field": "Adds a multi-value field (e.g., 'telegram_id', 'email', 'pippochat') to a contact.",
             "delete_contact": "Permanently deletes a contact.",
-            "list_contacts": "Lists all contacts. Use 'query' to filter by a specific tag, name, or company.",
-            "get_emergency_contacts": "Returns prioritized Emergency (ICE), Family, Medical, Caregiver, and Public Service numbers from the centralized Address Book."
+            "find_contact": "Searches the address book and returns matching contacts.",
+            "get_emergency_contacts": "Returns prioritized Emergency / ICE, Medical, and Caregiver contacts from the Address Book.",
+            "list_contacts": "Returns a formatted list of contacts, optionally filtered by tag.",
+            "send_message_to_contact": "Sends a message to a contact via the Messenger plugin. Platform e.g., 'telegram', 'whatsapp'.",
+            "send_whatsapp_to_contact": "(Legacy compatibility) Sends a WhatsApp message to a contact via Messenger.",
+            "update_contact": "Updates fields of an existing contact."
         },
-        "status": "ONLINE (DORMANT)",
+        "status": "ONLINE",
         "example": "",
         "routing_instructions": "",
         "is_class_based": true,
-        "is_lazy": true,
-        "icon": "fas fa-address-book",
+        "icon": "",
         "category": "PLUGINS",
-        "module_type": "hpm",
         "slash_commands": []
     },
     "DOCUMENT_READER": {

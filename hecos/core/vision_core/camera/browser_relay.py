@@ -19,15 +19,27 @@ class BrowserFrameRelay:
         self._jpeg_bytes: Optional[bytes] = None
         self._updated_at: float = 0.0
         self._source_label: str = "Browser Camera"
+        self._width: int = 0
+        self._height: int = 0
         self._default_ttl = float(default_ttl_sec)
 
     def push_frame(self, jpeg_bytes: bytes, source_label: str = "Browser Camera") -> bool:
         if not jpeg_bytes:
             return False
+        w, h = 0, 0
+        try:
+            import io
+            from PIL import Image
+            with Image.open(io.BytesIO(jpeg_bytes)) as im:
+                w, h = im.size
+        except Exception:
+            pass
         with self._lock:
             self._jpeg_bytes = bytes(jpeg_bytes)
             self._updated_at = time.time()
             self._source_label = str(source_label or "Browser Camera")[:80]
+            self._width = int(w or 0)
+            self._height = int(h or 0)
         try:
             from hecos.core.vision_core.camera.frame_broker import clear_capture_backoff
             clear_capture_backoff()
@@ -64,13 +76,17 @@ class BrowserFrameRelay:
 
     def get_status(self) -> Dict[str, Any]:
         with self._lock:
+            res = f"{self._width}x{self._height}" if (self._width and self._height) else "live"
             if not self._jpeg_bytes:
-                return {"active": False, "age_sec": None, "source_label": self._source_label}
+                return {"active": False, "age_sec": None, "source_label": self._source_label, "width": 0, "height": 0, "resolution": "live"}
             age = round(max(0.0, time.time() - self._updated_at), 2)
             return {
                 "active": age <= self._default_ttl,
                 "age_sec": age,
                 "source_label": self._source_label,
+                "width": self._width,
+                "height": self._height,
+                "resolution": res,
                 "bytes": len(self._jpeg_bytes),
             }
 

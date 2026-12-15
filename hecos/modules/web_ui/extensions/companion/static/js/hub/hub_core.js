@@ -160,6 +160,9 @@
         const netEl = document.getElementById('cmp-stat-network');
         const wdEl = document.getElementById('cmp-stat-watchdog');
         const lockEl = document.getElementById('cmp-stat-cloud-lock');
+        const quietEl = document.getElementById('cmp-stat-quiet');
+        const quietTile = document.getElementById('cmp-stat-quiet-tile');
+        const quietBadge = document.getElementById('cmp-quiet-live-badge');
         const delEl = document.getElementById('cmp-stat-delivered');
         const pauseLabel = document.getElementById('cmp-pause-label');
 
@@ -181,6 +184,26 @@
             const locked = status.cloud_failover_locked !== false;
             lockEl.textContent = locked ? 'LOCKED (SAFE)' : 'OPT-IN UNLOCKED';
             lockEl.className = 'cmp-stat-val ' + (locked ? 'is-locked' : 'is-warn');
+        }
+        if (quietEl) {
+            const qEnabled = status.quiet_hours_enabled !== false;
+            const qActive = Boolean(status.quiet_hours_active);
+            const qWin = status.quiet_hours_window ? ` (${status.quiet_hours_window})` : '';
+            if (!qEnabled) {
+                quietEl.innerHTML = '<i class="fas fa-bell"></i> OFF';
+                quietEl.className = 'cmp-stat-val';
+            } else if (qActive) {
+                quietEl.innerHTML = `<i class="fas fa-moon"></i> NIGHT${qWin}`;
+                quietEl.className = 'cmp-stat-val is-night';
+            } else {
+                quietEl.innerHTML = `<i class="fas fa-sun"></i> DAYTIME`;
+                quietEl.className = 'cmp-stat-val is-ok';
+            }
+            if (quietTile) quietTile.classList.toggle('is-night-active', Boolean(qEnabled && qActive));
+            if (quietBadge) {
+                quietBadge.style.display = (qEnabled && qActive) ? 'inline-flex' : 'none';
+                quietBadge.title = `Night Mode / Quiet Hours is active right now${qWin}: non-critical proactive messages are delivered as text without spoken TTS.`;
+            }
         }
         if (delEl) delEl.textContent = String((status.stats && status.stats.delivered) ?? 0);
         if (pauseLabel) pauseLabel.textContent = status.session_paused ? 'Resume Session' : 'Pause Session (DND)';

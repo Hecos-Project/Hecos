@@ -1,4 +1,4 @@
-from flask import render_template, request, redirect, url_for, jsonify, flash
+from flask import render_template, request, redirect, url_for, jsonify, flash, session, make_response
 from flask_login import login_user, logout_user, login_required
 from hecos.core.auth.auth_manager import auth_mgr
 
@@ -35,4 +35,19 @@ def init_auth_routes(app, cfg_mgr, logger):
     @login_required
     def logout():
         logout_user()
-        return redirect(url_for('login_page'))
+        # Preserve Flask-Login's _remember='clear' marker so LoginManager deletes remember_token cookie
+        remember_marker = session.get('_remember')
+        session.clear()
+        if remember_marker:
+            session['_remember'] = remember_marker
+        try:
+            from hecos.core.vision_core.camera.browser_relay import get_browser_relay
+            get_browser_relay().clear()
+        except Exception:
+            pass
+        resp = make_response(redirect(url_for('login_page', logged_out='1')))
+        cookie_name = app.config.get('REMEMBER_COOKIE_NAME', 'remember_token')
+        cookie_path = app.config.get('REMEMBER_COOKIE_PATH', '/')
+        resp.delete_cookie(cookie_name, path=cookie_path)
+        resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        return resp

@@ -56,8 +56,13 @@ def init_config_vision_routes(app, root_dir, logger):
                 except Exception:
                     pass
                 try:
-                    from hecos.core.vision_core import reload_vision_core_config
+                    from hecos.core.vision_core import get_vision_core, reload_vision_core_config
                     reload_vision_core_config()
+                    svc = get_vision_core()
+                    if model.enabled:
+                        svc.sync_from_config()
+                    else:
+                        svc.stop()
                 except Exception:
                     pass
                 return jsonify({"ok": True})

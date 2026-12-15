@@ -96,7 +96,7 @@
     "webui_conf_pki_download_btn": "Descargar CA ra\u00edz (.crt)",
     "webui_conf_pki_guide_btn": "Abrir gu\u00eda de soluci\u00f3n de problemas",
     "webui_conf_pki_status_active": "HTTPS activo",
-    "webui_conf_persona_ai_title": "Identidad de Hecos (personalidad de IA)",
+    "webui_conf_persona_ai_title": "Alma Hecos (Identidad IA)",
     "webui_conf_persona_ai_instr": "Instrucciones directas (IA)",
     "webui_conf_persona_ai_instr_help": "* Estas instrucciones definen el <strong>car\u00e1cter y estilo de la IA</strong>. No son tus notas personales.",
     "webui_conf_filters_title": "Filtros de texto",

@@ -16,7 +16,7 @@
   "cmp_preset_label": "Global Preset Dedicato (Voce & Cervello)",
   "cmp_preset_follow": "Segui Global Preset attivo di sistema (Predefinito)",
   "cmp_style_label": "Stile Predefinito Annunci",
-  "cmp_style_llm": "Persona LLM in carattere (con fallback template offline)",
+  "cmp_style_llm": "Anima LLM guidata (in carattere, con fallback template offline)",
   "cmp_style_fast": "Template Offline Istantaneo (Zero latenza LLM)",
   "cmp_address_label": "Appellativo Utente",
   "cmp_tokens_label": "Max Token Parlati",

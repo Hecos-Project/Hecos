@@ -161,11 +161,40 @@ function _updateVisionModelBadge(selectEl, statusElId, backendType) {
     const badgeEl = document.getElementById(statusElId);
     if (!badgeEl || !selectEl) return;
     const val = selectEl.value || 'default';
+
+    if (backendType === 'cloud') {
+        const policy = (typeof window._getVisionCloudPolicy === 'function')
+            ? window._getVisionCloudPolicy()
+            : { cloudActive: false, isLocalBackend: true, globalAllowCloud: false, cloudEnabled: false };
+
+        if (!policy.cloudActive || val === 'disabled' || val === 'none' || val === 'off') {
+            badgeEl.className = 'vc-model-cap-note is-inactive';
+            const reason = policy.isLocalBackend && policy.mode !== 'cloud'
+                ? 'Local backend active — Cloud Vision is hidden &amp; disabled.'
+                : 'Cloud Vision is turned off by privacy policy. No images are sent to Cloud.';
+            badgeEl.innerHTML = `<i class="fas fa-ban"></i> <span><strong>INACTIVE / DISABLED</strong> — ${reason}</span>`;
+            return;
+        }
+        if (!val || val === 'default') {
+            badgeEl.className = 'vc-model-cap-note is-auto';
+            badgeEl.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> <span>Follows active cloud chat model (or Gemini Flash fallback).</span>';
+            return;
+        }
+        const selOpt = selectEl.options[selectEl.selectedIndex];
+        const hasVision = selOpt?.dataset?.capVision === '1';
+        if (hasVision) {
+            badgeEl.className = 'vc-model-cap-note is-vision';
+            badgeEl.innerHTML = '<i class="fas fa-cloud"></i> <span><strong>Cloud Vision Active</strong> — Cloud multimodal inspector enabled (respects Camera Privacy Lock).</span>';
+        } else {
+            badgeEl.className = 'vc-model-cap-note is-auto';
+            badgeEl.innerHTML = '<i class="fas fa-circle-info"></i> <span>Cloud model capabilities depend on provider support for image inputs.</span>';
+        }
+        return;
+    }
+
     if (!val || val === 'default') {
         badgeEl.className = 'vc-model-cap-note is-auto';
-        badgeEl.innerHTML = backendType === 'ollama'
-            ? '<i class="fas fa-wand-magic-sparkles"></i> <span>Auto-selection: uses the active chat model if it has vision weights, otherwise selects the smallest verified local vision model.</span>'
-            : '<i class="fas fa-wand-magic-sparkles"></i> <span>Follows active cloud chat model (or Gemini Flash fallback).</span>';
+        badgeEl.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> <span>Auto-selection: uses the active chat model if it has vision weights, otherwise selects the smallest verified local vision model.</span>';
         return;
     }
     const selOpt = selectEl.options[selectEl.selectedIndex];
@@ -173,19 +202,27 @@ function _updateVisionModelBadge(selectEl, statusElId, backendType) {
     if (hasVision) {
         badgeEl.className = 'vc-model-cap-note is-vision';
         badgeEl.innerHTML = '<i class="fas fa-eye"></i> <span><strong>Vision Ready</strong> — Native multimodal image projector/ViT weights verified.</span>';
-    } else if (backendType === 'ollama') {
+    } else {
         badgeEl.className = 'vc-model-cap-note is-text';
         badgeEl.innerHTML = '<i class="fas fa-triangle-exclamation"></i> <span><strong>Text-Only model</strong> — No vision weights detected. Pick a <strong>[Vision Ready]</strong> model here (e.g. moondream, qwen2.5vl, gemma3/4 vision) or keep <em>Default</em>.</span>';
-    } else {
-        badgeEl.className = 'vc-model-cap-note is-auto';
-        badgeEl.innerHTML = '<i class="fas fa-circle-info"></i> <span>Cloud model capabilities depend on provider support for image inputs.</span>';
     }
 }
+
+window._updateVisionModelBadge = _updateVisionModelBadge;
 
 function _populateVisionSelect(id, plainList, currentValue, backendType, richModels, statusElId) {
     const el = document.getElementById(id);
     if (!el) return;
     el.innerHTML = '';
+
+    // Add explicit Disabled option first for Cloud Vision
+    if (backendType === 'cloud') {
+        const disOpt = document.createElement('option');
+        disOpt.value = 'disabled';
+        disOpt.textContent = '🚫 Disabled (Never use Cloud Vision)';
+        disOpt.dataset.capVision = '0';
+        el.appendChild(disOpt);
+    }
 
     // Add Default option at top
     const defOpt = document.createElement('option');
@@ -273,7 +310,12 @@ function _populateVisionSelect(id, plainList, currentValue, backendType, richMod
 
     if (statusElId) {
         _updateVisionModelBadge(el, statusElId, backendType);
-        el.onchange = () => _updateVisionModelBadge(el, statusElId, backendType);
+        el.onchange = () => {
+            _updateVisionModelBadge(el, statusElId, backendType);
+            if (backendType === 'cloud' && typeof window._applyVisionModeVisibility === 'function') {
+                window._applyVisionModeVisibility(document.getElementById('vision-bridge-mode')?.value || 'auto');
+            }
+        };
     }
 }
 
@@ -281,15 +323,16 @@ async function populateVisionUI() {
     const c = window.cfg;
     if (!c?.vision) return;
     const v = c.vision;
-    setCheck('vision-enabled',          v.enabled                   ?? true);
-    setVal('vision-max-res',            v.max_resolution_px        ?? 512);
-    setVal('vision-quality',            v.jpeg_quality             ?? 80);
+    const maxResVal = (v.max_resolution_px !== undefined && v.max_resolution_px !== null) ? String(v.max_resolution_px) : '0';
+    setVal('vision-max-res',            maxResVal);
+    setVal('vision-quality',            v.jpeg_quality             ?? 90);
     setVal('vision-timeout',            v.timeout_seconds          ?? 5);
 
     const b = v.bridge || {};
-    setCheck('vision-bridge-enabled',   b.enabled                   ?? true);
-    setVal('vision-bridge-mode',        b.mode                     || 'auto');
-    setVal('vision-inspection-prompt',  b.inspection_prompt        || 'Describe in detail and objectively the visual elements of the image: subjects, actions, visible text, colors, setting, and notable details.');
+    setCheck('vision-bridge-enabled',       b.enabled                   ?? true);
+    setVal('vision-bridge-mode',            b.mode                     || 'auto');
+    setCheck('vision-bridge-cloud-enabled', b.cloud_enabled            ?? false);
+    setVal('vision-inspection-prompt',      b.inspection_prompt        || 'Describe in detail and objectively the visual elements of the image: subjects, actions, visible text, colors, setting, and notable details.');
 
     // Populate rich dropdowns mirroring AI Backend
     const sysOptions = window.sysOptions || {};
@@ -301,7 +344,7 @@ async function populateVisionUI() {
     // Local Ollama Select
     _populateVisionSelect('vision-local-model', sysOptions.ollama_models || [], b.local_model || 'default', 'ollama', richModels, 'vision-local-model-status');
 
-    // Apply visibility based on mode
+    // Apply visibility & inactive privacy badges based on mode + active backend
     if (typeof window._applyVisionModeVisibility === 'function') {
         window._applyVisionModeVisibility(b.mode || 'auto');
     }
@@ -319,15 +362,21 @@ function buildVisionPayload() {
     const localModelEl = document.getElementById('vision-local-model');
     const cloudModelEl = document.getElementById('vision-cloud-model');
 
+    const parsedMaxRes = parseInt(getV('vision-max-res', v.max_resolution_px ?? 0), 10);
+    const maxResOut = Number.isFinite(parsedMaxRes) ? parsedMaxRes : (v.max_resolution_px ?? 0);
+    const coreVisionEnabled = window.cfg?.plugins?.VISION?.enabled;
+    const effectiveVisionEnabled = coreVisionEnabled !== undefined ? Boolean(coreVisionEnabled) : (v.enabled ?? true);
+
     return {
         vision: {
-            enabled:           getC('vision-enabled',          v.enabled ?? true),
-            max_resolution_px: parseInt(getV('vision-max-res', v.max_resolution_px)) || 512,
-            jpeg_quality:      parseInt(getV('vision-quality', v.jpeg_quality)) || 80,
+            enabled:           effectiveVisionEnabled,
+            max_resolution_px: maxResOut,
+            jpeg_quality:      parseInt(getV('vision-quality', v.jpeg_quality)) || 90,
             timeout_seconds:   parseInt(getV('vision-timeout', v.timeout_seconds)) || 5,
             bridge: {
-                enabled:           getC('vision-bridge-enabled',  b.enabled ?? true),
-                mode:              getV('vision-bridge-mode',     b.mode || 'auto'),
+                enabled:           getC('vision-bridge-enabled',       b.enabled ?? true),
+                mode:              getV('vision-bridge-mode',          b.mode || 'auto'),
+                cloud_enabled:     getC('vision-bridge-cloud-enabled', b.cloud_enabled ?? false),
                 cloud_model:       cloudModelEl ? cloudModelEl.value : (b.cloud_model || 'gemini/gemini-2.5-flash'),
                 local_model:       localModelEl ? localModelEl.value : (b.local_model || 'default'),
                 inspection_prompt: getV('vision-inspection-prompt', b.inspection_prompt || '')

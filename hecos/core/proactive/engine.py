@@ -355,7 +355,14 @@ class ProactiveEngine:
 
     def get_status(self) -> Dict[str, Any]:
         """Return live telemetry snapshot for Central Hub & Topbar pill."""
+        from hecos.core.proactive.policy import is_within_quiet_hours
         cfg = load_companion_config()
+        guards = cfg.context_guards
+        quiet_active = bool(
+            guards.quiet_hours_enabled
+            and is_within_quiet_hours(guards.quiet_hours_start, guards.quiet_hours_end)
+        )
+        quiet_window = f"{guards.quiet_hours_start}–{guards.quiet_hours_end}"
         with self._lock:
             stats_copy = dict(self._stats)
             started = self._started
@@ -363,6 +370,9 @@ class ProactiveEngine:
             "engine_running": started,
             "enabled": cfg.enabled,
             "session_paused": cfg.session_paused,
+            "quiet_hours_enabled": bool(guards.quiet_hours_enabled),
+            "quiet_hours_active": quiet_active,
+            "quiet_hours_window": quiet_window,
             "active_companion_preset": cfg.active_companion_preset,
             "autonomy_profile": cfg.autonomy_profile,
             "dedicated_preset_id": cfg.dedicated_preset_id,

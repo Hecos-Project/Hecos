@@ -74,11 +74,16 @@ class FaceIdentityVault:
                         vector_blob BLOB NOT NULL,
                         det_score REAL NOT NULL DEFAULT 0.0,
                         sample_label TEXT NOT NULL DEFAULT '',
+                        thumb_blob BLOB DEFAULT NULL,
                         created_at TEXT NOT NULL
                     );
                     CREATE INDEX IF NOT EXISTS idx_face_emb_profile ON face_embeddings(profile_id);
                     """
                 )
+                # Idempotent migration for pre-existing vaults without thumb_blob
+                cols = {r[1] for r in conn.execute("PRAGMA table_info(face_embeddings)").fetchall()}
+                if "thumb_blob" not in cols:
+                    conn.execute("ALTER TABLE face_embeddings ADD COLUMN thumb_blob BLOB DEFAULT NULL")
                 conn.commit()
 
     def upsert_profile(
@@ -126,13 +131,15 @@ class FaceIdentityVault:
                 conn.commit()
             return self.get_profile(key) or {}
 
-    def get_profile(self, person_key: str) -> Optional[Dict[str, Any]]:
+    def get_profile(self, person_key: str, *, include_samples: bool = True) -> Optional[Dict[str, Any]]:
         key = _slugify(person_key)
         with self._lock:
             with closing(self._connect()) as conn:
                 row = conn.execute(
                     """
-                    SELECT p.*, COUNT(e.id) AS sample_count
+                    SELECT p.*, COUNT(e.id) AS sample_count,
+                           COALESCE(AVG(e.det_score), 0.0) AS avg_det_score,
+                           SUM(CASE WHEN e.thumb_blob IS NOT NULL AND LENGTH(e.thumb_blob) > 0 THEN 1 ELSE 0 END) AS thumb_count
                     FROM face_profiles p
                     LEFT JOIN face_embeddings e ON e.profile_id = p.id
                     WHERE p.person_key = ?
@@ -142,21 +149,62 @@ class FaceIdentityVault:
                 ).fetchone()
                 if not row:
                     return None
-                return self._row_to_dict(row)
+                out = self._row_to_dict(row)
+                if include_samples:
+                    out["samples"] = self._fetch_samples(conn, int(row["id"]), key)
+                    thumbs = [s["id"] for s in out["samples"] if s["has_thumb"]]
+                    out["latest_thumb_sample_id"] = thumbs[-1] if thumbs else None
+                return out
 
-    def list_profiles(self) -> List[Dict[str, Any]]:
+    def list_profiles(self, *, include_samples: bool = True) -> List[Dict[str, Any]]:
         with self._lock:
             with closing(self._connect()) as conn:
                 rows = conn.execute(
                     """
-                    SELECT p.*, COUNT(e.id) AS sample_count
+                    SELECT p.*, COUNT(e.id) AS sample_count,
+                           COALESCE(AVG(e.det_score), 0.0) AS avg_det_score,
+                           SUM(CASE WHEN e.thumb_blob IS NOT NULL AND LENGTH(e.thumb_blob) > 0 THEN 1 ELSE 0 END) AS thumb_count
                     FROM face_profiles p
                     LEFT JOIN face_embeddings e ON e.profile_id = p.id
                     GROUP BY p.id
                     ORDER BY CASE p.relation WHEN 'owner' THEN 0 WHEN 'family' THEN 1 ELSE 2 END, p.display_name ASC
                     """
                 ).fetchall()
-                return [self._row_to_dict(r) for r in rows]
+                profiles = []
+                for r in rows:
+                    d = self._row_to_dict(r)
+                    if include_samples:
+                        d["samples"] = self._fetch_samples(conn, int(r["id"]), d["person_key"])
+                        thumbs = [s["id"] for s in d["samples"] if s["has_thumb"]]
+                        d["latest_thumb_sample_id"] = thumbs[-1] if thumbs else None
+                    profiles.append(d)
+                return profiles
+
+    @staticmethod
+    def _fetch_samples(conn: sqlite3.Connection, profile_id: int, person_key: str) -> List[Dict[str, Any]]:
+        srows = conn.execute(
+            """
+            SELECT id, det_score, sample_label, created_at,
+                   CASE WHEN thumb_blob IS NOT NULL AND LENGTH(thumb_blob) > 0 THEN 1 ELSE 0 END AS has_thumb
+            FROM face_embeddings
+            WHERE profile_id = ?
+            ORDER BY id ASC
+            """,
+            (int(profile_id),),
+        ).fetchall()
+        out: List[Dict[str, Any]] = []
+        for sr in srows:
+            sid = int(sr["id"])
+            has_thumb = bool(sr["has_thumb"])
+            out.append({
+                "id": sid,
+                "det_score": round(float(sr["det_score"] or 0.0), 3),
+                "sample_label": sr["sample_label"] or "angle",
+                "created_at": sr["created_at"] or "",
+                "has_thumb": has_thumb,
+                "thumb_url": f"/api/ext/vision_core/identities/samples/{sid}/thumb" if has_thumb else None,
+            })
+        return out
 
     def has_face_login_profiles(self) -> bool:
         with self._lock:
@@ -178,10 +226,12 @@ class FaceIdentityVault:
         *,
         det_score: float = 0.0,
         sample_label: str = "",
+        thumb_jpeg: Optional[bytes] = None,
     ) -> Dict[str, Any]:
         key = _slugify(person_key)
         vec = normalize_embedding(embedding)
         blob = vec.astype(np.float32).tobytes()
+        thumb_param = bytes(thumb_jpeg) if thumb_jpeg else None
         now = _now_iso()
         with self._lock:
             with closing(self._connect()) as conn:
@@ -190,14 +240,55 @@ class FaceIdentityVault:
                     raise KeyError(f"Face profile '{key}' does not exist")
                 conn.execute(
                     """
-                    INSERT INTO face_embeddings (profile_id, vector_blob, det_score, sample_label, created_at)
-                    VALUES (?, ?, ?, ?, ?)
+                    INSERT INTO face_embeddings (profile_id, vector_blob, det_score, sample_label, thumb_blob, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
                     """,
-                    (int(row["id"]), blob, float(det_score), str(sample_label or "")[:64], now),
+                    (int(row["id"]), blob, float(det_score), str(sample_label or "")[:64], thumb_param, now),
                 )
                 conn.execute("UPDATE face_profiles SET updated_at = ? WHERE id = ?", (now, int(row["id"])))
                 conn.commit()
             return self.get_profile(key) or {}
+
+    def get_sample_thumb(self, sample_id: int) -> Optional[bytes]:
+        with self._lock:
+            with closing(self._connect()) as conn:
+                row = conn.execute(
+                    "SELECT thumb_blob FROM face_embeddings WHERE id = ?",
+                    (int(sample_id),),
+                ).fetchone()
+                if not row or not row["thumb_blob"]:
+                    return None
+                return bytes(row["thumb_blob"])
+
+    def delete_sample(self, person_key: str, sample_id: int) -> bool:
+        key = _slugify(person_key)
+        with self._lock:
+            with closing(self._connect()) as conn:
+                row = conn.execute("SELECT id FROM face_profiles WHERE person_key = ?", (key,)).fetchone()
+                if not row:
+                    return False
+                cur = conn.execute(
+                    "DELETE FROM face_embeddings WHERE id = ? AND profile_id = ?",
+                    (int(sample_id), int(row["id"])),
+                )
+                if cur.rowcount:
+                    conn.execute("UPDATE face_profiles SET updated_at = ? WHERE id = ?", (_now_iso(), int(row["id"])))
+                conn.commit()
+                return cur.rowcount > 0
+
+    def clear_thumbnails(self, person_key: str) -> int:
+        key = _slugify(person_key)
+        with self._lock:
+            with closing(self._connect()) as conn:
+                row = conn.execute("SELECT id FROM face_profiles WHERE person_key = ?", (key,)).fetchone()
+                if not row:
+                    return 0
+                cur = conn.execute(
+                    "UPDATE face_embeddings SET thumb_blob = NULL WHERE profile_id = ? AND thumb_blob IS NOT NULL",
+                    (int(row["id"]),),
+                )
+                conn.commit()
+                return int(cur.rowcount)
 
     def delete_profile(self, person_key: str) -> bool:
         key = _slugify(person_key)
@@ -317,6 +408,7 @@ class FaceIdentityVault:
 
     @staticmethod
     def _row_to_dict(row: sqlite3.Row) -> Dict[str, Any]:
+        keys = row.keys()
         return {
             "id": int(row["id"]),
             "person_key": row["person_key"],
@@ -326,6 +418,8 @@ class FaceIdentityVault:
             "can_face_login": bool(row["can_face_login"]),
             "notes": row["notes"] or "",
             "sample_count": int(row["sample_count"] or 0),
+            "avg_det_score": round(float(row["avg_det_score"] or 0.0), 3) if "avg_det_score" in keys else 0.0,
+            "thumb_count": int(row["thumb_count"] or 0) if "thumb_count" in keys else 0,
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
         }

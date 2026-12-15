@@ -176,6 +176,23 @@ def test_face_login_security_gates_and_liveness(tmp_path):
         res_ok = svc.verify_face_login(image_b64_frames=[f1, f2])
         assert res_ok["ok"] is True and res_ok["username"] == "admin"
 
+    # Tiny/low-confidence background phantom detection must NOT block Face Login
+    phantom_face = DetectedFace(bbox=[300, 200, 26, 28], det_score=0.71, embedding=_unit_vec(888), area=728)
+    big_primary = DetectedFace(bbox=[100, 60, 180, 200], det_score=0.95, embedding=vec_tony, area=36000)
+    with patch.object(svc, "get_config", return_value=enabled_cfg), \
+         patch.object(svc._engine, "is_ready", return_value=True), \
+         patch.object(svc._engine, "detect_and_embed", return_value=[big_primary, phantom_face]):
+        res_phantom = svc.verify_face_login(image_b64_frames=[f1, f2])
+        assert res_phantom["ok"] is True and res_phantom["username"] == "admin"
+
+    # Real second person standing next to user MUST still block Face Login
+    real_second = DetectedFace(bbox=[320, 70, 140, 160], det_score=0.91, embedding=_unit_vec(999), area=22400)
+    with patch.object(svc, "get_config", return_value=enabled_cfg), \
+         patch.object(svc._engine, "is_ready", return_value=True), \
+         patch.object(svc._engine, "detect_and_embed", return_value=[big_primary, real_second]):
+        res_multi = svc.verify_face_login(image_b64_frames=[f1, f2])
+        assert res_multi["ok"] is False and "Multiple faces" in res_multi["error"]
+
 
 def test_scene_analyzer_enforces_local_only_camera_lock():
     frame = capture_ephemeral_frame(image_b64=_make_jpeg_b64(seed=9))
@@ -432,6 +449,279 @@ def test_media_interceptor_webcam_snapshot_sentence_period(tmp_path):
 
     ui_txt = MediaInterceptor.append_ui_media_to_text("Ecco cosa vedo:", [{"tag": "WEBCAM", "output": en_out}])
     assert "![Snapshot](/snapshots/hecos_snap_12345.jpg)" in ui_txt
+
+
+def test_cloud_vision_bridge_privacy_gates_and_ui_defaults():
+    from hecos.modules.web_ui.vision.inspector import inspect_image
+
+    # 1. Schema defaults to cloud_enabled=False (Hecos Privacy-First)
+    default_cfg = VisionConfig()
+    assert default_cfg.bridge.cloud_enabled is False
+
+    img = {"data_b64": _make_jpeg_b64(seed=15).split(",", 1)[1], "mime_type": "image/jpeg", "name": "test.jpg"}
+
+    # 2. Even in 'auto' with local_model='disabled', cloud_enabled=False blocks Cloud Inspector
+    with patch("hecos.modules.web_ui.vision.inspector._get_system_config", return_value={"backend": {"type": "cloud", "active_model_source": "cloud"}, "llm": {"allow_cloud": True}}), \
+         patch("hecos.modules.web_ui.vision.inspector._inspect_via_cloud") as mock_cloud:
+        res = inspect_image(img, config={"bridge": {"enabled": True, "mode": "auto", "cloud_enabled": False, "local_model": "disabled", "cloud_model": "gemini/gemini-2.5-flash"}})
+        assert res is None
+        mock_cloud.assert_not_called()
+
+    # 3. Even in 'cloud' mode, cloud_enabled=False blocks Cloud Inspector
+    with patch("hecos.modules.web_ui.vision.inspector._get_system_config", return_value={"backend": {"type": "cloud", "active_model_source": "cloud"}, "llm": {"allow_cloud": True}}), \
+         patch("hecos.modules.web_ui.vision.inspector._inspect_via_cloud") as mock_cloud:
+        res = inspect_image(img, config={"bridge": {"enabled": True, "mode": "cloud", "cloud_enabled": False, "cloud_model": "gemini/gemini-2.5-flash"}})
+        assert res is None
+        mock_cloud.assert_not_called()
+
+    # 4. In 'auto' with cloud_enabled=True, a local Ollama active backend still suppresses Cloud fallback
+    with patch("hecos.modules.web_ui.vision.inspector._get_system_config", return_value={"backend": {"type": "ollama", "active_model_source": "ollama"}, "llm": {"allow_cloud": True}}), \
+         patch("hecos.modules.web_ui.vision.inspector._inspect_via_ollama", return_value=None), \
+         patch("hecos.modules.web_ui.vision.inspector._inspect_via_cloud") as mock_cloud:
+        res = inspect_image(img, config={"bridge": {"enabled": True, "mode": "auto", "cloud_enabled": True, "local_model": "default", "cloud_model": "gemini/gemini-2.5-flash"}})
+        assert res is None
+        mock_cloud.assert_not_called()
+
+    # 5. Explicitly opted-in cloud_enabled=True + cloud_model='disabled' OR allow_cloud=False still blocks Cloud
+    with patch("hecos.modules.web_ui.vision.inspector._get_system_config", return_value={"backend": {"type": "cloud", "active_model_source": "cloud"}, "llm": {"allow_cloud": False}}), \
+         patch("hecos.modules.web_ui.vision.inspector._inspect_via_cloud") as mock_cloud:
+        assert inspect_image(img, config={"bridge": {"enabled": True, "mode": "cloud", "cloud_enabled": True, "cloud_model": "gemini/gemini-2.5-flash"}}) is None
+        mock_cloud.assert_not_called()
+
+    with patch("hecos.modules.web_ui.vision.inspector._get_system_config", return_value={"backend": {"type": "cloud", "active_model_source": "cloud"}, "llm": {"allow_cloud": True}}), \
+         patch("hecos.modules.web_ui.vision.inspector._inspect_via_cloud") as mock_cloud:
+        assert inspect_image(img, config={"bridge": {"enabled": True, "mode": "cloud", "cloud_enabled": True, "cloud_model": "disabled"}}) is None
+        mock_cloud.assert_not_called()
+
+    # 6. Explicitly opted-in cloud_enabled=True + cloud backend + allow_cloud=True allows Cloud fallback
+    with patch("hecos.modules.web_ui.vision.inspector._get_system_config", return_value={"backend": {"type": "cloud", "active_model_source": "cloud"}, "llm": {"allow_cloud": True}}), \
+         patch("hecos.modules.web_ui.vision.inspector._inspect_via_ollama", return_value=None), \
+         patch("hecos.modules.web_ui.vision.inspector._inspect_via_cloud", return_value="cloud ok") as mock_cloud:
+        assert inspect_image(img, config={"bridge": {"enabled": True, "mode": "auto", "cloud_enabled": True, "local_model": "default", "cloud_model": "gemini/gemini-2.5-flash"}}) == "cloud ok"
+        mock_cloud.assert_called_once()
+
+    # 7. UI & CSS carry explicit INACTIVE / gray-locked Privacy Lock + hidden Cloud card policy
+    tpl = Path(_REPO_ROOT, "hecos", "modules", "web_ui", "templates", "modules", "config_vision.html").read_text(encoding="utf-8")
+    mapper = Path(_REPO_ROOT, "hecos", "modules", "web_ui", "static", "js", "config_mapper_components.js").read_text(encoding="utf-8")
+    cam_js = Path(_REPO_ROOT, "hecos", "modules", "web_ui", "extensions", "vision_core", "static", "js", "vision_hub_cameras.js").read_text(encoding="utf-8")
+    css = Path(_REPO_ROOT, "hecos", "modules", "web_ui", "extensions", "vision_core", "static", "css", "vision_core.css").read_text(encoding="utf-8")
+
+    assert "vision-bridge-cloud-enabled" in tpl
+    assert "_getVisionCloudPolicy" in tpl
+    assert "INACTIVE / DISABLED" in mapper
+    assert "vc-cloud-lock-badge" in cam_js
+    assert ".vc-lock-box.is-inactive" in css
+
+
+def test_camera_capabilities_detection_and_native_max_resolution():
+    import io
+    from PIL import Image
+    from hecos.config.schemas.vision_schema import VisionCameraHubConfig
+    from hecos.core.vision_core.camera.device_registry import _probe_capture_capabilities
+    from hecos.core.vision_core.camera.frame_broker import capture_ephemeral_frame
+    from hecos.modules.web_ui.vision.processor import optimize_image_bytes
+    from hecos.modules.web_ui.vision.router import VisionRouter
+
+    # 1. Schema supports up to 4K capture and defaults to Native (0 = no downscale)
+    default_cfg = VisionConfig()
+    assert default_cfg.max_resolution_px == 0
+    assert default_cfg.camera_hub.capture_resolution_mode == "auto_max"
+    hub_4k = VisionCameraHubConfig(capture_resolution_mode="3840x2160", capture_width=3840, capture_height=2160)
+    assert hub_4k.capture_width == 3840 and hub_4k.capture_height == 2160
+
+    # 2. optimize_image_bytes: max_px=0 preserves full 1920x1080 pixels; max_px=512 downscales
+    buf = io.BytesIO()
+    Image.new("RGB", (1920, 1080), color=(40, 90, 140)).save(buf, format="JPEG", quality=92)
+    raw_1080 = buf.getvalue()
+
+    native_bytes, mime_nat = optimize_image_bytes(raw_1080, max_px=0, quality=90)
+    assert mime_nat == "image/jpeg"
+    with Image.open(io.BytesIO(native_bytes)) as im_nat:
+        assert im_nat.size == (1920, 1080)
+
+    down_bytes, mime_dn = optimize_image_bytes(raw_1080, max_px=512, quality=85)
+    assert mime_dn == "image/jpeg"
+    with Image.open(io.BytesIO(down_bytes)) as im_dn:
+        assert im_dn.size == (512, 288)
+
+    # 3. VisionRouter._optimize_images_list preserves max_resolution_px=0 (no '0 || 512' fallback)
+    routed = VisionRouter._optimize_images_list(
+        [{"data_b64": base64.b64encode(raw_1080).decode("utf-8"), "mime_type": "image/jpeg", "name": "hd.jpg"}],
+        {"max_resolution_px": 0, "jpeg_quality": 90},
+    )
+    out_raw = base64.b64decode(routed[0]["data_b64"])
+    with Image.open(io.BytesIO(out_raw)) as im_routed:
+        assert im_routed.size == (1920, 1080)
+
+    # 4. Camera capability prober discovers highest supported WxH
+    class _FakeCap:
+        def __init__(self):
+            self.w, self.h = 640, 480
+
+        def set(self, prop, val):
+            if prop == 3:
+                self.w = min(1920, int(val))
+            elif prop == 4:
+                self.h = min(1080, int(val))
+            return True
+
+        def get(self, prop):
+            if prop == 3:
+                return float(self.w)
+            if prop == 4:
+                return float(self.h)
+            if prop == 5:
+                return 30.0
+            return 0.0
+
+    caps = _probe_capture_capabilities(_FakeCap())
+    assert caps["max_width"] == 1920 and caps["max_height"] == 1080
+    assert caps["max_resolution"] == "1920x1080"
+    assert caps["supported_resolutions"][0] == "1920x1080"
+    assert caps["fps"] == 30.0
+
+    # 5. frame_broker auto_max forwards detected max_width x max_height to _capture_opencv_source
+    captured_dims = {}
+
+    def _fake_capture(target, **kwargs):
+        captured_dims["w"] = kwargs.get("width")
+        captured_dims["h"] = kwargs.get("height")
+        return None
+
+    with patch("hecos.core.vision_core.camera.frame_broker.resolve_camera_descriptor", return_value={"id": "usb_0", "kind": "usb", "index": 0, "max_width": 1920, "max_height": 1080}), \
+         patch("hecos.core.vision_core.camera.frame_broker._capture_opencv_source", side_effect=_fake_capture):
+        capture_ephemeral_frame(
+            VisionCameraHubConfig(active_camera_id="usb_0", prefer_browser_relay=False, capture_resolution_mode="auto_max", capture_width=640, capture_height=480)
+        )
+    assert captured_dims == {"w": 1920, "h": 1080}
+
+
+def test_face_vault_sample_thumbnails_gallery_and_routes(tmp_path):
+    from flask import Flask
+    from flask_login import LoginManager
+    from hecos.core.vision_core.identity.face_vault import FaceIdentityVault
+    from hecos.modules.web_ui.extensions.vision_core.main import init_routes
+
+    db_path = str(tmp_path / "vault_thumbs.db")
+    vault = FaceIdentityVault(db_path=db_path)
+    vault.upsert_profile(person_key="tony", display_name="Tony", linked_username="admin", relation="owner", can_face_login=True)
+
+    # Extract a real JPEG thumbnail via VisionCoreService._extract_face_thumb_jpeg
+    fake_bgr = np.zeros((240, 320, 3), dtype=np.uint8)
+    fake_bgr[60:160, 110:210] = (90, 140, 200)
+    thumb_bytes = VisionCoreService._extract_face_thumb_jpeg(fake_bgr, [120, 70, 80, 90])
+    assert thumb_bytes and thumb_bytes[:2] == b"\xff\xd8"
+
+    prof = vault.add_embedding("tony", _unit_vec(11), det_score=0.95, sample_label="front", thumb_jpeg=thumb_bytes)
+    prof = vault.add_embedding("tony", _unit_vec(12), det_score=0.91, sample_label="left", thumb_jpeg=None)
+    assert prof["sample_count"] == 2
+    assert prof["thumb_count"] == 1
+    assert len(prof["samples"]) == 2
+    s_with_thumb = prof["samples"][0]
+    s_vec_only = prof["samples"][1]
+    assert s_with_thumb["has_thumb"] is True and s_with_thumb["thumb_url"].endswith(f"/samples/{s_with_thumb['id']}/thumb")
+    assert s_vec_only["has_thumb"] is False and s_vec_only["thumb_url"] is None
+    assert vault.get_sample_thumb(s_with_thumb["id"]) == thumb_bytes
+
+    # Test REST routes for sample thumbnail fetch, clear-thumbs, and single-sample delete
+    svc = VisionCoreService(vault_db_path=db_path)
+    app = Flask(__name__)
+    app.secret_key = "test-vision-core-thumbs-secret"
+    app.config["LOGIN_DISABLED"] = True
+    LoginManager().init_app(app)
+    with patch("hecos.modules.web_ui.extensions.vision_core.main.start_vision_core"):
+        init_routes(app)
+    client = app.test_client()
+
+    with patch("hecos.modules.web_ui.extensions.vision_core.main.get_vision_core", return_value=svc):
+        r_thumb = client.get(f"/api/ext/vision_core/identities/samples/{s_with_thumb['id']}/thumb")
+        assert r_thumb.status_code == 200
+        assert r_thumb.mimetype == "image/jpeg"
+        assert r_thumb.data == thumb_bytes
+
+        r_strip = client.post("/api/ext/vision_core/identities/tony/clear-thumbs")
+        assert r_strip.status_code == 200 and r_strip.get_json()["cleared"] == 1
+        assert svc.vault.get_profile("tony")["sample_count"] == 2
+        assert svc.vault.get_profile("tony")["thumb_count"] == 0
+
+        r_del = client.delete(f"/api/ext/vision_core/identities/tony/samples/{s_vec_only['id']}")
+        assert r_del.status_code == 200 and r_del.get_json()["deleted"] is True
+        assert svc.vault.get_profile("tony")["sample_count"] == 1
+
+
+def test_core_system_multimodal_perception_toggle_disables_all_vision(tmp_path):
+    from flask import Flask
+    from flask_login import LoginManager
+    from hecos.core.agent.guards.vision_guard import are_webcam_tools_enabled
+    from hecos.core.agent.media_interceptor import MediaInterceptor
+    from hecos.core.vision_core.config.store import load_vision_core_config, save_vision_core_config
+    from hecos.modules.web_ui.extensions.vision_core.main import init_routes
+    from hecos.modules.web_ui.vision.inspector import inspect_image
+    from hecos.modules.web_ui.vision.netsearch_bridge import extract_search_session_images
+    from hecos.modules.web_ui.vision.router import VisionRouter
+
+    # 1. Redundant #vision-enabled switch must be removed from config_vision.html
+    tpl_v = Path(_REPO_ROOT, "hecos", "modules", "web_ui", "templates", "modules", "config_vision.html").read_text(encoding="utf-8")
+    assert 'id="vision-enabled"' not in tpl_v
+    plugins_js = Path(_REPO_ROOT, "hecos", "modules", "web_ui", "static", "js", "config_mapper_plugins.js").read_text(encoding="utf-8")
+    assert "/api/ext/vision_core/toggle" in plugins_js
+
+    orig_cfg = load_vision_core_config(force_reload=True)
+    svc = VisionCoreService(vault_db_path=str(tmp_path / "toggle_vault.db"))
+    app = Flask(__name__)
+    app.secret_key = "test-vision-toggle-secret"
+    app.config["LOGIN_DISABLED"] = True
+    LoginManager().init_app(app)
+    with patch("hecos.modules.web_ui.extensions.vision_core.main.start_vision_core"):
+        init_routes(app)
+    client = app.test_client()
+
+    snap = tmp_path / "hecos_snap_toggle.jpg"
+    snap.write_bytes(base64.b64decode(_make_jpeg_b64(seed=33).split(",", 1)[1]))
+    img_dict = {"data_b64": _make_jpeg_b64(seed=33).split(",", 1)[1], "mime_type": "image/jpeg", "name": "test.jpg"}
+
+    try:
+        with patch("hecos.modules.web_ui.extensions.vision_core.main.get_vision_core", return_value=svc):
+            # Push a frame into relay, then disable Multimodal Perception via Core System endpoint
+            get_browser_relay().push_base64(_make_jpeg_b64(seed=33), source_label="Test")
+            assert get_browser_relay().get_status()["active"] is True
+
+            r_off = client.post("/api/ext/vision_core/toggle", json={"enabled": False})
+            assert r_off.status_code == 200 and r_off.get_json()["enabled"] is False
+            assert load_vision_core_config(force_reload=True).enabled is False
+            assert get_browser_relay().get_status()["active"] is False
+
+            # Frame relay refuses new frames while disabled
+            r_rel = client.post("/api/ext/vision_core/frame-relay", json={"image_b64": _make_jpeg_b64(seed=33)})
+            assert r_rel.get_json()["ok"] is False and r_rel.get_json()["disabled"] is True
+
+            # Every Vision subsystem stops completely when disabled
+            assert svc.capture_frame(image_b64=_make_jpeg_b64(seed=33), explicit_user_action=True) is None
+            assert svc.identify_now(explicit_user_action=True)["status"] == "vision_disabled"
+            assert svc.enroll_face_sample(person_key="x", display_name="X")["code"] == "vision_disabled"
+            assert svc.analyze_live_scene(explicit_user_action=True)["error"] == "vision_disabled"
+            assert svc.verify_face_login(image_b64_frames=[_make_jpeg_b64(seed=33)])["ok"] is False
+            assert svc.get_prompt_viewer_block(logged_in_username="admin") == ""
+
+            msg_out, imgs_out = VisionRouter.process_incoming_turn("guarda", [img_dict], "gemma4", "ollama")
+            assert msg_out == "guarda" and imgs_out is None
+            assert inspect_image(img_dict) is None
+            assert extract_search_session_images("sess_123") == []
+            assert MediaInterceptor.load_vision_images(f"File: {snap}", None, None) is None
+            assert are_webcam_tools_enabled({"plugins": {"VISION": {"enabled": False}}}) is False
+            assert are_webcam_tools_enabled({"plugins": {}}) is False
+
+            # Re-enable cleanly via Core System toggle
+            r_on = client.post("/api/ext/vision_core/toggle", json={"enabled": True})
+            assert r_on.status_code == 200 and r_on.get_json()["enabled"] is True
+            assert load_vision_core_config(force_reload=True).enabled is True
+    finally:
+        save_vision_core_config(orig_cfg)
+        get_browser_relay().clear()
+
+
+
+
 
 
 

@@ -143,6 +143,7 @@ def register_config_api_routes(app, cfg_mgr, get_sm=None):
 
             prev_wui = dict((cfg_mgr.config.get("plugins") or {}).get("WEB_UI") or {})
             prev_presenter_enabled = bool(((cfg_mgr.config.get("plugins") or {}).get("PRESENTER") or {}).get("enabled", True))
+            prev_vision_enabled = bool(((cfg_mgr.config.get("plugins") or {}).get("VISION") or {}).get("enabled", True))
 
             success = cfg_mgr.update_from_webui(data)
             if success:
@@ -217,6 +218,22 @@ def register_config_api_routes(app, cfg_mgr, get_sm=None):
                             sm_live.add_event("presenter_config_updated", {"config": _serialize_config(p_cfg)})
                 except Exception as _pr_e:
                     logger.warning(f"[WebUI] Presenter built-in toggle sync error: {_pr_e}")
+
+                # Live-sync Multimodal Perception (VISION) Built-in Module enable/disable from Module Manager
+                try:
+                    new_vision_enabled = bool(((cfg_mgr.config.get("plugins") or {}).get("VISION") or {}).get("enabled", True))
+                    if new_vision_enabled != prev_vision_enabled:
+                        from hecos.core.vision_core import get_vision_core, update_vision_core_sections
+                        update_vision_core_sections({"enabled": new_vision_enabled})
+                        svc = get_vision_core()
+                        if new_vision_enabled:
+                            svc.sync_from_config()
+                            logger.info("[Vision] Multimodal Perception ENABLED via Module Manager.")
+                        else:
+                            svc.stop()
+                            logger.info("[Vision] Multimodal Perception DISABLED via Module Manager — engine stopped & relay cleared.")
+                except Exception as _vis_e:
+                    logger.warning(f"[WebUI] Vision built-in toggle sync error: {_vis_e}")
                 # Auto-fix: if binary_path is a directory, resolve the actual exe inside it
                 try:
                     import os as _os

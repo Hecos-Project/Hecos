@@ -29,20 +29,20 @@
     <!-- RIGHT CONTROLS: Navigation Links & Authentication Widget -->
     <div class="header-right" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
       <!-- NAV LINKS -->
-      <a id="hdr-nav-chat" href="/chat" target="_blank" class="btn btn-sm btn-secondary" style="text-decoration:none;"><i class="fas fa-comment-dots"></i> {{ t("webui_nav_chat") }}</a>
+      <a id="hdr-nav-chat" href="/chat" target="_blank" onclick="return window.HecosAuthGuard ? window.HecosAuthGuard.openAppTab(this.href, 'hecos_tab_chat') : true;" class="btn btn-sm btn-secondary" style="text-decoration:none;"><i class="fas fa-comment-dots"></i> {{ t("webui_nav_chat") }}</a>
       {% if current_user.is_authenticated %}
-      <a id="hdr-nav-room" href="/home" target="_blank" class="btn btn-sm btn-secondary desktop-only" style="text-decoration:none;" title="Control Room"><i class="fas fa-th-large"></i> Room</a>
+      <a id="hdr-nav-room" href="/home" target="_blank" onclick="return window.HecosAuthGuard ? window.HecosAuthGuard.openAppTab(this.href, 'hecos_tab_room') : true;" class="btn btn-sm btn-secondary desktop-only" style="text-decoration:none;" title="Control Room"><i class="fas fa-th-large"></i> Room</a>
       {% if is_hpm_installed('coder') %}
-      <a id="hdr-nav-workspace" href="/workspace" target="_blank" class="btn btn-sm btn-secondary" style="text-decoration:none;" title="Hecos Coder — Workspace Runner"><i class="fas fa-terminal"></i> Workspace</a>
+      <a id="hdr-nav-workspace" href="/workspace" target="_blank" onclick="return window.HecosAuthGuard ? window.HecosAuthGuard.openAppTab(this.href, 'hecos_tab_workspace') : true;" class="btn btn-sm btn-secondary" style="text-decoration:none;" title="Hecos Coder — Workspace Runner"><i class="fas fa-terminal"></i> Workspace</a>
       {% endif %}
       {% if is_hpm_installed('drive') %}
-      <a id="hdr-nav-drive" href="/drive" target="_blank" class="btn btn-sm btn-secondary" style="text-decoration:none;"><i class="fas fa-hdd"></i> Drive</a>
+      <a id="hdr-nav-drive" href="/drive" target="_blank" onclick="return window.HecosAuthGuard ? window.HecosAuthGuard.openAppTab(this.href, 'hecos_tab_drive') : true;" class="btn btn-sm btn-secondary" style="text-decoration:none;"><i class="fas fa-hdd"></i> Drive</a>
       {% endif %}
       {% if is_hpm_installed('flows') %}
-      <a id="hdr-nav-flows" href="/flows" target="_blank" class="btn btn-sm btn-secondary" style="text-decoration:none;" title="Hecos Flows"><i class="fas fa-project-diagram"></i> Flows</a>
+      <a id="hdr-nav-flows" href="/flows" target="_blank" onclick="return window.HecosAuthGuard ? window.HecosAuthGuard.openAppTab(this.href, 'hecos_tab_flows') : true;" class="btn btn-sm btn-secondary" style="text-decoration:none;" title="Hecos Flows"><i class="fas fa-project-diagram"></i> Flows</a>
       {% endif %}
       {% if is_hpm_installed('net_search') %}
-      <a id="hdr-nav-search" href="/search" target="_blank" class="btn btn-sm btn-secondary" style="text-decoration:none;" title="Net Search & Intelligence"><i class="fas fa-satellite-dish"></i> Net Search</a>
+      <a id="hdr-nav-search" href="/search" target="_blank" onclick="return window.HecosAuthGuard ? window.HecosAuthGuard.openAppTab(this.href, 'hecos_tab_search') : true;" class="btn btn-sm btn-secondary" style="text-decoration:none;" title="Net Search & Intelligence"><i class="fas fa-satellite-dish"></i> Net Search</a>
       {% endif %}
       {% endif %}
 
@@ -52,7 +52,7 @@
         <span style="color:var(--muted); font-size:11px;">{{ t('webui_user_label') or 'User' }}:</span>
         <strong style="color:var(--accent); font-size:11px;">{{ current_user.username }}</strong>
         <span class="badge-pill" style="background:var(--accent); color:var(--bg); border:none; height:18px; padding:0 6px; font-size:9px;">{{ current_user.role }}</span>
-        <a href="/logout" style="color:var(--red); text-decoration:none; font-size:11px; font-weight:bold; opacity:0.8; transition:opacity 0.2s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.8">{{ t('webui_logout') or 'Logout' }}</a>
+        <a href="/logout" onclick="if (window.HecosAuthGuard) window.HecosAuthGuard.broadcastLogout();" style="color:var(--red); text-decoration:none; font-size:11px; font-weight:bold; opacity:0.8; transition:opacity 0.2s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.8">{{ t('webui_logout') or 'Logout' }}</a>
       </div>
       {% endif %}
     </div>

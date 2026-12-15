@@ -42,6 +42,13 @@ def inject_vision_avatars(
     if not user_text or not isinstance(user_text, str) or not isinstance(images, list):
         return
 
+    try:
+        from hecos.modules.web_ui.vision import load_vision_config
+        if not (load_vision_config() or {}).get("enabled", True):
+            return
+    except Exception:
+        pass
+
     b_type = (backend_config or {}).get("backend_type") or (config.get("backend", {}) or {}).get("type", "ollama")
     m_name = (backend_config or {}).get("model") or ((config.get("backend", {}) or {}).get(b_type, {}) or {}).get("model", "")
     try:

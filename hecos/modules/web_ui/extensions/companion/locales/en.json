@@ -16,7 +16,7 @@
   "cmp_preset_label": "Dedicated Global Preset (Voice & Brain)",
   "cmp_preset_follow": "Follow Active System Global Preset (Default)",
   "cmp_style_label": "Default Announcement Style",
-  "cmp_style_llm": "In-Character Persona LLM (with offline template fallback)",
+  "cmp_style_llm": "Guided Soul LLM (In-character with offline template fallback)",
   "cmp_style_fast": "Instant Offline Template (Zero LLM latency)",
   "cmp_address_label": "Address User As",
   "cmp_tokens_label": "Max Spoken Tokens",

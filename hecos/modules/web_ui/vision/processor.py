@@ -23,29 +23,36 @@ except ImportError:
 
 def optimize_image_bytes(
     raw_bytes: bytes,
-    max_px: int = 512,
-    quality: int = 80,
+    max_px: int = 0,
+    quality: int = 90,
     target_mime: str = "image/jpeg"
 ) -> Tuple[bytes, str]:
     """
-    Resizes image proportionally if its longest dimension exceeds max_px.
-    Converts RGBA/palette to RGB and compresses as JPEG.
+    Optionally resizes an image proportionally if `max_px > 0` and its longest dimension exceeds `max_px`.
+    When `max_px <= 0` (Native / No Downscale), preserves full original resolution without downscaling.
+    Converts non-RGB/alpha images to clean JPEG when re-encoding is required.
     Returns (optimized_bytes, mime_type).
     """
-    if not raw_bytes or not _PIL_OK or max_px <= 0:
+    if not raw_bytes or not _PIL_OK:
         return raw_bytes, target_mime
+
+    if max_px <= 0 and raw_bytes[:2] == b"\xff\xd8" and quality >= 90:
+        return raw_bytes, "image/jpeg"
 
     try:
         img = _PILImage.open(io.BytesIO(raw_bytes))
         w, h = img.size
 
-        # Only resize if larger than max_px
-        if max(w, h) > max_px:
+        # Only resize if an explicit max_px cap (> 0) was configured by the user
+        if max_px > 0 and max(w, h) > max_px:
             ratio = max_px / max(w, h)
             new_w = max(1, int(w * ratio))
             new_h = max(1, int(h * ratio))
             img = img.resize((new_w, new_h), _PILImage.LANCZOS)
             logger.debug(f"[VisionProcessor] Resized {w}x{h} -> {new_w}x{new_h}")
+        elif max_px <= 0 and raw_bytes[:2] == b"\xff\xd8" and img.mode == "RGB":
+            # Native JPEG with no resize requested: preserve exact original pixels
+            return raw_bytes, "image/jpeg"
 
         # Convert transparency modes to RGB for clean JPEG compression
         if img.mode in ("RGBA", "P", "LA", "CMYK"):
@@ -63,8 +70,8 @@ def optimize_image_bytes(
 def bytes_to_b64_dict(
     raw_bytes: bytes,
     name: str = "image.jpg",
-    max_px: int = 512,
-    quality: int = 80
+    max_px: int = 0,
+    quality: int = 90
 ) -> Optional[dict]:
     """
     Takes raw image bytes, optimizes them, and returns a standard vision dict:

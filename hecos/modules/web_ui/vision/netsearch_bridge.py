@@ -32,8 +32,10 @@ def extract_search_session_images(session_id: str, config: Optional[dict] = None
 
     max_thumbs = ns_cfg.get("max_thumbnails", 4)
     timeout = cfg.get("timeout_seconds", 5)
-    max_px = cfg.get("max_resolution_px", 512)
-    quality = cfg.get("jpeg_quality", 80)
+    raw_max_px = cfg.get("max_resolution_px")
+    max_px = 0 if raw_max_px is None else int(raw_max_px)
+    raw_qual = cfg.get("jpeg_quality")
+    quality = 90 if raw_qual is None else int(raw_qual)
 
     try:
         from hecos.modules.net_search.search.sessions import get_session_store

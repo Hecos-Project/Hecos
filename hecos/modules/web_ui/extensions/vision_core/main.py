@@ -9,7 +9,7 @@ from __future__ import annotations
 import base64
 import os
 import threading
-from flask import jsonify, request, send_from_directory
+from flask import Response, jsonify, request, send_from_directory
 from flask_login import current_user, login_required, login_user
 
 from hecos.core.logging import logger
@@ -99,6 +99,29 @@ def init_routes(app):
             logger.error(f"[Ext:VisionCore] POST config error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 400
 
+    @app.route("/api/ext/vision_core/toggle", methods=["POST"])
+    @login_required
+    def api_vision_core_toggle():
+        try:
+            body = request.get_json(force=True) or {}
+            enabled = bool(body.get("enabled", True))
+            saved = update_vision_core_sections({"enabled": enabled})
+            svc = get_vision_core()
+            if enabled:
+                svc.sync_from_config()
+                logger.info("[Ext:VisionCore] Visual Perception ENABLED via Core System toggle.")
+            else:
+                svc.stop()
+                logger.info("[Ext:VisionCore] Visual Perception DISABLED via Core System toggle — stopped.")
+            return jsonify({
+                "ok": True,
+                "enabled": bool(saved.enabled),
+                "status": svc.get_status(probe_cameras=False),
+            })
+        except Exception as exc:
+            logger.error(f"[Ext:VisionCore] POST toggle error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 400
+
     @app.route("/api/ext/vision_core/cameras", methods=["GET"])
     @login_required
     def api_vision_core_cameras():
@@ -158,6 +181,9 @@ def init_routes(app):
     @login_required
     def api_vision_core_frame_relay():
         try:
+            svc = get_vision_core()
+            if not svc.get_config().enabled:
+                return jsonify({"ok": False, "disabled": True, "error": "Visual Perception is disabled."}), 200
             body = request.get_json(force=True) or {}
             img = body.get("image_b64") or body.get("data_url") or ""
             label = body.get("source_label") or "Browser Webcam"
@@ -234,6 +260,7 @@ def init_routes(app):
                 sample_label=body.get("sample_label") or "angle",
                 camera_id=body.get("camera_id"),
                 image_b64=body.get("image_b64"),
+                save_thumbnail=bool(body.get("save_thumbnail", True)),
             )
             res["profiles"] = svc.vault.list_profiles()
             return jsonify(res), (200 if res.get("ok") else 400)
@@ -247,6 +274,29 @@ def init_routes(app):
         svc = get_vision_core()
         deleted = svc.vault.delete_profile(person_key)
         return jsonify({"ok": True, "deleted": deleted, "profiles": svc.vault.list_profiles()})
+
+    @app.route("/api/ext/vision_core/identities/samples/<int:sample_id>/thumb", methods=["GET"])
+    @login_required
+    def api_vision_core_sample_thumb(sample_id):
+        svc = get_vision_core()
+        raw = svc.vault.get_sample_thumb(sample_id)
+        if not raw:
+            return jsonify({"ok": False, "error": "Thumbnail not found"}), 404
+        return Response(raw, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    @app.route("/api/ext/vision_core/identities/<person_key>/samples/<int:sample_id>", methods=["DELETE"])
+    @login_required
+    def api_vision_core_delete_sample(person_key, sample_id):
+        svc = get_vision_core()
+        deleted = svc.vault.delete_sample(person_key, sample_id)
+        return jsonify({"ok": True, "deleted": deleted, "profiles": svc.vault.list_profiles()})
+
+    @app.route("/api/ext/vision_core/identities/<person_key>/clear-thumbs", methods=["POST"])
+    @login_required
+    def api_vision_core_clear_thumbs(person_key):
+        svc = get_vision_core()
+        cleared = svc.vault.clear_thumbnails(person_key)
+        return jsonify({"ok": True, "cleared": cleared, "profiles": svc.vault.list_profiles()})
 
     @app.route("/api/ext/vision_core/identify", methods=["POST"])
     @login_required
