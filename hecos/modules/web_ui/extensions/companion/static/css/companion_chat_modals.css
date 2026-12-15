@@ -211,6 +211,37 @@
     background: rgba(0, 0, 0, 0.16);
 }
 
+.cmp-ev-hint-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 11px;
+    border-radius: 8px;
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.08);
+    border: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.24);
+    color: var(--muted, #cbd5e1);
+    font-size: 0.78rem;
+    line-height: 1.42;
+}
+
+.cmp-ev-hint-box i {
+    color: var(--accent, #6c8cff);
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
+.cmp-ev-channels-bar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
 /* Native Hecos Confirm & Prompt Modals (Module Manager Aesthetic) */
 .cmp-dialog-overlay {
     position: fixed;
@@ -334,9 +365,6 @@
 
 /* Responsive Mobile (<= 768px) */
 @media (max-width: 768px) {
-    .cmp-contact-row {
-        grid-template-columns: 1fr 1fr;
-    }
     .cmp-card {
         padding: 14px 12px;
     }

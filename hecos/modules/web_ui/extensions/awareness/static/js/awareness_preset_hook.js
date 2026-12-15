@@ -15,9 +15,10 @@
         const sec = document.createElement('div');
         sec.id = 'sf-awareness-section';
         sec.className = 'sf-section';
+        const tip = (title, text) => `<span class="tooltip-icon sf-help-tip" data-hecos-tip-title="${title}" data-hecos-tip="${text}" aria-label="${text}" onclick="event.preventDefault(); event.stopPropagation();">?</span>`;
         sec.innerHTML = `
             <div class="sf-section-header" style="justify-content: space-between;">
-                <span><i class="fas fa-compass"></i> ECOSYSTEM &amp; STORE AWARENESS</span>
+                <span><i class="fas fa-compass"></i> ECOSYSTEM &amp; STORE AWARENESS ${tip('Ecosystem & Store Awareness', 'Per-preset overrides for how Hecos discovers installed modules, disabled packages, and official Store capabilities when solving tasks.')}</span>
                 <button type="button" class="sf-drawer-toggle" id="sf-toggle-awareness-btn"
                     onclick="window.sfToggleDrawer('sf-awareness-drawer', this)" title="Configure Repository & Package Self-Awareness for this Preset">
                     <i class="fas fa-box-open sf-drawer-icon"></i>
@@ -29,7 +30,7 @@
             <div id="sf-awareness-drawer" class="sf-drawer" style="display: none;">
                 <div class="sf-controls-row" style="margin-top: 10px;">
                     <div class="sf-control-group" style="flex: 1;">
-                        <label>Ecosystem Awareness State</label>
+                        <label>Ecosystem Awareness State ${tip('Ecosystem Awareness State', 'Inherit the global Central Hub setting, or force Ecosystem & Store Awareness ON/OFF specifically for this preset.')}</label>
                         <select id="sf-aw-enabled" class="form-control" onchange="window.sfUpdateAwarenessSummary(); window.sfDirty()">
                             <option value="">Inherit Central Hub Default</option>
                             <option value="true">Force Enabled (ON)</option>
@@ -37,7 +38,7 @@
                         </select>
                     </div>
                     <div class="sf-control-group" style="flex: 1;">
-                        <label>Package Acquisition Policy</label>
+                        <label>Package Acquisition Policy ${tip('Package Acquisition Policy', 'Controls what the AI can do when a task requires an uninstalled Store package: only suggest it, ask for approval, or auto-install trusted signed packages.')}</label>
                         <select id="sf-aw-acq-mode" class="form-control" onchange="window.sfUpdateAwarenessSummary(); window.sfDirty()">
                             <option value="">Inherit Central Hub Default</option>
                             <option value="suggest_only">Suggest Only</option>
@@ -48,7 +49,7 @@
                 </div>
                 <div class="sf-controls-row" style="margin-top: 10px;">
                     <div class="sf-control-group" style="flex: 1;">
-                        <label>Disabled Local Modules Policy</label>
+                        <label>Disabled Local Modules Policy ${tip('Disabled Local Modules Policy', 'Decides whether the AI can re-enable an already-installed but disabled local module when needed (Never, Ask Confirmation, or Auto-Enable).')}</label>
                         <select id="sf-aw-enable-disabled" class="form-control" onchange="window.sfUpdateAwarenessSummary(); window.sfDirty()">
                             <option value="">Inherit Central Hub Default</option>
                             <option value="never">Never Auto-Enable</option>

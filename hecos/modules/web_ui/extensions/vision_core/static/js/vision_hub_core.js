@@ -111,6 +111,9 @@
         if (status.models && typeof VC.renderModelsStatus === 'function') {
             VC.renderModelsStatus(status.models);
         }
+        if (status.live_vision && typeof VC.renderLiveTelemetry === 'function') {
+            VC.renderLiveTelemetry(status.live_vision);
+        }
     }
 
     function applyConfigToUI(cfg, status) {
@@ -143,6 +146,10 @@
         setVal('vc-fi-poll', fi.poll_interval_sec ?? 8);
         setVal('vc-fi-sim', fi.similarity_threshold ?? 0.38);
         setVal('vc-fi-login-sim', fi.face_login_threshold ?? 0.45);
+
+        if (typeof VC.applyLiveVisionToUI === 'function') {
+            VC.applyLiveVisionToUI(cfg, status);
+        }
 
         renderTelemetry(status);
     }
@@ -195,6 +202,9 @@
                 similarity_threshold: Math.max(0.20, Math.min(0.85, Number(getVal('vc-fi-sim', '0.38')) || 0.38)),
                 face_login_threshold: Math.max(0.30, Math.min(0.90, Number(getVal('vc-fi-login-sim', '0.45')) || 0.45)),
             },
+            live_vision: (typeof VC.collectLiveVisionPayload === 'function')
+                ? VC.collectLiveVisionPayload()
+                : undefined,
         };
     }
 
@@ -236,12 +246,12 @@
     function mountIntoMultimodalPerception() {
         const mount = document.getElementById('vision-core-mount');
         if (!mount || mount.dataset.vcMounted === '1') return;
-        if (!VC.renderCameraCard || !VC.renderIdentityCard) {
+        if (!VC.renderCameraCard || !VC.renderIdentityCard || !VC.renderLiveVisionCard) {
             if (_mountTries++ < 80) setTimeout(mountIntoMultimodalPerception, 40);
             return;
         }
         mount.dataset.vcMounted = '1';
-        mount.innerHTML = VC.renderCameraCard() + VC.renderIdentityCard();
+        mount.innerHTML = VC.renderCameraCard() + VC.renderLiveVisionCard() + VC.renderIdentityCard();
         VC.refreshStatus();
     }
     VC.tryMount = mountIntoMultimodalPerception;

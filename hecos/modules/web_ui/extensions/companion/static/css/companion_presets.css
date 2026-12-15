@@ -188,6 +188,30 @@
     color: #38bdf8;
 }
 
+.cmp-meta-pill.is-warn {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(245, 158, 11, 0.42);
+    color: #fbbf24;
+}
+
+.cmp-rule-tpl-chip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.77rem;
+    color: var(--muted, #cbd5e1);
+    padding: 5px 9px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+}
+
+.cmp-rule-tpl-chip i {
+    color: var(--accent, #6c8cff);
+    font-size: 0.7rem;
+    flex-shrink: 0;
+}
+
 /* Preset Dependency Banner & Installed Event Packs Row */
 .cmp-preset-dep-banner {
     margin-top: 10px;

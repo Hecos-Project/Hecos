@@ -11,7 +11,7 @@
   "cmp_stat_watchdog": "Net Watchdog",
   "cmp_stat_cloud_lock": "Cloud Failover",
   "cmp_stat_delivered": "Events Delivered",
-  "cmp_sec_identity": "Identity, Autonomy Profile & Global Preset Delegation",
+  "cmp_sec_identity": "Identity, Severity Filter & Global Preset Delegation",
   "cmp_profile_label": "Autonomy Profile",
   "cmp_preset_label": "Dedicated Global Preset (Voice & Brain)",
   "cmp_preset_follow": "Follow Active System Global Preset (Default)",

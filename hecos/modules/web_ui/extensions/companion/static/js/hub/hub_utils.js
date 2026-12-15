@@ -58,6 +58,19 @@
             .replace(/'/g, '&#39;');
     };
 
+    NS.getUiLang = function () {
+        const raw = (window.currentLang || (document.documentElement && document.documentElement.lang) || 'en');
+        return String(raw).trim().toLowerCase().slice(0, 2) || 'en';
+    };
+
+    NS.pickLocalizedLabel = function (meta, fallback) {
+        if (!meta || typeof meta !== 'object') return String(fallback || '');
+        const lang = NS.getUiLang();
+        if (lang === 'it' && meta.label_it) return String(meta.label_it);
+        if (lang === 'es' && meta.label_es) return String(meta.label_es);
+        return String(meta.label_en || meta.label_it || meta.label_es || fallback || '');
+    };
+
     NS.showStatus = function (msg, isError) {
         const el = document.getElementById('cmp-save-status');
         if (!el) return;

@@ -1,0 +1,184 @@
+"""
+hecos/modules/web_ui/extensions/companion/routes_runtime.py
+Flask REST endpoints for Proactive Companion runtime operations:
+Live Journal, Test runner, Startup Check-in, LAN ARP device trust, and WAV audio clips.
+"""
+from __future__ import annotations
+
+import io
+import os
+import re
+from flask import jsonify, request, send_file
+from flask_login import login_required
+
+from hecos.core.constants import AUDIO_DIR
+from hecos.core.logging import logger
+from hecos.core.proactive import (
+    CompanionConfig,
+    get_proactive_engine,
+    load_companion_config,
+    save_companion_config,
+)
+
+_SAFE_CLIP_RE = re.compile(r"^cmp_[a-f0-9]{6,24}$")
+
+
+def init_runtime_routes(app) -> None:
+    """Mount Journal, Test, Startup Check-in, LAN Discovery, and Audio Clip routes."""
+
+    @app.route("/api/ext/companion/journal", methods=["GET"])
+    @login_required
+    def api_companion_journal():
+        try:
+            limit = int(request.args.get("limit", "2000"))
+            cfg = load_companion_config()
+            eng = get_proactive_engine()
+            entries = eng.journal.get_recent(limit=limit, retention=cfg.journal_retention)
+            return jsonify({
+                "ok": True,
+                "retention": cfg.journal_retention,
+                "entries": entries,
+            })
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] GET journal error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/journal/retention", methods=["POST"])
+    @login_required
+    def api_companion_journal_retention():
+        """Update journal retention policy and immediately prune older records if narrowed."""
+        try:
+            data = request.get_json(silent=True) or {}
+            retention = str(data.get("retention") or "").strip().lower()
+            curr = load_companion_config()
+            validated = CompanionConfig.model_validate({
+                **curr.model_dump(mode="json"),
+                "journal_retention": retention,
+            })
+            if not save_companion_config(validated):
+                return jsonify({"ok": False, "error": "Failed saving journal retention"}), 500
+
+            eng = get_proactive_engine()
+            purged = eng.journal.apply_retention(validated.journal_retention)
+            entries = eng.journal.get_recent(limit=2000, retention=validated.journal_retention)
+            return jsonify({
+                "ok": True,
+                "retention": validated.journal_retention,
+                "purged": purged,
+                "entries": entries,
+            })
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST journal/retention error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 400
+
+    @app.route("/api/ext/companion/journal/clear", methods=["POST"])
+    @login_required
+    def api_companion_journal_clear():
+        try:
+            eng = get_proactive_engine()
+            eng.journal.clear()
+            return jsonify({"ok": True})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST journal/clear error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/test", methods=["POST"])
+    @login_required
+    def api_companion_test():
+        try:
+            data = request.get_json(silent=True) or {}
+            event_type = str(data.get("event_type") or "net.connectivity.restored").strip()
+            payload = data.get("payload") if isinstance(data.get("payload"), dict) else None
+            dry_run = bool(data.get("dry_run", False))
+            ignore_rule_disabled = bool(data.get("ignore_rule_disabled", True))
+            simulate_offline = data.get("simulate_offline")
+            if simulate_offline is not None:
+                simulate_offline = bool(simulate_offline)
+
+            logger.info(
+                f"[PROACTIVE:API] POST /api/ext/companion/test event='{event_type}' "
+                f"offline={simulate_offline} ignore_rule_disabled={ignore_rule_disabled}"
+            )
+            eng = get_proactive_engine()
+            result = eng.trigger_test_event(
+                event_type=event_type,
+                payload=payload,
+                dry_run=dry_run,
+                simulate_offline=simulate_offline,
+                ignore_rule_disabled=ignore_rule_disabled,
+            )
+            result["status"] = eng.get_status()
+            return jsonify(result)
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST test error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/startup-checkin", methods=["POST"])
+    @login_required
+    def api_companion_startup_checkin():
+        try:
+            eng = get_proactive_engine()
+            result = eng.trigger_startup_checkin(from_browser=True)
+            return jsonify(result)
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST startup-checkin error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/lan/devices", methods=["GET"])
+    @login_required
+    def api_companion_lan_devices():
+        try:
+            eng = get_proactive_engine()
+            wd = eng.get_sensor("sys_net_watchdog")
+            devices = wd.get_known_devices() if (wd and hasattr(wd, "get_known_devices")) else []
+            cfg = load_companion_config()
+            return jsonify({
+                "ok": True,
+                "devices": devices,
+                "trusted_macs": cfg.network_watchdog.trusted_macs,
+            })
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] GET lan/devices error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/lan/trust", methods=["POST"])
+    @login_required
+    def api_companion_lan_trust():
+        try:
+            data = request.get_json(silent=True) or {}
+            mac = str(data.get("mac") or "").strip().lower().replace("-", ":")
+            if not mac:
+                return jsonify({"ok": False, "error": "Missing MAC address"}), 400
+            cfg = load_companion_config()
+            if mac not in [m.lower() for m in cfg.network_watchdog.trusted_macs]:
+                cfg.network_watchdog.trusted_macs.append(mac)
+                save_companion_config(cfg)
+            eng = get_proactive_engine()
+            eng.sync_sensors_with_config(cfg)
+            return jsonify({"ok": True, "trusted_macs": cfg.network_watchdog.trusted_macs})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST lan/trust error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/audio/<clip_id>", methods=["GET"])
+    @login_required
+    def api_companion_audio(clip_id):
+        try:
+            if not _SAFE_CLIP_RE.match(str(clip_id or "")):
+                return jsonify({"ok": False, "error": "Invalid audio clip ID"}), 400
+
+            eng = get_proactive_engine()
+            ram_bytes = eng.outbox.get_ram_audio(clip_id)
+            if ram_bytes is not None:
+                logger.debug(f"[PROACTIVE:API] Serving Incognito RAM WAV '{clip_id}' ({len(ram_bytes)} bytes)")
+                return send_file(io.BytesIO(ram_bytes), mimetype="audio/wav", as_attachment=False)
+
+            clip_path = os.path.join(AUDIO_DIR, "companion", f"{clip_id}.wav")
+            if os.path.isfile(clip_path):
+                logger.debug(f"[PROACTIVE:API] Serving WAV '{clip_id}' ({os.path.getsize(clip_path)} bytes)")
+                return send_file(clip_path, mimetype="audio/wav", as_attachment=False)
+
+            return jsonify({"ok": False, "error": "Audio clip not found"}), 404
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] GET audio error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500

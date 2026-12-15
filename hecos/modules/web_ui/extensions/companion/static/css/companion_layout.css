@@ -53,18 +53,6 @@
     flex-wrap: wrap;
 }
 
-.cmp-master-toggle-box {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    padding: 6px 12px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
-    font-size: 0.86rem;
-    font-weight: 600;
-}
-
 .cmp-stats-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -220,48 +208,8 @@
     flex-wrap: wrap;
 }
 
-/* Collapsible Top-Level Configuration Cards (Central Hub +/- Style) */
-.cmp-collapsible-card {
-    transition: padding 0.18s ease, border-color 0.18s ease;
-}
-
-.cmp-collapsible-card.is-collapsed {
-    padding-top: 12px;
-    padding-bottom: 12px;
-}
-
-.cmp-sec-collapse-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    cursor: pointer;
-    user-select: none;
-    flex-wrap: wrap;
-}
-
-.cmp-sec-collapse-head:hover .cmp-sec-toggle-btn {
-    color: var(--accent, #6c8cff);
-    border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.45) !important;
-}
-
-.cmp-sec-summary {
-    margin-left: auto;
-    cursor: default;
-    user-select: none;
-}
-
-.cmp-sec-summary.is-warn {
-    color: var(--yellow, #fbbf24);
-    border-color: rgba(var(--yellow-rgb, 251, 191, 36), 0.35);
-    background: rgba(var(--yellow-rgb, 251, 191, 36), 0.12);
-}
-
 .cmp-sec-collapse-body {
     margin-top: 14px;
     padding-top: 12px;
     border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.cmp-collapsible-card.is-collapsed .cmp-sec-collapse-body {
-    display: none;
 }

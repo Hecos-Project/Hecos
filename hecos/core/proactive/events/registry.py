@@ -72,6 +72,12 @@ def get_merged_event_catalog(
             # Preserve built-in or HPM pack flags if overriding an existing topic
             if topic in merged and "is_builtin" not in (raw if isinstance(raw, dict) else {}):
                 entry["is_builtin"] = bool(merged[topic].get("is_builtin"))
+            if topic in BUILTIN_EVENT_CATALOG:
+                entry["is_builtin"] = True
+                entry["is_overridden_builtin"] = True
+                # Keep localized built-in templates if override omitted templates
+                if not entry.get("templates") and merged.get(topic, {}).get("templates"):
+                    entry["templates"] = dict(merged[topic]["templates"])
             if topic in merged and merged[topic].get("source_pack_id"):
                 entry.setdefault("source_pack_id", merged[topic]["source_pack_id"])
             merged[entry["id"]] = entry

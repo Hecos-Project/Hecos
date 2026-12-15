@@ -36,7 +36,10 @@ from hecos.core.vision_core.identity import (
     get_models_status,
     models_ready,
 )
-from hecos.core.vision_core.scene import analyze_ephemeral_scene
+from hecos.core.vision_core.scene import (
+    LiveVisionWatcher,
+    analyze_ephemeral_scene,
+)
 
 
 class VisionCoreService:
@@ -50,6 +53,10 @@ class VisionCoreService:
             poll_callback=lambda: self._poll_presence_tick(),
             get_cfg_fn=lambda: self.get_config(),
         )
+        self._live_watcher = LiveVisionWatcher(
+            get_cfg_fn=lambda: self.get_config(),
+            get_viewer_fn=lambda: self._tracker.get_state(),
+        )
 
     @property
     def vault(self) -> FaceIdentityVault:
@@ -59,30 +66,107 @@ class VisionCoreService:
     def tracker(self) -> PresenceTracker:
         return self._tracker
 
+    @property
+    def live_watcher(self) -> LiveVisionWatcher:
+        return self._live_watcher
+
     def get_config(self, force_reload: bool = False) -> VisionConfig:
         return load_vision_core_config(force_reload=force_reload)
 
     def sync_from_config(self) -> None:
-        """Start or stop background presence tracking to match current vision.yaml settings."""
+        """Start or stop background presence & live vision loops to match current vision.yaml settings."""
         cfg = self.get_config(force_reload=True)
         if not cfg.enabled:
             self.stop()
             return
-        should_run = (
+        should_run_presence = (
             cfg.enabled
             and cfg.optical_privacy.shutter_open
             and cfg.face_identity.enabled
             and cfg.face_identity.presence_tracking_enabled
             and models_ready()
         )
-        if should_run:
+        if should_run_presence:
             self._tracker.start()
         elif self._tracker.is_running():
             self._tracker.stop()
 
+        should_run_live = (
+            cfg.enabled
+            and cfg.optical_privacy.shutter_open
+            and cfg.live_vision.enabled
+        )
+        if should_run_live:
+            self._live_watcher.start()
+        elif self._live_watcher.is_running():
+            self._live_watcher.stop()
+        self._broadcast_live_status()
+
     def stop(self) -> None:
         self._tracker.stop()
+        self._live_watcher.stop()
         get_browser_relay().clear()
+        self._broadcast_live_status()
+
+    def _broadcast_live_status(self) -> None:
+        try:
+            from hecos.modules.web_ui.server import get_state_manager
+            sm = get_state_manager()
+            if sm is not None:
+                sm.add_event("vision_live_updated", self._live_watcher.get_status())
+        except Exception:
+            pass
+
+    def set_live_vision_enabled(
+        self,
+        enabled: Optional[bool] = None,
+        *,
+        open_shutter: bool = True,
+        reactivity_profile: Optional[str] = None,
+        watched_camera_ids: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        """Toggle Continuous Live Vision (and safely coordinate the Optical Shutter)."""
+        cfg = self.get_config(force_reload=True)
+        target = (not bool(cfg.live_vision.enabled and cfg.optical_privacy.shutter_open)) if enabled is None else bool(enabled)
+
+        if target and cfg.optical_privacy.pause_in_incognito and is_incognito():
+            return {
+                "ok": False,
+                "error": "incognito_active",
+                "message": "Cannot enable Live Vision while Incognito mode is active.",
+                "live_vision": self._live_watcher.get_status(),
+            }
+
+        patch: Dict[str, Any] = {
+            "live_vision": {
+                "enabled": target,
+            }
+        }
+        if target and not cfg.enabled:
+            patch["enabled"] = True
+        if reactivity_profile in ("quiet", "balanced", "live"):
+            patch["live_vision"]["reactivity_profile"] = reactivity_profile
+        if watched_camera_ids is not None:
+            patch["live_vision"]["watched_camera_ids"] = [str(x).strip() for x in watched_camera_ids if str(x).strip()]
+
+        if target and open_shutter:
+            patch["optical_privacy"] = {"shutter_open": True}
+        elif not target:
+            # Close shutter when turning off Live Vision unless Presence Tracking separately needs it
+            presence_active = bool(cfg.face_identity.enabled and cfg.face_identity.presence_tracking_enabled)
+            if not presence_active:
+                patch["optical_privacy"] = {"shutter_open": False}
+
+        update_vision_core_sections(patch)
+        self.sync_from_config()
+        if not target:
+            get_browser_relay().clear()
+        return {
+            "ok": True,
+            "enabled": target,
+            "live_vision": self._live_watcher.get_status(),
+            "status": self.get_status(probe_cameras=False),
+        }
 
     def get_status(self, *, probe_cameras: bool = False, force_refresh_cameras: bool = False) -> Dict[str, Any]:
         cfg = self.get_config()
@@ -102,6 +186,7 @@ class VisionCoreService:
                 and self._vault.has_face_login_profiles()
             ),
             "presence_running": self._tracker.is_running(),
+            "live_vision": self._live_watcher.get_status(),
             "models": get_models_status(),
             "browser_relay": get_browser_relay().get_status(),
             "cameras": list_all_cameras(
@@ -510,28 +595,40 @@ class VisionCoreService:
 
     def get_prompt_viewer_block(self, logged_in_username: Optional[str] = None) -> str:
         """
-        Return the live optical identity context block for PromptBuilder.
-        Optionally performs a fast on-demand glance if auto_identify_on_chat_turn is enabled.
+        Return the live optical context block for PromptBuilder:
+        - Live recognized viewer identity (when face identity is enabled)
+        - Live visual scene observation (when Continuous Live Vision is active & fresh)
         """
         cfg = self.get_config()
-        if not (cfg.enabled and cfg.optical_privacy.shutter_open and cfg.face_identity.enabled and cfg.face_identity.inject_viewer_in_chat):
+        if not (cfg.enabled and cfg.optical_privacy.shutter_open):
             return ""
         if cfg.optical_privacy.pause_in_incognito and is_incognito():
             return ""
 
-        if cfg.face_identity.auto_identify_on_chat_turn and not self._tracker.is_running() and models_ready():
-            try:
-                self.identify_now(
-                    logged_in_username=logged_in_username,
-                    explicit_user_action=False,
-                    update_tracker=True,
-                    emit_events=True,
-                    allow_hysteresis=True,
-                )
-            except Exception as exc:
-                logger.debug(f"[VISION:CHAT] On-demand viewer check skipped: {exc}")
+        out_parts: List[str] = []
 
-        return self._tracker.format_prompt_viewer_block(logged_in_username=logged_in_username)
+        if cfg.face_identity.enabled and cfg.face_identity.inject_viewer_in_chat:
+            if cfg.face_identity.auto_identify_on_chat_turn and not self._tracker.is_running() and models_ready():
+                try:
+                    self.identify_now(
+                        logged_in_username=logged_in_username,
+                        explicit_user_action=False,
+                        update_tracker=True,
+                        emit_events=True,
+                        allow_hysteresis=True,
+                    )
+                except Exception as exc:
+                    logger.debug(f"[VISION:CHAT] On-demand viewer check skipped: {exc}")
+            viewer_txt = self._tracker.format_prompt_viewer_block(logged_in_username=logged_in_username)
+            if viewer_txt:
+                out_parts.append(viewer_txt)
+
+        if cfg.live_vision.enabled and cfg.live_vision.inject_scene_in_chat:
+            scene_txt = self._live_watcher.format_prompt_scene_block()
+            if scene_txt:
+                out_parts.append(scene_txt)
+
+        return "".join(out_parts)
 
     def _poll_presence_tick(self) -> Dict[str, Any]:
         return self.identify_now(

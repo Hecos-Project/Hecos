@@ -1,7 +1,7 @@
 """
 hecos/modules/web_ui/extensions/companion/routes_presets.py
-Isolated Flask REST endpoints for Companion Presets CRUD, Privacy-Sanitized
-Import/Export Packs, Useful Contacts updates, and Dynamic Custom Events CRUD.
+Isolated Flask REST endpoints for Companion Presets CRUD, dependency checks,
+and Privacy-Sanitized Import/Export Packs.
 """
 from __future__ import annotations
 
@@ -11,8 +11,6 @@ from flask_login import login_required
 from hecos.core.logging import logger
 from hecos.core.proactive import (
     CompanionConfig,
-    ProactiveEventDefinition,
-    RuleConfig,
     apply_preset_to_config,
     build_pack_from_config,
     create_custom_companion_preset,
@@ -33,7 +31,6 @@ from hecos.core.proactive import (
     save_companion_config,
     save_companion_preset,
 )
-from hecos.core.proactive.events.builtin_catalog import BUILTIN_EVENT_CATALOG
 from hecos.core.proactive.presets.schema import sanitize_preset_id
 
 
@@ -183,15 +180,6 @@ def init_preset_routes(app) -> None:
             })
         except Exception as exc:
             logger.error(f"[Ext:Companion] POST presets/install-deps error: {exc}")
-            return jsonify({"ok": False, "error": str(exc)}), 500
-
-    @app.route("/api/ext/companion/event-packs", methods=["GET"])
-    @login_required
-    def api_companion_list_event_packs():
-        try:
-            _, _, loaded_epacks = load_installed_event_packs()
-            return jsonify({"ok": True, "event_packs": loaded_epacks})
-        except Exception as exc:
             return jsonify({"ok": False, "error": str(exc)}), 500
 
     @app.route("/api/ext/companion/presets/new", methods=["POST"])
@@ -425,6 +413,9 @@ def init_preset_routes(app) -> None:
                     icon=(active_meta.icon if active_meta else "fa-heart-pulse"),
                     author=(active_meta.author if active_meta else "User"),
                     tags=(active_meta.tags if active_meta else []),
+                    required_event_packs=(active_meta.required_event_packs if active_meta else None),
+                    required_plugins=(active_meta.required_plugins if active_meta else None),
+                    recommended_emergency_pack=(active_meta.recommended_emergency_pack if active_meta else None),
                 )
             else:
                 pack = get_companion_preset(preset_id)
@@ -469,77 +460,4 @@ def init_preset_routes(app) -> None:
             })
         except Exception as exc:
             logger.error(f"[Ext:Companion] POST presets/import error: {exc}")
-            return jsonify({"ok": False, "error": str(exc)}), 400
-
-    @app.route("/api/ext/companion/events", methods=["POST"])
-    @login_required
-    def api_companion_upsert_custom_event():
-        """Create or update a dynamic custom proactive event in the active configuration."""
-        try:
-            data = request.get_json(silent=True) or {}
-            ev_raw = data.get("event") if isinstance(data.get("event"), dict) else data
-            ev_def = ProactiveEventDefinition.model_validate(ev_raw)
-            ev_def.is_builtin = ev_def.id in BUILTIN_EVENT_CATALOG
-
-            cfg = load_companion_config()
-            cfg.custom_events[ev_def.id] = ev_def
-
-            rule_patch = data.get("rule") if isinstance(data.get("rule"), dict) else None
-            if rule_patch:
-                existing_r = cfg.rules.get(ev_def.id)
-                base_dict = existing_r.model_dump() if existing_r else {
-                    "enabled": ev_def.default_enabled,
-                    "severity": ev_def.severity,
-                    "cooldown_sec": ev_def.default_cooldown_sec,
-                    "channels": list(ev_def.default_channels or ["voice_tts", "webui_chat"]),
-                }
-                cfg.rules[ev_def.id] = RuleConfig.model_validate({**base_dict, **rule_patch})
-            elif ev_def.id not in cfg.rules:
-                cfg.rules[ev_def.id] = RuleConfig(
-                    enabled=ev_def.default_enabled,
-                    severity=ev_def.severity,
-                    cooldown_sec=ev_def.default_cooldown_sec,
-                    channels=list(ev_def.default_channels or ["voice_tts", "webui_chat"]),
-                    fallback_template="",
-                )
-            else:
-                # Sync updated severity cleanly
-                cfg.rules[ev_def.id].severity = ev_def.severity
-
-            save_companion_config(cfg)
-            eng = get_proactive_engine()
-            eng.sync_sensors_with_config(cfg)
-            logger.info(f"[PROACTIVE:API] Saved dynamic event '{ev_def.id}' (trigger={ev_def.trigger_type}, action={ev_def.context_action}).")
-            return _full_state_response(cfg, {"saved_event": ev_def.to_catalog_entry()})
-        except Exception as exc:
-            logger.error(f"[Ext:Companion] POST custom event error: {exc}")
-            return jsonify({"ok": False, "error": str(exc)}), 400
-
-    @app.route("/api/ext/companion/events/<path:topic>", methods=["DELETE"])
-    @login_required
-    def api_companion_delete_custom_event(topic):
-        """Delete a user-created custom event (built-in catalog events cannot be deleted)."""
-        try:
-            key = str(topic or "").strip()
-            if key in BUILTIN_EVENT_CATALOG:
-                return jsonify({"ok": False, "error": "Built-in events cannot be deleted; disable the rule instead."}), 400
-
-            cfg = load_companion_config()
-            removed = False
-            if key in cfg.custom_events:
-                del cfg.custom_events[key]
-                removed = True
-            if key in cfg.rules:
-                del cfg.rules[key]
-                removed = True
-            if not removed:
-                return jsonify({"ok": False, "error": f"Custom event '{key}' not found"}), 404
-
-            save_companion_config(cfg)
-            eng = get_proactive_engine()
-            eng.sync_sensors_with_config(cfg)
-            logger.info(f"[PROACTIVE:API] Deleted dynamic custom event '{key}'.")
-            return _full_state_response(cfg, {"deleted_event": key})
-        except Exception as exc:
-            logger.error(f"[Ext:Companion] DELETE custom event error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 400

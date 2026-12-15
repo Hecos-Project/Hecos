@@ -98,6 +98,13 @@ def _build_facts_summary(event: Dict[str, Any], lang: str) -> str:
         if isinstance(primary, dict) and primary.get("display_name"):
             payload["new_viewer"] = primary["display_name"]
         payload.pop("primary_person", None)
+    elif event_type.startswith("vision.live."):
+        payload.pop("camera_id", None)
+        payload.pop("observed_at", None)
+        if not payload.get("viewer_name"):
+            payload.pop("viewer_name", None)
+        if payload.get("notable_change") in ("", "none", None):
+            payload.pop("notable_change", None)
 
     # Exclude raw Markdown cards from spoken LLM prompt (the card is appended directly to Chat)
     skip_keys = {"contacts_card", "append_markdown_to_chat"}

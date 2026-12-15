@@ -67,9 +67,10 @@
         const sec = document.createElement('div');
         sec.id = 'sf-companion-section';
         sec.className = 'sf-section';
+        const tip = (title, text) => `<span class="tooltip-icon sf-help-tip" data-hecos-tip-title="${title}" data-hecos-tip="${text}" aria-label="${text}" onclick="event.preventDefault(); event.stopPropagation();">?</span>`;
         sec.innerHTML = `
             <div class="sf-section-header" style="justify-content: space-between;">
-                <span><i class="hecos-brand-glyph" aria-hidden="true" style="margin-right:4px;"></i> PROACTIVE COMPANION</span>
+                <span><i class="hecos-brand-glyph" aria-hidden="true" style="margin-right:4px;"></i> PROACTIVE COMPANION ${tip('Proactive Companion', 'Per-preset overrides for spontaneous voice/chat alerts, Companion Rules Preset, severity filters, and live Do Not Disturb mode.')}</span>
                 <div style="display: flex; gap: 8px; align-items: center;">
                     <span id="sf-companion-summary-pill" class="sf-inline-summary">Inherit Hub</span>
                     <button type="button" class="sf-drawer-toggle" id="sf-toggle-companion-btn"
@@ -83,26 +84,6 @@
             </div>
             <div id="sf-companion-drawer" class="sf-drawer" style="display: none;">
                 <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;">
-                    <!-- Primary Companion Switch (mirrors Function Calling Tools switch in PAYLOAD & TOOLS CONTROL) -->
-                    <label class="sf-toggle-row">
-                        <div class="sf-toggle-info">
-                            <div class="sf-toggle-icon">
-                                <i class="hecos-brand-glyph" aria-hidden="true" style="width:1.15em;height:1.15em;vertical-align:0;"></i>
-                            </div>
-                            <div class="sf-toggle-text">
-                                <span class="sf-toggle-title">
-                                    Proactive Companion (Preset / Chat)
-                                    <span class="sf-toggle-badge" id="sf-cmp-state-badge">Inherit Hub</span>
-                                </span>
-                                <span class="sf-toggle-desc">Enable or mute proactive announcements for this chat/preset (Global Built-in module ON/OFF remains in Module Manager).</span>
-                            </div>
-                        </div>
-                        <div class="sf-switch">
-                            <input type="checkbox" id="sf-cmp-active-switch" checked onchange="window.sfOnCompanionActiveSwitch(this.checked)">
-                            <span class="sf-slider"></span>
-                        </div>
-                    </label>
-
                     <!-- Session DND Pause Switch (immediate live toggle) -->
                     <label class="sf-toggle-row">
                         <div class="sf-toggle-info">
@@ -110,6 +91,7 @@
                             <div class="sf-toggle-text">
                                 <span class="sf-toggle-title">
                                     Session Do Not Disturb (DND)
+                                    ${tip('Session Do Not Disturb', 'Immediately pauses spontaneous announcements for the current running session only — does not mark the preset as modified.')}
                                     <span class="sf-toggle-badge" id="sf-cmp-dnd-badge">Live</span>
                                 </span>
                                 <span class="sf-toggle-desc">Temporarily pause spontaneous voice/toast alerts for this running session without changing the saved Preset.</span>
@@ -124,7 +106,7 @@
 
                 <div class="sf-controls-row" style="margin-top: 10px;">
                     <div class="sf-control-group" style="flex: 1;">
-                        <label><i class="fas fa-layer-group" style="color:var(--accent);margin-right:4px;"></i>Companion Rules Preset (Events &amp; Care Pack)</label>
+                        <label><i class="fas fa-layer-group" style="color:var(--accent);margin-right:4px;"></i>Companion Rules Preset (Events &amp; Care Pack) ${tip('Companion Rules Preset', 'Choose which proactive event rules pack (e.g. Default, Care, Focus, All Modules) is active when using this Global Preset.')}</label>
                         <select id="sf-cmp-rules-preset" class="form-control" onchange="window.sfUpdateCompanionSummary(); window.sfDirty()">
                             <option value="">Inherit Central Hub Companion Preset</option>
                         </select>
@@ -133,16 +115,15 @@
 
                 <div class="sf-controls-row" style="margin-top: 10px;">
                     <div class="sf-control-group" style="flex: 1;">
-                        <label>Preset Override Policy</label>
+                        <label>Preset Override Policy ${tip('Preset Override Policy', 'Select Inherit to follow the Central Hub state, Force Active to enable Companion when this preset is active (requires Built-in module ON), or Force Muted to silence Companion for this preset.')}</label>
                         <select id="sf-cmp-enabled" class="form-control" onchange="window.sfSyncCompanionSwitchFromSelect(); window.sfDirty()">
                             <option value="">Inherit Central Hub Switch</option>
-                            <option value="true">Force Active (ON)</option>
-                            <option value="false">Force Muted (OFF)</option>
+                            <option value="true">Active for This Preset (ON)</option>
+                            <option value="false">Muted for This Preset (OFF)</option>
                         </select>
                     </div>
-                    <div class="cmp-control-group" style="display:none;"></div>
                     <div class="sf-control-group" style="flex: 1;">
-                        <label>Minimum Event Severity</label>
+                        <label>Minimum Event Severity ${tip('Minimum Event Severity', 'Filter out low-priority Info notifications so only Important warnings or Critical emergencies interrupt this preset.')}</label>
                         <select id="sf-cmp-min-severity" class="form-control" onchange="window.sfUpdateCompanionSummary(); window.sfDirty()">
                             <option value="">Inherit Central Hub Severity</option>
                             <option value="info">All Events (Info, Important &amp; Critical)</option>
@@ -153,19 +134,19 @@
                 </div>
                 <div class="sf-controls-row" style="margin-top: 10px;">
                     <div class="sf-control-group" style="flex: 1;">
-                        <label>Dedicated Voice/Brain Preset Override</label>
+                        <label>Dedicated Voice/Brain Preset Override ${tip('Dedicated Voice/Brain Preset', 'Optionally delegate proactive speech and phrasing to a different Global Preset (e.g. a faster local model/voice) while keeping this preset for main chat.')}</label>
                         <select id="sf-cmp-dedicated-preset" class="form-control" onchange="window.sfUpdateCompanionSummary(); window.sfDirty()">
                             <option value="">Inherit Central Hub / Use This Preset</option>
                         </select>
                     </div>
                     <div class="sf-control-group" style="flex: 1;">
-                        <label>Address User As</label>
+                        <label>Address User As ${tip('Address User As', 'Custom name or nickname Companion uses when addressing you during proactive alerts for this preset.')}</label>
                         <input type="text" id="sf-cmp-address" class="form-control" placeholder="Inherit (e.g. Admin)" onchange="window.sfDirty()">
                     </div>
                 </div>
                 <div class="sf-controls-row" style="margin-top: 10px;">
                     <div class="sf-control-group" style="flex: 1;">
-                        <label>Proactive Personality Directives (Optional)</label>
+                        <label>Proactive Soul Directives (Optional) ${tip('Proactive Soul Directives', 'Optional tone or style instructions applied specifically to proactive alerts generated while this Global Preset is active.')}</label>
                         <textarea id="sf-cmp-instructions" class="form-control" rows="2" placeholder="Custom tone/instructions for spontaneous alerts when this preset is active..." onchange="window.sfDirty()"></textarea>
                     </div>
                 </div>
@@ -178,17 +159,7 @@
         loadPresetsAndStatus();
     }
 
-    window.sfOnCompanionActiveSwitch = function (checked) {
-        const sel = document.getElementById('sf-cmp-enabled');
-        if (sel) sel.value = checked ? 'true' : 'false';
-        window.sfUpdateCompanionSummary();
-        if (typeof window.sfDirty === 'function') window.sfDirty();
-    };
-
     window.sfSyncCompanionSwitchFromSelect = function () {
-        const en = document.getElementById('sf-cmp-enabled')?.value || '';
-        const sw = document.getElementById('sf-cmp-active-switch');
-        if (sw) sw.checked = (en === 'false') ? false : Boolean(_hubStatus.enabled);
         window.sfUpdateCompanionSummary();
     };
 
@@ -220,16 +191,9 @@
         const minSev = document.getElementById('sf-cmp-min-severity')?.value || '';
         const ded = document.getElementById('sf-cmp-dedicated-preset')?.value || '';
         const pill = document.getElementById('sf-companion-summary-pill');
-        const badge = document.getElementById('sf-cmp-state-badge');
-        const sw = document.getElementById('sf-cmp-active-switch');
 
         const packObj = (_cachedCompanionPresets || []).find((cp) => cp.id === rulesPack);
         const packShort = packObj ? packObj.name.split('(')[0].trim() : rulesPack;
-
-        if (sw) sw.checked = (en === 'false') ? false : Boolean(en === 'true' || _hubStatus.enabled);
-        if (badge) {
-            badge.textContent = en === 'false' ? 'Forced OFF' : (en === 'true' ? 'Forced ON' : 'Inherit Hub');
-        }
 
         if (pill) {
             if (en === 'false') {

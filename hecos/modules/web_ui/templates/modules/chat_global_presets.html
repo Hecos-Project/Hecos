@@ -1,11 +1,14 @@
+{%- macro sf_tip(text, title='') -%}
+  <span class="tooltip-icon sf-help-tip"{% if title %} data-hecos-tip-title="{{ title }}"{% endif %} data-hecos-tip="{{ text }}" aria-label="{{ text }}" onclick="event.preventDefault(); event.stopPropagation();">?</span>
+{%- endmacro -%}
 <!-- ⚡ PRESET MANAGER: Global Preset & Chat Draft Panel -->
 <div id="preset-manager-overlay" onclick="window.sfTogglePanel(false)"></div>
 <div id="preset-manager-panel" style="display: none;">
     <div class="sf-header">
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             <i class="fas fa-bolt" style="color: var(--accent);"></i>
-            <span id="sf-panel-title">Preset Manager</span>
-            <span id="sf-draft-badge" class="sf-draft-badge">✓ Synced</span>
+            <span id="sf-panel-title">Preset Manager {{ sf_tip('Unified control deck for Global Presets and live Chat Drafts. Combines Soul, LLM Model, Inference, Voice TTS, Payload/Tools, and Extension overrides into one instant-switchable profile.', 'Preset Manager') }}</span>
+            <span id="sf-draft-badge" class="sf-draft-badge" data-hecos-tip-title="Sync Status" data-hecos-tip="Shows whether this chat matches a saved Global Preset (Synced) or contains live unsaved modifications (Live draft).">✓ Synced</span>
         </div>
         <div style="display: flex; gap: 6px; align-items: center;">
             <button class="btn btn-secondary btn-sm" style="padding: 3px 8px;" onclick="window.sfExportSoul()"
@@ -28,15 +31,15 @@
         <!-- PRESET & PROMOTION BAR -->
         <div class="sf-section sf-active-soul">
             <div class="sf-context-bar" id="sf-context-bar">
-                <span><i class="fas fa-comment-dots" style="color:var(--accent);"></i> This chat: <strong id="sf-chat-preset-label">Base Configuration</strong></span>
+                <span data-hecos-tip-title="Active Chat Profile" data-hecos-tip="The Global Preset or live draft currently active in this conversation."><i class="fas fa-comment-dots" style="color:var(--accent);"></i> This chat: <strong id="sf-chat-preset-label">Base Configuration</strong></span>
                 <span class="sf-context-sep">·</span>
-                <span><i class="fas fa-globe" style="color:var(--muted);"></i> New chats default: <strong id="sf-global-preset-label">Base Configuration</strong></span>
+                <span data-hecos-tip-title="Global Default for New Chats" data-hecos-tip="The baseline Global Preset automatically applied whenever you start a brand-new chat."><i class="fas fa-globe" style="color:var(--muted);"></i> New chats default: <strong id="sf-global-preset-label">Base Configuration</strong></span>
             </div>
 
             <div class="sf-controls-row" style="margin-top: 8px;">
                 <div class="sf-control-group" style="flex: 1;">
                     <label class="sf-preset-selector-label">
-                        <span><i class="fas fa-bolt" style="color:var(--accent); margin-right:5px;"></i>Global Preset (quick selector)</span>
+                        <span><i class="fas fa-bolt" style="color:var(--accent); margin-right:5px;"></i>Global Preset (quick selector) {{ sf_tip('A Global Preset bundles your individual Soul, LLM Model, Inference, TTS Voice, and Payload/Tool settings into one reusable profile. Use Left/Right arrow keys when focused to cycle presets quickly.', 'Global Preset') }}</span>
                         <span id="sf-preset-total-badge" class="sf-preset-count-badge" title="Total saved Global Presets">0 presets</span>
                     </label>
                     <div style="display: flex; gap: 6px; align-items: center;">
@@ -106,11 +109,11 @@
         <!-- MODEL (Backend + Model) -->
         <div class="sf-section sf-model-section">
             <div class="sf-section-header">
-                <span><i class="fas fa-microchip"></i> MODEL &amp; BACKEND</span>
+                <span><i class="fas fa-microchip"></i> MODEL &amp; BACKEND {{ sf_tip('Select which LLM runtime backend and neural model will generate responses for this chat or Global Preset.', 'Model & Backend') }}</span>
             </div>
             <div class="sf-controls-row">
                 <div class="sf-control-group" style="flex: 1;">
-                    <label>Backend</label>
+                    <label>Backend {{ sf_tip('Choose where the LLM runs: Ollama / KoboldCPP / Llama.cpp for private local GPU/CPU inference, or Cloud API for remote providers (OpenAI, Gemini, Anthropic, Groq, etc.).', 'LLM Backend') }}</label>
                     <select id="sf-backend-select" class="form-control"
                         onchange="window.sfUpdateModelsDropdown(); window.sfDirty()">
                         <option value="ollama">Ollama (Local)</option>
@@ -120,7 +123,7 @@
                     </select>
                 </div>
                 <div class="sf-control-group" style="flex: 2; position: relative;">
-                    <label>Model Name</label>
+                    <label>Model Name {{ sf_tip('Searchable list of available models for the selected backend. Hover any model to inspect context window, parameter size, vision capability, and thinking support.', 'Model Name') }}</label>
                     <select id="sf-model-select" class="form-control sf-native-model-select-hidden"
                         onchange="if (window.sfSyncModelUI) window.sfSyncModelUI(); window.sfDirty()">
                     </select>
@@ -151,7 +154,7 @@
         <!-- SOUL & INSTRUCTIONS -->
         <div class="sf-section sf-soul-section">
             <div class="sf-section-header" style="justify-content: space-between;">
-                <span><i class="fas fa-masks-theater"></i> SOUL</span>
+                <span><i class="fas fa-masks-theater"></i> SOUL {{ sf_tip('Defines who the AI is: character identity, tone, lore, avatar, and media library (stored technically as persona files in hecos/personas/). Pair any Soul with any model or voice inside a Global Preset.', 'Soul (AI Identity)') }}</span>
                 <button type="button" class="sf-drawer-toggle" id="sf-toggle-instructions-btn"
                     onclick="window.sfToggleDrawer('sf-instructions-drawer', this)" title="Toggle Instructions & Notes">
                     <i class="fas fa-pen-fancy sf-drawer-icon"></i>
@@ -162,9 +165,10 @@
             </div>
             <div class="sf-controls-row">
                 <div class="sf-control-group">
-                    <label>Soul File</label>
+                    <label>Soul File {{ sf_tip('Select the Soul YAML profile that shapes the assistant character, speaking style, and visual avatar.', 'Soul File') }}</label>
                     <select id="sf-persona-select" class="form-control" onchange="window.sfDirty()">
                     </select>
+                    <div id="sf-soul-desc-hint" class="sf-soul-desc-hint" style="display:none;"></div>
                 </div>
             </div>
 
@@ -173,19 +177,19 @@
                     <div class="sf-control-group">
                         <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
                             <input type="checkbox" id="sf-use-global-direct" checked onchange="window.sfDirty()">
-                            Include Global Direct Instructions
+                            Include Global Direct Instructions {{ sf_tip('Includes your global Direct Instructions configured in Central Hub → Soul. Disable if this preset needs completely separate standalone rules.', 'Global Direct Instructions') }}
                         </label>
                     </div>
                     <div class="sf-control-group">
                         <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
                             <input type="checkbox" id="sf-use-global-safety" checked onchange="window.sfDirty()">
-                            Include Global Safety Disclaimer
+                            Include Global Safety Disclaimer {{ sf_tip('Includes the global system safety and behavioral disclaimer defined in Central Hub.', 'Global Safety Disclaimer') }}
                         </label>
                     </div>
                 </div>
                 <div class="sf-controls-row" style="margin-top: 10px;">
                     <div class="sf-control-group" style="flex:1;">
-                        <label>Custom Direct Instructions</label>
+                        <label>Custom Direct Instructions {{ sf_tip('Extra behavioral rules or role instructions injected into the system prompt only for this chat or Global Preset.', 'Custom Direct Instructions') }}</label>
                         <textarea id="sf-custom-instructions" class="form-control"
                             style="width: 100%; min-height: 68px; resize: vertical;"
                             placeholder="Additional instructions for this session or preset..."
@@ -195,10 +199,10 @@
                 <div class="sf-controls-row" style="margin-top: 10px;">
                     <div class="sf-control-group" style="flex:1;">
                         <label style="display:flex; align-items:center; justify-content:space-between; cursor:pointer;">
-                            <span>Notes &amp; Context</span>
+                            <span>Notes &amp; Context {{ sf_tip('Scratchpad for reference links, reminders, or project context attached to this preset/session.', 'Notes & Context') }}</span>
                             <span style="display:flex; align-items:center; gap:6px; font-weight:normal;">
                                 <input type="checkbox" id="sf-send-notes-ai" onchange="window.sfDirty()">
-                                Send notes to AI as context
+                                Send notes to AI as context {{ sf_tip('When checked, the notes written below are injected directly into the LLM prompt context. Leave unchecked to keep them as private human-only notes.', 'Send Notes as Context') }}
                             </span>
                         </label>
                         <textarea id="sf-user-notes" class="form-control"
@@ -212,7 +216,7 @@
         <!-- INFERENCE -->
         <div class="sf-section sf-inference-section">
             <div class="sf-section-header" style="justify-content: space-between;">
-                <span><i class="fas fa-gauge-high"></i> INFERENCE</span>
+                <span><i class="fas fa-gauge-high"></i> INFERENCE {{ sf_tip('Controls LLM text generation sampling, response length, context memory window, and GPU offloading for this preset.', 'Inference Parameters') }}</span>
                 <button type="button" class="sf-drawer-toggle" id="sf-toggle-inference-btn"
                     onclick="window.sfToggleDrawer('sf-inference-drawer', this)" title="Toggle Inference Fine Tuning">
                     <i class="fas fa-sliders-h sf-drawer-icon"></i>
@@ -223,7 +227,7 @@
             </div>
             <div class="sf-controls-row">
                 <div class="sf-control-group">
-                    <label>Inference Preset</label>
+                    <label>Inference Preset {{ sf_tip('Loads a saved LLM inference preset (e.g. Creative, Precise, Balanced) to populate the fine-tuning sliders below in one click.', 'Inference Preset') }}</label>
                     <div style="display:flex; gap:8px; align-items:center;">
                         <select id="sf-inference-preset-select" class="form-control" style="flex:1;"
                             onchange="window.sfApplyInferencePreset(this.value)">
@@ -237,34 +241,34 @@
             <div id="sf-inference-drawer" class="sf-drawer" style="display: none;">
                 <div class="sf-sliders-grid">
                     <div class="sf-slider-item">
-                        <label>Temperature <span id="sf-val-temp">0.7</span></label>
+                        <label><span class="sf-slider-name">Temperature {{ sf_tip('Controls randomness and creativity (0.0–2.0). Lower values (0.2–0.4) yield focused, deterministic answers and cleaner code; higher values (0.7–1.1) produce more expressive, varied prose.', 'Temperature') }}</span><span id="sf-val-temp">0.7</span></label>
                         <input type="range" id="sf-temp" min="0" max="2" step="0.05" value="0.7"
                             oninput="window.sfUpdateSliderVal(this, 'sf-val-temp'); window.sfDirty()">
                     </div>
                     <div class="sf-slider-item">
-                        <label>Top P <span id="sf-val-topp">0.9</span></label>
+                        <label><span class="sf-slider-name">Top P {{ sf_tip('Nucleus sampling threshold (0.0–1.0). Limits next-token choices to the top cumulative probability mass; lower values tighten vocabulary, 0.9 is a balanced default.', 'Top P') }}</span><span id="sf-val-topp">0.9</span></label>
                         <input type="range" id="sf-topp" min="0" max="1" step="0.01" value="0.9"
                             oninput="window.sfUpdateSliderVal(this, 'sf-val-topp'); window.sfDirty()">
                     </div>
                     <div class="sf-slider-item">
-                        <label>Repeat Penalty <span id="sf-val-reppen">1.1</span></label>
+                        <label><span class="sf-slider-name">Repeat Penalty {{ sf_tip('Penalizes repeated words and phrases (0.5–2.0). Keep around 1.05–1.15 to prevent loops without harming natural fluency.', 'Repeat Penalty') }}</span><span id="sf-val-reppen">1.1</span></label>
                         <input type="range" id="sf-reppen" min="0.5" max="2" step="0.05" value="1.1"
                             oninput="window.sfUpdateSliderVal(this, 'sf-val-reppen'); window.sfDirty()">
                     </div>
                     <div class="sf-slider-item">
-                        <label>Max Tokens (Predict) <span id="sf-val-predict">1024</span></label>
+                        <label><span class="sf-slider-name">Max Tokens (Predict) {{ sf_tip('Maximum number of tokens the model can generate in a single reply (128–32768). Increase for long code or essays, lower for brief conversational turns.', 'Max Tokens (Predict)') }}</span><span id="sf-val-predict">1024</span></label>
                         <input type="range" id="sf-predict" min="128" max="32768" step="128" value="1024"
                             oninput="window.sfUpdateSliderVal(this, 'sf-val-predict'); window.sfDirty()">
                     </div>
                     <div class="sf-slider-item">
-                        <label>Context Size <span id="sf-val-ctx">Auto</span></label>
+                        <label><span class="sf-slider-name">Context Size {{ sf_tip('Maximum token window allocated to the model (prompt + history + reply). Leave on Auto to use backend/model defaults; larger values use more GPU VRAM.', 'Context Size') }}</span><span id="sf-val-ctx">Auto</span></label>
                         <input type="range" id="sf-ctx" min="0" max="131072" step="512" value="0" oninput="
                             document.getElementById('sf-val-ctx').textContent = this.value == 0 ? 'Auto' : this.value;
                             window.sfDirty();
                         ">
                     </div>
                     <div class="sf-slider-item">
-                        <label>GPU Layers <span id="sf-val-gpu">Auto</span></label>
+                        <label><span class="sf-slider-name">GPU Layers {{ sf_tip('Number of model layers offloaded to GPU VRAM for local engines. Auto lets the backend decide, Max (-1) offloads all layers to GPU, 0 forces CPU only.', 'GPU Layers') }}</span><span id="sf-val-gpu">Auto</span></label>
                         <input type="range" id="sf-gpu" min="-2" max="200" step="1" value="-2" oninput="
                             let txt = this.value;
                             if(this.value == -2) txt = 'Auto';
@@ -280,7 +284,7 @@
         <!-- VOICE & TTS -->
         <div class="sf-section sf-voice-section">
             <div class="sf-section-header" style="justify-content: space-between;">
-                <span><i class="fas fa-microphone-lines"></i> VOICE &amp; TTS</span>
+                <span><i class="fas fa-microphone-lines"></i> VOICE &amp; TTS {{ sf_tip('Configures the speech synthesis engine, voice model, engine preset, and acoustic fine-tuning used when this Global Preset speaks.', 'Voice & TTS') }}</span>
                 <div style="display:flex; gap:8px; align-items:center;">
                     <button type="button" id="sf-voice-preview-btn" class="btn btn-secondary btn-sm"
                         style="padding: 2px 10px; font-size: 11px;" onclick="window.sfPreviewVoice()"
@@ -298,7 +302,7 @@
             </div>
             <div class="sf-controls-row">
                 <div class="sf-control-group">
-                    <label>TTS Engine</label>
+                    <label>TTS Engine {{ sf_tip('Choose the neural voice engine: Piper (ultra-fast CPU ONNX), Kokoro (balanced natural prosody & blending), XTTSv2 (multilingual zero-shot voice cloning), or Fish Speech (highly expressive dialogue).', 'TTS Engine') }}</label>
                     <select id="sf-tts-engine-select" class="form-control"
                         onchange="window.sfUpdateVoicesDropdown().then(() => window.sfDirty())">
                         <option value="piper">Piper (Fast)</option>
@@ -308,7 +312,7 @@
                     </select>
                 </div>
                 <div class="sf-control-group">
-                    <label>TTS Voice</label>
+                    <label>TTS Voice {{ sf_tip('Primary voice or speaker model available for the selected TTS engine.', 'TTS Voice') }}</label>
                     <select id="sf-tts-voice-select" class="form-control" onchange="window.sfDirty()">
                     </select>
                 </div>
@@ -318,14 +322,14 @@
             <div id="sf-xtts-controls" style="display:none; margin-top:12px;">
                 <div class="sf-controls-row">
                     <div class="sf-control-group" style="flex: 1;">
-                        <label>XTTS Preset</label>
+                        <label>XTTS Preset {{ sf_tip('Loads a saved XTTSv2 voice profile (reference sample and tuned parameters) created in Central Hub → Audio.', 'XTTS Preset') }}</label>
                         <select id="sf-xtts-preset-select" class="form-control"
                             onchange="window.sfApplyXttsPreset(this.value)">
                             <option value="">-- No XTTS Preset --</option>
                         </select>
                     </div>
                     <div class="sf-control-group" style="flex: 2;">
-                        <label>Voice Clone Reference (.wav path)</label>
+                        <label>Voice Clone Reference (.wav path) {{ sf_tip('Local path to a clean 6–15 second WAV sample used by XTTSv2 to clone timbre and accent.', 'XTTS Reference WAV') }}</label>
                         <input type="text" id="sf-xtts-speaker-wav" class="form-control"
                             placeholder="/path/to/voice.wav" oninput="window.sfDirty()"
                             style="width: 100%; box-sizing: border-box;">
@@ -337,14 +341,14 @@
             <div id="sf-fish-controls" style="display:none; margin-top:12px;">
                 <div class="sf-controls-row">
                     <div class="sf-control-group" style="flex: 1;">
-                        <label>Fish Speech Preset</label>
+                        <label>Fish Speech Preset {{ sf_tip('Loads a saved Fish Speech voice preset (reference audio, transcript, and expressive sliders) from Central Hub → Audio.', 'Fish Speech Preset') }}</label>
                         <select id="sf-fish-preset-select" class="form-control"
                             onchange="window.sfApplyFishPreset(this.value)">
                             <option value="">-- No Fish Preset --</option>
                         </select>
                     </div>
                     <div class="sf-control-group" style="flex: 2;">
-                        <label>Voice Clone Reference (.wav path)</label>
+                        <label>Voice Clone Reference (.wav path) {{ sf_tip('Local WAV audio clip used by Fish Speech as the voice reference for zero-shot cloning.', 'Fish Speech Reference WAV') }}</label>
                         <input type="text" id="sf-fish-speaker-wav" class="form-control"
                             placeholder="/path/to/voice.wav" oninput="window.sfDirty()"
                             style="width: 100%; box-sizing: border-box;">
@@ -357,14 +361,14 @@
             <div id="sf-kokoro-controls" style="display:none; margin-top:12px;">
                 <div class="sf-controls-row">
                     <div class="sf-control-group" style="flex: 1;">
-                        <label>Kokoro Preset</label>
+                        <label>Kokoro Preset {{ sf_tip('Loads a saved Kokoro voice preset (base voice, optional blend, speed, and silence timing) from Central Hub → Audio.', 'Kokoro Preset') }}</label>
                         <select id="sf-kokoro-preset-select" class="form-control"
                             onchange="window.sfApplyKokoroPreset(this.value)">
                             <option value="">-- No Kokoro Preset --</option>
                         </select>
                     </div>
                     <div class="sf-control-group" style="flex: 1;">
-                        <label>Blend Voice (Optional)</label>
+                        <label>Blend Voice (Optional) {{ sf_tip('Optional second Kokoro voice mixed with the primary voice using the Alpha/Beta weights in Fine Tuning.', 'Kokoro Blend Voice') }}</label>
                         <select id="sf-kokoro-blend-voice" class="form-control" onchange="window.sfDirty()">
                             <option value="">None (Pure Voice)</option>
                         </select>
@@ -376,7 +380,7 @@
             <div id="sf-piper-controls" style="display:none; margin-top:12px;">
                 <div class="sf-controls-row">
                     <div class="sf-control-group" style="flex: 1;">
-                        <label>Piper Preset</label>
+                        <label>Piper Preset {{ sf_tip('Loads a saved Piper voice preset (ONNX voice model, speed, pause, and noise settings) from Central Hub → Audio.', 'Piper Preset') }}</label>
                         <select id="sf-piper-preset-select" class="form-control"
                             onchange="window.sfApplyPiperPreset(this.value)">
                             <option value="">-- No Piper Preset --</option>
@@ -390,7 +394,7 @@
                 <!-- XTTS Sliders -->
                 <div id="sf-xtts-fine" style="display:none;">
                     <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
-                        <span>XTTS Inference Parameters</span>
+                        <span>XTTS Inference Parameters {{ sf_tip('Fine-tune XTTSv2 speech expressiveness, pacing, and stability. You can also load a saved XTTS inference profile on the right.', 'XTTS Parameters') }}</span>
                         <div style="display:flex; gap:4px; align-items:center;">
                             <select id="sf-xtts-inference-preset-select" class="form-control"
                                 onchange="window.sfApplyXttsInferencePreset(this.value)"
@@ -401,32 +405,32 @@
                     </div>
                     <div class="sf-sliders-grid">
                         <div class="sf-slider-item">
-                            <label>Temperature <span id="sf-val-xtts-temp">0.75</span></label>
+                            <label><span class="sf-slider-name">Temperature {{ sf_tip('Controls vocal expressiveness and intonation variance. Lower values sound steadier; higher values sound more animated.', 'XTTS Temperature') }}</span><span id="sf-val-xtts-temp">0.75</span></label>
                             <input type="range" id="sf-xtts-temp" min="0" max="2" step="0.05" value="0.75"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-xtts-temp'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Speed <span id="sf-val-xtts-speed">1.0</span></label>
+                            <label><span class="sf-slider-name">Speed {{ sf_tip('Playback and articulation speed multiplier (1.0 = normal pace).', 'XTTS Speed') }}</span><span id="sf-val-xtts-speed">1.0</span></label>
                             <input type="range" id="sf-xtts-speed" min="0.5" max="2" step="0.1" value="1.0"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-xtts-speed'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Top K <span id="sf-val-xtts-topk">50</span></label>
+                            <label><span class="sf-slider-name">Top K {{ sf_tip('Limits acoustic token sampling to the top K candidates; lower values reduce audio artifacts.', 'XTTS Top K') }}</span><span id="sf-val-xtts-topk">50</span></label>
                             <input type="range" id="sf-xtts-topk" min="1" max="100" step="1" value="50"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-xtts-topk'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Repetition Pen. <span id="sf-val-xtts-reppen">5.0</span></label>
+                            <label><span class="sf-slider-name">Repetition Pen. {{ sf_tip('Prevents stuttering or repeated syllables during long sentences (recommended 2.0–5.0).', 'XTTS Repetition Penalty') }}</span><span id="sf-val-xtts-reppen">5.0</span></label>
                             <input type="range" id="sf-xtts-reppen" min="1" max="10" step="0.5" value="5.0"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-xtts-reppen'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Top P <span id="sf-val-xtts-topp">0.85</span></label>
+                            <label><span class="sf-slider-name">Top P {{ sf_tip('Nucleus sampling cutoff for acoustic tokens (0.0–1.0); 0.85 balances naturalness and clarity.', 'XTTS Top P') }}</span><span id="sf-val-xtts-topp">0.85</span></label>
                             <input type="range" id="sf-xtts-topp" min="0.0" max="1.0" step="0.01" value="0.85"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-xtts-topp'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Length Penalty <span id="sf-val-xtts-length-penalty">1.0</span></label>
+                            <label><span class="sf-slider-name">Length Penalty {{ sf_tip('Biases phrase duration: values above 1.0 slightly elongate phrasing; values below 1.0 tighten pacing.', 'XTTS Length Penalty') }}</span><span id="sf-val-xtts-length-penalty">1.0</span></label>
                             <input type="range" id="sf-xtts-length-penalty" min="0.0" max="5.0" step="0.1" value="1.0"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-xtts-length-penalty'); window.sfDirty()">
                         </div>
@@ -436,7 +440,7 @@
                 <!-- Fish Speech Sliders -->
                 <div id="sf-fish-fine" style="display:none;">
                     <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
-                        <span>Fish Speech Inference Parameters</span>
+                        <span>Fish Speech Inference Parameters {{ sf_tip('Fine-tune Fish Speech prosody, chunking, and sampling stability. Load a saved inference profile on the right if available.', 'Fish Speech Parameters') }}</span>
                         <div style="display:flex; gap:4px; align-items:center;">
                             <select id="sf-fish-inference-preset-select" class="form-control"
                                 onchange="window.sfApplyFishInferencePreset(this.value)"
@@ -447,27 +451,27 @@
                     </div>
                     <div class="sf-sliders-grid">
                         <div class="sf-slider-item">
-                            <label>Temperature <span id="sf-val-fish-temp">0.7</span></label>
+                            <label><span class="sf-slider-name">Temperature {{ sf_tip('Controls emotional inflection and vocal variety (0.1–2.0). Around 0.7 gives natural expressive speech.', 'Fish Temperature') }}</span><span id="sf-val-fish-temp">0.7</span></label>
                             <input type="range" id="sf-fish-temp" min="0.1" max="2.0" step="0.05" value="0.7"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-fish-temp'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Top P <span id="sf-val-fish-topp">0.7</span></label>
+                            <label><span class="sf-slider-name">Top P {{ sf_tip('Nucleus sampling threshold for acoustic tokens (0.1–1.0). Lower values increase vocal consistency.', 'Fish Top P') }}</span><span id="sf-val-fish-topp">0.7</span></label>
                             <input type="range" id="sf-fish-topp" min="0.1" max="1.0" step="0.01" value="0.7"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-fish-topp'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Repetition Pen. <span id="sf-val-fish-reppen">1.2</span></label>
+                            <label><span class="sf-slider-name">Repetition Pen. {{ sf_tip('Reduces audio looping or repeated phonemes (recommended 1.1–1.3).', 'Fish Repetition Penalty') }}</span><span id="sf-val-fish-reppen">1.2</span></label>
                             <input type="range" id="sf-fish-reppen" min="1.0" max="3.0" step="0.05" value="1.2"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-fish-reppen'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Chunk Length <span id="sf-val-fish-chunk-length">200</span></label>
+                            <label><span class="sf-slider-name">Chunk Length {{ sf_tip('Target character count per synthesis chunk (50–500). Shorter chunks start speaking faster; longer chunks improve sentence continuity.', 'Fish Chunk Length') }}</span><span id="sf-val-fish-chunk-length">200</span></label>
                             <input type="range" id="sf-fish-chunk-length" min="50" max="500" step="10" value="200"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-fish-chunk-length'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Max Tokens <span id="sf-val-fish-max-tokens">1024</span></label>
+                            <label><span class="sf-slider-name">Max Tokens {{ sf_tip('Maximum acoustic tokens generated per chunk (256–2048). Increase if long sentences get cut off.', 'Fish Max Tokens') }}</span><span id="sf-val-fish-max-tokens">1024</span></label>
                             <input type="range" id="sf-fish-max-tokens" min="256" max="2048" step="64" value="1024"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-fish-max-tokens'); window.sfDirty()">
                         </div>
@@ -477,7 +481,7 @@
                 <!-- Kokoro Sliders -->
                 <div id="sf-kokoro-fine" style="display:none;">
                     <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
-                        <span>Kokoro Inference Parameters</span>
+                        <span>Kokoro Inference Parameters {{ sf_tip('Fine-tune Kokoro speaking speed, inter-sentence pause, dual-voice blending weights, and output gain.', 'Kokoro Parameters') }}</span>
                         <div style="display:flex; gap:4px; align-items:center;">
                             <select id="sf-kokoro-inference-preset-select" class="form-control"
                                 onchange="window.sfApplyKokoroInferencePreset(this.value)"
@@ -488,27 +492,27 @@
                     </div>
                     <div class="sf-sliders-grid">
                         <div class="sf-slider-item">
-                            <label>Speed <span id="sf-val-kokoro-speed">1.0</span></label>
+                            <label><span class="sf-slider-name">Speed {{ sf_tip('Speaking speed multiplier (0.5–2.0; 1.0 is natural speed).', 'Kokoro Speed') }}</span><span id="sf-val-kokoro-speed">1.0</span></label>
                             <input type="range" id="sf-kokoro-speed" min="0.5" max="2.0" step="0.05" value="1.0"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-kokoro-speed'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Sentence Silence (s) <span id="sf-val-kokoro-silence">0.0</span></label>
+                            <label><span class="sf-slider-name">Sentence Silence (s) {{ sf_tip('Extra pause in seconds inserted between sentences (0.0–2.0 s).', 'Sentence Silence') }}</span><span id="sf-val-kokoro-silence">0.0</span></label>
                             <input type="range" id="sf-kokoro-silence" min="0.0" max="2.0" step="0.05" value="0.0"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-kokoro-silence'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Voice Weight (Alpha) <span id="sf-val-kokoro-alpha">1.0</span></label>
+                            <label><span class="sf-slider-name">Voice Weight (Alpha) {{ sf_tip('Strength of the primary TTS Voice when blending two Kokoro voices.', 'Voice Weight (Alpha)') }}</span><span id="sf-val-kokoro-alpha">1.0</span></label>
                             <input type="range" id="sf-kokoro-alpha" min="0.0" max="1.5" step="0.05" value="1.0"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-kokoro-alpha'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Blend Weight (Beta) <span id="sf-val-kokoro-beta">1.0</span></label>
+                            <label><span class="sf-slider-name">Blend Weight (Beta) {{ sf_tip('Strength of the secondary Blend Voice mixed into the primary voice.', 'Blend Weight (Beta)') }}</span><span id="sf-val-kokoro-beta">1.0</span></label>
                             <input type="range" id="sf-kokoro-beta" min="0.0" max="1.5" step="0.05" value="1.0"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-kokoro-beta'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Volume <span id="sf-val-kokoro-volume">1.0</span></label>
+                            <label><span class="sf-slider-name">Volume {{ sf_tip('Output audio gain multiplier for this preset (1.0 = standard loudness).', 'Kokoro Volume') }}</span><span id="sf-val-kokoro-volume">1.0</span></label>
                             <input type="range" id="sf-kokoro-volume" min="0.1" max="2.0" step="0.05" value="1.0"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-kokoro-volume'); window.sfDirty()">
                         </div>
@@ -518,7 +522,7 @@
                 <!-- Piper Sliders -->
                 <div id="sf-piper-fine" style="display:none;">
                     <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
-                        <span>Piper Inference Parameters</span>
+                        <span>Piper Inference Parameters {{ sf_tip('Fine-tune Piper ONNX pacing, pause duration, phonetic variation (Noise Scale / Noise W), and volume.', 'Piper Parameters') }}</span>
                         <div style="display:flex; gap:4px; align-items:center;">
                             <select id="sf-piper-inference-preset-select" class="form-control"
                                 onchange="window.sfApplyPiperInferencePreset(this.value)"
@@ -529,27 +533,27 @@
                     </div>
                     <div class="sf-sliders-grid">
                         <div class="sf-slider-item">
-                            <label>Speed <span id="sf-val-piper-speed">1.0</span></label>
+                            <label><span class="sf-slider-name">Speed {{ sf_tip('Speaking rate multiplier (0.5 = slower, 1.0 = normal, 2.0 = faster).', 'Piper Speed') }}</span><span id="sf-val-piper-speed">1.0</span></label>
                             <input type="range" id="sf-piper-speed" min="0.5" max="2.0" step="0.05" value="1.0"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-piper-speed'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Sentence Silence (s) <span id="sf-val-piper-silence">0.2</span></label>
+                            <label><span class="sf-slider-name">Sentence Silence (s) {{ sf_tip('Pause duration in seconds inserted between sentences (default 0.2 s).', 'Sentence Silence') }}</span><span id="sf-val-piper-silence">0.2</span></label>
                             <input type="range" id="sf-piper-silence" min="0.0" max="2.0" step="0.05" value="0.2"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-piper-silence'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Noise Scale <span id="sf-val-piper-noise-scale">0.67</span></label>
+                            <label><span class="sf-slider-name">Noise Scale {{ sf_tip('Controls overall acoustic expressiveness and pitch variation (default ~0.67). Too high can sound noisy; too low sounds robotic.', 'Piper Noise Scale') }}</span><span id="sf-val-piper-noise-scale">0.67</span></label>
                             <input type="range" id="sf-piper-noise-scale" min="0.0" max="2.0" step="0.01" value="0.67"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-piper-noise-scale'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Noise W <span id="sf-val-piper-noise-w">0.8</span></label>
+                            <label><span class="sf-slider-name">Noise W {{ sf_tip('Controls phoneme duration and rhythmic variation (default ~0.8). Adjust subtly for livelier cadence.', 'Piper Noise W') }}</span><span id="sf-val-piper-noise-w">0.8</span></label>
                             <input type="range" id="sf-piper-noise-w" min="0.0" max="2.0" step="0.05" value="0.8"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-piper-noise-w'); window.sfDirty()">
                         </div>
                         <div class="sf-slider-item">
-                            <label>Volume <span id="sf-val-piper-volume">1.0</span></label>
+                            <label><span class="sf-slider-name">Volume {{ sf_tip('Output audio gain multiplier for Piper playback (1.0 = normal).', 'Piper Volume') }}</span><span id="sf-val-piper-volume">1.0</span></label>
                             <input type="range" id="sf-piper-volume" min="0.1" max="2.0" step="0.05" value="1.0"
                                 oninput="window.sfUpdateSliderVal(this, 'sf-val-piper-volume'); window.sfDirty()">
                         </div>
@@ -561,7 +565,7 @@
         <!-- PAYLOAD & TOOLS CONTROL -->
         <div class="sf-section sf-payload-section">
             <div class="sf-section-header" style="justify-content: space-between;">
-                <span><i class="fas fa-toolbox"></i> PAYLOAD &amp; TOOLS CONTROL</span>
+                <span><i class="fas fa-toolbox"></i> PAYLOAD &amp; TOOLS CONTROL {{ sf_tip('Surgical control over what enters the LLM prompt on every turn: tool schemas, Soul directives, memory history, and reasoning tags. Great for reducing token usage and latency.', 'Payload & Tools Control') }}</span>
                 <div style="display: flex; gap: 8px; align-items: center;">
                     <span id="sf-payload-summary" class="sf-inline-summary">Tools ON · Soul ON · Mem ON</span>
                     <button type="button" class="sf-drawer-toggle" id="sf-toggle-payload-btn"
@@ -581,6 +585,7 @@
                             <div class="sf-toggle-text">
                                 <span class="sf-toggle-title">
                                     Function Calling Tools (JSON Schemas)
+                                    {{ sf_tip('Controls whether Hecos exposes action tools to the model in this chat/preset. Turn OFF for pure fast conversation with zero tool token overhead and strict Conversation Mode guardrails.', 'Function Calling Tools') }}
                                     <span class="sf-toggle-badge" id="sf-payload-tools-badge">Auto</span>
                                 </span>
                                 <span class="sf-toggle-desc">Per-chat/preset LLM prompt exposure. Does not affect system <em>Lazy Load</em> (startup/RAM in Module Manager).</span>
@@ -595,7 +600,7 @@
                     <div id="sf-tools-scope-panel" class="sf-tools-scope-panel">
                         <div class="sf-tools-mode-row">
                             <div class="sf-tools-mode-info">
-                                <span class="sf-tools-mode-title"><i class="fas fa-sliders-h"></i> Payload Tool Selection</span>
+                                <span class="sf-tools-mode-title"><i class="fas fa-sliders-h"></i> Payload Tool Selection {{ sf_tip('All (Auto) exposes every active non-lazy tool automatically. Granular Selection lets you cherry-pick exact modules or individual functions with live token-budget estimates.', 'Payload Tool Selection') }}</span>
                                 <span class="sf-tools-mode-hint">Choose which modules/tools the LLM can see in this context — system packages stay untouched.</span>
                             </div>
                             <div class="sf-tools-mode-switch" role="group" aria-label="Tool selection mode">
@@ -626,6 +631,7 @@
                             <div class="sf-toggle-text">
                                 <span class="sf-toggle-title">
                                     Soul Directives
+                                    {{ sf_tip('Injects the active Soul identity, tone, and behavioral prompt. Disable for a completely neutral, unstyled Pure LLM response.', 'Soul Directives') }}
                                     <span class="sf-toggle-badge">Context Injection</span>
                                 </span>
                                 <span class="sf-toggle-desc">Inject active Soul traits, identity, and tone into the system prompt (does not toggle <code>PERSONALITY</code> action tools). Disable for neutral LLM mode.</span>
@@ -643,6 +649,7 @@
                             <div class="sf-toggle-text">
                                 <span class="sf-toggle-title">
                                     Memory Vault &amp; History
+                                    {{ sf_tip('Sends recent chat turns and retrieved episodic memories to the LLM. Disable for isolated one-shot queries (e.g. translations or summaries) unaffected by earlier chat context.', 'Memory Vault & History') }}
                                     <span class="sf-toggle-badge">Context Injection</span>
                                 </span>
                                 <span class="sf-toggle-desc">Attach conversation history, memories, and RAG context (does not toggle <code>MEMORY</code> action tools). Disable for isolated single-turn queries.</span>
@@ -658,7 +665,7 @@
                         <div class="sf-toggle-info">
                             <div class="sf-toggle-icon"><i class="fas fa-brain"></i></div>
                             <div class="sf-toggle-text">
-                                <span class="sf-toggle-title">Enable Thinking / Reasoning</span>
+                                <span class="sf-toggle-title">Enable Thinking / Reasoning {{ sf_tip('Allows reasoning-capable models (Gemma 4, Qwen 3, DeepSeek-R1) to generate internal thinking tokens before answering. Turn OFF for much faster direct replies.', 'Enable Thinking / Reasoning') }}</span>
                                 <span class="sf-toggle-desc">Disable to send <code>think=false</code> to Ollama — faster responses, no reasoning chain. Supported by Gemma 4, Qwen3, DeepSeek-R1.</span>
                             </div>
                         </div>
@@ -671,7 +678,7 @@
                         <div class="sf-toggle-info">
                             <div class="sf-toggle-icon"><i class="fas fa-lightbulb"></i></div>
                             <div class="sf-toggle-text">
-                                <span class="sf-toggle-title">Include Thinking in History (&lt;think&gt;)</span>
+                                <span class="sf-toggle-title">Include Thinking in History (&lt;think&gt;) {{ sf_tip('Controls whether previous turns keep their internal <think> reasoning blocks when sent back to the model. Keeping this OFF saves context tokens.', 'Include Thinking in History') }}</span>
                                 <span class="sf-toggle-desc">Keep reasoning chains in recent conversation turns.</span>
                             </div>
                         </div>
@@ -687,7 +694,7 @@
         <!-- QUICK TEST LAB -->
         <div class="sf-section sf-lab-section">
             <div class="sf-section-header" style="justify-content: space-between;">
-                <span><i class="fas fa-flask"></i> QUICK TEST LAB</span>
+                <span><i class="fas fa-flask"></i> QUICK TEST LAB {{ sf_tip('Isolated sandbox to test your current Model, Soul, Inference, Payload, and Voice settings in real time with latency metrics — without writing anything into your chat history or Memory Vault.', 'Quick Test Lab') }}</span>
                 <span style="font-size: 11px; font-weight: 400; color: var(--text-muted); text-transform: none;">
                     Instantly test your configuration without saving to chat history
                 </span>
@@ -698,7 +705,7 @@
                     placeholder="Type a test prompt..."
                     onkeydown="if(event.key==='Enter'){event.preventDefault(); window.sfRunLabTest();}">
                 <label style="display:flex; align-items:center; gap:5px; font-size:12px; color:var(--text-muted); cursor:pointer; white-space:nowrap;">
-                    <input type="checkbox" id="sf-lab-tts"> <i class="fas fa-microphone-lines" style="color:var(--accent);"></i> Voice
+                    <input type="checkbox" id="sf-lab-tts"> <i class="fas fa-microphone-lines" style="color:var(--accent);"></i> Voice {{ sf_tip('Automatically synthesize and play the Quick Test Lab response using the currently selected TTS engine and voice.', 'Test Lab Voice Playback') }}
                 </label>
                 <button type="button" id="sf-lab-run-btn" class="btn btn-primary btn-sm" onclick="window.sfRunLabTest()"
                     style="padding: 6px 14px; white-space: nowrap;">
@@ -772,6 +779,6 @@
 </div>
 
 <!-- Modular Extension Hook: Ecosystem & Store Self-Awareness -->
-<script defer src="/ext/awareness/static/js/awareness_preset_hook.js"></script>
+<script defer src="/ext/awareness/static/js/awareness_preset_hook.js?v=20261215_tips1"></script>
 <!-- Modular Extension Hook: Proactive Companion -->
-<script defer src="/ext/companion/static/js/companion_preset_hook.js?v=20261210_preset2"></script>
+<script defer src="/ext/companion/static/js/companion_preset_hook.js?v=20261215_tips1"></script>

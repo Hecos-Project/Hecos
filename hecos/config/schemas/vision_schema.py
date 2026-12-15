@@ -3,7 +3,7 @@ MODULE: Vision (Multimodal Perception) Config Schema
 DESCRIPTION: Pydantic v2 model for config/vision.yaml, including shared Vision Core
              (Camera Hub, Optical Privacy Shutter, and Local Face Identity).
 """
-from typing import List, Literal, Optional
+from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, Field, model_validator
 
 
@@ -156,6 +156,73 @@ class VisionFaceIdentityConfig(BaseModel):
     )
 
 
+class VisionLiveVisionConfig(BaseModel):
+    """
+    Continuous Live Vision Watcher ("Eyes Always Open"):
+    - 2-stage pipeline: lightweight CPU motion/change gate -> privacy-locked VLM semantic delta.
+    - Strictly gated by OpticalPrivacyConfig (shutter_open, RAM-only, Incognito auto-pause).
+    - Local Ollama by default; Cloud Vision remains locked unless unlocked via 2-Step Privacy Lock.
+    """
+    enabled: bool = Field(
+        default=False,
+        description="Enable continuous background visual commentary across watched cameras (requires shutter_open)",
+    )
+    watched_camera_ids: List[str] = Field(
+        default_factory=list,
+        description="Camera IDs to monitor in round-robin (empty = follow camera_hub.active_camera_id)",
+    )
+    reactivity_profile: Literal["quiet", "balanced", "live"] = Field(
+        default="balanced",
+        description="Commentary cadence profile: quiet | balanced | live",
+    )
+    poll_interval_sec: float = Field(
+        default=0.0, ge=0.0, le=60.0,
+        description="Override CPU frame-motion check interval in seconds (0 = auto from reactivity_profile)",
+    )
+    motion_threshold: float = Field(
+        default=0.0, ge=0.0, le=0.5,
+        description="Override CPU normalized frame-delta threshold [0.005..0.5] (0 = auto from reactivity_profile)",
+    )
+    min_vlm_interval_sec: float = Field(
+        default=0.0, ge=0.0, le=300.0,
+        description="Override minimum seconds between VLM scene calls per camera (0 = auto from reactivity_profile)",
+    )
+    heartbeat_vlm_sec: float = Field(
+        default=45.0, ge=0.0, le=600.0,
+        description="Periodic fallback VLM check interval even on low motion (0 disables low-motion heartbeat)",
+    )
+    min_comment_interval_sec: float = Field(
+        default=0.0, ge=0.0, le=600.0,
+        description="Override minimum global cooldown between non-critical live commentary events (0 = auto)",
+    )
+    inject_scene_in_chat: bool = Field(
+        default=True,
+        description="Inject latest live scene summary into Chat LLM system prompt while Live Vision is active",
+    )
+    pause_when_llm_busy: bool = Field(
+        default=True,
+        description="Skip VLM polling while Chat LLM or TTS voice output is actively running to prevent VRAM/audio contention",
+    )
+    emit_bus_events: bool = Field(
+        default=True,
+        description="Publish vision.live.* events on hecos.core.events.bus for Proactive Companion",
+    )
+    category_cooldowns: Dict[str, int] = Field(
+        default_factory=lambda: {
+            "eating": 2700,
+            "drinking": 1800,
+            "pet": 600,
+            "object_shown": 60,
+            "gesture": 60,
+            "activity_change": 420,
+            "person_entered": 300,
+            "environment": 900,
+            "alert": 30,
+        },
+        description="Per-category anti-spam cooldown in seconds so ongoing states (e.g. a meal) are commented once",
+    )
+
+
 class VisionConfig(BaseModel):
     """Root schema for config/vision.yaml (Multimodal Perception + Shared Vision Core)."""
     enabled: bool = Field(default=True, description="Master switch for vision / multimodal perception")
@@ -172,3 +239,4 @@ class VisionConfig(BaseModel):
     camera_hub: VisionCameraHubConfig = Field(default_factory=VisionCameraHubConfig)
     optical_privacy: VisionOpticalPrivacyConfig = Field(default_factory=VisionOpticalPrivacyConfig)
     face_identity: VisionFaceIdentityConfig = Field(default_factory=VisionFaceIdentityConfig)
+    live_vision: VisionLiveVisionConfig = Field(default_factory=VisionLiveVisionConfig)

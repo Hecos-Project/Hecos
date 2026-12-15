@@ -1,11 +1,47 @@
 {
-    "tag": "ATLAS_MAN",
-    "name": "Atlas Man",
-    "version": "1.0.1",
-    "description": "Persona pack: Atlas Man",
-    "lazy_load": false,
-    "is_class_based": false,
-    "commands": {},
-    "tool_schema": [],
-    "slash_commands": []
+  "author": "Antonio Meloni",
+  "category": "PERSONAS",
+  "dependencies": [],
+  "description": "Soul pack: Atlas Man — Imposing, authoritative digital guardian, protective and surgically precise.",
+  "icon": "⚡",
+  "icon_url": "",
+  "id": "atlas_man",
+  "is_class_based": false,
+  "lazy_load": false,
+  "license": "GPL-3.0",
+  "manifest_version": "1",
+  "name": "Atlas Man",
+  "pip_isolation": "shared",
+  "pip_requirements": [],
+  "plugin_dir": "Atlas_Man",
+  "plugin_tag": "PERSONA",
+  "python_requires": ">=3.11",
+  "readme": "README.md",
+  "readme_url": "",
+  "screenshots": [
+    "https://raw.githubusercontent.com/Hecos-Project/Hecos-Packages/main/sources/personas/Atlas_Man_src/preview_1.png"
+  ],
+  "type": "persona",
+  "version": "1.0.3",
+  "date": "",
+  "update_date": "2026-12-15T06:29:18Z",
+  "changelog": "v1.0.3: Upgraded to calibrated 12-trait psychological profile (6 Core + 6 Psychological & Style Depth, with 0=OFF support).",
+  "signature": "gp812HGmiPiRF8QPxlpmYM2XhRUkb5FJ1/k/Zas0W0uRM+U/Y07hENRpV0QBjwTwiBc8B1qkqG8La6oFZyhZAQ==",
+  "capabilities": {
+    "llm_tools": [],
+    "slash_commands": [],
+    "has_widget": false,
+    "has_config_panel": false,
+    "has_api_routes": false,
+    "has_system_calls": false,
+    "syscall_notes": "",
+    "notes": ""
+  },
+  "file_hashes": {
+    "preview_1.png": "959e3aa3e495b0db7e54e7d88044d2da43ad3fbcaf1e3541970fa9109224708f",
+    "README.md": "27e160f9f969a441f8c0dee963820e9896e1ebae4f99a5be8a18fd38ba00cf34",
+    "Atlas_Man/persona.yaml": "f589f1602bb4ec4c04c00cfe4dd14e67be7ec1004d104c6f8a639d79915213b7",
+    "Atlas_Man/avatars/Atlas.png": "8184b7635e15032adba8431996248b37c71c7292eec2d5f994761666cfcaab91",
+    "avatars/atlas_man_Avatar.png": "959e3aa3e495b0db7e54e7d88044d2da43ad3fbcaf1e3541970fa9109224708f"
+  }
 }

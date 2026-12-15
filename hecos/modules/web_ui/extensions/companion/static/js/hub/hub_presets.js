@@ -23,6 +23,7 @@
                 cooldown_sec: Number(r.cooldown_sec ?? 60),
                 channels: Array.isArray(r.channels) ? r.channels.slice().sort() : [],
                 style_mode: String(r.style_mode || ''),
+                fallback_template: String(r.fallback_template || ''),
             };
         });
         const sortedCustom = {};
@@ -153,8 +154,7 @@
             }
         }
         if (countBadge) {
-            const rulesNote = activeObj ? ` · ${activeObj.rules_active}/${activeObj.rules_total} rules` : '';
-            countBadge.textContent = `${_companionPresets.length} presets${rulesNote}`;
+            countBadge.textContent = `${_companionPresets.length} presets`;
         }
         if (descEl) {
             descEl.textContent = activeObj && activeObj.description
@@ -179,8 +179,8 @@
                 ? '<i class="fas fa-star"></i> Default'
                 : '<i class="far fa-star"></i> Default';
             defBtn.title = isDefActive
-                ? 'Currently marked as startup default preset'
-                : 'Mark selected preset as startup default';
+                ? 'Currently marked as default fallback preset'
+                : 'Mark selected preset as default fallback preset';
         }
 
         const cfg = (opts && opts.config) || (NS.getConfig && NS.getConfig());

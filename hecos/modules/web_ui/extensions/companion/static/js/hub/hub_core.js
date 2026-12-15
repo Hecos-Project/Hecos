@@ -1,6 +1,7 @@
 /* hecos/modules/web_ui/extensions/companion/static/js/hub/hub_core.js
- * Core Central Hub controller: form state, telemetry, Privacy Lock, test runner,
- * and live BroadcastChannel sync with Module Manager -> Core System (Built-in).
+ * Core Central Hub controller: workspace tabs, form state, Privacy Lock,
+ * load/save/reset config, and BroadcastChannel sync with Module Manager.
+ * Telemetry, Quick Test & LAN ARP live list live in hub_telemetry_lan.js.
  */
 (function () {
     'use strict';
@@ -28,8 +29,9 @@
         if (key === 'journal' && typeof window.companionRefreshJournal === 'function') {
             window.companionRefreshJournal();
         }
-        if (key === 'guards_ice' && typeof NS.refreshAddressBookEmergencyBridge === 'function') {
-            NS.refreshAddressBookEmergencyBridge();
+        if (key === 'guards_ice') {
+            if (typeof NS.refreshAddressBookEmergencyBridge === 'function') NS.refreshAddressBookEmergencyBridge();
+            if (typeof NS.refreshLanDevices === 'function') NS.refreshLanDevices();
         }
     };
 
@@ -40,97 +42,6 @@
             if (saved && VALID_TABS.has(saved)) initial = saved;
         } catch (_) {}
         window.companionSwitchTab(initial);
-    }
-
-    const SECTION_STORAGE_KEY = 'hecos_cmp_sections_open_v1';
-    const DEFAULT_SECTIONS_OPEN = {
-        identity: false,
-        failover: false,
-        guards: false,
-        contacts: false,
-        journal: true,
-    };
-
-    function loadSectionOpenMap() {
-        try {
-            const raw = localStorage.getItem(SECTION_STORAGE_KEY);
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                if (parsed && typeof parsed === 'object') {
-                    return Object.assign({}, DEFAULT_SECTIONS_OPEN, parsed);
-                }
-            }
-        } catch (_) {}
-        return Object.assign({}, DEFAULT_SECTIONS_OPEN);
-    }
-
-    function saveSectionOpenMap(map) {
-        try {
-            localStorage.setItem(SECTION_STORAGE_KEY, JSON.stringify(map));
-        } catch (_) {}
-    }
-
-    function applySectionStateDOM(sectionId, isOpen) {
-        const card = document.querySelector(`.cmp-collapsible-card[data-cmp-section="${sectionId}"]`);
-        if (!card) return;
-        card.classList.toggle('is-collapsed', !isOpen);
-        const btn = card.querySelector('.cmp-sec-toggle-btn');
-        if (btn) {
-            btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-            btn.title = isOpen ? 'Collapse section (-)' : 'Expand section (+)';
-            const icon = btn.querySelector('i');
-            if (icon) icon.className = isOpen ? 'fas fa-minus-circle' : 'fas fa-plus-circle';
-        }
-    }
-
-    function initCollapsibleSections() {
-        const map = loadSectionOpenMap();
-        Object.keys(DEFAULT_SECTIONS_OPEN).forEach((secId) => {
-            applySectionStateDOM(secId, Boolean(map[secId]));
-        });
-    }
-
-    window.companionToggleSection = function (sectionId) {
-        const key = String(sectionId || '');
-        if (!key) return;
-        const map = loadSectionOpenMap();
-        const nextOpen = !Boolean(map[key]);
-        map[key] = nextOpen;
-        saveSectionOpenMap(map);
-        applySectionStateDOM(key, nextOpen);
-    };
-
-    function updateSectionSummaries(cfg) {
-        if (!cfg) return;
-        const idBadge = document.getElementById('cmp-sum-identity');
-        if (idBadge) {
-            const sevMap = { info: 'All Severities', important: 'Important & Critical', critical: 'Critical Only' };
-            const styleMap = { creative_live: 'Creative Live', persona_llm: 'Guided LLM', template_fast: 'Static Fast' };
-            const sevTxt = sevMap[cfg.min_severity || 'info'] || 'All Severities';
-            const style = styleMap[cfg.default_style_mode] || cfg.default_style_mode || 'Creative Live';
-            const preset = cfg.dedicated_preset_id ? ` · ${cfg.dedicated_preset_id}` : '';
-            idBadge.textContent = `${sevTxt} · ${style}${preset}`;
-        }
-
-        const foBadge = document.getElementById('cmp-sum-failover');
-        if (foBadge) {
-            const fo = cfg.failover || {};
-            const unlocked = Boolean(fo.cloud_failover_unlocked && fo.allow_local_to_cloud_failover);
-            foBadge.textContent = unlocked ? 'Cloud Opt-in Unlocked' : 'Cloud Locked (Private)';
-            foBadge.classList.toggle('is-warn', unlocked);
-        }
-
-        const gdBadge = document.getElementById('cmp-sum-guards');
-        if (gdBadge) {
-            const wd = cfg.network_watchdog || {};
-            const g = cfg.context_guards || {};
-            const wdTxt = wd.enabled !== false ? 'Watchdog ON' : 'Watchdog OFF';
-            const quietTxt = g.quiet_hours_enabled !== false
-                ? ` · Quiet ${g.quiet_hours_start || '23:30'}–${g.quiet_hours_end || '08:00'}`
-                : '';
-            gdBadge.textContent = `${wdTxt}${quietTxt}`;
-            gdBadge.classList.toggle('is-zero', wd.enabled === false);
-        }
     }
 
     NS.getConfig = () => _cmpConfig;
@@ -152,61 +63,6 @@
         if (allowRow) allowRow.classList.toggle('cmp-locked-row', !unlocked);
         if (box) box.classList.toggle('is-unlocked', Boolean(unlocked));
         if (icon) icon.className = unlocked ? 'fas fa-lock-open' : 'fas fa-lock';
-    }
-
-    function renderTelemetry(status) {
-        if (!status) return;
-        const engEl = document.getElementById('cmp-stat-engine');
-        const netEl = document.getElementById('cmp-stat-network');
-        const wdEl = document.getElementById('cmp-stat-watchdog');
-        const lockEl = document.getElementById('cmp-stat-cloud-lock');
-        const quietEl = document.getElementById('cmp-stat-quiet');
-        const quietTile = document.getElementById('cmp-stat-quiet-tile');
-        const quietBadge = document.getElementById('cmp-quiet-live-badge');
-        const delEl = document.getElementById('cmp-stat-delivered');
-        const pauseLabel = document.getElementById('cmp-pause-label');
-
-        if (engEl) {
-            const label = !status.enabled ? 'OFF' : (status.session_paused ? 'PAUSED (DND)' : 'ACTIVE');
-            engEl.textContent = label;
-            engEl.className = 'cmp-stat-val ' + (!status.enabled ? 'is-err' : (status.session_paused ? 'is-warn' : 'is-ok'));
-        }
-        if (netEl) {
-            netEl.textContent = status.network_offline ? 'OFFLINE' : 'ONLINE';
-            netEl.className = 'cmp-stat-val ' + (status.network_offline ? 'is-err' : 'is-ok');
-        }
-        if (wdEl) {
-            const wdRunning = Boolean(status.watchdog && status.watchdog.running);
-            wdEl.textContent = wdRunning ? 'MONITORING' : 'STOPPED';
-            wdEl.className = 'cmp-stat-val ' + (wdRunning ? 'is-ok' : 'is-warn');
-        }
-        if (lockEl) {
-            const locked = status.cloud_failover_locked !== false;
-            lockEl.textContent = locked ? 'LOCKED (SAFE)' : 'OPT-IN UNLOCKED';
-            lockEl.className = 'cmp-stat-val ' + (locked ? 'is-locked' : 'is-warn');
-        }
-        if (quietEl) {
-            const qEnabled = status.quiet_hours_enabled !== false;
-            const qActive = Boolean(status.quiet_hours_active);
-            const qWin = status.quiet_hours_window ? ` (${status.quiet_hours_window})` : '';
-            if (!qEnabled) {
-                quietEl.innerHTML = '<i class="fas fa-bell"></i> OFF';
-                quietEl.className = 'cmp-stat-val';
-            } else if (qActive) {
-                quietEl.innerHTML = `<i class="fas fa-moon"></i> NIGHT${qWin}`;
-                quietEl.className = 'cmp-stat-val is-night';
-            } else {
-                quietEl.innerHTML = `<i class="fas fa-sun"></i> DAYTIME`;
-                quietEl.className = 'cmp-stat-val is-ok';
-            }
-            if (quietTile) quietTile.classList.toggle('is-night-active', Boolean(qEnabled && qActive));
-            if (quietBadge) {
-                quietBadge.style.display = (qEnabled && qActive) ? 'inline-flex' : 'none';
-                quietBadge.title = `Night Mode / Quiet Hours is active right now${qWin}: non-critical proactive messages are delivered as text without spoken TTS.`;
-            }
-        }
-        if (delEl) delEl.textContent = String((status.stats && status.stats.delivered) ?? 0);
-        if (pauseLabel) pauseLabel.textContent = status.session_paused ? 'Resume Session' : 'Pause Session (DND)';
     }
 
     function populatePresetDropdown(presets, selectedId) {
@@ -266,8 +122,8 @@
 
         if (typeof NS.renderRules === 'function') NS.renderRules(cfg.rules || {}, _cmpCatalog, _cmpCategories);
         if (typeof NS.refreshAddressBookEmergencyBridge === 'function') NS.refreshAddressBookEmergencyBridge();
-        updateSectionSummaries(cfg);
-        renderTelemetry(status);
+        if (typeof NS.refreshLanDevices === 'function') NS.refreshLanDevices();
+        if (typeof NS.renderTelemetry === 'function') NS.renderTelemetry(status);
     }
 
     NS.applyFullServerPayload = function (data, opts) {
@@ -360,7 +216,7 @@
             const data = await res.json();
             if (res.ok && data.ok) {
                 if (_cmpConfig) _cmpConfig.session_paused = data.session_paused;
-                renderTelemetry(data.status);
+                if (typeof NS.renderTelemetry === 'function') NS.renderTelemetry(data.status);
                 NS.showStatus(data.session_paused ? 'Session DND Paused' : '✓ Session Resumed', false);
             }
         } catch (err) {
@@ -379,12 +235,22 @@
             });
             const data = await res.json();
             if (res.ok && data.ok) {
+                const prevWd = (_cmpConfig && _cmpConfig.network_watchdog) || {};
+                const nextWd = (data.config && data.config.network_watchdog) || {};
+                const wdFlagsChanged = (
+                    prevWd.enabled !== nextWd.enabled ||
+                    prevWd.arp_scan_enabled !== nextWd.arp_scan_enabled ||
+                    prevWd.check_proxy_vpn !== nextWd.check_proxy_vpn ||
+                    prevWd.check_public_ip !== nextWd.check_public_ip
+                );
                 _cmpConfig = data.config;
                 if (data.catalog) _cmpCatalog = data.catalog;
                 const fo = (data.config && data.config.failover) || {};
                 applyCloudLockUI(Boolean(fo.cloud_failover_unlocked), Boolean(fo.allow_local_to_cloud_failover));
-                updateSectionSummaries(data.config);
-                renderTelemetry(data.status);
+                if (wdFlagsChanged && typeof NS.renderRules === 'function') {
+                    NS.renderRules(data.config.rules || {}, _cmpCatalog, _cmpCategories);
+                }
+                if (typeof NS.renderTelemetry === 'function') NS.renderTelemetry(data.status);
                 if (typeof NS.updatePresetDirtyState === 'function') NS.updatePresetDirtyState(data.config);
                 if (!silent) NS.showStatus('✓ Companion configuration saved.', false);
             } else {
@@ -416,89 +282,11 @@
         }
     };
 
-    window.companionRunQuickTest = async function (eventType, simulateOffline, btnEl) {
-        const esc = NS.escHtml;
-        const origHtml = btnEl ? btnEl.innerHTML : '';
-        if (btnEl) {
-            btnEl.disabled = true;
-            btnEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Testing...';
-        }
-        const ruleCard = document.querySelector(`.cmp-rule-item[data-topic="${CSS.escape(eventType)}"]`);
-        const inlineBox = ruleCard ? ruleCard.querySelector('.cmp-rule-test-result') : null;
-        if (inlineBox) {
-            inlineBox.style.display = 'block';
-            inlineBox.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating announcement &amp; voice...';
-        }
-        NS.showStatus(`Running test '${eventType}'...`, false);
-        try {
-            const res = await fetch('/api/ext/companion/test', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    event_type: eventType,
-                    simulate_offline: simulateOffline ? true : null,
-                    ignore_rule_disabled: true,
-                }),
-            });
-            const data = await res.json();
-            if (res.ok && data.ok) {
-                if (data.status) renderTelemetry(data.status);
-                if (data.suppressed) {
-                    const msg = `Test suppressed by policy: ${data.reason}`;
-                    if (inlineBox) inlineBox.textContent = msg;
-                    NS.showStatus(msg, true);
-                    NS.showToast(msg, true);
-                } else {
-                    const ev = data.event || {};
-                    const text = ev.text || 'Delivered';
-                    const fo = ev.failover_mode || 'none';
-                    const langTag = ev.language ? ev.language.toUpperCase() : '';
-                    const styleTag = ev.style_used || '';
-                    const preset = ev.preset_name ? `[${ev.preset_name}] ` : '';
-                    const audioUrl = ev.audio_url || '';
-
-                    if (audioUrl && ev.auto_play_browser !== false) {
-                        window.companionPlayAudio(audioUrl);
-                    }
-                    if (inlineBox) {
-                        const replayBtn = audioUrl
-                            ? `<button type="button" class="cmp-btn-mini" style="margin-left:8px;" onclick="window.companionPlayAudio('${esc(audioUrl)}')"><i class="fas fa-volume-high"></i> Replay</button>`
-                            : '';
-                        const metaChips = [langTag, styleTag, fo !== 'none' ? `failover:${fo}` : ''].filter(Boolean).join(' · ');
-                        inlineBox.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                            <span><strong>${esc(preset)}</strong>${esc(text)} <em style="color:var(--muted);font-size:0.86em;">(${esc(metaChips)})</em></span>
-                            ${replayBtn}
-                        </div>`;
-                    }
-                    NS.showStatus(`✓ Delivered (${langTag} · ${styleTag}): ${preset}${text}`, false);
-                    NS.showToast(`${preset}${text}`, false);
-                }
-                if (typeof window.companionRefreshJournal === 'function') window.companionRefreshJournal();
-            } else {
-                const errMsg = 'Test failed: ' + (data.error || 'Unknown error');
-                if (inlineBox) inlineBox.textContent = errMsg;
-                NS.showStatus(errMsg, true);
-                NS.showToast(errMsg, true);
-            }
-        } catch (err) {
-            const errMsg = 'Test error: ' + err;
-            if (inlineBox) inlineBox.textContent = errMsg;
-            NS.showStatus(errMsg, true);
-            NS.showToast(errMsg, true);
-        } finally {
-            if (btnEl) {
-                btnEl.disabled = false;
-                btnEl.innerHTML = origHtml;
-            }
-        }
-    };
-
     let _loadPanelInFlight = null;
     let _lastLoadedAt = 0;
 
     window.companionLoadPanel = async function (force = false) {
         if (!force && _loadPanelInFlight) return _loadPanelInFlight;
-        // Skip duplicate non-forced back-to-back calls (hub_core init + config_core_navigation showTab)
         if (!force && _lastLoadedAt && (Date.now() - _lastLoadedAt) < 1200) return;
 
         const run = (async () => {
@@ -532,6 +320,6 @@
     } catch (_) {}
 
     initWorkspaceTabs();
-    initCollapsibleSections();
+    if (typeof NS.startLiveTelemetryPolling === 'function') NS.startLiveTelemetryPolling();
     window.companionLoadPanel();
 })();

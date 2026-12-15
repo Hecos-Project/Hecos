@@ -161,7 +161,14 @@ class ProactiveEngine:
         return cfg
 
     def _broadcast_status(self, cfg: Optional[CompanionConfig] = None) -> None:
+        from hecos.core.proactive.policy import is_within_quiet_hours
         active_cfg = cfg or load_companion_config()
+        guards = active_cfg.context_guards
+        quiet_active = bool(
+            guards.quiet_hours_enabled
+            and is_within_quiet_hours(guards.quiet_hours_start, guards.quiet_hours_end)
+        )
+        quiet_window = f"{guards.quiet_hours_start}–{guards.quiet_hours_end}"
         try:
             from hecos.modules.web_ui.server import get_state_manager
             sm = get_state_manager()
@@ -171,6 +178,9 @@ class ProactiveEngine:
                     {
                         "enabled": active_cfg.enabled,
                         "session_paused": active_cfg.session_paused,
+                        "quiet_hours_enabled": bool(guards.quiet_hours_enabled),
+                        "quiet_hours_active": quiet_active,
+                        "quiet_hours_window": quiet_window,
                         "autonomy_profile": active_cfg.autonomy_profile,
                         "dedicated_preset_id": active_cfg.dedicated_preset_id,
                         "network_offline": is_network_offline(),
@@ -299,6 +309,15 @@ class ProactiveEngine:
                     self._last_result = res
                 return res
 
+            afk_sensor = self._sensors.get("afk_monitor")
+            user_is_afk = bool(
+                not is_interactive_test
+                and not dry_run
+                and event_type != "companion.afk.welcome_back"
+                and afk_sensor is not None
+                and hasattr(afk_sensor, "is_user_afk")
+                and afk_sensor.is_user_afk()
+            )
             res = self._outbox.dispatch(
                 event,
                 decision,
@@ -306,6 +325,7 @@ class ProactiveEngine:
                 voice_output=cfg.voice_output,
                 is_interactive_test=is_interactive_test,
                 dry_run=dry_run,
+                afk_seen=not user_is_afk,
             )
             elapsed_ms = int((time.perf_counter() - t0) * 1000)
             ev_out = res.get("event") or {}

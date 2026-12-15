@@ -11,7 +11,7 @@
   "cmp_stat_watchdog": "Watchdog Rete",
   "cmp_stat_cloud_lock": "Failover Cloud",
   "cmp_stat_delivered": "Avvisi Inviati",
-  "cmp_sec_identity": "Identità, Profilo di Autonomia & Delega Global Preset",
+  "cmp_sec_identity": "Identità, Filtro Severità & Delega Global Preset",
   "cmp_profile_label": "Profilo di Autonomia",
   "cmp_preset_label": "Global Preset Dedicato (Voce & Cervello)",
   "cmp_preset_follow": "Segui Global Preset attivo di sistema (Predefinito)",

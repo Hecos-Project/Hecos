@@ -75,7 +75,7 @@
                     <div class="toggle-row">
                         <div class="toggle-info">
                             Inject Live Viewer Identity into Chat
-                            ${tip('Informs the active Persona LLM who is physically seated at the screen (or alerts if someone else replaces the logged-in owner) without guessing faces from old profile photos.', 'Inject Live Viewer Identity')}
+                            ${tip('Informs the active Soul LLM who is physically seated at the screen (or alerts if someone else replaces the logged-in owner) without guessing faces from old profile photos.', 'Inject Live Viewer Identity')}
                             <div class="toggle-sub">Tells Hecos if another person (e.g. Bob or a stranger) sits down at your logged-in PC.</div>
                         </div>
                         <label class="switch">

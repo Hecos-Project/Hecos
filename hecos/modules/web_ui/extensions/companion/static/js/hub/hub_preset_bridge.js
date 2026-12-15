@@ -68,7 +68,7 @@
 
             if (!arr.length) {
                 list.innerHTML = `<div style="color:var(--muted); font-size:0.82rem; padding:6px 2px;">
-                    No Emergency (ICE) contacts in Address Book yet. Click <strong>Load Emergency Pack</strong> for official national numbers (112/118/911) or open <strong>Address Book</strong> to mark family &amp; doctor contacts as ICE.
+                    No Emergency (ICE) contacts in Address Book yet. Select a country under <strong>Emergency Pack</strong> below for official national numbers (112/118/911) or open <strong>Address Book</strong> to mark family &amp; doctor contacts as ICE.
                 </div>`;
                 return;
             }

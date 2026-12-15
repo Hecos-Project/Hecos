@@ -192,6 +192,58 @@ def init_routes(app):
         except Exception as exc:
             return jsonify({"ok": False, "error": str(exc)}), 400
 
+    @app.route("/api/ext/vision_core/live/status", methods=["GET"])
+    @login_required
+    def api_vision_core_live_status():
+        try:
+            svc = get_vision_core()
+            return jsonify({"ok": True, "live_vision": svc.live_watcher.get_status()})
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/vision_core/live/toggle", methods=["POST"])
+    @login_required
+    def api_vision_core_live_toggle():
+        try:
+            body = request.get_json(silent=True) or {}
+            enabled = body.get("enabled", None)
+            if enabled is not None:
+                enabled = bool(enabled)
+            profile = body.get("reactivity_profile")
+            watched = body.get("watched_camera_ids")
+            svc = get_vision_core()
+            res = svc.set_live_vision_enabled(
+                enabled=enabled,
+                open_shutter=bool(body.get("open_shutter", True)),
+                reactivity_profile=profile,
+                watched_camera_ids=watched if isinstance(watched, list) else None,
+            )
+            return jsonify(res), (200 if res.get("ok") else 409)
+        except Exception as exc:
+            logger.error(f"[Ext:VisionCore] live/toggle error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/vision_core/live/profile", methods=["POST"])
+    @login_required
+    def api_vision_core_live_profile():
+        try:
+            body = request.get_json(force=True) or {}
+            patch: dict = {"live_vision": {}}
+            if body.get("reactivity_profile") in ("quiet", "balanced", "live"):
+                patch["live_vision"]["reactivity_profile"] = body["reactivity_profile"]
+            if isinstance(body.get("watched_camera_ids"), list):
+                patch["live_vision"]["watched_camera_ids"] = [
+                    str(x).strip() for x in body["watched_camera_ids"] if str(x).strip()
+                ]
+            if not patch["live_vision"]:
+                return jsonify({"ok": False, "error": "No valid live_vision updates provided."}), 400
+            update_vision_core_sections(patch)
+            svc = get_vision_core()
+            svc.sync_from_config()
+            return jsonify({"ok": True, "live_vision": svc.live_watcher.get_status()})
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+
     @app.route("/api/ext/vision_core/models/status", methods=["GET"])
     @login_required
     def api_vision_core_models_status():

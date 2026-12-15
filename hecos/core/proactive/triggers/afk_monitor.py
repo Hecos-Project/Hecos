@@ -72,6 +72,17 @@ class AfkReturnSensor:
         with self._lock:
             return self._running
 
+    def is_user_afk(self) -> bool:
+        """Return True if the user is currently detected as AFK."""
+        with self._lock:
+            return self._was_afk
+
+    def configure(self, *, afk_threshold_sec: Optional[float] = None) -> None:
+        """Update live AFK threshold without restarting the monitor thread."""
+        with self._lock:
+            if afk_threshold_sec is not None:
+                self._afk_threshold = max(30.0, float(afk_threshold_sec))
+
     def start(self) -> bool:
         with self._lock:
             if self._running:

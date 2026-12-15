@@ -69,10 +69,18 @@ def update_vision_core_sections(patch: Dict[str, Any]) -> VisionConfig:
     """
     with _LOCK:
         current = load_vision_core_config(force_reload=True).model_dump(mode="json")
-        for key in ("camera_hub", "optical_privacy", "face_identity", "bridge", "net_search"):
+        for key in ("camera_hub", "optical_privacy", "face_identity", "live_vision", "bridge", "net_search"):
             if key in patch and isinstance(patch[key], dict):
                 merged_sub = dict(current.get(key) or {})
-                merged_sub.update(patch[key])
+                if key == "live_vision" and isinstance(patch[key].get("category_cooldowns"), dict):
+                    merged_sub["category_cooldowns"] = {
+                        **dict(merged_sub.get("category_cooldowns") or {}),
+                        **patch[key]["category_cooldowns"],
+                    }
+                    rest = {k: v for k, v in patch[key].items() if k != "category_cooldowns"}
+                    merged_sub.update(rest)
+                else:
+                    merged_sub.update(patch[key])
                 current[key] = merged_sub
         for scalar_key in ("enabled", "max_resolution_px", "jpeg_quality", "timeout_seconds"):
             if scalar_key in patch:

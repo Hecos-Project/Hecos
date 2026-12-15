@@ -272,6 +272,11 @@
             sel.value = selectedId;
         }
         VC.renderSelectedCameraCaps();
+        if (typeof VC.renderWatchedCamerasCheckboxes === 'function') {
+            const cfg = typeof VC.getConfig === 'function' ? VC.getConfig() : null;
+            const picked = (cfg && cfg.live_vision && cfg.live_vision.watched_camera_ids) || [];
+            VC.renderWatchedCamerasCheckboxes(_lastCamerasCache, picked);
+        }
     };
 
     VC.renderSelectedCameraCaps = function (browserTrackCaps) {

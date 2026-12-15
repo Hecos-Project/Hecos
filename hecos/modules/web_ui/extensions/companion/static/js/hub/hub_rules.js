@@ -91,7 +91,10 @@
         const tType = meta.trigger_type || 'bus_event';
         const tc = meta.trigger_config || {};
         if (tType === 'daily_time' && tc.time) {
-            return `<span class="cmp-meta-pill" title="Daily scheduled time"><i class="fas fa-clock"></i> ${NS.escHtml(tc.time)}</span>`;
+            const daysTxt = Array.isArray(tc.days) && tc.days.length && tc.days.length < 7
+                ? ` · ${tc.days.join(',')}`
+                : '';
+            return `<span class="cmp-meta-pill" title="Daily scheduled time"><i class="fas fa-clock"></i> ${NS.escHtml(tc.time + daysTxt)}</span>`;
         }
         if (tType === 'interval' && tc.every_minutes) {
             return `<span class="cmp-meta-pill" title="Recurring interval"><i class="fas fa-repeat"></i> Every ${Number(tc.every_minutes)}m</span>`;
@@ -113,31 +116,56 @@
             targeted_web_search: { icon: 'fa-globe', label: 'Web Search' },
             system_health: { icon: 'fa-heart-pulse', label: 'Health Check' },
             interactive_question: { icon: 'fa-comments', label: 'Interactive' },
+            vision_scene_checkin: { icon: 'fa-eye', label: 'Vision Check-In' },
         };
         const info = map[meta.context_action];
         if (!info) return '';
         return `<span class="cmp-meta-pill is-action" title="Smart context action: ${NS.escHtml(meta.context_action)}"><i class="fas ${info.icon}"></i> ${info.label}</span>`;
     }
 
+    function formatWatchdogWarningPill(topic, ruleEnabled) {
+        if (!ruleEnabled) return '';
+        const cfg = NS.getConfig && NS.getConfig();
+        const wd = (cfg && cfg.network_watchdog) || {};
+        if (!topic.startsWith('net.')) return '';
+        if (wd.enabled === false) {
+            return '<span class="cmp-meta-pill is-warn" title="Sys Net Watchdog is disabled in Guards, Net & ICE tab — this rule will not trigger automatically."><i class="fas fa-triangle-exclamation"></i> Watchdog OFF</span>';
+        }
+        if (topic === 'net.lan.unknown_device' && wd.arp_scan_enabled === false) {
+            return '<span class="cmp-meta-pill is-warn" title="LAN ARP Intrusion Guard is disabled in Guards, Net & ICE tab."><i class="fas fa-triangle-exclamation"></i> ARP Guard OFF</span>';
+        }
+        if (topic === 'net.vpn_or_proxy.dropped' && wd.check_proxy_vpn === false) {
+            return '<span class="cmp-meta-pill is-warn" title="Proxy / VPN Monitoring is disabled in Guards, Net & ICE tab."><i class="fas fa-triangle-exclamation"></i> Proxy Check OFF</span>';
+        }
+        if (topic === 'net.ip.changed' && wd.check_public_ip === false) {
+            return '<span class="cmp-meta-pill is-warn" title="Public IP Monitoring is disabled in Guards, Net & ICE tab."><i class="fas fa-triangle-exclamation"></i> IP Watch OFF</span>';
+        }
+        return '';
+    }
+
     function renderRuleItem(topic, r, meta) {
         const esc = NS.escHtml;
         const channelsAll = NS.CHANNELS_ALL || [];
-        const title = meta.label_en || topic;
+        const title = (NS.pickLocalizedLabel ? NS.pickLocalizedLabel(meta, topic) : (meta.label_en || topic));
         const sev = r.severity || 'info';
         const channels = Array.isArray(r.channels) ? r.channels : [];
         const rStyle = r.style_mode || '';
         const sourcePackId = meta && meta.source_pack_id ? String(meta.source_pack_id) : '';
         const isCustom = meta && meta.is_builtin === false && !sourcePackId;
+        const isEditedBuiltin = Boolean(meta && meta.is_builtin && meta.is_overridden_builtin);
         const trigPill = formatTriggerMetaPill(meta);
         const actPill = formatActionMetaPill(meta);
+        const wdWarnPill = formatWatchdogWarningPill(topic, Boolean(r.enabled));
         const packBadge = sourcePackId
             ? `<span class="cmp-meta-pill is-pack" title="Provided by HPM Event Pack: ${esc(meta.source_pack_name || sourcePackId)}"><i class="fas fa-cube"></i> ${esc(sourcePackId)}</span>`
             : '';
-        const customBadge = isCustom ? '<span class="cmp-meta-pill is-custom">Custom</span>' : '';
+        const customBadge = isCustom
+            ? '<span class="cmp-meta-pill is-custom">Custom</span>'
+            : (isEditedBuiltin ? '<span class="cmp-meta-pill is-custom" title="Customized built-in event (click Edit to reset to built-in)">Edited</span>' : '');
         const delBtnHtml = isCustom
             ? `<button type="button" class="btn btn-sm btn-danger" title="Delete custom event" onclick="window.companionDeleteCustomEvent('${esc(topic)}')"><i class="fas fa-trash"></i></button>`
             : '';
-        const searchBlob = [title, meta.label_it || '', meta.label_es || '', meta.description || '', topic, meta.category || '', meta.context_action || '', meta.trigger_type || '', sourcePackId].join(' ').toLowerCase();
+        const searchBlob = [title, meta.label_en || '', meta.label_it || '', meta.label_es || '', meta.description || '', topic, meta.category || '', meta.context_action || '', meta.trigger_type || '', sourcePackId].join(' ').toLowerCase();
 
         const chHtml = channelsAll.map((ch) => {
             const active = channels.includes(ch.id);
@@ -148,6 +176,12 @@
                 <i class="fas ${ch.icon}"></i> ${esc(ch.label)}
             </button>`;
         }).join('');
+
+        const customTplChip = (r.fallback_template && String(r.fallback_template).trim())
+            ? `<div class="cmp-rule-tpl-chip" title="Custom static fallback override (edit via pencil icon)">
+                   <i class="fas fa-quote-left"></i> <span>${esc(r.fallback_template)}</span>
+               </div>`
+            : '';
 
         return `
         <div class="cmp-rule-item" data-topic="${esc(topic)}" data-search="${esc(searchBlob)}">
@@ -161,7 +195,7 @@
                     <strong>${esc(title)}</strong>
                     <code style="font-size:0.74rem; color:var(--muted);">${esc(topic)}</code>
                     <span class="cmp-sev-badge cmp-sev-${esc(sev)}">${esc(sev)}</span>
-                    ${packBadge}${customBadge}${trigPill}${actPill}
+                    ${packBadge}${customBadge}${trigPill}${actPill}${wdWarnPill}
                 </div>
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                     <select class="cmp-btn-mini" style="padding:3px 7px;" title="Per-rule generation mode override"
@@ -172,7 +206,7 @@
                         <option value="template_fast" ${rStyle === 'template_fast' ? 'selected' : ''}>Static Template</option>
                     </select>
                     <span style="font-size:0.75rem; color:var(--muted);">Cooldown: ${Number(r.cooldown_sec || 0)}s</span>
-                    <button type="button" class="btn btn-sm btn-secondary" title="Edit trigger, action, and directive" onclick="window.companionOpenEventEditor('${esc(topic)}')">
+                    <button type="button" class="btn btn-sm btn-secondary" title="Edit trigger, channels, action, directive &amp; template" onclick="window.companionOpenEventEditor('${esc(topic)}')">
                         <i class="fas fa-pen"></i>
                     </button>
                     <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionRunQuickTest('${esc(topic)}', false, this)">
@@ -182,24 +216,15 @@
                 </div>
             </div>
             <div class="cmp-channels-row">${chHtml}</div>
-            <div class="cmp-field">
-                <input type="text" value="${esc(r.fallback_template || '')}"
-                    placeholder="Auto-translated to active Spoken Language (leave blank for dynamic i18n, or enter custom static override...)"
-                    onchange="window.companionUpdateRuleTemplate('${esc(topic)}', this.value)">
-            </div>
+            ${customTplChip}
             <div class="cmp-rule-test-result" style="display:none; font-size:0.81rem; padding:8px 10px; border-radius:8px; background:rgba(0,210,190,0.08); border:1px solid rgba(0,210,190,0.28);"></div>
         </div>`;
     }
 
     function updateTotalHeaderBadge(rules) {
-        const badge = document.getElementById('cmp-rules-active-badge');
         const tabBadge = document.getElementById('cmp-tab-badge-rules');
         const topics = Object.keys(rules || {});
         const enabled = topics.filter((t) => rules[t] && rules[t].enabled).length;
-        if (badge) {
-            badge.textContent = `${enabled} / ${topics.length} active`;
-            badge.classList.toggle('is-zero', enabled === 0);
-        }
         if (tabBadge) {
             tabBadge.textContent = `${enabled}/${topics.length}`;
             tabBadge.classList.toggle('is-zero', enabled === 0);
@@ -225,7 +250,7 @@
             const isOpen = NS.isCategoryOpen(grp.id);
             const stats = NS.computeScopeStats(rules, grp.topics);
             const allOn = stats.total > 0 && stats.enabledCount === stats.total;
-            const catTitle = grp.meta.label_en || grp.id;
+            const catTitle = (NS.pickLocalizedLabel ? NS.pickLocalizedLabel(grp.meta, grp.id) : (grp.meta.label_en || grp.id));
             const catColor = grp.meta.color || 'var(--accent)';
             const catIcon = grp.meta.icon || 'fa-folder';
 

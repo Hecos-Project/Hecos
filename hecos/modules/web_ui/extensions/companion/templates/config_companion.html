@@ -7,11 +7,12 @@
 {%- endmacro -%}
 <!-- HECOS PROACTIVE COMPANION & SYSTEM SENTINEL — CENTRAL HUB PANEL (Isolated Extension) -->
 <div id="tab-companion" class="panel">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_layout.css?v=20261215_night1">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_presets.css?v=20261211_glyph1">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_forms.css?v=20261214_tip1">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_rules.css?v=20261211_glyph1">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_chat_modals.css?v=20261215_night1">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_layout.css?v=20261215_opt3">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_presets.css?v=20261215_opt3">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_forms.css?v=20261215_opt3">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_rules.css?v=20261215_opt3">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_journal.css?v=20261215_opt3">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_chat_modals.css?v=20261215_opt3">
 
   <div class="cmp-wrap">
 
@@ -123,7 +124,7 @@
             <button type="button" id="cmp-preset-reset-btn" class="btn btn-secondary btn-sm" onclick="window.companionResetPreset()" title="Reload saved parameters of selected preset (or restore factory defaults for built-in)">
               <i class="fas fa-undo"></i> Reset
             </button>
-            <button type="button" id="cmp-preset-default-btn" class="btn btn-secondary btn-sm cmp-btn-star" onclick="window.companionToggleDefaultPreset()" title="Mark/unmark selected preset as startup default">
+            <button type="button" id="cmp-preset-default-btn" class="btn btn-secondary btn-sm cmp-btn-star" onclick="window.companionToggleDefaultPreset()" title="Mark/unmark selected preset as default fallback preset">
               <i class="far fa-star"></i> Default
             </button>
             <button type="button" id="cmp-preset-delete-btn" class="btn btn-danger btn-sm" onclick="window.companionDeletePreset()" title="Delete selected custom preset">
@@ -170,8 +171,7 @@
           <div class="cmp-sec-title" style="margin-bottom: 0;">
             <i class="fas fa-list-check" style="color: var(--accent);"></i>
             <span>{{ tr_cmp('cmp_sec_rules', 'Granular Event Rules Matrix') }}</span>
-            {{ cmp_tip('Enable/disable individual triggers, choose delivery channels (Chat, Voice, Toast), and pick LLM vs Fast Template style per event.') }}
-            <span class="cmp-cat-badge" id="cmp-rules-active-badge">0 / 0 active</span>
+            {{ cmp_tip('Enable/disable individual triggers, choose delivery channels (Chat, Voice, Toast), and pick LLM vs Fast Template style per event. Click the pencil icon on any rule to edit its schedule, context action, directive, or static fallback template.') }}
           </div>
           <div class="cmp-rules-head-actions">
             <button type="button" class="btn btn-sm btn-primary" onclick="window.companionOpenEventEditor(null)" title="Create a new dynamic proactive event (scheduled, interval, inactivity, web search, or contacts card)">
@@ -185,9 +185,6 @@
                 <i class="fas fa-minus-circle"></i>
               </button>
             </div>
-            <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionResetDefaults()" title="Restore all rule toggles and channels to the active preset defaults.">
-              <i class="fas fa-rotate-left"></i> {{ tr_cmp('cmp_reset_btn', 'Reset Defaults') }}
-            </button>
           </div>
         </div>
         <div class="cmp-rules-toolbar" id="cmp-rules-toolbar"></div>
@@ -205,7 +202,6 @@
               <i class="fas fa-sliders" style="color: var(--accent);"></i>
               <span>{{ tr_cmp('cmp_sec_identity', 'Identity, Severity Filter & Global Preset Delegation') }}</span>
             </div>
-            <span class="cmp-cat-badge cmp-sec-summary" id="cmp-sum-identity">All Severities · Creative Live</span>
           </div>
           <div class="cmp-sec-collapse-body">
             <p class="cmp-sec-desc">
@@ -286,7 +282,6 @@
               <i class="fas fa-user-shield" style="color: #38bdf8;"></i>
               <span>{{ tr_cmp('cmp_sec_failover', 'Privacy-First Failover & Offline Safety') }}</span>
             </div>
-            <span class="cmp-cat-badge cmp-sec-summary" id="cmp-sum-failover">Cloud Locked</span>
           </div>
           <div class="cmp-sec-collapse-body">
             <p class="cmp-sec-desc">
@@ -362,7 +357,6 @@
               <i class="fas fa-signal" style="color: var(--accent);"></i>
               <span>{{ tr_cmp('cmp_sec_guards', 'Context Guards & Sys Net Sentinel') }}</span>
             </div>
-            <span class="cmp-cat-badge cmp-sec-summary" id="cmp-sum-guards">Watchdog ON</span>
           </div>
           <div class="cmp-sec-collapse-body">
             <div class="cmp-form-grid" style="margin-top: 4px;">
@@ -454,6 +448,18 @@
                 <label for="cmp-wd-macs">{{ tr_cmp('cmp_wd_trusted_macs', 'Trusted LAN MAC Addresses (one per line)') }} {{ cmp_tip('Allowlisted MAC addresses (e.g. router, phone, NAS) ignored by the LAN ARP Intrusion Guard.') }}</label>
                 <textarea id="cmp-wd-macs" rows="2" placeholder="aa:bb:cc:dd:ee:ff" onchange="window.companionSaveConfig()"></textarea>
               </div>
+
+              <div class="cmp-field full-span">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <label style="margin:0;">Detected LAN Devices (ARP) {{ cmp_tip('Live devices detected on your local network by Sys Net Watchdog. Click Trust to allowlist a device in 1 click.') }}</label>
+                  <button type="button" class="btn btn-sm btn-secondary" onclick="window.HecosCompanionHub && window.HecosCompanionHub.refreshLanDevices && window.HecosCompanionHub.refreshLanDevices()" title="Refresh detected LAN ARP devices">
+                    <i class="fas fa-sync"></i> Refresh
+                  </button>
+                </div>
+                <div id="cmp-lan-devices-list" class="cmp-lan-devices-list">
+                  <div style="color:var(--muted); font-size:0.79rem;">Loading detected LAN devices...</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -466,7 +472,6 @@
               <span>Emergency &amp; Useful Numbers (Address Book ICE)</span>
               {{ cmp_tip('Live bridge to Address Book ICE & Public Service contacts used by Senior Care and emergency proactive events.') }}
             </div>
-            <span class="cmp-cat-badge cmp-sec-summary is-zero" id="cmp-sum-contacts">0 ICE</span>
           </div>
           <div class="cmp-sec-collapse-body">
             <p class="cmp-sec-desc">
@@ -542,13 +547,15 @@
 
   </div>
 </div>
-<script src="/ext/companion/static/js/hub/hub_utils.js?v=20261212_cmpstop1"></script>
-<script src="/ext/companion/static/js/hub/hub_rules_bulk.js?v=20261211_glyph1"></script>
-<script src="/ext/companion/static/js/hub/hub_rules.js?v=20261211_glyph1"></script>
-<script src="/ext/companion/static/js/hub/hub_preset_deps.js?v=20261211_glyph1"></script>
-<script src="/ext/companion/static/js/hub/hub_preset_bridge.js?v=20261211_glyph1"></script>
-<script src="/ext/companion/static/js/hub/hub_preset_io.js?v=20261211_glyph1"></script>
-<script src="/ext/companion/static/js/hub/hub_presets.js?v=20261211_glyph1"></script>
-<script src="/ext/companion/static/js/hub/hub_event_editor.js?v=20261211_glyph1"></script>
-<script src="/ext/companion/static/js/hub/hub_journal.js?v=20261211_glyph1"></script>
-<script src="/ext/companion/static/js/hub/hub_core.js?v=20261215_night1"></script>
+<script src="/ext/companion/static/js/hub/hub_utils.js?v=20261215_opt3"></script>
+<script src="/ext/companion/static/js/hub/hub_rules_bulk.js?v=20261215_opt3"></script>
+<script src="/ext/companion/static/js/hub/hub_rules.js?v=20261215_opt3"></script>
+<script src="/ext/companion/static/js/hub/hub_preset_deps.js?v=20261215_opt3"></script>
+<script src="/ext/companion/static/js/hub/hub_preset_bridge.js?v=20261215_opt3"></script>
+<script src="/ext/companion/static/js/hub/hub_preset_io.js?v=20261215_opt3"></script>
+<script src="/ext/companion/static/js/hub/hub_presets.js?v=20261215_opt3"></script>
+<script src="/ext/companion/static/js/hub/hub_event_editor_ui.js?v=20261215_opt3"></script>
+<script src="/ext/companion/static/js/hub/hub_event_editor.js?v=20261215_opt3"></script>
+<script src="/ext/companion/static/js/hub/hub_journal.js?v=20261215_opt3"></script>
+<script src="/ext/companion/static/js/hub/hub_telemetry_lan.js?v=20261215_opt3"></script>
+<script src="/ext/companion/static/js/hub/hub_core.js?v=20261215_opt3"></script>

@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from hecos.core.proactive.config.schema import CompanionConfig, RuleConfig
+from hecos.core.proactive.config.schema import CompanionConfig, RuleConfig, build_default_rules
 
 # Allowed severities per autonomy profile
 PROFILE_ALLOWED_SEVERITIES = {
@@ -230,13 +230,17 @@ class PolicyEvaluator:
         # ── Step 4: Rule Lookup & Per-Rule Preset Overrides ──────────────────
         rule = eff_cfg.rules.get(event_type)
         if rule is None:
-            # Generic fallback rule for custom events on known namespaces
-            rule = RuleConfig(
-                enabled=True,
-                severity=event_sev if event_sev in ("info", "important", "critical") else "info",
-                cooldown_sec=60,
-                channels=["webui_toast"],
-            )
+            builtin_rule = build_default_rules().get(event_type)
+            if builtin_rule is not None:
+                rule = builtin_rule.model_copy(deep=True)
+            else:
+                # Generic fallback rule for custom events on known namespaces
+                rule = RuleConfig(
+                    enabled=True,
+                    severity=event_sev if event_sev in ("info", "important", "critical") else "info",
+                    cooldown_sec=60,
+                    channels=["webui_toast"],
+                )
 
         rule_enabled = rule.enabled
         rule_channels = list(rule.channels)

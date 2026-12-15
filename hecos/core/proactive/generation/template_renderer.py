@@ -41,6 +41,9 @@ _EXTRA_TEMPLATES: Dict[str, Dict[str, str]] = {
         "vision.identity.unknown_person": "Alerte sécurité {user} : une personne non reconnue est devant la caméra.",
         "vision.presence.left": "Il semble que {viewer_name} ait quitté le poste.",
         "vision.scene.user_checkin": "Coucou {viewer_name}, {action_summary}",
+        "vision.live.commentary": "Hé {viewer_name}, je vois sur {camera_name} : {scene_summary}",
+        "vision.live.interaction": "Hé {viewer_name}, je vois ce que tu montres ({scene_summary}).",
+        "vision.live.alert": "Attention {user} : alerte visuelle sur {camera_name} — {scene_summary}",
         "companion.afk.welcome_back": "Bon retour {user} ! Pendant votre absence, j'ai enregistré {missed_count} événements système.",
         "companion.wellbeing.late_night": "Hey {user}, il se fait tard ({current_time}). Pensez à faire une pause !",
         "hpm.updates_available": "Hey {user}, {update_count} mises à jour HPM sont disponibles.",
@@ -62,6 +65,9 @@ _EXTRA_TEMPLATES: Dict[str, Dict[str, str]] = {
         "vision.identity.unknown_person": "Sicherheitshinweis {user}: Eine unbekannte Person wurde vor der Kamera erkannt.",
         "vision.presence.left": "Anscheinend hat {viewer_name} den Platz verlassen.",
         "vision.scene.user_checkin": "Hey {viewer_name}, {action_summary}",
+        "vision.live.commentary": "Hey {viewer_name}, auf {camera_name} sehe ich: {scene_summary}",
+        "vision.live.interaction": "Hey {viewer_name}, ich sehe, was du zeigst ({scene_summary}).",
+        "vision.live.alert": "Achtung {user}: Visuelle Warnung auf {camera_name} — {scene_summary}",
         "companion.afk.welcome_back": "Willkommen zurück, {user}! Während deiner Abwesenheit wurden {missed_count} Systemereignisse protokolliert.",
         "companion.wellbeing.late_night": "Hey {user}, es ist schon spät ({current_time}). Vergiss nicht, eine Pause zu machen!",
         "hpm.updates_available": "Hey {user}, es sind {update_count} HPM-Paketupdates verfügbar.",
@@ -157,6 +163,8 @@ def render_localized_template(
             "expression": payload.get("expression", ""),
             "attire": payload.get("attire", ""),
             "scene_observation": payload.get("scene_observation", ""),
+            "camera_name": payload.get("camera_name", "camera"),
+            "scene_summary": payload.get("scene_summary", ""),
         }
     )
     fmt_vars.update({k: v for k, v in payload.items() if v is not None})

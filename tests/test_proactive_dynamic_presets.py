@@ -793,3 +793,140 @@ def test_creative_generator_respects_low_max_spoken_tokens_on_ollama():
     assert clean_proactive_text("Ti sei schivato come un fulmine, Admin prima di scapp", max_sentences=1) == "Ti sei schivato come un fulmine, Admin prima di."
 
 
+def test_audit_fixes_startup_sensors_sse_quiet_afk_and_event_editor_api(tmp_path):
+    from flask import Flask
+    from flask_login import LoginManager
+
+    from hecos.core.proactive.composer import ComposedAnnouncement
+    from hecos.core.proactive.config.store import load_companion_config, save_companion_config
+    from hecos.core.proactive.outbox import ProactiveOutbox
+    from hecos.core.proactive.policy import PolicyDecision
+    from hecos.core.proactive.triggers.afk_monitor import AfkReturnSensor
+    from hecos.modules.web_ui.extensions.companion.main import init_routes
+
+    # 1. Disabling network_watchdog must NOT disable start_sensors on engine boot
+    app = Flask(__name__)
+    app.secret_key = "test-audit-fixes"
+    app.config["LOGIN_DISABLED"] = True
+    LoginManager().init_app(app)
+
+    orig_cfg = load_companion_config(force_reload=True)
+    try:
+        cfg_no_wd = orig_cfg.model_copy(deep=True)
+        cfg_no_wd.enabled = True
+        cfg_no_wd.network_watchdog.enabled = False
+        save_companion_config(cfg_no_wd)
+
+        start_calls = []
+        with patch(
+            "hecos.modules.web_ui.extensions.companion.main.start_proactive",
+            side_effect=lambda start_sensors=True: start_calls.append(start_sensors),
+        ):
+            init_routes(app)
+        assert start_calls == [True], "All non-network sensors must still start when network_watchdog is disabled"
+
+        client = app.test_client()
+
+        # 2. Targeted web search with empty query must be rejected cleanly with HTTP 400
+        r_bad = client.post(
+            "/api/ext/companion/events",
+            json={
+                "event": {
+                    "id": "custom.bad_search",
+                    "category": "routine",
+                    "label_en": "Empty Search",
+                    "trigger_type": "daily_time",
+                    "trigger_config": {"time": "09:00"},
+                    "context_action": "targeted_web_search",
+                    "action_params": {"query": "   "},
+                }
+            },
+        )
+        assert r_bad.status_code == 400
+        assert r_bad.get_json()["ok"] is False
+
+        # 3. Editing a built-in event preserves localized templates, marks is_overridden_builtin,
+        #    and POST /events/<topic>/reset reverts it cleanly
+        r_edit = client.post(
+            "/api/ext/companion/events",
+            json={
+                "event": {
+                    "id": "care.senior.medication_reminder",
+                    "category": "care",
+                    "severity": "important",
+                    "label_en": "Medication & Therapy Reminder",
+                    "trigger_type": "daily_time",
+                    "trigger_config": {"time": "09:45", "days": ["mon", "wed", "fri"]},
+                    "context_action": "interactive_question",
+                    "action_params": {"question_hint": "Check morning pills"},
+                    "templates": {},
+                },
+                "rule": {"enabled": False, "cooldown_sec": 0, "channels": ["webui_chat"]},
+            },
+        )
+        assert r_edit.status_code == 200
+        d_edit = r_edit.get_json()
+        ev_cat = d_edit["catalog"]["care.senior.medication_reminder"]
+        assert ev_cat["is_builtin"] is True
+        assert ev_cat["is_overridden_builtin"] is True
+        assert ev_cat["trigger_config"]["time"] == "09:45"
+        assert ev_cat["trigger_config"]["days"] == ["mon", "wed", "fri"]
+        assert "it" in ev_cat["templates"] and ev_cat["templates"]["it"]
+        assert d_edit["config"]["rules"]["care.senior.medication_reminder"]["enabled"] is False
+        assert d_edit["config"]["rules"]["care.senior.medication_reminder"]["cooldown_sec"] == 0
+
+        r_reset = client.post("/api/ext/companion/events/care.senior.medication_reminder/reset")
+        assert r_reset.status_code == 200
+        d_reset = r_reset.get_json()
+        ev_reverted = d_reset["catalog"]["care.senior.medication_reminder"]
+        assert ev_reverted.get("is_overridden_builtin") is not True
+        assert ev_reverted["trigger_config"]["time"] == "08:30"
+
+        # 4. Export __current__ preserves required_plugins & recommended_emergency_pack from active preset
+        client.post("/api/ext/companion/presets/apply", json={"preset_id": "senior_care_guardian", "force": True})
+        r_exp = client.get("/api/ext/companion/presets/__current__/export?strip_phones=1")
+        assert r_exp.status_code == 200
+        exp_pack = r_exp.get_json()["pack"]
+        assert "contacts" in (exp_pack.get("required_plugins") or [])
+        assert exp_pack.get("recommended_emergency_pack") == "auto"
+    finally:
+        save_companion_config(orig_cfg)
+
+    # 5. _broadcast_status emits quiet_hours_enabled / quiet_hours_active / quiet_hours_window
+    emitted_status = []
+
+    class _FakeSM:
+        def add_event(self, name, payload):
+            emitted_status.append((name, payload))
+
+    eng = ProactiveEngine()
+    with patch("hecos.modules.web_ui.server.get_state_manager", return_value=_FakeSM()):
+        eng._broadcast_status(CompanionConfig(enabled=True))
+    assert emitted_status and emitted_status[-1][0] == "companion_status_updated"
+    st_payload = emitted_status[-1][1]
+    assert "quiet_hours_enabled" in st_payload
+    assert "quiet_hours_active" in st_payload
+    assert "quiet_hours_window" in st_payload
+
+    # 6. AfkReturnSensor configure + is_user_afk + Outbox afk_seen=False records missed events
+    afk = AfkReturnSensor(afk_threshold_sec=600.0, idle_probe_fn=lambda: 950.0, emit_fn=lambda *a, **k: None)
+    afk.configure(afk_threshold_sec=900.0)
+    assert afk.is_user_afk() is False
+    afk.poll_once(now_ts=1000.0)
+    assert afk.is_user_afk() is True
+
+    journal = ProactiveJournal(db_path=str(tmp_path / "afk_missed.db"))
+    outbox = ProactiveOutbox(journal)
+    dec = PolicyDecision(
+        allowed=True, reason="allowed", event_type="sys.storage.disk_low",
+        severity="important", autonomy_profile="hecos", effective_channels=["webui_toast"],
+    )
+    comp = ComposedAnnouncement(text="Low disk while away", language="en")
+    with patch("hecos.modules.web_ui.server.get_state_manager", return_value=None):
+        outbox.dispatch({"id": "evt_afk_1", "type": "sys.storage.disk_low", "payload": {}}, dec, comp, dry_run=False, afk_seen=False)
+    unseen = journal.get_unseen_afk_events(mark_seen=True)
+    assert len(unseen) == 1 and unseen[0]["event_id"] == "evt_afk_1"
+    assert journal.get_unseen_afk_events(mark_seen=False) == []
+
+
+

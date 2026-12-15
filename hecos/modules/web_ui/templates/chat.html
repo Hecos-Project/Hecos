@@ -476,6 +476,7 @@
   <script src="/static/js/chat_events.js?v={{ version }}&t=20261214_ux1"></script>
   <script src="/static/js/hecos_wheel_picker.js?v={{ version }}"></script>
   <script src="/static/js/audio_controls.js?v={{ version }}"></script>
+  <script src="/static/js/vision_controls.js?v={{ version }}&t=20261215_lv1"></script>
   <script src="/static/js/chat_export.js?v={{ version }}&t=20261206_exp1"></script>
   <script src="/static/js/chat_message_actions.js?v={{ version }}&t=20261119_pf3"></script>
   <script src="/static/js/chat_input_toolbar.js?v={{ version }}&t=20261107_media1"></script>
@@ -531,13 +532,15 @@
   <script src="/ext/presenter/static/js/presenter_events.js?v={{ version }}&t=20261211_split1"></script>
   <script src="/ext/presenter/static/js/presenter.js?v={{ version }}&t=20261209_pr_mod1"></script>
   <!-- Modular Extension Hook: Proactive Companion (Topbar Pill + Live SSE Alerts & Chat Delivery) -->
-  <script defer src="/ext/companion/static/js/companion_chat_hook.js?v={{ version }}&t=20261215_night1"></script>
+  <script defer src="/ext/companion/static/js/chat/companion_chat_audio.js?v={{ version }}&t=20261215_opt3"></script>
+  <script defer src="/ext/companion/static/js/chat/companion_chat_bubbles.js?v={{ version }}&t=20261215_opt3"></script>
+  <script defer src="/ext/companion/static/js/companion_chat_hook.js?v={{ version }}&t=20261215_opt3"></script>
   <!-- HDCS Command Palette (self-contained, no ES modules) -->
   <link rel="stylesheet" href="/assets/css/cmd_palette.css?v={{ version }}">
   <script src="/static/js/commands/hecos_cmd_palette.js?v={{ version }}"></script>
 
   <!-- ⚡ Preset Manager -->
-  <link rel="stylesheet" href="/static/css/global_presets.css?v={{ version }}&t=20261127_icons1">
+  <link rel="stylesheet" href="/static/css/global_presets.css?v={{ version }}&t=20261215_tips1">
   {% include 'modules/chat_global_presets.html' %}
   <script src="/static/js/global_presets/gp_state.js?v={{ version }}&t=20261127_icons1"></script>
   <script src="/static/js/global_presets/gp_ui.js?v={{ version }}&t=20261210_split1"></script>

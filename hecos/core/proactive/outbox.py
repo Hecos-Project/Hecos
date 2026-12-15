@@ -92,6 +92,7 @@ class ProactiveOutbox:
         voice_output: str = "auto",
         is_interactive_test: bool = False,
         dry_run: bool = False,
+        afk_seen: bool = True,
     ) -> Dict[str, Any]:
         """Deliver announcement across all permitted channels and record to journal."""
         channels = list(decision.effective_channels or [])
@@ -228,7 +229,7 @@ class ProactiveOutbox:
             failover_mode=composed.failover_mode,
             status="dry_run" if dry_run else "delivered",
             reason=decision.reason,
-            afk_seen=True,
+            afk_seen=bool(afk_seen),
         )
 
         return {

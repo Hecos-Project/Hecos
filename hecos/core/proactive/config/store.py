@@ -125,6 +125,10 @@ def load_companion_config(
             if not isinstance(raw, dict):
                 raw = {}
             cfg = CompanionConfig.model_validate(raw)
+            from hecos.core.proactive.config.default_rules import build_default_rules
+            for r_topic, r_def in build_default_rules().items():
+                if r_topic not in cfg.rules:
+                    cfg.rules[r_topic] = r_def.model_copy(deep=True)
             _cached_cfg = cfg
             _cached_mtime = mtime
             out = cfg.model_copy(deep=True)

@@ -1356,3 +1356,51 @@
     white-space: nowrap;
     margin-left: 6px;
 }
+
+/* ── Unified Hecos '?' Help Tooltip Badges inside Preset Manager ── */
+#preset-manager-panel .sf-slider-item label {
+    align-items: center;
+}
+#preset-manager-panel .sf-slider-name {
+    display: inline-flex;
+    align-items: center;
+    color: var(--muted, #8b92a5);
+    font-weight: 600;
+}
+#preset-manager-panel .sf-help-tip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    margin-left: 5px;
+    border-radius: 50%;
+    border: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.4);
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.08);
+    color: var(--muted, #94a3b8);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: help;
+    vertical-align: middle;
+    flex-shrink: 0;
+    text-transform: none;
+    letter-spacing: 0;
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+}
+#preset-manager-panel .sf-help-tip:hover {
+    color: var(--accent, #6c8cff);
+    border-color: var(--accent, #6c8cff);
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.18);
+    opacity: 1;
+}
+#preset-manager-panel .sf-soul-desc-hint {
+    margin-top: 6px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.07);
+    border: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.22);
+    color: var(--muted, #94a3b8);
+    font-size: 11px;
+    line-height: 1.4;
+}

@@ -97,7 +97,7 @@
 
   <div class="sidebar-card {{ 'collapsed' if zconfig.widgets.sidebar_audio_collapsed }}" id="audio-card">
     <div class="sidebar-card-title clickable" onclick="toggleAudioCollapse()" style="cursor:pointer; display:flex; justify-content:space-between; align-items:center;">
-      <span><i class="fas fa-volume-up"></i> AUDIO</span>
+      <span><i class="fas fa-volume-up"></i> AUDIO &amp; VISION</span>
       <i class="fas fa-chevron-down audio-chevron"></i>
     </div>
     <div class="audio-toggle-row">
@@ -109,6 +109,14 @@
       </button>
       <button class="audio-toggle-btn" id="ptt-btn" onclick="togglePTT()" title="Toggle Push-To-Talk">
         <i class="fas fa-keyboard"></i> <span id="ptt-label">PTT</span>
+      </button>
+    </div>
+    <div class="audio-toggle-row" id="vision-toggle-row" style="margin-bottom:8px;">
+      <button class="audio-toggle-btn off" id="vision-btn" onclick="toggleLiveVision && toggleLiveVision()" title="Toggle Continuous Live Vision (Alt+V)">
+        <i class="fas fa-eye-slash" id="vision-icon"></i> <span id="vision-label">VISION: OFF</span>
+      </button>
+      <button class="audio-toggle-btn" id="vision-profile-btn" onclick="cycleVisionProfile && cycleVisionProfile()" style="flex:0 0 auto; min-width:68px;" title="Live Vision Reactivity (Quiet / Balanced / Live)">
+        <i class="fas fa-bolt"></i> <span id="vision-profile-label">BAL</span>
       </button>
     </div>
     

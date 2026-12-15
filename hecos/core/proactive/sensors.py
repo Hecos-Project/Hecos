@@ -80,7 +80,13 @@ class SensorSupervisor:
     def start_afk_monitor(self, cfg: Optional[CompanionConfig] = None) -> bool:
         """Start OS idle / return monitor for `companion.afk.welcome_back`."""
         from hecos.core.proactive.triggers.afk_monitor import AfkReturnSensor
-        return self._start_named_sensor("afk_monitor", AfkReturnSensor, cfg=cfg)
+        active_cfg = cfg or load_companion_config()
+        threshold_sec = float(max(1, int(active_cfg.context_guards.afk_threshold_minutes or 15)) * 60)
+        return self._start_named_sensor(
+            "afk_monitor",
+            lambda: AfkReturnSensor(afk_threshold_sec=threshold_sec),
+            cfg=active_cfg,
+        )
 
     def start_hpm_updates_watcher(self, cfg: Optional[CompanionConfig] = None) -> bool:
         """Start periodic Store version watcher for `hpm.updates_available`."""
@@ -130,6 +136,14 @@ class SensorSupervisor:
             ("hpm_updates_watcher", self.start_hpm_updates_watcher),
         ):
             self._sync_simple_sensor(key, starter, active_cfg)
+
+        afk = self.get("afk_monitor")
+        if afk is not None and hasattr(afk, "configure"):
+            try:
+                threshold_sec = float(max(1, int(active_cfg.context_guards.afk_threshold_minutes or 15)) * 60)
+                afk.configure(afk_threshold_sec=threshold_sec)
+            except Exception as exc:
+                logger.debug(f"[PROACTIVE:SENSORS] Reconfigure notice for afk_monitor: {exc}")
 
     def get_scheduler_status(self) -> Dict[str, Any]:
         sched = self.get("dynamic_scheduler")

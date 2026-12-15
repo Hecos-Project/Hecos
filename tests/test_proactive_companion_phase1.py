@@ -565,14 +565,21 @@ def test_webui_companion_extension_routes_and_privacy_lock():
         test_data = r_test.get_json()
         assert test_data["ok"] is True
 
-        # Verify static asset delivery (including split hub/ modules)
+        # Verify static asset delivery (including split hub/ and chat/ modules)
         for asset in (
             "/ext/companion/static/css/companion.css",
+            "/ext/companion/static/css/companion_journal.css",
             "/ext/companion/static/js/companion_hub.js",
+            "/ext/companion/static/js/companion_chat_hook.js",
+            "/ext/companion/static/js/chat/companion_chat_audio.js",
+            "/ext/companion/static/js/chat/companion_chat_bubbles.js",
             "/ext/companion/static/js/hub/hub_utils.js",
             "/ext/companion/static/js/hub/hub_rules_bulk.js",
             "/ext/companion/static/js/hub/hub_rules.js",
+            "/ext/companion/static/js/hub/hub_event_editor_ui.js",
+            "/ext/companion/static/js/hub/hub_event_editor.js",
             "/ext/companion/static/js/hub/hub_journal.js",
+            "/ext/companion/static/js/hub/hub_telemetry_lan.js",
             "/ext/companion/static/js/hub/hub_core.js",
         ):
             r_asset = client.get(asset)

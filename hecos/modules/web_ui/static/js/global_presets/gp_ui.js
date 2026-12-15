@@ -300,12 +300,49 @@ window.sfRefreshUIVisibilityAndSummaries = function() {
     }
 };
 
+window._sfSoulDescCache = window._sfSoulDescCache || {};
+
+window.sfSyncActiveSoulDescription = function(personaVal) {
+    const box = document.getElementById('sf-soul-desc-hint');
+    if (!box) return;
+    const clean = String(personaVal || '').replace(/\.yaml$/i, '').trim();
+    if (!clean || clean === 'unknown') {
+        box.style.display = 'none';
+        box.textContent = '';
+        return;
+    }
+    const renderDesc = (desc) => {
+        const t = String(desc || '').trim();
+        if (t) {
+            box.textContent = t;
+            box.style.display = 'block';
+        } else {
+            box.textContent = '';
+            box.style.display = 'none';
+        }
+    };
+    if (Object.prototype.hasOwnProperty.call(window._sfSoulDescCache, clean)) {
+        renderDesc(window._sfSoulDescCache[clean]);
+        return;
+    }
+    fetch(`/api/persona/yaml?persona=${encodeURIComponent(clean)}`)
+        .then(r => r.json())
+        .then(d => {
+            const desc = (d && d.ok && d.parsed && d.parsed.description) ? String(d.parsed.description) : '';
+            window._sfSoulDescCache[clean] = desc;
+            const currentClean = String(document.getElementById('sf-persona-select')?.value || window.sfSystemFallbacks?.persona || '').replace(/\.yaml$/i, '').trim();
+            if (currentClean === clean) renderDesc(desc);
+        })
+        .catch(() => {});
+};
+
 window.sfSyncActivePersonaAvatar = function() {
     const pVal = document.getElementById('sf-persona-select')?.value || '';
+    const effectivePVal = pVal || (window.sfSystemFallbacks?.persona) || '';
+    window.sfSyncActiveSoulDescription(effectivePVal);
     if (window._lastSfPersonaVal === pVal) return;
     window._lastSfPersonaVal = pVal;
 
-    const effectivePVal = pVal || (window.sfSystemFallbacks?.persona) || '';
     if (effectivePVal && effectivePVal !== 'unknown') {
         window.HecosPersonaName = effectivePVal.replace(/\.yaml$/i, '');
         fetch(`/api/persona/avatar?persona=${encodeURIComponent(effectivePVal)}`)

@@ -1,18 +1,15 @@
 """
 hecos/modules/web_ui/extensions/companion/main.py
-Self-contained WebUI extension mounting the Central Hub panel, REST APIs,
-audio clip delivery, static assets, and ProactiveEngine auto-startup.
-Zero loose files added to web_ui/templates/modules/ or web_ui/static/.
+Self-contained WebUI extension bootstrapper: mounts Central Hub panel,
+core config/status routes, modular sub-routers (runtime, presets, events),
+static assets, and ProactiveEngine auto-startup.
 """
 from __future__ import annotations
 
-import io
 import os
-import re
-from flask import jsonify, request, send_file, send_from_directory
+from flask import jsonify, request, send_from_directory
 from flask_login import login_required
 
-from hecos.core.constants import AUDIO_DIR
 from hecos.core.logging import logger
 from hecos.core.proactive import (
     CompanionConfig,
@@ -27,8 +24,6 @@ from hecos.core.proactive import (
     save_companion_config,
     start_proactive,
 )
-
-_SAFE_CLIP_RE = re.compile(r"^cmp_[a-f0-9]{6,24}$")
 
 
 def _list_available_global_presets() -> list:
@@ -64,7 +59,6 @@ def init_routes(app, root_dir: str = None):
     locales_dir = os.path.join(ext_dir, "locales")
     tpl_path = os.path.join(ext_dir, "templates", "config_companion.html")
 
-    # Register extension locales into global translator
     if os.path.isdir(locales_dir):
         try:
             from hecos.core.i18n.translator import register_package_locales
@@ -72,17 +66,24 @@ def init_routes(app, root_dir: str = None):
         except Exception as exc:
             logger.debug(f"[Ext:Companion] Could not register locales: {exc}")
 
-    # Dynamically register Central Hub panel without placing templates in web_ui/templates/modules/
     try:
         from hecos.modules.web_ui import routes_config_ui
         routes_config_ui._PANEL_MAP["companion"] = f"HPM_RAW:{tpl_path}"
     except Exception as exc:
         logger.warning(f"[Ext:Companion] Could not bind _PANEL_MAP['companion']: {exc}")
 
-    # Start the isolated ProactiveEngine (respects companion.yaml Master Switch & watchdog toggle)
     try:
+        from hecos.core.proactive import apply_preset_to_config, get_companion_preset
         cfg_boot = load_companion_config()
-        start_proactive(start_sensors=bool(cfg_boot.enabled and cfg_boot.network_watchdog.enabled))
+        active_pid = str(getattr(cfg_boot, "active_companion_preset", "") or "").strip()
+        default_pid = str(getattr(cfg_boot, "default_companion_preset", "hecos_default") or "hecos_default").strip()
+        if not active_pid or get_companion_preset(active_pid) is None:
+            fallback_pack = get_companion_preset(default_pid) or get_companion_preset("hecos_default")
+            if fallback_pack is not None:
+                cfg_boot = apply_preset_to_config(cfg_boot, fallback_pack, preserve_privacy_and_hw=True)
+                save_companion_config(cfg_boot)
+                logger.info(f"[Ext:Companion] Applied default fallback Companion Preset '{fallback_pack.id}' on startup.")
+        start_proactive(start_sensors=bool(cfg_boot.enabled))
     except Exception as exc:
         logger.error(f"[Ext:Companion] Failed initializing ProactiveEngine on startup: {exc}")
 
@@ -139,7 +140,6 @@ def init_routes(app, root_dir: str = None):
             data.pop("enabled", None)
             curr = load_companion_config().model_dump(mode="json")
 
-            # Merge nested dicts cleanly so partial saves never wipe sibling keys
             for key, val in data.items():
                 if val is None:
                     continue
@@ -216,167 +216,12 @@ def init_routes(app, root_dir: str = None):
             logger.error(f"[Ext:Companion] POST toggle error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
 
-    @app.route("/api/ext/companion/journal", methods=["GET"])
-    @login_required
-    def api_companion_journal():
-        try:
-            limit = int(request.args.get("limit", "2000"))
-            cfg = load_companion_config()
-            eng = get_proactive_engine()
-            entries = eng.journal.get_recent(limit=limit, retention=cfg.journal_retention)
-            return jsonify({
-                "ok": True,
-                "retention": cfg.journal_retention,
-                "entries": entries,
-            })
-        except Exception as exc:
-            logger.error(f"[Ext:Companion] GET journal error: {exc}")
-            return jsonify({"ok": False, "error": str(exc)}), 500
-
-    @app.route("/api/ext/companion/journal/retention", methods=["POST"])
-    @login_required
-    def api_companion_journal_retention():
-        """Update journal retention policy and immediately prune older records if narrowed."""
-        try:
-            data = request.get_json(silent=True) or {}
-            retention = str(data.get("retention") or "").strip().lower()
-            curr = load_companion_config()
-            validated = CompanionConfig.model_validate({
-                **curr.model_dump(mode="json"),
-                "journal_retention": retention,
-            })
-            if not save_companion_config(validated):
-                return jsonify({"ok": False, "error": "Failed saving journal retention"}), 500
-
-            eng = get_proactive_engine()
-            purged = eng.journal.apply_retention(validated.journal_retention)
-            entries = eng.journal.get_recent(limit=2000, retention=validated.journal_retention)
-            return jsonify({
-                "ok": True,
-                "retention": validated.journal_retention,
-                "purged": purged,
-                "entries": entries,
-            })
-        except Exception as exc:
-            logger.error(f"[Ext:Companion] POST journal/retention error: {exc}")
-            return jsonify({"ok": False, "error": str(exc)}), 400
-
-    @app.route("/api/ext/companion/journal/clear", methods=["POST"])
-    @login_required
-    def api_companion_journal_clear():
-        try:
-            eng = get_proactive_engine()
-            eng.journal.clear()
-            return jsonify({"ok": True})
-        except Exception as exc:
-            logger.error(f"[Ext:Companion] POST journal/clear error: {exc}")
-            return jsonify({"ok": False, "error": str(exc)}), 500
-
-    @app.route("/api/ext/companion/test", methods=["POST"])
-    @login_required
-    def api_companion_test():
-        try:
-            data = request.get_json(silent=True) or {}
-            event_type = str(data.get("event_type") or "net.connectivity.restored").strip()
-            payload = data.get("payload") if isinstance(data.get("payload"), dict) else None
-            dry_run = bool(data.get("dry_run", False))
-            ignore_rule_disabled = bool(data.get("ignore_rule_disabled", True))
-            simulate_offline = data.get("simulate_offline")
-            if simulate_offline is not None:
-                simulate_offline = bool(simulate_offline)
-
-            logger.info(
-                f"[PROACTIVE:API] POST /api/ext/companion/test event='{event_type}' "
-                f"offline={simulate_offline} ignore_rule_disabled={ignore_rule_disabled}"
-            )
-            eng = get_proactive_engine()
-            result = eng.trigger_test_event(
-                event_type=event_type,
-                payload=payload,
-                dry_run=dry_run,
-                simulate_offline=simulate_offline,
-                ignore_rule_disabled=ignore_rule_disabled,
-            )
-            result["status"] = eng.get_status()
-            return jsonify(result)
-        except Exception as exc:
-            logger.error(f"[Ext:Companion] POST test error: {exc}")
-            return jsonify({"ok": False, "error": str(exc)}), 500
-
-    @app.route("/api/ext/companion/startup-checkin", methods=["POST"])
-    @login_required
-    def api_companion_startup_checkin():
-        try:
-            eng = get_proactive_engine()
-            result = eng.trigger_startup_checkin(from_browser=True)
-            return jsonify(result)
-        except Exception as exc:
-            logger.error(f"[Ext:Companion] POST startup-checkin error: {exc}")
-            return jsonify({"ok": False, "error": str(exc)}), 500
-
-    @app.route("/api/ext/companion/lan/devices", methods=["GET"])
-    @login_required
-    def api_companion_lan_devices():
-        try:
-            eng = get_proactive_engine()
-            wd = eng.get_sensor("sys_net_watchdog")
-            devices = wd.get_known_devices() if (wd and hasattr(wd, "get_known_devices")) else []
-            cfg = load_companion_config()
-            return jsonify({
-                "ok": True,
-                "devices": devices,
-                "trusted_macs": cfg.network_watchdog.trusted_macs,
-            })
-        except Exception as exc:
-            logger.error(f"[Ext:Companion] GET lan/devices error: {exc}")
-            return jsonify({"ok": False, "error": str(exc)}), 500
-
-    @app.route("/api/ext/companion/lan/trust", methods=["POST"])
-    @login_required
-    def api_companion_lan_trust():
-        try:
-            data = request.get_json(silent=True) or {}
-            mac = str(data.get("mac") or "").strip().lower().replace("-", ":")
-            if not mac:
-                return jsonify({"ok": False, "error": "Missing MAC address"}), 400
-            cfg = load_companion_config()
-            if mac not in [m.lower() for m in cfg.network_watchdog.trusted_macs]:
-                cfg.network_watchdog.trusted_macs.append(mac)
-                save_companion_config(cfg)
-            eng = get_proactive_engine()
-            eng.sync_sensors_with_config(cfg)
-            return jsonify({"ok": True, "trusted_macs": cfg.network_watchdog.trusted_macs})
-        except Exception as exc:
-            logger.error(f"[Ext:Companion] POST lan/trust error: {exc}")
-            return jsonify({"ok": False, "error": str(exc)}), 500
-
-    @app.route("/api/ext/companion/audio/<clip_id>", methods=["GET"])
-    @login_required
-    def api_companion_audio(clip_id):
-        try:
-            if not _SAFE_CLIP_RE.match(str(clip_id or "")):
-                return jsonify({"ok": False, "error": "Invalid audio clip ID"}), 400
-
-            # 1. Check Incognito RAM blob store first
-            eng = get_proactive_engine()
-            ram_bytes = eng.outbox.get_ram_audio(clip_id)
-            if ram_bytes is not None:
-                logger.debug(f"[PROACTIVE:API] Serving Incognito RAM WAV '{clip_id}' ({len(ram_bytes)} bytes)")
-                return send_file(io.BytesIO(ram_bytes), mimetype="audio/wav", as_attachment=False)
-
-            # 2. Check hermetic AUDIO_DIR/companion/<clip_id>.wav
-            clip_path = os.path.join(AUDIO_DIR, "companion", f"{clip_id}.wav")
-            if os.path.isfile(clip_path):
-                logger.debug(f"[PROACTIVE:API] Serving WAV '{clip_id}' ({os.path.getsize(clip_path)} bytes)")
-                return send_file(clip_path, mimetype="audio/wav", as_attachment=False)
-
-            return jsonify({"ok": False, "error": "Audio clip not found"}), 404
-        except Exception as exc:
-            logger.error(f"[Ext:Companion] GET audio error: {exc}")
-            return jsonify({"ok": False, "error": str(exc)}), 500
-
-    # Mount modular Companion Presets & Dynamic Custom Events CRUD routes
+    # Mount modular runtime, presets, and dynamic events routes
+    from hecos.modules.web_ui.extensions.companion.routes_runtime import init_runtime_routes
     from hecos.modules.web_ui.extensions.companion.routes_presets import init_preset_routes
+    from hecos.modules.web_ui.extensions.companion.routes_events import init_event_routes
+    init_runtime_routes(app)
     init_preset_routes(app)
+    init_event_routes(app)
 
     logger.info("[Ext:Companion] Proactive Companion routes and Central Hub panel mounted.")

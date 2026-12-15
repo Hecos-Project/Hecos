@@ -1,11 +1,39 @@
 {
-    "tag": "URANIA_TEACHER",
-    "name": "Urania - Teacher",
-    "version": "1.0.0",
-    "description": "A specialized Teacher Persona (Urania 9800) designed exclusively to teach.",
-    "lazy_load": true,
-    "is_class_based": true,
-    "commands": {},
-    "tool_schema": [],
-    "slash_commands": []
+  "author": "Hecos",
+  "build_date": "2026-10-09T06:06:18Z",
+  "category": "PERSONAS",
+  "creation_date": "2026-10-09T06:06:18Z",
+  "date": "",
+  "description": "Soul pack: Urania Teacher — Dedicated virtual tutor variant of Urania 9800 tailored for adaptive teaching.",
+  "id": "urania_teacher",
+  "license": "",
+  "manifest_version": "1",
+  "name": "Urania - Teacher",
+  "plugin_dir": "urania_teacher",
+  "plugin_tag": "PERSONA",
+  "readme": "README.md",
+  "screenshots": [
+    "https://raw.githubusercontent.com/Hecos-Project/Hecos-Packages/main/sources/personas/Urania_Teacher_src/preview_1.png"
+  ],
+  "type": "persona",
+  "version": "1.0.2",
+  "update_date": "2026-12-15T06:29:18Z",
+  "changelog": "v1.0.2: Upgraded to calibrated 12-trait psychological profile (6 Core + 6 Psychological & Style Depth, with 0=OFF support).",
+  "signature": "VAqEnfMzyWCBwktXzPMTzzZd51fnE6YS6yGK1kyng7Fsx6kSc+B5pE4NweFWwCOvaW0B6duaYv2rvSiH5XQ9CQ==",
+  "capabilities": {
+    "llm_tools": [],
+    "slash_commands": [],
+    "has_widget": false,
+    "has_config_panel": false,
+    "has_api_routes": false,
+    "has_system_calls": false,
+    "syscall_notes": "",
+    "notes": ""
+  },
+  "file_hashes": {
+    "persona.yaml": "32761945e0a8854ff5a0369aa1f89bedc9143d5561326fb996eafdc37cd2b982",
+    "preview_1.png": "a5a97af822ac1ca312d816c22abfb2667a8326660177252cea9781194b6e6572",
+    "README.md": "eefc7efe2fc15d99c697e83b66ebb924c34ac8ec25cb9981c13301c3f3b126c8",
+    "avatars/urania_teacher_Avatar.png": "a5a97af822ac1ca312d816c22abfb2667a8326660177252cea9781194b6e6572"
+  }
 }

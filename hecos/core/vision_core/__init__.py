@@ -15,6 +15,7 @@ from hecos.core.vision_core.config import (
     VisionCameraSourceConfig,
     VisionConfig,
     VisionFaceIdentityConfig,
+    VisionLiveVisionConfig,
     VisionOpticalPrivacyConfig,
     load_vision_core_config,
     save_vision_core_config,
@@ -30,6 +31,12 @@ from hecos.core.vision_core.identity import (
     get_face_engine,
     get_models_status,
     models_ready,
+)
+from hecos.core.vision_core.scene import (
+    EVT_VISION_LIVE_ALERT,
+    EVT_VISION_LIVE_COMMENTARY,
+    EVT_VISION_LIVE_INTERACTION,
+    LiveVisionWatcher,
 )
 from hecos.core.vision_core.service import (
     VisionCoreService,
@@ -50,6 +57,8 @@ __all__ = [
     "VisionCameraSourceConfig",
     "VisionOpticalPrivacyConfig",
     "VisionFaceIdentityConfig",
+    "VisionLiveVisionConfig",
+    "LiveVisionWatcher",
     "load_vision_core_config",
     "save_vision_core_config",
     "update_vision_core_sections",
@@ -67,4 +76,7 @@ __all__ = [
     "EVT_VISION_CHANGED",
     "EVT_VISION_UNKNOWN",
     "EVT_VISION_LEFT",
+    "EVT_VISION_LIVE_COMMENTARY",
+    "EVT_VISION_LIVE_INTERACTION",
+    "EVT_VISION_LIVE_ALERT",
 ]

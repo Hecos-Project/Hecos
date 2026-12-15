@@ -21,6 +21,10 @@ async function loadPersonaAvatar(personaName) {
     if (typeof pmLoadMedia === 'function') {
         pmLoadMedia();
     }
+    // Auto-refresh the Soul YAML Inspector if loaded
+    if (window.SoulYamlInspector && typeof window.SoulYamlInspector.load === 'function') {
+        window.SoulYamlInspector.load(name, true);
+    }
 }
 
 async function uploadAvatar() {

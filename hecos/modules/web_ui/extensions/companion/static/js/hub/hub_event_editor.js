@@ -1,180 +1,13 @@
 /* hecos/modules/web_ui/extensions/companion/static/js/hub/hub_event_editor.js
- * Dynamic Proactive Event Editor modal (+ New Event / Edit / Delete Custom Event).
- * Supports temporal triggers (daily_time, interval, inactivity, bus_event, manual)
- * and strictly whitelisted context actions (useful_contacts, targeted_web_search,
- * system_health, interactive_question).
+ * Dynamic Proactive Event Editor controller (+ New Event / Edit / Reset Built-in / Delete).
+ * Delegates DOM & hint rendering to hub_event_editor_ui.js (NS.EventEditorUI).
  */
 (function () {
     'use strict';
     const NS = (window.HecosCompanionHub = window.HecosCompanionHub || {});
 
     let _editingTopic = null;
-
-    function slugifyTopic(raw) {
-        let s = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9._-]+/g, '_');
-        s = s.replace(/[._-]{2,}/g, '.').replace(/^[._-]+|[._-]+$/g, '');
-        if (!s) return '';
-        if (!s.includes('.')) s = 'custom.' + s;
-        return s.slice(0, 76);
-    }
-
-    function ensureEditorModal() {
-        let bg = document.getElementById('cmp-event-editor-modal');
-        if (bg) return bg;
-
-        bg = document.createElement('div');
-        bg.id = 'cmp-event-editor-modal';
-        bg.className = 'hecos-modal-bg';
-        bg.addEventListener('click', (e) => {
-            if (e.target === bg) window.companionCloseEventEditor();
-        });
-
-        bg.innerHTML = `
-        <div class="cmp-modal-card" role="dialog" aria-modal="true" aria-labelledby="cmp-ev-modal-title">
-            <div class="cmp-modal-head">
-                <div class="cmp-sec-title" style="margin:0;">
-                    <i class="fas fa-bolt" style="color:var(--accent);"></i>
-                    <span id="cmp-ev-modal-title">New Dynamic Proactive Event</span>
-                </div>
-                <button type="button" class="btn-icon" onclick="window.companionCloseEventEditor()" title="Close">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-
-            <div class="cmp-modal-body">
-                <div class="cmp-form-grid">
-                    <div class="cmp-field">
-                        <label for="cmp-ev-label">Event Name *</label>
-                        <input type="text" id="cmp-ev-label" placeholder="e.g. Morning Pharmacy & Weather Check" oninput="window.companionAutoFillEventTopic()">
-                    </div>
-                    <div class="cmp-field">
-                        <label for="cmp-ev-topic">Topic ID *</label>
-                        <input type="text" id="cmp-ev-topic" placeholder="e.g. care.senior.pharmacy_check">
-                    </div>
-                    <div class="cmp-field">
-                        <label for="cmp-ev-category">Category</label>
-                        <select id="cmp-ev-category">
-                            <option value="care">Care &amp; Senior Assistance</option>
-                            <option value="companion">Companion &amp; Wellbeing</option>
-                            <option value="routine">Daily Routine &amp; Smart Lookup</option>
-                            <option value="network">Network &amp; Connectivity</option>
-                            <option value="security">Security &amp; Defense</option>
-                            <option value="system">System &amp; Hardware</option>
-                            <option value="ecosystem">HPM &amp; Ecosystem</option>
-                            <option value="other">Custom &amp; Other Triggers</option>
-                        </select>
-                    </div>
-                    <div class="cmp-field">
-                        <label for="cmp-ev-severity">Severity</label>
-                        <select id="cmp-ev-severity">
-                            <option value="info">Info</option>
-                            <option value="important">Important</option>
-                            <option value="critical">Critical</option>
-                        </select>
-                    </div>
-
-                    <div class="cmp-field">
-                        <label for="cmp-ev-trigger-type">Trigger Type</label>
-                        <select id="cmp-ev-trigger-type" onchange="window.companionSyncEditorDynamicFields()">
-                            <option value="daily_time">Daily Scheduled Time (HH:MM)</option>
-                            <option value="interval">Recurring Interval (Every N Minutes)</option>
-                            <option value="inactivity">Daytime User Inactivity Watch</option>
-                            <option value="manual">Manual / On-Demand / Quick Test</option>
-                            <option value="bus_event">Internal System Event Bus Signal</option>
-                        </select>
-                    </div>
-                    <div class="cmp-field">
-                        <label for="cmp-ev-cooldown">Cooldown (seconds)</label>
-                        <input type="number" id="cmp-ev-cooldown" min="0" max="86400" value="300">
-                    </div>
-
-                    <!-- Dynamic Trigger Config Fields -->
-                    <div class="cmp-field" id="cmp-ev-row-time" style="display:none;">
-                        <label for="cmp-ev-time">Scheduled Time (HH:MM)</label>
-                        <input type="time" id="cmp-ev-time" value="09:00">
-                    </div>
-                    <div class="cmp-field" id="cmp-ev-row-interval" style="display:none;">
-                        <label for="cmp-ev-interval-min">Interval (minutes)</label>
-                        <input type="number" id="cmp-ev-interval-min" min="5" max="1440" value="120">
-                    </div>
-                    <div class="cmp-field" id="cmp-ev-row-inactivity" style="display:none;">
-                        <label for="cmp-ev-inactivity-min">Inactivity Threshold (minutes)</label>
-                        <input type="number" id="cmp-ev-inactivity-min" min="15" max="720" value="180">
-                    </div>
-                    <div class="cmp-field" id="cmp-ev-row-window" style="display:none;">
-                        <label>Active Daytime Window (Start – End)</label>
-                        <div style="display:flex; gap:8px; align-items:center;">
-                            <input type="time" id="cmp-ev-win-start" value="09:00">
-                            <span style="color:var(--muted);">to</span>
-                            <input type="time" id="cmp-ev-win-end" value="21:00">
-                        </div>
-                    </div>
-
-                    <!-- Whitelisted Context Action -->
-                    <div class="cmp-field full-span">
-                        <label for="cmp-ev-action-type">Smart Context Action (Safe Whitelist)</label>
-                        <select id="cmp-ev-action-type" onchange="window.companionSyncEditorDynamicFields()">
-                            <option value="none">None — Spoken / Chat Announcement Only</option>
-                            <option value="useful_contacts">Useful &amp; Emergency Numbers Card (Live from Address Book ICE)</option>
-                            <option value="contacts_birthdays">Address Book Birthdays Check (Today &amp; Upcoming)</option>
-                            <option value="targeted_web_search">Targeted Web Search via NetSearch (Weather, Pharmacies, Tips...)</option>
-                            <option value="system_health">Live System Health Digest (CPU, RAM, Disk, Network)</option>
-                            <option value="interactive_question">Interactive Caring Check-In Question</option>
-                        </select>
-                    </div>
-
-                    <div class="cmp-field full-span" id="cmp-ev-row-tags" style="display:none;">
-                        <label for="cmp-ev-tags-filter">Optional Address Book Tags Filter (leave blank for all ICE contacts)</label>
-                        <input type="text" id="cmp-ev-tags-filter" placeholder="e.g. family, medical, emergency">
-                    </div>
-
-                    <div class="cmp-field full-span" id="cmp-ev-row-search" style="display:none;">
-                        <label for="cmp-ev-search-query">Targeted Search Query (supports <code>{user_city}</code>, <code>{today}</code>)</label>
-                        <input type="text" id="cmp-ev-search-query" placeholder="e.g. farmacia di turno aperta oggi {user_city}">
-                    </div>
-                    <div class="cmp-field full-span" id="cmp-ev-row-goal" style="display:none;">
-                        <label for="cmp-ev-action-goal">Summary Goal / Question Hint</label>
-                        <input type="text" id="cmp-ev-action-goal" placeholder="e.g. Summarize clearly in calm everyday language">
-                    </div>
-
-                    <div class="cmp-field full-span">
-                        <label for="cmp-ev-directive">LLM Persona Directive (for Creative Live / Guided LLM)</label>
-                        <textarea id="cmp-ev-directive" rows="2" placeholder="Optional tone &amp; content guidance for this specific event..."></textarea>
-                    </div>
-                    <div class="cmp-field full-span">
-                        <label for="cmp-ev-template">Static Fallback Template (optional, supports <code>{user}</code>, <code>{action_summary}</code>)</label>
-                        <input type="text" id="cmp-ev-template" placeholder="Leave blank for automatic localized template or enter a custom offline line...">
-                    </div>
-                </div>
-            </div>
-
-            <div class="cmp-modal-foot">
-                <button type="button" class="btn btn-secondary" onclick="window.companionCloseEventEditor()">Cancel</button>
-                <button type="button" class="btn btn-primary" onclick="window.companionSaveEventFromEditor()">
-                    <i class="fas fa-check"></i> Save Event
-                </button>
-            </div>
-        </div>`;
-
-        document.body.appendChild(bg);
-        return bg;
-    }
-
-    window.companionSyncEditorDynamicFields = function () {
-        const tType = document.getElementById('cmp-ev-trigger-type')?.value || 'manual';
-        const aType = document.getElementById('cmp-ev-action-type')?.value || 'none';
-        const show = (id, flag) => {
-            const el = document.getElementById(id);
-            if (el) el.style.display = flag ? '' : 'none';
-        };
-        show('cmp-ev-row-time', tType === 'daily_time');
-        show('cmp-ev-row-interval', tType === 'interval');
-        show('cmp-ev-row-inactivity', tType === 'inactivity');
-        show('cmp-ev-row-window', tType === 'interval' || tType === 'inactivity');
-        show('cmp-ev-row-tags', aType === 'useful_contacts');
-        show('cmp-ev-row-search', aType === 'targeted_web_search');
-        show('cmp-ev-row-goal', aType === 'targeted_web_search' || aType === 'interactive_question');
-    };
+    let _editingMeta = null;
 
     window.companionAutoFillEventTopic = function () {
         if (_editingTopic) return;
@@ -188,7 +21,9 @@
     };
 
     window.companionOpenEventEditor = function (topic) {
-        const bg = ensureEditorModal();
+        const ui = NS.EventEditorUI;
+        const bg = ui.ensureEditorModal();
+        ui.showModalError('');
         const catalog = (NS.getCatalog && NS.getCatalog()) || {};
         const cfg = (NS.getConfig && NS.getConfig()) || {};
         const rules = cfg.rules || {};
@@ -196,15 +31,23 @@
         const existingRule = topic ? (rules[topic] || null) : null;
 
         _editingTopic = existingMeta ? topic : null;
+        _editingMeta = existingMeta;
+
         const titleEl = document.getElementById('cmp-ev-modal-title');
         if (titleEl) titleEl.textContent = _editingTopic ? `Edit Event: ${topic}` : 'New Dynamic Proactive Event';
+
+        const resetBtn = document.getElementById('cmp-ev-reset-builtin-btn');
+        if (resetBtn) {
+            const canResetBuiltin = Boolean(existingMeta && existingMeta.is_builtin && existingMeta.is_overridden_builtin);
+            resetBtn.style.display = canResetBuiltin ? 'inline-flex' : 'none';
+        }
 
         const topicInput = document.getElementById('cmp-ev-topic');
         if (topicInput) {
             topicInput.value = existingMeta ? existingMeta.id : '';
             topicInput.readOnly = Boolean(_editingTopic);
             topicInput.dataset.userEdited = _editingTopic ? '1' : '0';
-            topicInput.oninput = () => { topicInput.dataset.userEdited = '1'; };
+            topicInput.oninput = () => { topicInput.dataset.userEdited = '1'; ui.showModalError(''); };
         }
 
         const catSel = document.getElementById('cmp-ev-category');
@@ -213,21 +56,34 @@
             const esc = NS.escHtml || ((x) => String(x));
             const entries = Object.entries(cats).sort((a, b) => (a[1].order || 99) - (b[1].order || 99));
             if (entries.length) {
-                catSel.innerHTML = entries.map(([cid, cmeta]) =>
-                    `<option value="${esc(cid)}">${esc(cmeta.label_en || cid)}</option>`
-                ).join('');
+                catSel.innerHTML = entries.map(([cid, cmeta]) => {
+                    const lbl = (NS.pickLocalizedLabel ? NS.pickLocalizedLabel(cmeta, cid) : (cmeta.label_en || cid));
+                    return `<option value="${esc(cid)}">${esc(lbl)}</option>`;
+                }).join('');
             }
         }
 
         const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
-        setVal('cmp-ev-label', existingMeta ? (existingMeta.label_en || existingMeta.id) : '');
+        const labelDisplay = existingMeta
+            ? (NS.pickLocalizedLabel ? NS.pickLocalizedLabel(existingMeta, existingMeta.id) : (existingMeta.label_en || existingMeta.id))
+            : '';
+        setVal('cmp-ev-label', labelDisplay);
         setVal('cmp-ev-category', existingMeta ? (existingMeta.category || 'care') : 'care');
         setVal('cmp-ev-severity', (existingRule && existingRule.severity) || (existingMeta && existingMeta.severity) || 'info');
         setVal('cmp-ev-trigger-type', existingMeta ? (existingMeta.trigger_type || 'manual') : 'daily_time');
-        setVal('cmp-ev-cooldown', existingRule ? (existingRule.cooldown_sec ?? 300) : 300);
+        const cdVal = (existingRule && existingRule.cooldown_sec !== undefined) ? existingRule.cooldown_sec : 300;
+        setVal('cmp-ev-cooldown', cdVal);
+
+        const enCb = document.getElementById('cmp-ev-enabled');
+        if (enCb) enCb.checked = existingRule ? Boolean(existingRule.enabled) : true;
+
+        ui.setActiveChannels(existingRule && Array.isArray(existingRule.channels)
+            ? existingRule.channels
+            : ((existingMeta && existingMeta.default_channels) || ['voice_tts', 'webui_chat']));
 
         const tCfg = (existingMeta && existingMeta.trigger_config) || {};
         setVal('cmp-ev-time', tCfg.time || '09:00');
+        ui.setActiveDays(tCfg.days || []);
         setVal('cmp-ev-interval-min', tCfg.every_minutes || 120);
         setVal('cmp-ev-inactivity-min', tCfg.inactivity_minutes || 180);
         setVal('cmp-ev-win-start', tCfg.active_start || '09:00');
@@ -242,25 +98,36 @@
         setVal('cmp-ev-action-goal', aParams.summary_goal || aParams.question_hint || '');
         setVal('cmp-ev-directive', (existingMeta && existingMeta.llm_directive) || '');
 
-        const tpls = (existingMeta && existingMeta.templates) || {};
-        setVal('cmp-ev-template', (existingRule && existingRule.fallback_template) || tpls.en || tpls.it || '');
+        let tplVal = '';
+        if (existingRule && existingRule.fallback_template) {
+            tplVal = existingRule.fallback_template;
+        } else if (existingMeta && !existingMeta.is_builtin) {
+            const tpls = existingMeta.templates || {};
+            tplVal = tpls.it || tpls.en || tpls.es || '';
+        }
+        setVal('cmp-ev-template', tplVal);
 
         window.companionSyncEditorDynamicFields();
         bg.classList.add('show');
+        setTimeout(() => { document.getElementById('cmp-ev-label')?.focus(); }, 40);
     };
 
     window.companionCloseEventEditor = function () {
         const bg = document.getElementById('cmp-event-editor-modal');
         if (bg) bg.classList.remove('show');
+        if (NS.EventEditorUI) NS.EventEditorUI.showModalError('');
         _editingTopic = null;
+        _editingMeta = null;
     };
 
-    window.companionSaveEventFromEditor = async function () {
+    window.companionSaveEventFromEditor = async function (runTestAfter = false) {
+        const ui = NS.EventEditorUI;
+        ui.showModalError('');
         const getVal = (id) => (document.getElementById(id)?.value || '').trim();
         const label = getVal('cmp-ev-label');
-        const topic = slugifyTopic(getVal('cmp-ev-topic') || label);
+        const topic = _editingTopic ? _editingTopic : ui.slugifyTopic(getVal('cmp-ev-topic') || label);
         if (!label || !topic) {
-            NS.showStatus('Event Name and Topic ID are required.', true);
+            ui.showModalError('Event Name and Topic ID are required.');
             return;
         }
 
@@ -268,6 +135,10 @@
         const tCfg = {};
         if (tType === 'daily_time') {
             tCfg.time = getVal('cmp-ev-time') || '09:00';
+            const selDays = ui.getSelectedDays();
+            if (selDays.length > 0 && selDays.length < 7) {
+                tCfg.days = selDays;
+            }
         } else if (tType === 'interval') {
             tCfg.every_minutes = Math.max(5, Number(getVal('cmp-ev-interval-min')) || 120);
             tCfg.active_start = getVal('cmp-ev-win-start') || '09:00';
@@ -287,43 +158,65 @@
         } else if (aType === 'contacts_birthdays') {
             aParams.upcoming_days = 3;
         } else if (aType === 'targeted_web_search') {
-            aParams.query = getVal('cmp-ev-search-query');
+            const q = getVal('cmp-ev-search-query');
+            if (!q) {
+                ui.showModalError('Targeted Web Search requires a search query (e.g. "weather forecast today {user_city}").');
+                document.getElementById('cmp-ev-search-query')?.focus();
+                return;
+            }
+            aParams.query = q;
             aParams.summary_goal = getVal('cmp-ev-action-goal');
             aParams.max_results = 3;
         } else if (aType === 'interactive_question') {
             aParams.question_hint = getVal('cmp-ev-action-goal');
         }
 
-        const tplText = getVal('cmp-ev-template');
-        const templates = tplText ? { en: tplText, it: tplText } : {};
-        const severity = getVal('cmp-ev-severity') || 'info';
-        const cooldown = Math.max(0, Number(getVal('cmp-ev-cooldown')) || 300);
+        const selectedChannels = ui.getSelectedChannels();
+        if (!selectedChannels.length) {
+            ui.showModalError('Select at least one delivery channel (e.g. Voice TTS, Chat, or Toast).');
+            return;
+        }
 
+        const tplText = getVal('cmp-ev-template');
+        const templates = tplText ? { en: tplText, it: tplText, es: tplText } : {};
+        const severity = getVal('cmp-ev-severity') || 'info';
+        const rawCd = Number(getVal('cmp-ev-cooldown'));
+        const cooldown = Number.isFinite(rawCd) ? Math.max(0, Math.min(86400, Math.floor(rawCd))) : 300;
+        const enabledFlag = Boolean(document.getElementById('cmp-ev-enabled')?.checked);
+
+        const isEditingBuiltin = Boolean(_editingMeta && _editingMeta.is_builtin);
+        const origLabel = _editingMeta && NS.pickLocalizedLabel ? NS.pickLocalizedLabel(_editingMeta, topic) : '';
         const payload = {
             event: {
                 id: topic,
                 category: getVal('cmp-ev-category') || 'other',
                 severity,
                 offline_safe: aType !== 'targeted_web_search',
-                label_en: label,
-                label_it: label,
+                label_en: (isEditingBuiltin && _editingMeta.label_en && label === origLabel) ? _editingMeta.label_en : label,
+                label_it: (isEditingBuiltin && _editingMeta.label_it && label === origLabel) ? _editingMeta.label_it : label,
                 trigger_type: tType,
                 trigger_config: tCfg,
                 context_action: aType,
                 action_params: aParams,
                 llm_directive: getVal('cmp-ev-directive'),
                 templates,
-                default_enabled: true,
+                default_enabled: enabledFlag,
                 default_cooldown_sec: cooldown,
-                default_channels: ['voice_tts', 'webui_chat'],
+                default_channels: selectedChannels,
             },
             rule: {
-                enabled: true,
+                enabled: enabledFlag,
                 severity,
                 cooldown_sec: cooldown,
+                channels: selectedChannels,
                 fallback_template: tplText,
             },
         };
+
+        const saveBtn = document.getElementById('cmp-ev-save-btn');
+        const testBtn = document.getElementById('cmp-ev-save-test-btn');
+        if (saveBtn) saveBtn.disabled = true;
+        if (testBtn) testBtn.disabled = true;
 
         try {
             const res = await fetch('/api/ext/companion/events', {
@@ -333,16 +226,50 @@
             });
             const data = await res.json();
             if (res.ok && data.ok) {
+                const savedTopic = (data.saved_event && data.saved_event.id) || topic;
                 window.companionCloseEventEditor();
                 if (typeof NS.applyFullServerPayload === 'function') {
-                    NS.applyFullServerPayload(data);
+                    NS.applyFullServerPayload(data, { resetDirty: false });
                 }
-                NS.showStatus(`✓ Saved dynamic event '${topic}'.`, false);
+                NS.showStatus(`✓ Saved dynamic event '${savedTopic}'.`, false);
+                if (runTestAfter && typeof window.companionRunQuickTest === 'function') {
+                    window.companionRunQuickTest(savedTopic, false);
+                }
             } else {
-                NS.showStatus('Save event error: ' + (data.error || 'Unknown error'), true);
+                ui.showModalError(data.error || 'Unknown error while saving event.');
             }
         } catch (err) {
-            NS.showStatus('Save event failed: ' + err, true);
+            ui.showModalError('Save event failed: ' + err);
+        } finally {
+            if (saveBtn) saveBtn.disabled = false;
+            if (testBtn) testBtn.disabled = false;
+        }
+    };
+
+    window.companionResetBuiltinEventFromEditor = async function () {
+        if (!_editingTopic) return;
+        const topic = _editingTopic;
+        const confirmed = await NS.confirmModal({
+            title: 'Reset Built-in Event',
+            message: `Discard custom edits on "${topic}" and restore its factory trigger, action, and templates?`,
+            confirmLabel: 'Restore Built-in',
+            iconClass: 'fas fa-rotate-left',
+        });
+        if (!confirmed) return;
+        try {
+            const res = await fetch(`/api/ext/companion/events/${encodeURIComponent(topic)}/reset`, { method: 'POST' });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+                window.companionCloseEventEditor();
+                if (typeof NS.applyFullServerPayload === 'function') {
+                    NS.applyFullServerPayload(data, { resetDirty: false });
+                }
+                NS.showStatus(`✓ Restored built-in event '${topic}' to factory defaults.`, false);
+            } else {
+                NS.EventEditorUI.showModalError(data.error || 'Could not reset built-in event.');
+            }
+        } catch (err) {
+            NS.EventEditorUI.showModalError('Reset failed: ' + err);
         }
     };
 
@@ -361,7 +288,7 @@
             const data = await res.json();
             if (res.ok && data.ok) {
                 if (typeof NS.applyFullServerPayload === 'function') {
-                    NS.applyFullServerPayload(data);
+                    NS.applyFullServerPayload(data, { resetDirty: false });
                 }
                 NS.showStatus(`✓ Deleted custom event '${topic}'.`, false);
             } else {

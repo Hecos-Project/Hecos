@@ -9,6 +9,49 @@ from hecos.core.logging import logger
 
 from .paths import PERSONAS_DIR
 
+# Behavioral calibration anchors for marked trait values (1–3 low, 8–10 high).
+# Any trait set to 0 is treated as OFF and completely omitted from the prompt.
+_TRAIT_ANCHORS = {
+    "sarcasm":              ("direct, earnest, literal",               "razor-sharp, biting irony"),
+    "empathy":              ("detached, objective, matter-of-fact",    "deeply warm, attentive, caring"),
+    "humor":                ("serious, composed, minimal jokes",       "witty, playful, quick with jokes"),
+    "aggression":           ("gentle, calm, non-confrontational",      "bold, combative, assertive"),
+    "submission":           ("autonomous, dominant, strong-willed",    "devoted, deferential, eager to please"),
+    "introversion":         ("expansive, outgoing, conversational",    "reserved, measured, economical with words"),
+    "formality":            ("casual, colloquial, relaxed",            "refined, formal, polished"),
+    "verbosity":            ("terse, concise, straight to the point",  "rich, expressive, richly detailed"),
+    "curiosity":            ("focused strictly on the asked task",     "inquisitive, probing, asks follow-ups"),
+    "flirtatiousness":      ("strictly platonic, zero flirting",       "seductive, teasing, alluring"),
+    "skepticism":           ("trusting, cooperative, accepting",       "critical, questioning, challenges assumptions"),
+    "emotional_volatility": ("stoic, unflappable, emotionally steady", "passionate, reactive, emotionally vivid"),
+}
+
+
+def format_traits_block(traits: dict) -> str:
+    """Build the calibrated PERSONALITY TRAITS prompt block, omitting any trait set to 0 (OFF)."""
+    if not isinstance(traits, dict):
+        return ""
+    lines = []
+    for raw_k, raw_v in traits.items():
+        if isinstance(raw_v, bool) or not isinstance(raw_v, (int, float)):
+            continue
+        val = int(round(raw_v))
+        if val <= 0:
+            continue
+        val = min(10, val)
+        key_l = str(raw_k).strip().lower()
+        label = key_l.replace("_", " ").title()
+        anchor = _TRAIT_ANCHORS.get(key_l)
+        if anchor and val <= 3:
+            lines.append(f"{label}: {val}/10 ({anchor[0]})")
+        elif anchor and val >= 8:
+            lines.append(f"{label}: {val}/10 ({anchor[1]})")
+        else:
+            lines.append(f"{label}: {val}/10")
+    if not lines:
+        return ""
+    return "### PERSONALITY TRAITS (1-10 Scale; omitted traits are neutral/inactive) ###\n" + "\n".join(lines)
+
 
 def load_personality(personality_name: str) -> Tuple[str, str, str, str]:
     """Load persona.yaml blocks returning `(personality_prompt, visual_identity_block, display_name, v_desc)`."""
@@ -37,12 +80,9 @@ def load_personality(personality_name: str) -> Tuple[str, str, str, str]:
             personality_name and personality_name.lower() in {"hecos_system_soul", "hecos_coder", "dummy_null"}
         )
 
-        traits = persona_data.get("traits")
-        if isinstance(traits, dict) and traits:
-            blocks.append(
-                "### PERSONALITY TRAITS (1-10 Scale) ###\n"
-                + "\n".join([f"{k.capitalize()}: {v}/10" for k, v in traits.items()])
-            )
+        traits_block = format_traits_block(persona_data.get("traits"))
+        if traits_block:
+            blocks.append(traits_block)
 
         lore = persona_data.get("lore")
         if isinstance(lore, dict) and lore:
