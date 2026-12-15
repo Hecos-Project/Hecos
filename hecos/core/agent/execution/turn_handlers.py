@@ -89,8 +89,9 @@ def handle_plain_text_turn(
     """Handle a non-tool response: trigger guard retry if hallucinated/incomplete, otherwise conclude."""
     if is_llm_error_response(extracted_text):
         err_msg = tr("Errore nella risposta del modello", "Model response error")
-        llm_step["result_preview"] = err_msg
-        AgentTracer.finish_step(llm_step, status="error", result_preview=str(extracted_text or "")[:160])
+        if isinstance(llm_step, dict) and "label" in llm_step:
+            llm_step["result_preview"] = err_msg
+            AgentTracer.finish_step(llm_step, status="error", result_preview=str(extracted_text or "")[:160])
         result = conclude_turn_fn(
             trace_message=err_msg,
             trace_status="error",

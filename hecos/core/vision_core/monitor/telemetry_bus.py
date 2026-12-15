@@ -332,7 +332,8 @@ class VisionMonitorHub:
                 )
             else:
                 self._pipeline_phase = "cooldown" if "cooldown" in str(gate_reason) else "standby"
-                cat_lbl = str(category or "none").upper()
+                raw_cat = str(category or "").strip()
+                cat_lbl = "SCENE" if raw_cat.lower() in ("", "none", "null") else raw_cat.upper()
                 self._append_event_locked(
                     kind="VLM_OBS",
                     severity="info",

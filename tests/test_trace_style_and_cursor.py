@@ -148,3 +148,49 @@ def test_templates_and_css_contain_trace_style_and_cursor_variants():
     chat_css = (Path(_REPO_ROOT) / "hecos" / "assets" / "css" / "chat.css").read_text(encoding="utf-8")
     assert ".cursor.cursor-cli_squares" in chat_css
     assert ".cursor.cursor-dots" in chat_css
+
+
+def test_natural_trace_style_llm_error_does_not_raise_keyerror_label():
+    from hecos.core.agent.execution.turn_handlers import handle_plain_text_turn
+    from hecos.core.agent.traces import AgentTracer
+
+    AgentTracer.bind(None)
+    try:
+        # Simulate natural-mode empty stub llm_step passed to finish_step / update_step
+        stub = {}
+        AgentTracer.update_step(stub, detail="preview")
+        AgentTracer.finish_step({"result_preview": "err"}, status="error", result_preview="err")
+
+        # Simulate LLM ConnectionError string returned in natural mode (no 'label' in llm_step)
+        llm_step = {}
+        conclude_calls = []
+
+        def _conclude(**kw):
+            conclude_calls.append(kw)
+            return kw["extracted_text"], ""
+
+        res, _notice = handle_plain_text_turn(
+            user_text="Cerca su YouTube",
+            raw_response="⚠️ ConnectionError: Connection refused",
+            extracted_text="⚠️ ConnectionError: Connection refused",
+            think_block="",
+            accumulated_tool_results=[],
+            current_cfg={},
+            iteration=1,
+            max_iterations=5,
+            retries_state={},
+            agent_context=[],
+            llm_step=llm_step,
+            voice_status=False,
+            missing_igen_detected=False,
+            prior_notice=None,
+            session_id="sess-1",
+            state_manager=None,
+            conclude_turn_fn=_conclude,
+        )
+        assert res is not None and "ConnectionError" in res[0]
+        assert len(conclude_calls) == 1
+        assert conclude_calls[0]["trace_status"] == "error"
+    finally:
+        AgentTracer.unbind()
+

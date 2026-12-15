@@ -131,6 +131,92 @@
         // No-op: GridStack handles resize natively
     };
 
+    // ── Expand (Viewport Lightbox) & Native Fullscreen ───────────────────────
+    function _ensureExpandBackdrop() {
+        let bd = document.getElementById('room-expand-backdrop');
+        if (!bd) {
+            bd = document.createElement('div');
+            bd.id = 'room-expand-backdrop';
+            bd.className = 'room-expand-backdrop';
+            bd.addEventListener('click', () => global._roomGridCollapseAll());
+            document.body.appendChild(bd);
+        }
+        return bd;
+    }
+
+    function _syncExpandButtons() {
+        document.querySelectorAll('.grid-stack-item').forEach((item) => {
+            const isExp = item.classList.contains('is-widget-expanded');
+            const btn = item.querySelector('.room-card-expand-btn');
+            if (btn) {
+                btn.classList.toggle('is-active', isExp);
+                btn.title = isExp ? 'Restore widget size (ESC)' : 'Expand widget (ESC to exit)';
+                btn.innerHTML = isExp ? '<i class="fas fa-compress"></i>' : '<i class="fas fa-expand"></i>';
+            }
+        });
+    }
+
+    global._roomGridCollapseAll = function () {
+        document.querySelectorAll('.grid-stack-item.is-widget-expanded').forEach((el) => {
+            el.classList.remove('is-widget-expanded');
+            const card = el.querySelector('.room-widget-card');
+            if (card) card.classList.remove('is-expanded');
+        });
+        const bd = document.getElementById('room-expand-backdrop');
+        if (bd) bd.classList.remove('is-visible');
+        document.body.classList.remove('room-has-expanded-widget');
+        _syncExpandButtons();
+    };
+
+    global._roomGridToggleExpand = function (id) {
+        const cardItem = document.querySelector(`.grid-stack-item[gs-id="${id}"], .grid-stack-item[data-id="${id}"]`);
+        if (!cardItem) return;
+        const willExpand = !cardItem.classList.contains('is-widget-expanded');
+        global._roomGridCollapseAll();
+        if (willExpand) {
+            const bd = _ensureExpandBackdrop();
+            bd.classList.add('is-visible');
+            cardItem.classList.add('is-widget-expanded');
+            const inner = cardItem.querySelector('.room-widget-card');
+            if (inner) inner.classList.add('is-expanded');
+            document.body.classList.add('room-has-expanded-widget');
+            _syncExpandButtons();
+        }
+    };
+
+    global._roomGridNativeFullscreen = async function (id) {
+        const cardItem = document.querySelector(`.grid-stack-item[gs-id="${id}"], .grid-stack-item[data-id="${id}"]`);
+        if (!cardItem) return;
+        const target = cardItem.querySelector('.room-widget-card') || cardItem;
+        try {
+            if (document.fullscreenElement === target) {
+                await document.exitFullscreen();
+                return;
+            }
+            if (cardItem.classList.contains('is-widget-expanded')) {
+                global._roomGridCollapseAll();
+            }
+            if (typeof target.requestFullscreen === 'function') {
+                await target.requestFullscreen();
+            } else if (typeof target.webkitRequestFullscreen === 'function') {
+                target.webkitRequestFullscreen();
+            }
+        } catch (err) {
+            console.warn('[RoomGrid] Native fullscreen fallback to viewport expand:', err);
+            global._roomGridToggleExpand(id);
+        }
+    };
+
+    if (!global._roomExpandEscBound) {
+        global._roomExpandEscBound = true;
+        document.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Escape' && document.body.classList.contains('room-has-expanded-widget')) {
+                ev.preventDefault();
+                global._roomGridCollapseAll();
+            }
+        });
+    }
+
     global._persistLayout = _persistLayout;
 
 })(window);

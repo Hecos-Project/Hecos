@@ -265,8 +265,8 @@ class AgentTracer:
             return
 
         with sess._lock:
-            target = step or sess.current_step
-            if not target:
+            target = step if (step and "label" in step) else sess.current_step
+            if not target or "label" not in target:
                 return
             now_mono = time.monotonic()
             target["duration_ms"] = max(0, int((now_mono - target.get("_t_mono", now_mono)) * 1000))
@@ -282,12 +282,13 @@ class AgentTracer:
                 target["level"] = level
             if add_substep:
                 clean_sub = add_substep.strip()
-                if clean_sub and (not target["substeps"] or target["substeps"][-1] != clean_sub):
-                    target["substeps"].append(clean_sub)
+                substeps = target.setdefault("substeps", [])
+                if clean_sub and (not substeps or substeps[-1] != clean_sub):
+                    substeps.append(clean_sub)
                 target["detail"] = clean_sub
             pub_step = cls._public_step(target)
 
-        display_msg = target["label"]
+        display_msg = target.get("label") or target.get("kind") or "Step"
         if target.get("detail"):
             display_msg += f" — {target['detail']}"
         elif target.get("result_preview"):
@@ -318,8 +319,8 @@ class AgentTracer:
             return
 
         with sess._lock:
-            target = step or sess.current_step
-            if not target:
+            target = step if (step and "label" in step) else sess.current_step
+            if not target or "label" not in target:
                 return
             now_mono = time.monotonic()
             target["duration_ms"] = max(0, int((now_mono - target.get("_t_mono", now_mono)) * 1000))
@@ -334,7 +335,7 @@ class AgentTracer:
                 sess.current_step = None
             pub_step = cls._public_step(target)
 
-        display_msg = target["label"]
+        display_msg = target.get("label") or target.get("result_preview") or "Step"
         if target.get("result_preview"):
             display_msg += f" — {target['result_preview']}"
         lvl = "error" if status == "error" else target.get("level", "info")

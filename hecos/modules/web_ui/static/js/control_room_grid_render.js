@@ -102,6 +102,18 @@
                 let el = gsGrid.getGridItems().find(item => (item.getAttribute('gs-id') === id || item.dataset.id === id));
 
                 const contentHtml = `
+                    <div class="room-card-view-actions">
+                        <button type="button" class="room-card-expand-btn"
+                                title="Expand widget (ESC to exit)"
+                                onclick="event.stopPropagation(); _roomGridToggleExpand('${_esc(id)}', this)">
+                            <i class="fas fa-expand"></i>
+                        </button>
+                        <button type="button" class="room-card-fs-btn"
+                                title="Native browser fullscreen (ESC to exit)"
+                                onclick="event.stopPropagation(); _roomGridNativeFullscreen('${_esc(id)}')">
+                            <i class="fas fa-up-right-and-down-left-from-center"></i>
+                        </button>
+                    </div>
                     <div class="room-card-chrome">
                         <span class="room-card-drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span>
                         <button class="room-card-span-btn ${w.room_span === 2 ? 'active' : ''}"

@@ -246,6 +246,79 @@ body {
 .room-card-span-btn.active, .room-card-page-btn.active { background: rgba(var(--accent-rgb),.12); color: var(--accent); border-color: var(--accent); }
 .room-card-remove-btn:hover { border-color: var(--red); color: var(--red); }
 
+/* ── View Mode Expand & Native Fullscreen Actions ───────────────────────────── */
+.room-card-view-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 12;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  opacity: 0.42;
+  transition: opacity 0.16s ease;
+}
+.room-widget-card:hover .room-card-view-actions,
+.room-widget-card.is-expanded .room-card-view-actions,
+.room-widget-card:fullscreen .room-card-view-actions {
+  opacity: 1;
+}
+.room-grid-editing .room-card-view-actions {
+  display: none !important;
+}
+.room-card-expand-btn,
+.room-card-fs-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: rgba(15, 23, 42, 0.82);
+  color: var(--text, #e2e8f0);
+  font-size: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(6px);
+  transition: all 0.15s ease;
+}
+.room-card-expand-btn:hover,
+.room-card-fs-btn:hover,
+.room-card-expand-btn.is-active {
+  border-color: var(--accent, #6c8cff);
+  color: var(--accent, #6c8cff);
+  background: rgba(15, 23, 42, 0.96);
+}
+.room-expand-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  background: rgba(5, 8, 18, 0.78);
+  backdrop-filter: blur(6px);
+  display: none;
+}
+.room-expand-backdrop.is-visible {
+  display: block;
+}
+.grid-stack-item.is-widget-expanded {
+  position: fixed !important;
+  inset: 14px !important;
+  left: 14px !important;
+  top: 14px !important;
+  width: auto !important;
+  height: auto !important;
+  z-index: 9995 !important;
+  transform: none !important;
+  margin: 0 !important;
+}
+.grid-stack-item.is-widget-expanded > .room-widget-card,
+.room-widget-card:fullscreen {
+  width: 100% !important;
+  height: 100% !important;
+  background: var(--bg2, #121629) !important;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65) !important;
+}
+
 /* ── Standalone Pages Bar Sticky Alignment ─────────────────────────────────── */
 #room-pages-bar.cr-pages-bar-standalone {
   padding: 8px 24px;
