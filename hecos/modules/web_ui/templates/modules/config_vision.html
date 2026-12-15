@@ -186,41 +186,7 @@
         </div>
     </div>
 
-    <!-- 3. Net Search Multimodal Verification -->
-    <div class="card">
-        <div class="card-header">
-            <div class="card-title-group">
-                <div class="card-title">
-                    <i class="fas fa-satellite-dish"></i> Net Search Visual Verification
-                    {{ vc_tip('Connects Net Search results with Vision AI so thumbnails returned by web queries are visually checked before answering.', 'Net Search Visual Verification') }}
-                </div>
-                <div class="card-desc">The AI visually inspects web search media thumbnails before formulating final answers.</div>
-            </div>
-        </div>
-
-        <div class="field-group">
-            <!-- Verify Toggle -->
-            <div class="toggle-row">
-                <div class="toggle-info">
-                    Automatic Visual Verification of Web Results {{ vc_tip('When enabled, image/video thumbnails from Net Search sessions are fetched, resized, and inspected visually so broken or off-topic hits are filtered out.', 'Automatic Visual Verification') }}
-                    <div class="toggle-sub">Feeds search thumbnails to the AI's visual cortex to eliminate irrelevant or broken links.</div>
-                </div>
-                <label class="switch">
-                    <input type="checkbox" id="vision-netsearch-verify">
-                    <span class="slider"></span>
-                </label>
-            </div>
-
-            <!-- Max Thumbnails -->
-            <div class="field" style="max-width:300px; margin-top:12px;">
-                <label for="vision-netsearch-max">Max Thumbnails to Review per Turn {{ vc_tip('Upper limit of web result thumbnails downloaded and inspected per search turn. Higher values increase latency and token/VRAM load.', 'Max Thumbnails per Turn') }}</label>
-                <input type="number" id="vision-netsearch-max" min="1" max="8" step="1" value="4" class="config-input">
-                <div class="field-help">Recommended: 3 to 5 thumbnails to maintain speed and avoid context bloat.</div>
-            </div>
-        </div>
-    </div>
-
-    <!-- 4 & 5. Shared Vision Core (Multi-Camera Hub, Optical Privacy Shutter & Local Face Identity) -->
+    <!-- 4 & 5 & 6. Shared Vision Core (Multi-Camera Hub, Optical Privacy Shutter, Live Vision & Local Face Identity) -->
     <link rel="stylesheet" href="/ext/vision_core/static/css/vision_core.css?v=20261215_modal4">
     <div id="vision-core-mount" class="vc-mount"></div>
     <script src="/ext/vision_core/static/js/vision_hub_cameras.js?v=20261215_modal4"></script>

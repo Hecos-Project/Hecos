@@ -308,6 +308,18 @@ class PluginBrowserSearchSearxng(BaseModel):
 
 
 
+class PluginBrowserSearchVision(BaseModel):
+
+    model_config = ConfigDict(extra='allow')
+
+    verify_results: bool = True
+
+    max_thumbnails: int = 4
+
+
+
+
+
 class PluginBrowserSearch(BaseModel):
 
     model_config = ConfigDict(extra='allow')
@@ -325,6 +337,8 @@ class PluginBrowserSearch(BaseModel):
     tor: PluginBrowserSearchTor = Field(default_factory=PluginBrowserSearchTor)
 
     searxng: PluginBrowserSearchSearxng = Field(default_factory=PluginBrowserSearchSearxng)
+
+    vision: PluginBrowserSearchVision = Field(default_factory=PluginBrowserSearchVision)
 
     engines: Dict[str, bool] = Field(default_factory=dict)
 

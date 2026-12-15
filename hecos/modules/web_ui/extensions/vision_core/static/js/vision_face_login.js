@@ -23,15 +23,15 @@
 
         const wrap = document.createElement('div');
         wrap.id = 'vc-face-login-wrap';
-        wrap.style.cssText = 'margin-top:16px; padding-top:14px; border-top:1px solid rgba(102,252,241,0.16); display:flex; flex-direction:column; gap:10px;';
+        wrap.style.cssText = 'margin-top:14px; padding-top:14px; border-top:1px solid var(--glass-border, rgba(108,140,255,0.16)); display:flex; flex-direction:column; gap:10px;';
         wrap.innerHTML = `
             <button type="button" id="vc-face-login-btn"
-                style="margin-top:0; background:rgba(102,252,241,0.12); color:#66fcf1; border:1px solid rgba(102,252,241,0.45); font-size:13px; padding:11px;">
+                style="margin-top:0; background:rgba(var(--accent-rgb, 108,140,255),0.12); color:var(--accent, #6c8cff); border:1px solid rgba(var(--accent-rgb, 108,140,255),0.45); font-size:13px; padding:11px; border-radius:12px;">
                 <i class="fas fa-face-smile"></i> Unlock with Face
             </button>
             <video id="vc-face-login-video" autoplay playsinline muted
-                style="display:none; width:100%; max-height:180px; border-radius:10px; object-fit:cover; border:1px solid rgba(102,252,241,0.35);"></video>
-            <div id="vc-face-login-msg" style="display:none; font-size:12px; color:#c5c6c7;"></div>
+                style="display:none; width:100%; max-height:180px; border-radius:10px; object-fit:cover; border:1px solid rgba(var(--accent-rgb, 108,140,255),0.35);"></video>
+            <div id="vc-face-login-msg" style="display:none; font-size:12px; color:var(--muted, #8b95a8);"></div>
         `;
         if (footer) container.insertBefore(wrap, footer);
         else container.appendChild(wrap);
@@ -42,7 +42,7 @@
 
         const setMsg = (txt, err) => {
             msg.style.display = 'block';
-            msg.style.color = err ? '#ff6b6b' : '#66fcf1';
+            msg.style.color = err ? 'var(--red, #f87171)' : 'var(--accent, #6c8cff)';
             msg.textContent = txt;
         };
 

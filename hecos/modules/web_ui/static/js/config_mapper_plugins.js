@@ -338,7 +338,9 @@ function buildPluginsPayload(out) {
     const storEl = document.getElementById('search-tor-enabled');
     const ssearxEl = document.getElementById('search-searxng-enabled');
     const ssearxUrl = document.getElementById('search-searxng-url');
-    if (smEl || storEl || ssearxEl || ssearxUrl) {
+    const svisEl = document.getElementById('search-vision-verify');
+    const svisMaxEl = document.getElementById('search-vision-max-thumbs');
+    if (smEl || storEl || ssearxEl || ssearxUrl || svisEl || svisMaxEl) {
       out.plugins['BROWSER'].search = out.plugins['BROWSER'].search || {};
       if (smEl) out.plugins['BROWSER'].search.enabled = smEl.checked;
       if (storEl) {
@@ -349,6 +351,11 @@ function buildPluginsPayload(out) {
         out.plugins['BROWSER'].search.searxng = out.plugins['BROWSER'].search.searxng || {};
         if (ssearxEl) out.plugins['BROWSER'].search.searxng.enabled = ssearxEl.checked;
         if (ssearxUrl) out.plugins['BROWSER'].search.searxng.url = ssearxUrl.value;
+      }
+      if (svisEl || svisMaxEl) {
+        out.plugins['BROWSER'].search.vision = out.plugins['BROWSER'].search.vision || {};
+        if (svisEl) out.plugins['BROWSER'].search.vision.verify_results = svisEl.checked;
+        if (svisMaxEl) out.plugins['BROWSER'].search.vision.max_thumbnails = Math.max(1, Math.min(8, parseInt(svisMaxEl.value, 10) || 4));
       }
     }
   }

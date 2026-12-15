@@ -29,7 +29,15 @@ def init_auth_routes(app, cfg_mgr, logger):
             error = t("auth_invalid_credentials", default="Credenziali non valide. Riprova.")
 
         from hecos.core.i18n.translator import t
-        return render_template('login.html', error=error, zconfig=cfg_mgr.config, t=t)
+        from hecos.core.system.version import PROJECT_CODENAME, VERSION
+        return render_template(
+            'login.html',
+            error=error,
+            zconfig=cfg_mgr.config,
+            t=t,
+            core_version=VERSION,
+            core_codename=PROJECT_CODENAME,
+        )
 
     @app.route('/logout')
     @login_required

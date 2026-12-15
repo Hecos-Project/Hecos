@@ -18,7 +18,7 @@ def create_flask_app(config_manager, root_dir, logger, get_state_manager):
     Create, configure, and return the Flask application object.
     """
     from hecos.core.i18n.translator import t
-    from hecos.core.system.version import VERSION
+    from hecos.core.system.version import PROJECT_CODENAME, VERSION
     from hecos.core.auth.auth_manager import auth_mgr
 
     base_dir = os.path.dirname(__file__)
@@ -71,7 +71,13 @@ def create_flask_app(config_manager, root_dir, logger, get_state_manager):
 
     # Inject translation system, version (with start timestamp to bust browser cache on updates), and HPM helper into Jinja2 templates
     import time
-    app.jinja_env.globals.update(t=t, version=f"{VERSION}_{int(time.time())}", core_version=VERSION, is_hpm_installed=_is_hpm_installed)
+    app.jinja_env.globals.update(
+        t=t,
+        version=f"{VERSION}_{int(time.time())}",
+        core_version=VERSION,
+        core_codename=PROJECT_CODENAME,
+        is_hpm_installed=_is_hpm_installed,
+    )
 
     # ── Extend Jinja loader to include WEB_UI extension template dirs ──
     try:

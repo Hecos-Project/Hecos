@@ -348,16 +348,11 @@ async function populateVisionUI() {
     if (typeof window._applyVisionModeVisibility === 'function') {
         window._applyVisionModeVisibility(b.mode || 'auto');
     }
-
-    const ns = v.net_search || {};
-    setCheck('vision-netsearch-verify', ns.verify_results          ?? true);
-    setVal('vision-netsearch-max',      ns.max_thumbnails          ?? 4);
 }
 
 function buildVisionPayload() {
     const v = window.cfg?.vision || {};
     const b = v.bridge || {};
-    const ns = v.net_search || {};
 
     const localModelEl = document.getElementById('vision-local-model');
     const cloudModelEl = document.getElementById('vision-cloud-model');
@@ -380,10 +375,6 @@ function buildVisionPayload() {
                 cloud_model:       cloudModelEl ? cloudModelEl.value : (b.cloud_model || 'gemini/gemini-2.5-flash'),
                 local_model:       localModelEl ? localModelEl.value : (b.local_model || 'default'),
                 inspection_prompt: getV('vision-inspection-prompt', b.inspection_prompt || '')
-            },
-            net_search: {
-                verify_results: getC('vision-netsearch-verify', ns.verify_results ?? true),
-                max_thumbnails: parseInt(getV('vision-netsearch-max', ns.max_thumbnails)) || 4
             }
         }
     };
