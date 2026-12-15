@@ -17,7 +17,7 @@
                     <div class="card-title" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                         <span><i class="fas fa-eye"></i> Continuous Live Vision ("Eyes Always Open")</span>
                         <span class="vc-lock-status-pill is-inactive" id="vc-live-status-pill">
-                            <i class="fas fa-eye-slash"></i> INACTIVE
+                            <i class="fas fa-circle" style="font-size:7px; opacity:0.65;"></i> INACTIVE
                         </span>
                         ${tip('Lets Hecos continuously observe your selected cameras via a 2-stage RAM-only pipeline (CPU motion gate -> privacy-locked VLM semantic diff) and spontaneously comment or alert via Proactive Companion.', 'Continuous Live Vision')}
                     </div>
@@ -364,10 +364,10 @@
             pill.innerHTML = lvStatus.incognito_active
                 ? '<i class="fas fa-user-secret"></i> INCOGNITO PAUSED'
                 : (active
-                    ? '<i class="fas fa-eye"></i> WATCHING LIVE'
+                    ? '<i class="fas fa-circle" style="font-size:7px;"></i> WATCHING LIVE'
                     : (lvStatus.enabled && !lvStatus.shutter_open
                         ? '<i class="fas fa-lock"></i> SHUTTER CLOSED'
-                        : '<i class="fas fa-eye-slash"></i> INACTIVE'));
+                        : '<i class="fas fa-circle" style="font-size:7px; opacity:0.65;"></i> INACTIVE'));
         }
         if (txt) {
             const esc = VC.escHtml || ((s) => String(s ?? ''));
