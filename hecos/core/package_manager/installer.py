@@ -227,6 +227,13 @@ class PackageInstaller:
             if not ok:
                 raise RuntimeError("Failed to register package in the database.")
 
+            # ── Step 10.2: Sync .git/info/exclude so installed package files stay untracked ──
+            try:
+                from .git_exclude import sync_hpm_git_excludes
+                sync_hpm_git_excludes(self._hecos_root, self._registry)
+            except Exception:
+                pass
+
             # ── Step 10.5: Inject Config Defaults ─────────────────────────────
             inject_config_defaults(manifest)
 

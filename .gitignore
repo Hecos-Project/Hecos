@@ -27,8 +27,6 @@ share/python-wheels/
 MANIFEST
 
 # PyInstaller
-#  Usually these files are written by a python script from a template
-#  before PyInstaller builds the exe, so as to inject date/other infos into it.
 *.manifest
 *.spec
 
@@ -55,79 +53,29 @@ cover/
 *.mo
 *.pot
 
-# Django stuff:
+# Django / Flask / Scrapy / Sphinx / PyBuilder / Jupyter / IPython
 *.log
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
-
-# Flask stuff:
 instance/
 .webassets-cache
-
-# Scrapy stuff:
 .scrapy
-
-# Sphinx documentation
 docs/_build/
-
-# PyBuilder
 .pybuilder/
 target/
-
-# Jupyter Notebook
 .ipynb_checkpoints
-
-# IPython
 profile_default/
 ipython_config.py
 
-# pyenv
-#   For a library or package, you might want to ignore these files since the code is
-#   intended to run in multiple environments; otherwise, check them in:
-# .python-version
-
-# pipenv
-#   According to pypa/pipenv#598, it is recommended to include Pipfile.lock in version control.
-#   However, in case of collaboration, if having platform-specific dependencies or dependencies
-#   having no cross-platform support, pipenv may install dependencies that don't work, or not
-#   install all needed dependencies.
-#Pipfile.lock
-
-# UV
-#   Similar to Pipfile.lock, it is generally recommended to include uv.lock in version control.
-#   This is especially recommended for binary packages to ensure reproducibility, and is more
-#   commonly ignored for libraries.
-#uv.lock
-
-# poetry
-#   Similar to Pipfile.lock, it is generally recommended to include poetry.lock in version control.
-#   This is especially recommended for binary packages to ensure reproducibility, and is more
-#   commonly ignored for libraries.
-#   https://python-poetry.org/docs/basic-usage/#commit-your-poetrylock-file-to-version-control
-#poetry.lock
-
-# pdm
-#   Similar to Pipfile.lock, it is generally recommended to include pdm.lock in version control.
-#pdm.lock
-#   pdm stores project-wide configurations in .pdm.toml, but it is recommended to not include it
-#   in version control.
-#   https://pdm.fming.dev/latest/usage/project/#working-with-version-control
+# Environments & build caches
 .pdm.toml
 .pdm-python
 .pdm-build/
-
-# PEP 582; used by e.g. github.com/David-OConnor/pyflow and github.com/pdm-project/pdm
 __pypackages__/
-
-# Celery stuff
 celerybeat-schedule
 celerybeat.pid
-
-# SageMath parsed files
 *.sage.py
-
-# Environments
 .env
 .venv
 env/
@@ -135,53 +83,22 @@ venv/
 ENV/
 env.bak/
 venv.bak/
-
-# Spyder project settings
 .spyderproject
 .spyproject
-
-# Rope project settings
 .ropeproject
-
-# mkdocs documentation
 /site
-
-# mypy
 .mypy_cache/
 .dmypy.json
 dmypy.json
-
-# Pyre type checker
 .pyre/
-
-# pytype static type analyzer
 .pytype/
-
-# Cython debug symbols
 cython_debug/
-
-# PyCharm
-#  JetBrains specific template is maintained in a separate JetBrains.gitignore that can
-#  be found at https://github.com/github/gitignore/blob/main/Global/JetBrains.gitignore
-#  and can be added to the global gitignore or merged into this file.  For a more nuclear
-#  option (not recommended) you can uncomment the following to ignore the entire idea folder.
-#.idea/
-
-# Ruff stuff:
 .ruff_cache/
-
-# PyPI configuration file
 .pypirc
-
-# Cursor  
-#  Cursor is an AI-powered code editor.`.cursorignore` specifies files/directories to 
-#  exclude from AI features like autocomplete and code analysis. Recommended for sensitive data
-#  refer to https://docs.cursor.com/context/ignore-files
 .cursorignore
 .cursorindexingignore
 
 # Hecos Core - Black Box Protection
-# Ignore only data/private folders, NOT the entire directories to avoid losing code
 hecos/logs/*
 !hecos/logs/.gitkeep
 
@@ -196,177 +113,24 @@ hecos/memory/core_identity.json
 hecos/memory/user_profile.json
 hecos/memory/user_profile.yaml
 hecos/memory/vector_store/
-
-# Media: Ignore generated content
-hecos/media/audio/*
-!hecos/media/audio/.gitkeep
-hecos/media/images/*
-!hecos/media/images/.gitkeep
-
-# Certs: Ignore generated certificates
-hecos/certs/*
-!hecos/certs/.gitkeep
-
-# Avatars: Ignore user avatar uploads
-hecos/media/avatars/*
-!hecos/media/avatars/.gitkeep
-
-# Screenshots: Ignore any captured screenshots
-hecos/media/screenshots/*
-hecos/media/snapshots/*
-hecos/core/snapshots/*
-snapshots/*
-
-# ── Image files: default BLOCK (privacy - user photos, generated content) ──────
-# All image formats are ignored by default...
-*.png
-*.jpg
-*.jpeg
-*.webp
-*.gif
-*.bmp
-
-# ...EXCEPT official Hecos assets (logos, project photos)
-!hecos/assets/Tony_Admin.jpg
-!hecos/assets/Hecos_Logo_Banner.png
-!hecos/assets/Hecos_Logo_Banner.jpg
-!hecos/assets/Hecos_Logo_SQR_NBG_.png
-
-
-# Config data: Ignore active configs, keep templates
-hecos/config/data/*
-!hecos/config/data/*.example
-hecos/data/templates.json
-
-# API Keys - CRITICAL: never push these to git
-hecos/config/keys.yaml
-config/keys.yaml
-hecos/config/data/keys.yaml
-
-# Temporary and build files
-tmp/
-brain/
-*.log
-*debug*.txt
-*_debug.txt
-*.wav
-*.mp3
-*.db
-.env
-
-# WebUI session / export files (privacy data)
 hecos/memory/sessions/
 hecos/memory/exports/
 hecos/memory/chat_exports/
 
-# System YAML active config (runtime state, not source)
-# Uncomment if you don't want to share your personal system.yaml
-# hecos/config/data/system.yaml
-
-# Root Level Protection (prevent leakage outside hecos/)
-/snapshots/
-/logs/
-/data/
-/data/images/
-/hecos/core/snapshots/
-/hecos/core/logs/
-/memory/
-
-# Watchdog inhibitor temp file
-.config_saved_by_app
-
-# Portable standalone environments and binaries
-/bin/
-/python_env/
-
-# ── Hecos User Workspaces ──
-# Block user generated automations and flows
-workspace/flows/*
-!workspace/flows/morning_routine_01.yaml
-!workspace/flows/onboarding.yaml
-!workspace/flows/.gitkeep
-
-# ── HPM Packages: Distributed via Store only ──────────────────────────────
-# These plugins are standalone HPM packages, installable from the official store.
-# They are NOT part of the Hecos Core and MUST NOT be pushed to the core repo.
-# Build and release them separately from the Hecos-Packages repository.
-
-# Core Plugins (HPM) - Block entire directory to prevent ANY package from being tracked
-hecos/hpm/*
-!hecos/hpm/.gitkeep
-
-# WebUI Extensions belonging to HPM packages
-hecos/modules/web_ui/extensions/calendar/
-hecos/modules/web_ui/extensions/media_player_widget/
-hecos/modules/web_ui/extensions/reminder/
-hecos/modules/web_ui/extensions/voice_visualizer/
-hecos/modules/web_ui/extensions/weather_pro_widget/
-hecos/modules/web_ui/extensions/webcam_feed/
-
-# WebUI Templates belonging to HPM packages (config files)
-hecos/modules/web_ui/templates/modules/config_calendar.html
-hecos/modules/web_ui/templates/modules/config_image_gen.html
-hecos/modules/web_ui/templates/modules/config_lists.html
-hecos/modules/web_ui/templates/modules/config_map.html
-hecos/modules/web_ui/templates/modules/config_media_player.html
-hecos/modules/web_ui/templates/modules/config_quick_links.html
-hecos/modules/web_ui/templates/modules/config_reminder.html
-hecos/modules/web_ui/templates/modules/config_voice_visualizer.html
-hecos/modules/web_ui/templates/modules/config_weather_pro.html
-hecos/modules/web_ui/templates/modules/config_webcam.html
-hecos/modules/web_ui/templates/modules/config_webcam_feed.html
-hecos/modules/web_ui/templates/config_calendar.html
-hecos/modules/web_ui/templates/config_reminder.html
-hecos/modules/web_ui/templates/config_lists.html
-
-# WebUI Template Folders belonging to HPM packages
-hecos/modules/web_ui/templates/modules/media_player/
-hecos/modules/web_ui/templates/modules/media/_media_player.html
-hecos/modules/web_ui/templates/calendar/
-hecos/modules/web_ui/templates/reminder/
-hecos/modules/web_ui/templates/lists/
-
-# Missing WebUI Extensions belonging to HPM packages
-hecos/modules/web_ui/extensions/quick_links/
-hecos/modules/web_ui/extensions/map_widget/
-hecos/modules/web_ui/extensions/lists_widget/
-hecos/modules/web_ui/extensions/browser_automation/
-hecos/modules/web_ui/extensions/mail/
-hecos/modules/web_ui/extensions/messenger/
-hecos/modules/web_ui/extensions/pc_automation/
-hecos/modules/web_ui/extensions/remote_triggers/
-hecos/modules/web_ui/extensions/templates/
-
-# Missing WebUI Templates belonging to HPM packages (config files)
-hecos/modules/web_ui/templates/modules/config_browser.html
-hecos/modules/web_ui/templates/modules/config_mail.html
-hecos/modules/web_ui/templates/modules/config_messenger.html
-hecos/modules/web_ui/templates/modules/config_remote_triggers.html
-hecos/modules/web_ui/templates/modules/config_templates.html
-hecos/modules/web_ui/templates/modules/config_pc_automation.html
-hecos/modules/web_ui/templates/modules/config_panel.html
-
-# WebUI Static Assets belonging to HPM packages
-hecos/modules/web_ui/static/css/browser_automation.css
-hecos/modules/web_ui/static/js/browser_automation.js
-hecos/modules/web_ui/static/css/image_gen.css
-hecos/modules/web_ui/static/js/image_gen.js
-hecos/modules/web_ui/static/js/pc_automation.js
-hecos/modules/web_ui/static/js/messenger.js
-
-# Media: Ignore generated content
+# Media: Ignore generated/runtime content
+hecos/media/
 hecos/media/audio/*
 !hecos/media/audio/.gitkeep
 hecos/media/images/*
 !hecos/media/images/.gitkeep
+hecos/media/avatars/*
+!hecos/media/avatars/.gitkeep
+hecos/media/documents/*
+!hecos/media/documents/.gitkeep
 
 # Certs: Ignore generated certificates
 hecos/certs/*
 !hecos/certs/.gitkeep
-
-# Avatars: Ignore user avatar uploads
-hecos/media/avatars/*
-!hecos/media/avatars/.gitkeep
 
 # Screenshots: Ignore any captured screenshots
 hecos/media/screenshots/*
@@ -375,7 +139,6 @@ hecos/core/snapshots/*
 snapshots/*
 
 # ── Image files: default BLOCK (privacy - user photos, generated content) ──────
-# All image formats are ignored by default...
 *.png
 *.jpg
 *.jpeg
@@ -383,7 +146,7 @@ snapshots/*
 *.gif
 *.bmp
 
-# ...EXCEPT official Hecos assets (logos, project photos)
+# ...EXCEPT official Hecos Core assets (logos, project photos) & website docs
 !hecos/assets/Tony_Admin.jpg
 !hecos/assets/Hecos_Logo_Banner.png
 !hecos/assets/Hecos_Logo_Banner.jpg
@@ -391,60 +154,20 @@ snapshots/*
 !hecos/assets/Hecos_Logo_SQR_NBG_LogoOnly.png
 !hecos/assets/Hecos_Logo_SQR_NBG_LogoOnly.ico
 !hecos/assets/Urania_9800_Logo.png
-
-# Website assets
 !docs/assets/images/*
 
-# ── PERSONAS: block all, whitelist only built-ins ─────────────────────
-# Block any NEW persona added to hecos/personas/
-hecos/personas/*/
-# ...but allow the official built-in personas and their files:
-!hecos/personas/Atlas_Man/
-!hecos/personas/Atlas_Man/*
-!hecos/personas/Atlas_Man/avatars/*
+# ── PERSONAS: block ALL by default, whitelist ONLY Core souls (Hecos & Urania) ──
+hecos/personas/*
 !hecos/personas/Hecos_System_Soul/
 !hecos/personas/Hecos_System_Soul/*
+!hecos/personas/Hecos_System_Soul/avatars/
 !hecos/personas/Hecos_System_Soul/avatars/*
-!hecos/personas/Motoko_Kusanagi/
-!hecos/personas/Motoko_Kusanagi/*
-!hecos/personas/Motoko_Kusanagi/avatars/*
-!hecos/personas/Nova_X-01/
-!hecos/personas/Nova_X-01/*
-!hecos/personas/Nova_X-01/avatars/*
-!hecos/personas/Sebastian_Pro/
-!hecos/personas/Sebastian_Pro/*
-!hecos/personas/Sebastian_Pro/avatars/*
 !hecos/personas/Urania_9800/
 !hecos/personas/Urania_9800/*
+!hecos/personas/Urania_9800/avatars/
 !hecos/personas/Urania_9800/avatars/*
-
-# Whitelisted Teacher & Presenter personas
-!hecos/personas/hecos_teacher/
-!hecos/personas/hecos_teacher/*
-!hecos/personas/hecos_teacher/avatars/*
-!hecos/personas/urania_teacher/
-!hecos/personas/urania_teacher/*
-!hecos/personas/urania_teacher/avatars/*
-!hecos/personas/hecos_presenter/
-!hecos/personas/hecos_presenter/*
-!hecos/personas/hecos_presenter/avatars/*
-!hecos/personas/urania_presenter/
-!hecos/personas/urania_presenter/*
-!hecos/personas/urania_presenter/avatars/*
-
-# Whitelisted Dev Persona
-!hecos/personas/antonio_meloni/
-!hecos/personas/antonio_meloni/*
-!hecos/personas/antonio_meloni/avatars/*
-
-# Whitelisted Neutral Persona (Dummy null)
-!hecos/personas/dummy_null/
-!hecos/personas/dummy_null/*
-!hecos/personas/dummy_null/avatars/*
-
-
-# ── PRIVATE ASSETS: Always block these (Privacy / Copyright) ─────────────
-hecos/personas/Jun_my_little_princess/
+hecos/personas/*/media/
+!hecos/personas/*/media/.gitkeep
 
 # Config data: Ignore active configs, keep templates
 hecos/config/data/*
@@ -467,15 +190,7 @@ dependencies/
 *.mp3
 *.db
 .env
-
-# WebUI session / export files (privacy data)
-hecos/memory/sessions/
-hecos/memory/exports/
-hecos/memory/chat_exports/
-
-# System YAML active config (runtime state, not source)
-# Uncomment if you don't want to share your personal system.yaml
-# hecos/config/data/system.yaml
+*.bak
 
 # Root Level Protection (prevent leakage outside hecos/)
 /snapshots/
@@ -494,276 +209,202 @@ hecos/memory/chat_exports/
 /python_env/
 
 # ── Hecos User Workspaces ──
-# Block user generated automations and flows
+workspace/*
+!workspace/.gitkeep
+!workspace/flows/
 workspace/flows/*
 !workspace/flows/morning_routine_01.yaml
 !workspace/flows/onboarding.yaml
 !workspace/flows/.gitkeep
 
-# ── HPM Packages: Distributed via Store only ──────────────────────────────
-# These plugins are standalone HPM packages, installable from the official store.
-# They are NOT part of the Hecos Core and MUST NOT be pushed to the core repo.
-# Build and release them separately from the Hecos-Packages repository.
+# ── HPM Packages: Default-Deny Core Whitelists ────────────────────────────────
+# Every package directory is blocked by default so newly installed or split
+# packages can NEVER leak into the Core repository. Only explicit Core entries
+# are allowed through. Individual files installed into shared WebUI folders via
+# HPM are also auto-synced into .git/info/exclude on install/uninstall.
 
-# Core Plugins (HPM) - Block entire directory to prevent ANY package from being tracked
+# 1. HPM runtime install directories (block all)
 hecos/hpm/*
 !hecos/hpm/.gitkeep
+!hecos/hpm/__init__.py
+hecos/themes/*
+!hecos/themes/.gitkeep
+hecos/plugins/*
+!hecos/plugins/.gitkeep
 
-# WebUI Extensions belonging to HPM packages
-hecos/modules/web_ui/extensions/calendar/
-hecos/modules/web_ui/extensions/media_player_widget/
-hecos/modules/web_ui/extensions/reminder/
-hecos/modules/web_ui/extensions/voice_visualizer/
-hecos/modules/web_ui/extensions/weather_pro_widget/
-hecos/modules/web_ui/extensions/webcam_feed/
+# 2. Modules directory: block all, whitelist ONLY Core modules
+hecos/modules/*
+!hecos/modules/__init__.py
+!hecos/modules/action_plans/
+!hecos/modules/dashboard/
+!hecos/modules/executor/
+!hecos/modules/help/
+!hecos/modules/memory/
+!hecos/modules/models/
+!hecos/modules/module_awareness/
+!hecos/modules/personality/
+!hecos/modules/web_ui/
 
-# WebUI Templates belonging to HPM packages (config files)
+# 3. WebUI Extensions: block all, whitelist ONLY Core extensions
+hecos/modules/web_ui/extensions/*
+!hecos/modules/web_ui/extensions/awareness/
+!hecos/modules/web_ui/extensions/companion/
+!hecos/modules/web_ui/extensions/dcc/
+!hecos/modules/web_ui/extensions/emoticons/
+!hecos/modules/web_ui/extensions/hbs_common/
+!hecos/modules/web_ui/extensions/presenter/
+!hecos/modules/web_ui/extensions/vision_core/
+
+# 4. Shared WebUI Templates & Static Assets belonging to HPM packages
+hecos/modules/web_ui/routes_flows.py
+hecos/modules/web_ui/routes_sysnet.py
+hecos/modules/web_ui/templates/config_calendar.html
+hecos/modules/web_ui/templates/config_reminder.html
+hecos/modules/web_ui/templates/config_lists.html
+hecos/modules/web_ui/templates/config_netsearch.html
+hecos/modules/web_ui/templates/search.html
+hecos/modules/web_ui/templates/flows.html
+hecos/modules/web_ui/templates/calendar/
+hecos/modules/web_ui/templates/reminder/
+hecos/modules/web_ui/templates/lists/
+hecos/modules/web_ui/templates/document_reader/
+hecos/modules/web_ui/templates/cyber_map/
+hecos/modules/web_ui/templates/netsearch_hub/
+hecos/modules/web_ui/templates/search_partials/
+hecos/modules/web_ui/templates/stream_hunter/
+hecos/modules/web_ui/templates/modules/config_backup.html
+hecos/modules/web_ui/templates/modules/config_browser.html
 hecos/modules/web_ui/templates/modules/config_calendar.html
+hecos/modules/web_ui/templates/modules/config_contacts.html
+hecos/modules/web_ui/templates/modules/config_docs.html
+hecos/modules/web_ui/templates/modules/config_document_maker.html
+hecos/modules/web_ui/templates/modules/config_document_reader.html
+hecos/modules/web_ui/templates/modules/config_drive.html
+hecos/modules/web_ui/templates/modules/config_flows.html
+hecos/modules/web_ui/templates/modules/config_global_backup.html
+hecos/modules/web_ui/templates/modules/config_igen.html
 hecos/modules/web_ui/templates/modules/config_image_gen.html
 hecos/modules/web_ui/templates/modules/config_lists.html
+hecos/modules/web_ui/templates/modules/config_mail.html
 hecos/modules/web_ui/templates/modules/config_map.html
+hecos/modules/web_ui/templates/modules/config_mcp.html
 hecos/modules/web_ui/templates/modules/config_media_player.html
+hecos/modules/web_ui/templates/modules/config_messenger.html
+hecos/modules/web_ui/templates/modules/config_netsearch.html
+hecos/modules/web_ui/templates/modules/config_panel.html
+hecos/modules/web_ui/templates/modules/config_pc_automation.html
+hecos/modules/web_ui/templates/modules/config_playbooks.html
 hecos/modules/web_ui/templates/modules/config_quick_links.html
 hecos/modules/web_ui/templates/modules/config_reminder.html
+hecos/modules/web_ui/templates/modules/config_remote_triggers.html
+hecos/modules/web_ui/templates/modules/config_sysnet_panel.html
+hecos/modules/web_ui/templates/modules/config_templates.html
+hecos/modules/web_ui/templates/modules/config_themes.html
+hecos/modules/web_ui/templates/modules/config_voice_forge.html
 hecos/modules/web_ui/templates/modules/config_voice_visualizer.html
 hecos/modules/web_ui/templates/modules/config_weather_pro.html
 hecos/modules/web_ui/templates/modules/config_webcam.html
 hecos/modules/web_ui/templates/modules/config_webcam_feed.html
-hecos/modules/web_ui/templates/config_calendar.html
-hecos/modules/web_ui/templates/config_reminder.html
-hecos/modules/web_ui/templates/config_lists.html
-
-# WebUI Template Folders belonging to HPM packages
-hecos/modules/web_ui/templates/modules/media_player/
-hecos/modules/web_ui/templates/modules/media/_media_player.html
-hecos/modules/web_ui/templates/modules/calendar/
-hecos/modules/web_ui/templates/modules/reminder/
-hecos/modules/web_ui/templates/modules/lists/
-
-# Missing WebUI Extensions belonging to HPM packages
-hecos/modules/web_ui/extensions/quick_links/
-hecos/modules/web_ui/extensions/map_widget/
-hecos/modules/web_ui/extensions/lists_widget/
-hecos/modules/web_ui/extensions/browser_automation/
-hecos/modules/web_ui/extensions/mail/
-hecos/modules/web_ui/extensions/messenger/
-hecos/modules/web_ui/extensions/pc_automation/
-hecos/modules/web_ui/extensions/remote_triggers/
-hecos/modules/web_ui/extensions/templates/
-hecos/modules/web_ui/extensions/notifications/
-hecos/modules/web_ui/extensions/contacts/
-
-# WebUI Template Folders belonging to HPM packages
-hecos/modules/web_ui/templates/modules/mail/
-hecos/modules/web_ui/templates/modules/contacts/
-hecos/modules/web_ui/templates/modules/templates/
-hecos/modules/web_ui/templates/modules/modules/
-hecos/modules/web_ui/templates/modules/notifications/
-
-# Missing WebUI Templates belonging to HPM packages (config files)
-hecos/modules/web_ui/templates/modules/config_drive.html
-hecos/modules/web_ui/templates/modules/config_browser.html
-hecos/modules/web_ui/templates/modules/config_mail.html
-hecos/modules/web_ui/templates/modules/config_messenger.html
-hecos/modules/web_ui/templates/modules/config_remote_triggers.html
-hecos/modules/web_ui/templates/modules/config_templates.html
-hecos/modules/web_ui/templates/modules/config_pc_automation.html
-hecos/modules/web_ui/templates/modules/config_panel.html
-hecos/modules/web_ui/templates/modules/hpm_notifications.html
-hecos/modules/web_ui/templates/modules/config_document_maker.html
 hecos/modules/web_ui/templates/modules/docs_editor.html
-
-# WebUI Static Assets belonging to HPM packages
-hecos/modules/web_ui/static/js/config_mapper_drive.js
+hecos/modules/web_ui/templates/modules/flows.html
+hecos/modules/web_ui/templates/modules/hpm_notifications.html
+hecos/modules/web_ui/templates/modules/panel.html
+hecos/modules/web_ui/templates/modules/search.html
+hecos/modules/web_ui/templates/modules/search_viewer.html
+hecos/modules/web_ui/templates/modules/calendar/
+hecos/modules/web_ui/templates/modules/contacts/
+hecos/modules/web_ui/templates/modules/cyber_map/
+hecos/modules/web_ui/templates/modules/lists/
+hecos/modules/web_ui/templates/modules/mail/
+hecos/modules/web_ui/templates/modules/mcp/
+hecos/modules/web_ui/templates/modules/media/
+hecos/modules/web_ui/templates/modules/media_player/
+hecos/modules/web_ui/templates/modules/modules/
+hecos/modules/web_ui/templates/modules/netsearch_hub/
+hecos/modules/web_ui/templates/modules/notifications/
+hecos/modules/web_ui/templates/modules/playbooks/
+hecos/modules/web_ui/templates/modules/reminder/
+hecos/modules/web_ui/templates/modules/search_partials/
+hecos/modules/web_ui/templates/modules/stream_hunter/
+hecos/modules/web_ui/templates/modules/templates/
 hecos/modules/web_ui/static/css/browser_automation.css
-hecos/modules/web_ui/static/js/browser_automation.js
-hecos/modules/web_ui/static/css/image_gen.css
-hecos/modules/web_ui/static/js/image_gen.js
-hecos/modules/web_ui/static/js/igen_*.js
-hecos/modules/web_ui/static/js/document_maker_panel.js
-hecos/modules/web_ui/static/js/doc_preview.js
+hecos/modules/web_ui/static/css/contacts*.css
+hecos/modules/web_ui/static/css/cyber_map/
 hecos/modules/web_ui/static/css/doc_preview.css
-hecos/modules/web_ui/static/js/pc_automation.js
-hecos/modules/web_ui/static/js/messenger.js
+hecos/modules/web_ui/static/css/docreader*.css
+hecos/modules/web_ui/static/css/document_reader*.css
+hecos/modules/web_ui/static/css/flows*.css
+hecos/modules/web_ui/static/css/image_gen.css
+hecos/modules/web_ui/static/css/netsearch_panel.css
+hecos/modules/web_ui/static/css/search*.css
+hecos/modules/web_ui/static/css/stream_hunter/
+hecos/modules/web_ui/static/css/themes.css
+hecos/modules/web_ui/static/css/voice_forge.css
+hecos/modules/web_ui/static/js/automation_panel.js
+hecos/modules/web_ui/static/js/browser_automation.js
+hecos/modules/web_ui/static/js/browser_panel.js
+hecos/modules/web_ui/static/js/config_mapper_drive.js
+hecos/modules/web_ui/static/js/config_mapper_global_backup.js
+hecos/modules/web_ui/static/js/contacts*.js
+hecos/modules/web_ui/static/js/cyber_map/
+hecos/modules/web_ui/static/js/dist/flows_canvas*
+hecos/modules/web_ui/static/js/doc_preview.js
+hecos/modules/web_ui/static/js/docreader*.js
+hecos/modules/web_ui/static/js/document_maker_panel.js
+hecos/modules/web_ui/static/js/document_reader*.js
+hecos/modules/web_ui/static/js/flows_*.js
+hecos/modules/web_ui/static/js/flows_canvas_react/
+hecos/modules/web_ui/static/js/igen_*.js
+hecos/modules/web_ui/static/js/image_gen.js
 hecos/modules/web_ui/static/js/mail.js
-hecos/modules/web_ui/static/js/contacts_*.js
-hecos/modules/web_ui/static/css/contacts_*.css
-hecos/modules/web_ui/static/js/contacts.js
-hecos/modules/web_ui/static/css/contacts.css
+hecos/modules/web_ui/static/js/mcp_panel.js
+hecos/modules/web_ui/static/js/media_panel.js
+hecos/modules/web_ui/static/js/media_player_panel.js
+hecos/modules/web_ui/static/js/messenger.js
+hecos/modules/web_ui/static/js/netsearch_panel.js
+hecos/modules/web_ui/static/js/pc_automation.js
+hecos/modules/web_ui/static/js/playbooks.js
+hecos/modules/web_ui/static/js/playbooks/
+hecos/modules/web_ui/static/js/search/
+hecos/modules/web_ui/static/js/stream_hunter/
+hecos/modules/web_ui/static/js/vf_*.js
+hecos/modules/web_ui/static/sampling/
+hecos/modules/web_ui/static/vendor/cyber_map/
+
+# Package-specific i18n/commands/data
+hecos/core/i18n/locales/*/flows.json
+hecos/core/i18n/locales/*/webui/flows.json
+hecos/core/commands/builtins/flow_commands.py
+hecos/data/tor/
+hecos/data/searxng/
+hecos/data/stream_lists.sqlite*
+hecos/data/stream_hunter_cache/
+hecos/data/search_history.db*
+hecos/data/playbooks_settings.json
+hecos/data/docreader*.json
+hecos/data/document_reader*.json
+hecos/data/store_cache*.json
+hecos/_builder_backup/
+hecos/assets/vendor/mermaid/
 
 # Frontend build tools
 node_modules/
 package-lock.json
 package.json
 
-# Drive Module (HPM Package)
-hecos/modules/drive/
-hecos/config/data/drive.toml
-
-# HPM Themes Pack
-hecos/themes/*
-hecos/modules/web_ui/static/css/themes.css
-hecos/modules/web_ui/templates/modules/config_themes.html
-
-# MCP Bridge module (HPM Package)
-hecos/modules/mcp_bridge/
-hecos/modules/web_ui/templates/modules/config_mcp.html
-hecos/modules/web_ui/templates/modules/mcp/
-hecos/modules/web_ui/static/js/mcp_panel.js
-hecos/config/data/mcp_bridge.toml
-
-# PC Automation module (HPM Package)
-hecos/modules/pc_automation/
-hecos/config/data/pc_automation.toml
-
-# Browser Automation module (HPM Package)
-hecos/modules/browser_automation/
-hecos/config/data/browser_automation.toml
-
-# Net Search module (HPM Package)
-hecos/modules/net_search/
-hecos/config/data/net_search.toml
-hecos/config/data/net_search*.json
-hecos/hpm/net_search/
-hecos/data/tor/
-hecos/data/searxng/
-hecos/data/stream_hunter_cache/
-hecos/data/search_history.db*
-hecos/modules/web_ui/templates/modules/search.html
-hecos/modules/web_ui/templates/modules/search_viewer.html
-hecos/modules/web_ui/templates/modules/config_netsearch.html
-hecos/modules/web_ui/templates/cyber_map/
-hecos/modules/web_ui/templates/netsearch_hub/
-hecos/modules/web_ui/templates/search_partials/
-hecos/modules/web_ui/templates/stream_hunter/
-hecos/modules/web_ui/static/css/search.css
-hecos/modules/web_ui/static/css/search_*.css
-hecos/modules/web_ui/static/css/cyber_map/
-hecos/modules/web_ui/static/css/stream_hunter/
-hecos/modules/web_ui/static/css/netsearch_panel.css
-hecos/modules/web_ui/static/js/netsearch_panel.js
-hecos/modules/web_ui/static/js/search/
-hecos/modules/web_ui/static/js/cyber_map/
-hecos/modules/web_ui/static/js/stream_hunter/
-hecos/modules/web_ui/static/vendor/cyber_map/
-
-# Telemetry Widget (HPM Package)
-hecos/modules/web_ui/extensions/telemetry_widget/
-hecos/config/data/telemetry_widget.toml
-
-# Calendar Backend Module (HPM Package)
-hecos/modules/calendar/
-hecos/config/data/calendar.toml
-
-
-# HPM Injected Contacts WebUI Files
-hecos/modules/web_ui/templates/modules/config_contacts.html
-hecos/modules/web_ui/templates/modules/contacts/
-
-# Flows (HPM System App)
-hecos/modules/flows/
-hecos/modules/web_ui/routes_flows.py
-hecos/modules/web_ui/templates/flows.html
-hecos/modules/web_ui/templates/modules/flows.html
-hecos/modules/web_ui/templates/modules/config_flows.html
-hecos/modules/web_ui/templates/modules/modules/config_flows.html
-hecos/modules/web_ui/static/js/flows_canvas_react/
-hecos/modules/web_ui/static/js/dist/flows_canvas*
-hecos/modules/web_ui/static/js/flows_*.js
-hecos/modules/web_ui/static/css/flows*.css
-hecos/core/i18n/locales/*/flows.json
-hecos/core/i18n/locales/*/webui/flows.json
-hecos/core/commands/builtins/flow_commands.py
-
-# Sys Net (HPM System App)
-hecos/modules/sys_net/
-hecos/modules/web_ui/routes_sysnet.py
-hecos/modules/web_ui/templates/modules/config_sysnet_panel.html
-
-# Global Backup (HPM Core Module)
-hecos/modules/backup/
-hecos/modules/web_ui/templates/modules/config_backup.html
-hecos/modules/web_ui/templates/modules/config_global_backup.html
-hecos/modules/web_ui/static/js/config_mapper_global_backup.js
-hecos/config/data/backup_config.json
-hecos/modules/global_backup/
-
 # Wiki Deployment Scripts
 scripts/*Wiki*.ps1
 scripts/*wiki*.py
-
-# Media Documents
-hecos/media/documents/*
-!hecos/media/documents/.gitkeep
-
-# Entire Workspace
-workspace/*
-!workspace/.gitkeep
-!workspace/flows/
 
 # GGUF Local LLM Models
 *.gguf
 hecos/models/gguf/*
 models/gguf/*
 
-# Builder Studio (HPM Package)
-hecos/modules/builder_studio/
-hecos/_builder_backup/
-
-# Persona Media
-hecos/personas/*/media/
-!hecos/personas/*/media/.gitkeep
-
-# Presenter Playbooks (HPM System App)
-hecos/modules/playbooks/
-hecos/modules/web_ui/templates/modules/config_playbooks.html
-hecos/modules/web_ui/templates/modules/playbooks/
-hecos/modules/web_ui/static/js/playbooks.js
-hecos/modules/web_ui/static/js/playbooks/
-hecos/data/playbooks_settings.json
-hecos/hpm/playbooks/
-
-# Document Reader (HPM Package)
-hecos/modules/document_reader/
-hecos/hpm/document_reader/
-hecos/modules/web_ui/templates/modules/config_document_reader.html
-hecos/modules/web_ui/templates/document_reader/
-hecos/modules/web_ui/static/js/document_reader.js
-hecos/modules/web_ui/static/js/document_reader_chat.js
-hecos/modules/web_ui/static/js/document_reader_panel.js
-hecos/modules/web_ui/static/js/document_reader*.js
-hecos/modules/web_ui/static/js/docreader*.js
-hecos/modules/web_ui/static/css/document_reader.css
-hecos/modules/web_ui/static/css/document_reader*.css
-hecos/modules/web_ui/static/css/docreader*.css
-hecos/config/data/docreader_config.json
-hecos/config/data/docreader*.json
-hecos/config/data/docreader*.toml
-hecos/config/data/document_reader*.toml
-hecos/config/data/document_reader*.json
-hecos/data/docreader_config.json
-hecos/data/docreader*.json
-hecos/data/document_reader*.json
-
-# Voice Forge (HPM Package)
-hecos/hpm/voice_forge/
-hecos/modules/web_ui/templates/modules/config_voice_forge.html
-hecos/modules/web_ui/static/css/voice_forge.css
-hecos/modules/web_ui/static/js/vf_*.js
-hecos/modules/web_ui/static/sampling/
-
-# Mermaid Diagrams (HPM Extension)
-hecos/hpm/mermaid_diagrams/
-hecos/assets/vendor/mermaid/
-hecos/config/data/mermaid_diagrams.toml
-
 # Voice Clones (Privacy - User cloned voices, companion transcripts, metadata)
 hecos/assets/voice_clones/*
 !hecos/assets/voice_clones/README.md
 !hecos/assets/voice_clones/.gitkeep
-
-# HPM Store Cache
-hecos/data/store_cache*.json
 
 # HPM Secrets & Local Credentials (never commit tokens)
 hecos/data/hpm_auth.json
@@ -772,18 +413,15 @@ hecos/data/*_token*
 hecos/data/run/
 *.env
 .env.*
+!.env.example
+!hecos/.env.example
 
 hecos/engines/fish_speech/
-hecos/data/stream_lists.sqlite*
-hecos/data/stream_hunter_cache/
 
-# Entire Runtime Media Directory (audio, images, video, sandbox, downloads, workspace, etc.)
-hecos/media/
-
-# Isolated external CLI sidecars (e.g. Aider venv managed via uv)
+# Isolated external CLI sidecars
 tools/
 
-# Action Plans, Agent/Flow Checkpoints & Preset Usage Telemetry (Privacy - local user runtime state)
+# Action Plans, Agent/Flow Checkpoints & Preset Usage Telemetry
 hecos/data/action_plans/*
 !hecos/data/action_plans/.gitkeep
 hecos/data/agent_checkpoints/*
@@ -792,7 +430,7 @@ hecos/data/flow_checkpoints/*
 !hecos/data/flow_checkpoints/.gitkeep
 hecos/data/global_presets_usage.json
 
-# Messenger & SwarmUI Local Runtime State / Isolated Browser Session (CRITICAL PRIVACY: never commit WhatsApp session cookies!)
+# Messenger & SwarmUI Local Runtime State / Isolated Browser Session
 hecos/data/whatsapp_session/
 hecos/data/telegram_discovered_chats.json
 hecos/data/whatsapp_discovered_groups.json

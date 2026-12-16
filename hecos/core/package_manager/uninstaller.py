@@ -194,6 +194,12 @@ class PackageUninstaller:
             logger.error(f"[HPM:Uninstaller] {result.error}")
             # Don't return False here — the files are already removed.
 
+        try:
+            from .git_exclude import sync_hpm_git_excludes
+            sync_hpm_git_excludes(self._hecos_root, self._registry)
+        except Exception:
+            pass
+
         # ── Step 6: Hot-reload ────────────────────────────────────────────────
         self._hot_reload()
 

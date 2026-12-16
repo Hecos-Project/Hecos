@@ -283,8 +283,22 @@ window.initEvents = function() {
       const payload = ev.data || ev;
       document.dispatchEvent(new CustomEvent('hpmProgressUpdate', { detail: payload }));
       if (window.HecosProgress) window.HecosProgress.handleSSE(payload);
-    } else if (ev.type === 'widgets_refresh' || ev.type === 'hpm:package_uninstalled' || ev.type === 'hpm:package_installed' || ev.type === 'hpm:package_status_changed') {
+    } else if (
+      ev.type === 'widgets_refresh' ||
+      ev.type === 'hpm:package_uninstalled' ||
+      ev.type === 'hpm:package_removed' ||
+      ev.type === 'hpm:package_installed' ||
+      ev.type === 'hpm:installed' ||
+      ev.type === 'hpm:package_status_changed'
+    ) {
       console.log(`[WIDGETS/HPM] SSE refresh signal received: ${ev.type}`, ev);
+      const pkgId = String(ev.id || (ev.data && ev.data.id) || '').toLowerCase();
+      if (pkgId === 'document_reader' && typeof window.syncDocumentReaderToolbarBtn === 'function') {
+        const isUninstalled = (ev.type === 'hpm:package_uninstalled' || ev.type === 'hpm:package_removed');
+        const statusVal = ev.status || (ev.data && ev.data.status);
+        const isDisabled = (ev.type === 'hpm:package_status_changed' && statusVal === 'disabled');
+        window.syncDocumentReaderToolbarBtn(!isUninstalled && !isDisabled);
+      }
       const extId = ev.ext_id || (ev.data && ev.data.ext_id) || '';
       if (ev.type === 'widgets_refresh' && extId === 'lists' && window.listsWidget && typeof window.listsWidget.refresh === 'function') {
         // Fast path: refresh lists widget in-place immediately (<30ms, preserves collapse state)

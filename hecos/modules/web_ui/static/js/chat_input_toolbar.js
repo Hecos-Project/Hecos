@@ -380,4 +380,55 @@ window.openMediaFolder = async function(btnEl) {
   if (icon) icon.className = oldIconClass;
 };
 
+// ── Dynamic Document Reader Toolbar Button Sync ─────────────────
+window.syncDocumentReaderToolbarBtn = function(enabled) {
+  const toolbar = document.getElementById('input-toolbar');
+  if (!toolbar) return;
+
+  const existing = document.getElementById('btn-toolbar-reader');
+  if (!enabled) {
+    if (existing) existing.remove();
+    if (window.DocReader) {
+      try {
+        if (typeof window.DocReader.stop === 'function') window.DocReader.stop();
+        if (typeof window.DocReader.close === 'function') window.DocReader.close();
+      } catch (_) {}
+    }
+    return;
+  }
+
+  if (!existing) {
+    const btn = document.createElement('button');
+    btn.id = 'btn-toolbar-reader';
+    btn.className = 'toolbar-btn';
+    btn.title = 'Open and read document directly with Document Reader';
+    btn.setAttribute(
+      'onclick',
+      'if(window.docReaderOpenFilePicker) window.docReaderOpenFilePicker(); else if(window.DocReader) window.DocReader.open();'
+    );
+    btn.innerHTML = '<span class="tb-icon" style="color: #a78bfa;"><i class="fas fa-book-reader"></i></span> Reader';
+
+    const mediaBtn = document.getElementById('btn-open-media-folder');
+    if (mediaBtn && mediaBtn.parentElement === toolbar) {
+      toolbar.insertBefore(btn, mediaBtn);
+    } else {
+      const spacer = Array.from(toolbar.children).find(
+        el => el.tagName === 'DIV' && el.style && el.style.flex === '1'
+      );
+      if (spacer) toolbar.insertBefore(btn, spacer);
+      else toolbar.appendChild(btn);
+    }
+  }
+
+  // Lazy-load the Document Reader chat integration if installed live without page refresh
+  if (
+    typeof window.docReaderOpenFilePicker !== 'function' &&
+    !document.querySelector('script[src*="document_reader_chat.js"]')
+  ) {
+    const s = document.createElement('script');
+    s.src = '/hpm_plugin/document_reader/web/static/js/document_reader_chat.js?t=' + Date.now();
+    document.body.appendChild(s);
+  }
+};
+
 
