@@ -10,18 +10,26 @@ import os
 from flask import Response, jsonify, make_response, render_template, request
 
 from hecos.core.action_plans import (
+    VALID_LIST_RETENTIONS,
     cleanup_expired_flow_checkpoints,
     cleanup_expired_plans,
+    cleanup_flow_checkpoints_before,
+    cleanup_plans_before,
+    clear_all_flow_checkpoints,
+    clear_all_plans,
     delete_flow_checkpoint,
     get_action_plan_manager,
     get_action_plans_config,
     list_flow_checkpoints,
     resolve_media_plans_dir,
+    retention_mode_to_cutoff_ts,
     save_action_plans_config,
     sync_all_plans_to_media_dir,
 )
 from hecos.core.agent.checkpointing import (
+    cleanup_checkpoints_before,
     cleanup_expired_checkpoints,
+    clear_all_checkpoints,
     delete_checkpoint,
     list_checkpoints,
 )
@@ -89,21 +97,13 @@ def init_action_plans_routes(app, cfg_mgr, logger) -> None:
         logger.info(f"[ActionPlans] Configuration updated: plan_mode={saved.get('plan_mode')}")
         return jsonify({"ok": True, "config": saved})
 
-    @app.route("/api/action-plans", methods=["GET"])
-    def api_list_action_plans():
-        scope = (request.args.get("scope") or "").strip() or None
-        status = (request.args.get("status") or "").strip() or None
-        source_id = (request.args.get("source_id") or "").strip() or None
+    def _build_overview_payload(scope=None, status=None, limit: int = 500) -> dict:
         mgr = get_action_plan_manager()
-
-        if source_id:
-            active = mgr.get_plan(source_id=source_id)
-            return jsonify({"ok": True, "active_plan": active})
-
-        plans = mgr.list_all(scope=scope, status=status, limit=40)
-        agent_ckpts = list_checkpoints(limit=30)
-        flow_ckpts = list_flow_checkpoints(only_resumable=False, limit=30)
-        return jsonify({
+        safe_limit = max(1, min(2000, int(limit or 500)))
+        plans = mgr.list_all(scope=scope, status=status, limit=safe_limit)
+        agent_ckpts = list_checkpoints(limit=safe_limit)
+        flow_ckpts = list_flow_checkpoints(only_resumable=False, limit=safe_limit)
+        return {
             "ok": True,
             "config": get_action_plans_config(cfg_mgr=cfg_mgr),
             "media_plans_dir": resolve_media_plans_dir(),
@@ -118,7 +118,7 @@ def init_action_plans_routes(app, cfg_mgr, logger) -> None:
                     "model_label": c.get("model_label", ""),
                     "plan_id": c.get("plan_id", ""),
                     "user_preview": str(c.get("user_text") or "")[:120],
-                    "updated_at": float(c.get("updated_at") or 0),
+                    "updated_at": float(c.get("updated_at") or c.get("created_at") or 0),
                 }
                 for c in agent_ckpts
             ],
@@ -131,11 +131,28 @@ def init_action_plans_routes(app, cfg_mgr, logger) -> None:
                     "error_msg": f.get("error_msg", ""),
                     "completed_count": len(f.get("completed") or []),
                     "total_steps": int(f.get("total_steps") or 0),
-                    "updated_at": float(f.get("updated_at") or 0),
+                    "updated_at": float(f.get("updated_at") or f.get("created_at") or 0),
                 }
                 for f in flow_ckpts
             ],
-        })
+        }
+
+    @app.route("/api/action-plans", methods=["GET"])
+    def api_list_action_plans():
+        scope = (request.args.get("scope") or "").strip() or None
+        status = (request.args.get("status") or "").strip() or None
+        source_id = (request.args.get("source_id") or "").strip() or None
+        mgr = get_action_plan_manager()
+
+        if source_id:
+            active = mgr.get_plan(source_id=source_id)
+            return jsonify({"ok": True, "active_plan": active})
+
+        try:
+            limit = int(request.args.get("limit") or 500)
+        except Exception:
+            limit = 500
+        return jsonify(_build_overview_payload(scope=scope, status=status, limit=limit))
 
     @app.route("/api/action-plans/<plan_id>", methods=["GET"])
     def api_get_action_plan(plan_id: str):
@@ -434,3 +451,59 @@ def init_action_plans_routes(app, cfg_mgr, logger) -> None:
                 "flow_checkpoints": removed_flows,
             },
         })
+
+    _TARGET_CFG_KEYS = {
+        "plans": "plans_retention",
+        "agent": "agent_retention",
+        "flow": "flows_retention",
+    }
+
+    @app.route("/api/action-plans/retention", methods=["POST"])
+    def api_set_action_plans_list_retention():
+        """Update per-list retention window and prune older records for that list."""
+        body = request.get_json(silent=True) or {}
+        target = str(body.get("target") or "").strip().lower()
+        retention = str(body.get("retention") or "").strip().lower()
+        if target not in _TARGET_CFG_KEYS:
+            return jsonify({"ok": False, "error": f"Unknown target '{target}'"}), 400
+        if retention not in VALID_LIST_RETENTIONS:
+            return jsonify({"ok": False, "error": f"Invalid retention '{retention}'"}), 400
+
+        cfg_key = _TARGET_CFG_KEYS[target]
+        saved = save_action_plans_config({cfg_key: retention}, cfg_mgr=cfg_mgr)
+        cutoff_ts = retention_mode_to_cutoff_ts(retention)
+        purged = 0
+        if cutoff_ts is not None:
+            if target == "plans":
+                purged = cleanup_plans_before(cutoff_ts)
+            elif target == "agent":
+                purged = cleanup_checkpoints_before(cutoff_ts)
+            elif target == "flow":
+                purged = cleanup_flow_checkpoints_before(cutoff_ts)
+
+        payload = _build_overview_payload()
+        payload.update({
+            "target": target,
+            "retention": saved.get(cfg_key, retention),
+            "purged": purged,
+        })
+        return jsonify(payload)
+
+    @app.route("/api/action-plans/clear", methods=["POST"])
+    def api_clear_action_plans_list():
+        """Clear all items in a single list ('plans' | 'agent' | 'flow')."""
+        body = request.get_json(silent=True) or {}
+        target = str(body.get("target") or "").strip().lower()
+        if target not in _TARGET_CFG_KEYS:
+            return jsonify({"ok": False, "error": f"Unknown target '{target}'"}), 400
+
+        if target == "plans":
+            removed = clear_all_plans()
+        elif target == "agent":
+            removed = clear_all_checkpoints()
+        else:
+            removed = clear_all_flow_checkpoints()
+
+        payload = _build_overview_payload()
+        payload.update({"target": target, "removed": removed})
+        return jsonify(payload)

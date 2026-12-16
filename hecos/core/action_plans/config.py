@@ -7,9 +7,62 @@ Reads and persists under `plugins.ACTION_PLANS` cleanly without schema conflicts
 from __future__ import annotations
 
 import copy
+import time
+from datetime import datetime
 from typing import Any, Dict, Optional
 
 from hecos.core.action_plans.models import PLAN_MODES
+
+VALID_LIST_RETENTIONS = frozenset({
+    "today_only",
+    "7_days",
+    "14_days",
+    "1_month",
+    "3_months",
+    "6_months",
+    "forever",
+})
+
+
+def days_to_retention_mode(days: Any) -> str:
+    """Map legacy integer `retention_days` to a discrete list-retention mode."""
+    try:
+        d = int(days)
+    except Exception:
+        return "14_days"
+    if d <= 0:
+        return "forever"
+    if d <= 1:
+        return "today_only"
+    if d <= 7:
+        return "7_days"
+    if d <= 14:
+        return "14_days"
+    if d <= 31:
+        return "1_month"
+    if d <= 92:
+        return "3_months"
+    return "6_months"
+
+
+def retention_mode_to_cutoff_ts(mode: Optional[str]) -> Optional[float]:
+    """Return UNIX timestamp cutoff for *mode* (items older than cutoff are pruned), or None for forever."""
+    m = str(mode or "14_days").strip().lower()
+    if m == "forever":
+        return None
+    if m == "today_only":
+        now_dt = datetime.now()
+        return now_dt.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    days_map = {
+        "7_days": 7,
+        "14_days": 14,
+        "1_month": 30,
+        "3_months": 90,
+        "6_months": 180,
+    }
+    days = days_map.get(m, 14)
+    return time.time() - (days * 86400)
+
 
 DEFAULT_ACTION_PLANS_CONFIG: Dict[str, Any] = {
     "enabled": True,
@@ -23,6 +76,9 @@ DEFAULT_ACTION_PLANS_CONFIG: Dict[str, Any] = {
     "resume_banner_enabled": True,
     "resume_extra_steps": 10,
     "retention_days": 14,
+    "plans_retention": "14_days",
+    "agent_retention": "14_days",
+    "flows_retention": "14_days",
     "flows_checkpoint_enabled": True,
     "approval_timeout_seconds": 300,
 }
@@ -63,6 +119,16 @@ def normalize_action_plans_config(raw: Optional[Dict[str, Any]]) -> Dict[str, An
     merged["resume_extra_steps"] = _clamp_int("resume_extra_steps", 1, 50, 10)
     merged["retention_days"] = _clamp_int("retention_days", 0, 365, 14)
     merged["approval_timeout_seconds"] = _clamp_int("approval_timeout_seconds", 30, 1800, 300)
+
+    inferred_mode = days_to_retention_mode(merged["retention_days"])
+    for ret_key in ("plans_retention", "agent_retention", "flows_retention"):
+        raw_ret = raw.get(ret_key)
+        if raw_ret is not None:
+            cand = str(raw_ret).strip().lower()
+            merged[ret_key] = cand if cand in VALID_LIST_RETENTIONS else inferred_mode
+        else:
+            merged[ret_key] = inferred_mode
+
     return merged
 
 
