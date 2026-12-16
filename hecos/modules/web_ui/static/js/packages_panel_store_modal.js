@@ -306,8 +306,8 @@ function _hpmStoreBuildProgressModal() {
     <div id="hpm-store-progress-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);
          z-index:10000;align-items:center;justify-content:center;padding:20px;"
          ondblclick="this.style.display='none'">
-      <div class="hp-widget" style="background:var(--bg2);border:1px solid var(--border-color);border-radius:16px;
-                  max-width:420px;width:100%;padding:32px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6);cursor:default;">
+      <div id="hpm-store-progress-card" class="hp-widget" style="background:var(--bg2);border:1px solid var(--border-color);border-radius:16px;
+                  max-width:460px;width:100%;padding:28px 30px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6);cursor:default;max-height:88vh;overflow-y:auto;">
         <div id="hpm-store-progress-icon" style="font-size:2.5em;margin-bottom:16px;">
           <i class="fas fa-download" style="color:var(--accent);animation:pulse 1.5s infinite;"></i>
         </div>
@@ -317,6 +317,7 @@ function _hpmStoreBuildProgressModal() {
         </div>
         <div id="hpm-store-progress-msg" style="font-size:0.82em;color:var(--muted);min-height:1.4em;"></div>
         <div id="hpm-store-progress-log" class="hp-log-line" style="display:none;margin-top:6px;"></div>
+        <div id="hpm-store-progress-queue" style="display:none;margin-top:12px;"></div>
         <div id="hpm-store-progress-hint" style="display:none;font-size:0.75em;color:var(--muted);margin-top:20px;opacity:0.6;">
           ${_t('Double click anywhere to close', 'Fai doppio clic per chiudere', 'Haz doble clic para cerrar')}
         </div>

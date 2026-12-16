@@ -35,6 +35,7 @@ if (!window.HPM_TYPE_META) {
         persona:     { label: 'Souls',        shortLabel: 'Soul',    icon: 'fa-masks-theater',     color: '#ec4899', order: 6 },
         theme:       { label: 'Themes',       shortLabel: 'Themes',  icon: 'fa-palette',           color: '#10b981', order: 7 },
         extension:   { label: 'Extensions',   shortLabel: 'Ext',     icon: 'fa-puzzle-piece',      color: '#45a29e', order: 8 },
+        event_pack:  { label: 'Event Packs',  shortLabel: 'Events',  icon: 'fa-bolt',              color: '#f59e0b', order: 8.2 },
         playbook:    { label: 'Playbooks',    shortLabel: 'Books',   icon: 'fa-book-open',         color: '#06b6d4', order: 8.5 },
         skill_pack:  { label: 'Skill Packs',  shortLabel: 'Skills',  icon: 'fa-graduation-cap',   color: '#f97316', order: 9 },
         core_module: { label: 'Core Modules', shortLabel: 'Core',    icon: 'fa-microchip',         color: '#ff4444', order: 10 },

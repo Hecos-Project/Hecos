@@ -431,4 +431,104 @@ window.syncDocumentReaderToolbarBtn = function(enabled) {
   }
 };
 
+// ── Plan First Mode & Open Media Folder (extracted from chat_input_toolbar.html) ──
+window.hecosPlanFirstMode = false;
 
+window.setPlanFirstMode = function(enabled, silent) {
+  window.hecosPlanFirstMode = !!enabled;
+  const btn = document.getElementById('btn-toolbar-plan');
+  const lbl = document.getElementById('btn-toolbar-plan-label');
+  const input = document.getElementById('user-input');
+  if (btn) {
+    btn.classList.toggle('plan-first-active', window.hecosPlanFirstMode);
+    btn.setAttribute('aria-pressed', window.hecosPlanFirstMode ? 'true' : 'false');
+  }
+  if (lbl) {
+    lbl.textContent = window.hecosPlanFirstMode ? 'Plan First: ON' : 'Plan First';
+  }
+  if (input) {
+    if (window.hecosPlanFirstMode) {
+      if (!input.dataset.origPlaceholder) input.dataset.origPlaceholder = input.placeholder || '';
+      input.placeholder = '📋 Plan First: describe the plan to design (project, storyboard, travel itinerary, workflow) before executing...';
+    } else if (input.dataset.origPlaceholder !== undefined) {
+      input.placeholder = input.dataset.origPlaceholder;
+    }
+  }
+  if (!silent && typeof window.showToast === 'function') {
+    window.showToast(
+      window.hecosPlanFirstMode
+        ? '📋 Plan First Mode ON — Messages will design/revise a structured Action Plan first (until toggled OFF or Execute Plan)'
+        : '📋 Plan First Mode OFF'
+    );
+  }
+};
+
+window.togglePlanFirstMode = function() {
+  window.setPlanFirstMode(!window.hecosPlanFirstMode, false);
+};
+
+window.openMediaFolder = async function(btnEl) {
+  const btn = btnEl || document.getElementById('btn-open-media-folder') || (window.event && window.event.currentTarget);
+  const icon = btn ? btn.querySelector('i') : null;
+  const oldIconClass = icon ? icon.className : '';
+  if (icon) icon.className = 'fas fa-spinner fa-spin';
+
+  const startTime = performance.now();
+  console.group('%c[Hecos Media Debug] 📂 Open Media Folder Request', 'background: #0284c7; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 13px;');
+  console.log('%c⏰ Timestamp:%c ' + new Date().toISOString(), 'font-weight: bold; color: #38bdf8;', 'color: #aaa;');
+  console.log('%c🎯 Button:%c', 'font-weight: bold; color: #38bdf8;', '', btn);
+
+  const endpoints = [
+    { url: '/hecos/api/media/open-folder', label: '1. Primary Endpoint (/hecos/api/media/open-folder)' },
+    { url: '/api/open_media_folder', label: '2. Fallback Endpoint (/api/open_media_folder)' },
+    { url: '/api/system/explorer/open-folder', label: '3. Explorer Endpoint (/api/system/explorer/open-folder)' }
+  ];
+
+  let success = false;
+  let finalResult = null;
+
+  for (const ep of endpoints) {
+    console.log(`%c👉 Calling ${ep.label}...`, 'font-weight: bold; color: #cbd5e1;');
+    try {
+      const t0 = performance.now();
+      const res = await fetch(ep.url, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target: 'media' })
+      });
+      const elapsed = Math.round(performance.now() - t0);
+      const data = await res.json().catch(() => ({}));
+
+      console.log(`  └─> HTTP Status: %c${res.status} ${res.statusText}%c (${elapsed}ms)`, res.ok ? 'color: #22c55e; font-weight: bold;' : 'color: #ef4444; font-weight: bold;', '');
+      console.log('  └─> Response Data:', data);
+
+      if (res.ok && data && data.ok) {
+        success = true;
+        finalResult = data;
+        console.log(`%c  ✔ SUCCESS with ${ep.label}!`, 'color: #22c55e; font-weight: bold;');
+        if (data.details) {
+          console.table([data.details]);
+        }
+        break;
+      } else {
+        console.warn(`  ✖ Failed with ${ep.label}:`, data ? (data.error || data.message || 'Response ok: false') : 'No response');
+      }
+    } catch (netErr) {
+      console.error(`  ✖ Network error on ${ep.label}:`, netErr);
+    }
+  }
+
+  const totalTime = Math.round(performance.now() - startTime);
+  if (success) {
+    console.log(`%c[Hecos Media Debug] Operation completed successfully in ${totalTime}ms`, 'color: #22c55e; font-weight: bold;');
+    if (window.showToast) window.showToast('📂 Media folder opened');
+  } else {
+    console.error(`%c[Hecos Media Debug] All endpoints failed (${totalTime}ms)`, 'color: #ef4444; font-weight: bold;');
+    const msg = (finalResult && (finalResult.error || finalResult.message)) || 'Unable to open Media folder';
+    if (window.showToast) window.showToast('⚠️ ' + msg, 'error');
+  }
+  console.groupEnd();
+
+  if (icon) icon.className = oldIconClass;
+};

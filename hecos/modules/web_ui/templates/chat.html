@@ -9,14 +9,14 @@
   <script src="/static/js/hecos_auth_guard.js?v={{ version }}&t=20261215_auth1"></script>
   <link rel="stylesheet" href="/assets/css/core/variables.css?v={{ version }}&t=20261201_cyber1">
   <link rel="stylesheet" href="/assets/css/core/prose.css?v={{ version }}&t=20261201_cyber1">
-  <link rel="stylesheet" href="/assets/css/chat.css?v={{ version }}&t=20261215_tts_sync2">
+  <link rel="stylesheet" href="/assets/css/chat.css?v={{ version }}&t=20261216_split1">
   <link rel="stylesheet" href="/assets/css/chat_agent_frames.css?v={{ version }}&t=20261211_split1">
   <link rel="stylesheet" href="/static/css/welcome_screen.css?v={{ version }}&t=20261106_mob_ws2">
   <link rel="stylesheet" href="/assets/css/core/components.css?v={{ version }}&t=20261211_glyph1">
   <!-- GridStack.js — Widget Grid Library -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10/dist/gridstack.min.css">
   <!-- Control Room Module A -->
-  <link rel="stylesheet" href="/assets/css/control_room_panel.css?v={{ version }}&t=20261215_fs5">
+  <link rel="stylesheet" href="/assets/css/control_room_panel.css?v={{ version }}&t=20261216_split1">
   <link rel="stylesheet" href="/static/css/hecos_file_picker.css?v={{ version }}">
   <link rel="stylesheet" href="/static/css/hecos_wheel_picker.css?v={{ version }}">
   <script>console.log("HECOS_ROOM_CHAT_V2_ACTIVE");</script>
@@ -38,323 +38,20 @@
   <link rel="stylesheet" href="/ext/emoticons/static/css/emoticons.css?v={{ version }}">
   <!-- WEB_UI HBS & Presenter Extensions -->
   <link rel="stylesheet" href="/ext/hbs_common/static/css/hbs_base.css?v={{ version }}">
-  <link rel="stylesheet" href="/ext/presenter/static/css/presenter.css?v={{ version }}&t=20261209_pr_style2">
+  <link rel="stylesheet" href="/ext/presenter/static/css/presenter.css?v={{ version }}&t=20261216_pr_split1">
   <!-- WEB_UI DCC Extension -->
   <link rel="stylesheet" href="/ext/dcc/static/css/dcc.css?v={{ version }}&t=20261127_4chips1">
   <!-- Hecos Unified Progress Component -->
   <link rel="stylesheet" href="/static/css/hecos_progress.css?v={{ version }}-purple">
   <!-- CRITICAL: inline mobile overrides - cache-proof -->
-  <style>
-    /* Default: hide hamburger/mobile elements on desktop, and ensure closed Preset Manager panel is never visible */
-    .mobile-only {
-      display: none !important;
-    }
-
-    #preset-manager-panel:not(.open),
-    #soul-forge-panel:not(.open),
-    #session-overrides-panel:not(.open) {
-      display: none !important;
-    }
-
-    /* Mobile: full-viewport flex layout, cache-proof */
-    @media (max-width: 768px) {
-
-      html,
-      body {
-        margin: 0 !important;
-        padding: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-        min-height: 100% !important;
-        overflow: hidden !important;
-        position: fixed !important;
-        inset: 0 !important;
-      }
-
-      .mobile-only {
-        display: flex !important;
-      }
-
-      .desktop-only {
-        display: none !important;
-      }
-
-      #topbar {
-        display: none !important;
-      }
-
-      #control-room-panel:not(.open),
-      #hbs-presenter-overlay:not(.active) {
-        display: none !important;
-      }
-
-      #main {
-        position: fixed !important;
-        top: 0 !important;
-        left: 0 !important;
-        right: 0 !important;
-        bottom: 0 !important;
-        margin: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: space-between !important;
-        overflow: hidden !important;
-        z-index: 1 !important;
-      }
-
-      .mobile-navbar {
-        flex: 0 0 auto !important;
-        width: 100% !important;
-      }
-
-      #chat-area,
-      .chat-area {
-        flex: 1 1 0% !important;
-        min-height: 0 !important;
-        width: 100% !important;
-        overflow-y: auto !important;
-        overflow-x: hidden !important;
-        display: flex !important;
-        flex-direction: column !important;
-      }
-
-      #input-bar,
-      .input-container {
-        flex: 0 0 auto !important;
-        margin: 0 !important;
-        margin-top: auto !important;
-        width: 100% !important;
-        position: relative !important;
-        bottom: 0 !important;
-        padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)) 10px !important;
-        box-sizing: border-box !important;
-      }
-
-      /* CRITICAL FIX: override chat.css that sets display:none on #sidebar at 700px */
-      /* Use off-canvas (left:-100%) instead so it can slide in */
-      #sidebar {
-        display: block !important;
-        position: fixed !important;
-        left: -110% !important;
-        top: 0 !important;
-        height: 100% !important;
-        width: 260px !important;
-        z-index: 1000 !important;
-        transition: left 0.3s ease !important;
-        overflow-y: auto !important;
-        background: var(--bg2) !important;
-        box-shadow: 4px 0 20px var(--shadow) !important;
-      }
-
-      #sidebar.open {
-        left: 0 !important;
-      }
-
-      #mobile-overlay {
-        display: none;
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background: rgba(0, 0, 0, 0.6);
-        z-index: 999;
-      }
-
-      #mobile-overlay.active {
-        display: block !important;
-      }
-
-      /* Welcome Side 1 (Logo + 3 Dynamic Chips) & Side 2 (Avatar + Preset Pill) mobile adjustments */
-      #welcome {
-        padding: 4px 4px 14px 4px !important;
-        gap: 6px !important;
-        width: 100% !important;
-        flex: 1 1 0% !important;
-        min-height: 0 !important;
-        justify-content: center !important;
-      }
-
-      .welcome-logo {
-        height: 64px !important;
-        max-height: 16vh !important;
-        min-height: 36px !important;
-        flex-shrink: 1 !important;
-        margin-bottom: 0 !important;
-      }
-
-      .welcome-title {
-        font-size: 20px !important;
-        line-height: 1.2 !important;
-        flex-shrink: 0 !important;
-      }
-
-      .welcome-sub {
-        font-size: 12.5px !important;
-        line-height: 1.35 !important;
-        max-width: 92% !important;
-        margin-bottom: 2px !important;
-        flex-shrink: 0 !important;
-      }
-
-      .dcc-nav-container {
-        min-height: 72px !important;
-        flex-shrink: 0 !important;
-        overflow: visible !important;
-      }
-
-      .dcc-l1-view {
-        flex-shrink: 0 !important;
-        width: 100% !important;
-      }
-
-      .dcc-featured-carousel {
-        gap: 6px !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        padding: 0 4px !important;
-        box-sizing: border-box !important;
-        flex-shrink: 0 !important;
-      }
-
-      .dcc-carousel-arrow {
-        flex: 0 0 28px !important;
-        width: 28px !important;
-        height: 28px !important;
-        font-size: 12px !important;
-      }
-
-      .dcc-featured-viewport {
-        flex: 1 1 0% !important;
-        width: auto !important;
-        min-width: 0 !important;
-        height: 72px !important;
-        min-height: 72px !important;
-        overflow-x: hidden !important;
-        overflow-y: visible !important;
-      }
-
-      .dcc-featured-track {
-        gap: 6px !important;
-        top: 5px !important;
-        height: 60px !important;
-        padding: 0 2px !important;
-        box-sizing: border-box !important;
-        align-items: stretch !important;
-      }
-
-      .dcc-featured-chip {
-        flex: 0 0 calc((100% - 16px) / 3) !important;
-        max-width: calc((100% - 16px) / 3) !important;
-        flex-direction: column !important;
-        align-items: center !important;
-        justify-content: center !important;
-        gap: 5px !important;
-        padding: 8px 4px !important;
-        height: 58px !important;
-        min-height: 58px !important;
-        max-height: 58px !important;
-        box-sizing: border-box !important;
-        border-radius: 12px !important;
-        font-size: 12px !important;
-        position: relative !important;
-        overflow: visible !important;
-      }
-
-      .dcc-featured-chip i {
-        font-size: 15px !important;
-        margin: 0 !important;
-      }
-
-      .dcc-featured-chip span:not(.dcc-new-badge) {
-        display: block !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        font-size: 11.5px !important;
-        font-weight: 600 !important;
-        line-height: 1.2 !important;
-        text-align: center !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-      }
-
-      .dcc-featured-chip .dcc-new-badge {
-        position: absolute !important;
-        top: -4px !important;
-        right: -2px !important;
-        font-size: 8px !important;
-        padding: 1px 4px !important;
-        margin: 0 !important;
-      }
-
-      .hecos-welcome-container {
-        flex: 1 1 0% !important;
-        height: 100% !important;
-        min-height: 0 !important;
-        padding: 0 12px 48px 12px !important;
-        box-sizing: border-box !important;
-      }
-
-      .hecos-welcome-card-scene {
-        width: 104px !important;
-        height: 104px !important;
-        margin-bottom: 14px !important;
-        flex-shrink: 0 !important;
-      }
-
-      .hecos-welcome-name {
-        font-size: 21px !important;
-        margin-bottom: 8px !important;
-      }
-
-      .hecos-welcome-preset {
-        font-size: 0.8rem !important;
-        padding: 4px 12px !important;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="/static/css/chat_inline_theme.css?v={{ version }}&t=20261216_g2">
   {% include 'modules/chat_message_actions.html' %}
   {% include 'modules/chat_image_viewer.html' %}
 </head>
 
 <body>
 
-  <script>
-    (function () {
-      window.setTheme = function (theme, manual) {
-        document.body.classList.remove('theme-cyberpunk', 'theme-turquoise', 'theme-pirate', 'theme-elegant', 'theme-light', 'theme-rose', 'theme-solarpunk', 'theme-corporate', 'theme-native');
-        if (theme && theme !== 'default') {
-          document.body.classList.add('theme-' + theme);
-        }
-        if (manual) localStorage.setItem('hecos-ui-theme', theme);
-      };
-
-      var autoTheme = localStorage.getItem('hecos-ui-auto-theme') === 'true';
-      var savedTheme = localStorage.getItem('hecos-ui-theme') || 'cyberpunk';
-
-      function applyAutoTheme() {
-        window.setTheme('native', false);
-      }
-
-      if (autoTheme) {
-        applyAutoTheme();
-      } else {
-        window.setTheme(savedTheme, false);
-      }
-
-      // Explicit listener in case we want to support non-CSS themes for Auto in the future,
-      // though currently 'native' handles transitions purely in CSS.
-      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
-        if (localStorage.getItem('hecos-ui-auto-theme') === 'true') {
-          applyAutoTheme();
-        }
-      });
-
-    })();
-  </script>
+  <script src="/static/js/chat_theme_init.js?v={{ version }}&t=20261216_g2"></script>
 
   {% include 'modules/chat_sidebar.html' %}
   <!-- Control Room Panel — Module A -->
@@ -417,10 +114,12 @@
   {% else %}
   <script>window.HECOS_MERMAID_AVAILABLE = false;</script>
   {% endif %}
-  <link rel="stylesheet" href="/static/css/chat_media_preview.css?v={{ version }}&t=20261116_fit2">
+  <link rel="stylesheet" href="/static/css/chat_media_preview.css?v={{ version }}&t=20261216_split1">
   <script src="/static/js/chat_media_zoom.js?v={{ version }}&t=20261116_fit1"></script>
-  <script src="/static/js/workspace_console.js?v={{ version }}&t=20261118_wr3"></script>
-  <script src="/static/js/workspace_modal.js?v={{ version }}&t=20261118_wr3"></script>
+  <script src="/static/js/workspace_shared.js?v={{ version }}&t=20261216_split1"></script>
+  <script src="/static/js/workspace_console.js?v={{ version }}&t=20261216_split1"></script>
+  <script src="/static/js/workspace_code_viewer.js?v={{ version }}&t=20261216_split1"></script>
+  <script src="/static/js/workspace_modal.js?v={{ version }}&t=20261216_split1"></script>
   <script src="/static/js/workspace_runner.js?v={{ version }}&t=20261118_wr3"></script>
   <script src="/static/js/agent_resume/ar_api.js?v={{ version }}&t=20261214_ux1"></script>
   <script src="/static/js/agent_resume/ar_banner.js?v={{ version }}"></script>
@@ -433,7 +132,8 @@
   <script src="/static/js/action_plans_chat/apc_widget_events.js?v={{ version }}&t=20261210_split1"></script>
   <script src="/static/js/action_plans_chat/apc_widget.js?v={{ version }}&t=20261210_split1"></script>
   <script src="/static/js/action_plans_chat/apc_bootstrap.js?v={{ version }}&t=20261119_mdexport2"></script>
-  <script src="/static/js/chat_media_processor.js?v={{ version }}&t=20261116_fixblink1"></script>
+  <script src="/static/js/chat_media_processor.js?v={{ version }}&t=20261216_split1"></script>
+  <script src="/static/js/chat_html_preview.js?v={{ version }}&t=20261216_split1"></script>
   <link rel="stylesheet" href="/netsearch_static/css/search_chat_card.css?v={{ version }}&t=20261211_split1">
   <script src="/netsearch_static/js/search/search_chat_card_media.js?v={{ version }}&t=20261211_split1"></script>
   <script src="/netsearch_static/js/search/search_chat_card.js?v={{ version }}&t=20261215_torbtn1"></script>
@@ -454,8 +154,10 @@
   <script src="/static/js/hecos_datetime.js?v={{ version }}&t=20261210_dt1"></script>
   <script src="/static/js/audio_bus.js?v={{ version }}&t=20261116_led1"></script>
   <script src="/static/js/chat_status_tracker.js?v={{ version }}&t=20261215_tts_sync1"></script>
-  <script src="/static/js/chat_audio_player.js?v={{ version }}&t=20261215_tts_sync2"></script>
-  <script src="/static/js/chat_renderer.js?v={{ version }}&t=20261215_cyber_tip1"></script>
+  <script src="/static/js/chat_audio_waveform.js?v={{ version }}&t=20261216_split1"></script>
+  <script src="/static/js/chat_audio_player.js?v={{ version }}&t=20261216_split1"></script>
+  <script src="/static/js/chat_renderer_markdown.js?v={{ version }}&t=20261216_split2"></script>
+  <script src="/static/js/chat_renderer.js?v={{ version }}&t=20261216_split2"></script>
   <link rel="stylesheet" href="/static/css/doc_preview.css?v={{ version }}">
   <script src="/static/js/doc_preview.js?v={{ version }}&t=20261115_bg1"></script>
   <script src="/static/js/agent/agent_traces.js?v={{ version }}&t=20261214_ux1"></script>
@@ -469,8 +171,10 @@
   <script src="/static/js/welcome_screen/ws_avatar.js?v={{ version }}&t=20261106_mob_ws1"></script>
   <script src="/static/js/welcome_screen/ws_hybrid.js?v={{ version }}&t=20261127_wmode1"></script>
   <script src="/static/js/welcome_screen/ws_core.js?v={{ version }}&t=20261127_wmode1"></script>
-  <script src="/static/js/chat_ui.js?v={{ version }}&t=20261215_ir1"></script>
-  <script src="/static/js/chat_api.js?v={{ version }}&t=20261215_ir4"></script>
+  <script src="/static/js/chat_ui_input.js?v={{ version }}&t=20261216_split2"></script>
+  <script src="/static/js/chat_ui.js?v={{ version }}&t=20261216_split2"></script>
+  <script src="/static/js/chat_api_telemetry.js?v={{ version }}&t=20261216_split1"></script>
+  <script src="/static/js/chat_api.js?v={{ version }}&t=20261216_split1"></script>
   <script src="/static/js/hecos_progress.js?v={{ version }}-purple"></script>
   <script src="/static/js/chat_events.js?v={{ version }}&t=20261216_reader1"></script>
   <script src="/static/js/hecos_wheel_picker.js?v={{ version }}"></script>
@@ -480,7 +184,7 @@
   <script src="/static/js/vision_instant_read/vir_controller.js?v={{ version }}&t=20261215_ir4"></script>
   <script src="/static/js/chat_export.js?v={{ version }}&t=20261206_exp1"></script>
   <script src="/static/js/chat_message_actions.js?v={{ version }}&t=20261119_pf3"></script>
-  <script src="/static/js/chat_input_toolbar.js?v={{ version }}&t=20261216_reader1"></script>
+  <script src="/static/js/chat_input_toolbar.js?v={{ version }}&t=20261216_g2"></script>
   <script src="/static/js/modules/hecos_gallery.js?v={{ version }}"></script>
   <script src="/static/js/chat_image_viewer.js?v={{ version }}"></script>
   <script src="/static/js/client_camera.js?v={{ version }}"></script>
@@ -525,13 +229,15 @@
   <script src="/ext/presenter/static/js/presenter_formatter.js?v={{ version }}&t=20261209_pr_mod1"></script>
   <script src="/ext/presenter/static/js/presenter_stats.js?v={{ version }}&t=20261209_pr_mod1"></script>
   <script src="/ext/presenter/static/js/presenter_stats_ui.js?v={{ version }}&t=20261209_pr_mod1"></script>
-  <script src="/ext/presenter/static/js/presenter_detach.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter_floating.js?v={{ version }}&t=20261216_split1"></script>
+  <script src="/ext/presenter/static/js/presenter_detach.js?v={{ version }}&t=20261216_split1"></script>
   <script src="/ext/presenter/static/js/presenter_ui_feed.js?v={{ version }}&t=20261211_split1"></script>
   <script src="/ext/presenter/static/js/presenter_ui_playbook_pill.js?v={{ version }}&t=20261211_split1"></script>
   <script src="/ext/presenter/static/js/presenter_ui.js?v={{ version }}&t=20261209_pr_mod1"></script>
   <script src="/ext/presenter/static/js/presenter_playbook.js?v={{ version }}&t=20261211_split1"></script>
   <script src="/ext/presenter/static/js/presenter_events.js?v={{ version }}&t=20261211_split1"></script>
-  <script src="/ext/presenter/static/js/presenter.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter_core.js?v={{ version }}&t=20261216_split2"></script>
+  <script src="/ext/presenter/static/js/presenter.js?v={{ version }}&t=20261216_split2"></script>
   <!-- Modular Extension Hook: Proactive Companion (Topbar Pill + Live SSE Alerts & Chat Delivery) -->
   <script defer src="/ext/companion/static/js/chat/companion_chat_audio.js?v={{ version }}&t=20261215_ir3"></script>
   <script defer src="/ext/companion/static/js/chat/companion_chat_bubbles.js?v={{ version }}&t=20261215_tts_sync1"></script>
@@ -541,7 +247,7 @@
   <script src="/static/js/commands/hecos_cmd_palette.js?v={{ version }}"></script>
 
   <!-- ⚡ Preset Manager -->
-  <link rel="stylesheet" href="/static/css/global_presets.css?v={{ version }}&t=20261215_tips1">
+  <link rel="stylesheet" href="/static/css/global_presets.css?v={{ version }}&t=20261216_split1">
   {% include 'modules/chat_global_presets.html' %}
   <script src="/static/js/global_presets/gp_state.js?v={{ version }}&t=20261127_icons1"></script>
   <script src="/static/js/global_presets/gp_ui.js?v={{ version }}&t=20261210_split1"></script>
@@ -567,7 +273,8 @@
   <link rel="stylesheet" href="/static/css/keyboard_shortcuts.css?v={{ version }}">
   <script src="/static/js/keyboard_shortcuts/hks_core.js?v={{ version }}"></script>
   <script src="/static/js/keyboard_shortcuts/hks_bindings.js?v={{ version }}&t=20261215_ir1"></script>
-  <script src="/static/js/keyboard_shortcuts/hks_actions.js?v={{ version }}&t=20261215_ir3"></script>
+  <script src="/static/js/keyboard_shortcuts/hks_system_actions.js?v={{ version }}&t=20261216_split1"></script>
+  <script src="/static/js/keyboard_shortcuts/hks_actions.js?v={{ version }}&t=20261216_split1"></script>
   <script src="/static/js/keyboard_shortcuts/hks_overlay.js?v={{ version }}"></script>
   <script src="/static/js/keyboard_shortcuts/hks_recorder.js?v={{ version }}"></script>
   <script src="/static/js/chat_toast_unified/chat_toast_unified.js?v={{ version }}"></script>

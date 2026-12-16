@@ -1,0 +1,3 @@
+{%- macro sf_tip(text, title='') -%}
+  <span class="tooltip-icon sf-help-tip"{% if title %} data-hecos-tip-title="{{ title }}"{% endif %} data-hecos-tip="{{ text }}" aria-label="{{ text }}" onclick="event.preventDefault(); event.stopPropagation();">?</span>
+{%- endmacro -%}

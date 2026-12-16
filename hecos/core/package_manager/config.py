@@ -39,12 +39,13 @@ class HPMBaseConfigManager(Generic[T]):
 
     def get(self) -> T:
         """Reads the TOML file and returns the validated Pydantic model instance."""
+        if not self.config_path.exists():
+            return self.defaults
         try:
             raw = tomllib.loads(self.config_path.read_bytes().decode("utf-8"))
             if self.root_key in raw:
                 return self.schema_cls.model_validate(raw[self.root_key])
-            else:
-                return self.defaults
+            return self.defaults
         except Exception as e:
             logger.error(f"[{self.root_key.upper()}_CONFIG] Failed to read or parse config: {e}")
             return self.defaults
@@ -69,6 +70,7 @@ class HPMBaseConfigManager(Generic[T]):
             raw[self.root_key] = config_obj.model_dump(mode='json')
             
             toml_bytes = tomli_w.dumps(raw).encode("utf-8")
+            self.config_path.parent.mkdir(parents=True, exist_ok=True)
             self.config_path.write_bytes(toml_bytes)
             logger.debug(f"[{self.root_key.upper()}_CONFIG] Config saved.")
             return True

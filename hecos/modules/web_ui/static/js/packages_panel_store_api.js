@@ -120,6 +120,9 @@ window.hpmLoadRepositories = async function () {
 window.hpmSelectRepository = async function (url) {
   if (!url) return;
   window._hpmActiveRepoUrl = url;
+  if (typeof window.hpmStoreResetSelection === 'function') {
+    window.hpmStoreResetSelection();
+  }
 
   // Immediately update badge display to reflect friendly name
   window.hpmUpdateRepoNameDisplay(url);
@@ -180,48 +183,75 @@ window.hpmStoreLoad = async function (forceRefresh = false, repoUrl = null) {
     if (typeof window.hpmUpdateCount === 'function') {
       window.hpmUpdateCount('store', (catalog.packages || []).length);
     }
+  if (typeof window.hpmStoreUpdateSelectionUI === 'function') {
+    window.hpmStoreUpdateSelectionUI();
+  }
   } catch (err) {
     _hpmStoreShowError(err.message);
   }
 };
 
+window._hpmStoreStreamInstallRequest = async function (pkg, { allowUnsigned = false, skipDepCheck = false, onEvent = null } = {}) {
+  let donePayload = null;
+  let errorPayload = null;
+  let sawError = false;
 
-// ── Filtering & Search ────────────────────────────────────────────────────────
-window.hpmStoreInstall = async function (pkgId, downloadUrl, pkgName, skipDepsCheck = false) {
-  await _doSingleInstall(pkgId, downloadUrl, pkgName, skipDepsCheck);
-  if (window.hpmStoreReloadRemote) window.hpmStoreReloadRemote();
-};
-
-async function _doSingleInstall(pkgId, downloadUrl, pkgName, skipDepCheck = false) {
-  const modal  = document.getElementById('hpm-store-progress-modal');
-  const bar    = document.getElementById('hpm-store-progress-bar');
-  const msg    = document.getElementById('hpm-store-progress-msg');
-  const logEl  = document.getElementById('hpm-store-progress-log');
-  const title  = document.getElementById('hpm-store-progress-title');
-  const icon   = document.getElementById('hpm-store-progress-icon');
-  if (!modal) return;
-
-  modal.style.display = 'flex';
-  modal.ondblclick = function() { this.style.display = 'none'; };
-  bar.style.width = '10%';
-  bar.style.background = '';
-  title.textContent = `Installing ${pkgName}…`;
-  msg.textContent   = 'Connecting to store…';
-  if (logEl) logEl.textContent = '';
-  icon.innerHTML    = '<i class="fas fa-download" style="color:var(--accent);"></i>';
-
-  const allowUnsigned = document.getElementById('hpm-allow-unsigned')?.checked || false;
+  const dispatchEvent = (evtName, rawData) => {
+    if (!evtName || !rawData) return;
+    let payload;
+    try {
+      payload = JSON.parse(rawData);
+    } catch (_) {
+      return;
+    }
+    if (evtName === 'done') donePayload = payload;
+    if (evtName === 'error') {
+      sawError = true;
+      errorPayload = payload;
+    }
+    if (typeof onEvent === 'function') onEvent(evtName, payload);
+  };
 
   try {
     const resp = await fetch('/api/hpm/store/install', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: pkgId, download_url: downloadUrl, repo_url: window._hpmActiveRepoUrl || '', allow_unsigned: allowUnsigned, skip_dep_check: skipDepCheck }),
+      body: JSON.stringify({
+        id: pkg.id,
+        download_url: pkg.download_url,
+        repo_url: window._hpmActiveRepoUrl || '',
+        allow_unsigned: allowUnsigned,
+        skip_dep_check: skipDepCheck,
+      }),
     });
 
-    const reader  = resp.body.getReader();
+    if (!resp.ok || !resp.body) {
+      let errMsg = `HTTP ${resp.status}`;
+      try {
+        const errJson = await resp.json();
+        if (errJson && errJson.error) errMsg = errJson.error;
+      } catch (_) {}
+      const payload = { message: errMsg };
+      if (typeof onEvent === 'function') onEvent('error', payload);
+      return { ok: false, error: errMsg, errorPayload: payload };
+    }
+
+    const reader = resp.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
+    let event = null;
+    let dataStr = null;
+
+    const processLine = (rawLine) => {
+      const line = rawLine.replace(/\r$/, '');
+      if (line.startsWith('event: ')) event = line.slice(7).trim();
+      else if (line.startsWith('data: ')) dataStr = line.slice(6).trim();
+      if (event && dataStr) {
+        dispatchEvent(event, dataStr);
+        event = null;
+        dataStr = null;
+      }
+    };
 
     while (true) {
       const { done, value } = await reader.read();
@@ -229,23 +259,70 @@ async function _doSingleInstall(pkgId, downloadUrl, pkgName, skipDepCheck = fals
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
       buffer = lines.pop();
-      let event = null, dataStr = null;
-      for (const line of lines) {
-        if (line.startsWith('event: ')) event   = line.slice(7).trim();
-        if (line.startsWith('data: '))  dataStr = line.slice(6).trim();
-        if (event && dataStr) {
-          try { _hpmStoreHandleSSE(event, JSON.parse(dataStr), bar, msg, logEl, title, icon, modal, pkgId, downloadUrl, pkgName); } catch {}
-          event = null; dataStr = null;
-        }
-      }
+      lines.forEach(processLine);
     }
+    if (buffer.trim()) processLine(buffer);
+
+    if (sawError || !donePayload) {
+      return {
+        ok: false,
+        error: (errorPayload && errorPayload.message) || 'Installation failed.',
+        errorPayload,
+      };
+    }
+    return { ok: true, donePayload };
   } catch (err) {
-    msg.textContent = `Error: ${err.message}`;
-    if (logEl) logEl.textContent = '';
-    icon.innerHTML  = '<i class="fas fa-times-circle" style="color:#ef4444;"></i>';
-    setTimeout(() => { modal.style.display = 'none'; }, 3000);
+    const payload = { message: err.message };
+    if (typeof onEvent === 'function') onEvent('error', payload);
+    return { ok: false, error: err.message, errorPayload: payload };
   }
 };
+
+
+// ── Filtering & Search ────────────────────────────────────────────────────────
+window.hpmStoreInstall = async function (pkgId, downloadUrl, pkgName, skipDepsCheck = false) {
+  if (window._hpmStoreInstallRunning) return;
+  await _doSingleInstall(pkgId, downloadUrl, pkgName, skipDepsCheck);
+  if (window.hpmStoreReloadRemote) window.hpmStoreReloadRemote();
+};
+
+async function _doSingleInstall(pkgId, downloadUrl, pkgName, skipDepCheck = false) {
+  const modal   = document.getElementById('hpm-store-progress-modal');
+  const card    = document.getElementById('hpm-store-progress-card');
+  const bar     = document.getElementById('hpm-store-progress-bar');
+  const msg     = document.getElementById('hpm-store-progress-msg');
+  const logEl   = document.getElementById('hpm-store-progress-log');
+  const queueEl = document.getElementById('hpm-store-progress-queue');
+  const title   = document.getElementById('hpm-store-progress-title');
+  const icon    = document.getElementById('hpm-store-progress-icon');
+  const hintEl  = document.getElementById('hpm-store-progress-hint');
+  if (!modal) return;
+
+  modal.style.display = 'flex';
+  modal.ondblclick = function() { this.style.display = 'none'; };
+  if (card) card.style.maxWidth = '460px';
+  if (queueEl) { queueEl.innerHTML = ''; queueEl.style.display = 'none'; }
+  if (hintEl) hintEl.style.display = 'none';
+  bar.style.width = '10%';
+  bar.style.background = '';
+  title.textContent = `Installing ${pkgName}…`;
+  msg.textContent   = 'Connecting to store…';
+  if (logEl) { logEl.textContent = ''; logEl.style.display = 'none'; }
+  icon.innerHTML    = '<i class="fas fa-download" style="color:var(--accent);"></i>';
+
+  const allowUnsigned = document.getElementById('hpm-allow-unsigned')?.checked || false;
+
+  await window._hpmStoreStreamInstallRequest(
+    { id: pkgId, download_url: downloadUrl, name: pkgName },
+    {
+      allowUnsigned,
+      skipDepCheck,
+      onEvent: (evt, payload) => {
+        _hpmStoreHandleSSE(evt, payload, bar, msg, logEl, title, icon, modal, pkgId, downloadUrl, pkgName);
+      },
+    }
+  );
+}
 
 function _hpmStoreHandleSSE(event, payload, bar, msg, logEl, title, icon, modal, pkgId, downloadUrl, pkgName) {
   if (event === 'progress') {

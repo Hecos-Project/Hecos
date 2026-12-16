@@ -1,0 +1,169 @@
+{% from 'modules/global_presets/_macros.html' import sf_tip %}
+        <!-- PAYLOAD & TOOLS CONTROL -->
+        <div class="sf-section sf-payload-section">
+            <div class="sf-section-header" style="justify-content: space-between;">
+                <span><i class="fas fa-toolbox"></i> PAYLOAD &amp; TOOLS CONTROL {{ sf_tip('Surgical control over what enters the LLM prompt on every turn: tool schemas, Soul directives, memory history, and reasoning tags. Great for reducing token usage and latency.', 'Payload & Tools Control') }}</span>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <span id="sf-payload-summary" class="sf-inline-summary">Tools ON · Soul ON · Mem ON</span>
+                    <button type="button" class="sf-drawer-toggle" id="sf-toggle-payload-btn"
+                        onclick="window.sfToggleDrawer('sf-payload-drawer', this)" title="Toggle Payload Fine Tuning">
+                        <i class="fas fa-sliders-h sf-drawer-icon"></i>
+                        <span>Fine Tuning</span>
+                        <i class="fas fa-chevron-right sf-drawer-chevron"></i>
+                        <span id="sf-dot-payload" class="sf-mod-dot" style="display:none;"></span>
+                    </button>
+                </div>
+            </div>
+            <div id="sf-payload-drawer" class="sf-drawer" style="display: none;">
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                    <label class="sf-toggle-row">
+                        <div class="sf-toggle-info">
+                            <div class="sf-toggle-icon"><i class="fas fa-wrench"></i></div>
+                            <div class="sf-toggle-text">
+                                <span class="sf-toggle-title">
+                                    Function Calling Tools (JSON Schemas)
+                                    {{ sf_tip('Controls whether Hecos exposes action tools to the model in this chat/preset. Turn OFF for pure fast conversation with zero tool token overhead and strict Conversation Mode guardrails.', 'Function Calling Tools') }}
+                                    <span class="sf-toggle-badge" id="sf-payload-tools-badge">Auto</span>
+                                </span>
+                                <span class="sf-toggle-desc">Per-chat/preset LLM prompt exposure. Does not affect system <em>Lazy Load</em> (startup/RAM in Module Manager).</span>
+                            </div>
+                        </div>
+                        <div class="sf-switch">
+                            <input type="checkbox" id="sf-payload-tools" checked onchange="window.sfDirty(); if(window.sfOnToolsToggle) window.sfOnToolsToggle(this.checked);">
+                            <span class="sf-slider"></span>
+                        </div>
+                    </label>
+
+                    <div id="sf-tools-scope-panel" class="sf-tools-scope-panel">
+                        <div class="sf-tools-mode-row">
+                            <div class="sf-tools-mode-info">
+                                <span class="sf-tools-mode-title"><i class="fas fa-sliders-h"></i> Payload Tool Selection {{ sf_tip('All (Auto) exposes every active non-lazy tool automatically. Granular Selection lets you cherry-pick exact modules or individual functions with live token-budget estimates.', 'Payload Tool Selection') }}</span>
+                                <span class="sf-tools-mode-hint">Choose which modules/tools the LLM can see in this context — system packages stay untouched.</span>
+                            </div>
+                            <div class="sf-tools-mode-switch" role="group" aria-label="Tool selection mode">
+                                <button type="button" class="sf-tools-mode-btn active" id="sf-tools-mode-all" data-mode="all" onclick="window.sfSetToolSelectionMode('all')">All (Auto)</button>
+                                <button type="button" class="sf-tools-mode-btn" id="sf-tools-mode-custom" data-mode="custom" onclick="window.sfSetToolSelectionMode('custom')">Granular Selection</button>
+                            </div>
+                        </div>
+                        <div id="sf-tools-custom-body" class="sf-tools-custom-body" style="display: none;">
+                            <div class="sf-tools-toolbar">
+                                <input type="search" id="sf-tools-search" class="sf-tools-search" placeholder="Filter modules or tools (e.g. executor, netsearch, write)..." oninput="window.sfFilterToolsTree()">
+                                <div class="sf-tools-toolbar-actions">
+                                    <button type="button" class="sf-tools-mini-btn" onclick="window.sfSelectAllTools(true)">All</button>
+                                    <button type="button" class="sf-tools-mini-btn" onclick="window.sfSelectAllTools(false)">None</button>
+                                    <button type="button" class="sf-tools-mini-btn" id="sf-tools-refresh-btn" title="Reload installed packages catalog" onclick="window.sfRefreshToolsCatalog(true)"><i class="fas fa-sync-alt"></i></button>
+                                </div>
+                                <span id="sf-tools-live-stats" class="sf-tools-live-stats">0 / 0 tools · ~0 tok</span>
+                            </div>
+                            <div id="sf-tools-orphan-note" class="sf-tools-orphan-note" style="display: none;"></div>
+                            <div id="sf-tools-tree" class="sf-tools-tree">
+                                <div class="sf-tools-loading">Loading tools catalog...</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <label class="sf-toggle-row">
+                        <div class="sf-toggle-info">
+                            <div class="sf-toggle-icon"><i class="fas fa-masks-theater"></i></div>
+                            <div class="sf-toggle-text">
+                                <span class="sf-toggle-title">
+                                    Soul Directives
+                                    {{ sf_tip('Injects the active Soul identity, tone, and behavioral prompt. Disable for a completely neutral, unstyled Pure LLM response.', 'Soul Directives') }}
+                                    <span class="sf-toggle-badge">Context Injection</span>
+                                </span>
+                                <span class="sf-toggle-desc">Inject active Soul traits, identity, and tone into the system prompt (does not toggle <code>PERSONALITY</code> action tools). Disable for neutral LLM mode.</span>
+                            </div>
+                        </div>
+                        <div class="sf-switch">
+                            <input type="checkbox" id="sf-payload-soul" checked onchange="window.sfDirty()">
+                            <span class="sf-slider"></span>
+                        </div>
+                    </label>
+
+                    <label class="sf-toggle-row">
+                        <div class="sf-toggle-info">
+                            <div class="sf-toggle-icon"><i class="fas fa-memory"></i></div>
+                            <div class="sf-toggle-text">
+                                <span class="sf-toggle-title">
+                                    Memory Vault &amp; History
+                                    {{ sf_tip('Sends recent chat turns and retrieved episodic memories to the LLM. Disable for isolated one-shot queries (e.g. translations or summaries) unaffected by earlier chat context.', 'Memory Vault & History') }}
+                                    <span class="sf-toggle-badge">Context Injection</span>
+                                </span>
+                                <span class="sf-toggle-desc">Attach conversation history, memories, and RAG context (does not toggle <code>MEMORY</code> action tools). Disable for isolated single-turn queries.</span>
+                            </div>
+                        </div>
+                        <div class="sf-switch">
+                            <input type="checkbox" id="sf-payload-memory" checked onchange="window.sfDirty()">
+                            <span class="sf-slider"></span>
+                        </div>
+                    </label>
+
+                    <label class="sf-toggle-row">
+                        <div class="sf-toggle-info">
+                            <div class="sf-toggle-icon"><i class="fas fa-brain"></i></div>
+                            <div class="sf-toggle-text">
+                                <span class="sf-toggle-title">Enable Thinking / Reasoning {{ sf_tip('Allows reasoning-capable models (Gemma 4, Qwen 3, DeepSeek-R1) to generate internal thinking tokens before answering. Turn OFF for much faster direct replies.', 'Enable Thinking / Reasoning') }}</span>
+                                <span class="sf-toggle-desc">Disable to send <code>think=false</code> to Ollama — faster responses, no reasoning chain. Supported by Gemma 4, Qwen3, DeepSeek-R1.</span>
+                            </div>
+                        </div>
+                        <div class="sf-switch">
+                            <input type="checkbox" id="sf-payload-enable-thinking" checked onchange="window.sfDirty()">
+                            <span class="sf-slider"></span>
+                        </div>
+                    </label>
+                    <label class="sf-toggle-row">
+                        <div class="sf-toggle-info">
+                            <div class="sf-toggle-icon"><i class="fas fa-lightbulb"></i></div>
+                            <div class="sf-toggle-text">
+                                <span class="sf-toggle-title">Include Thinking in History (&lt;think&gt;) {{ sf_tip('Controls whether previous turns keep their internal <think> reasoning blocks when sent back to the model. Keeping this OFF saves context tokens.', 'Include Thinking in History') }}</span>
+                                <span class="sf-toggle-desc">Keep reasoning chains in recent conversation turns.</span>
+                            </div>
+                        </div>
+                        <div class="sf-switch">
+                            <input type="checkbox" id="sf-payload-thinking" onchange="window.sfDirty()">
+                            <span class="sf-slider"></span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- QUICK TEST LAB -->
+        <div class="sf-section sf-lab-section">
+            <div class="sf-section-header" style="justify-content: space-between;">
+                <span><i class="fas fa-flask"></i> QUICK TEST LAB {{ sf_tip('Isolated sandbox to test your current Model, Soul, Inference, Payload, and Voice settings in real time with latency metrics — without writing anything into your chat history or Memory Vault.', 'Quick Test Lab') }}</span>
+                <span style="font-size: 11px; font-weight: 400; color: var(--text-muted); text-transform: none;">
+                    Instantly test your configuration without saving to chat history
+                </span>
+            </div>
+            <div class="sf-controls-row" style="align-items: center;">
+                <input type="text" id="sf-lab-prompt" class="form-control" style="flex: 1;"
+                    value="Briefly introduce yourself in two sentences."
+                    placeholder="Type a test prompt..."
+                    onkeydown="if(event.key==='Enter'){event.preventDefault(); window.sfRunLabTest();}">
+                <label style="display:flex; align-items:center; gap:5px; font-size:12px; color:var(--text-muted); cursor:pointer; white-space:nowrap;">
+                    <input type="checkbox" id="sf-lab-tts"> <i class="fas fa-microphone-lines" style="color:var(--accent);"></i> Voice {{ sf_tip('Automatically synthesize and play the Quick Test Lab response using the currently selected TTS engine and voice.', 'Test Lab Voice Playback') }}
+                </label>
+                <button type="button" id="sf-lab-run-btn" class="btn btn-primary btn-sm" onclick="window.sfRunLabTest()"
+                    style="padding: 6px 14px; white-space: nowrap;">
+                    <i class="fas fa-play"></i> Test
+                </button>
+            </div>
+            <div id="sf-lab-output" class="sf-lab-output" style="display: none;">
+                <div id="sf-lab-metrics" class="sf-lab-metrics"></div>
+                <details id="sf-lab-thinking-box" class="sf-lab-thinking" style="display: none;">
+                    <summary><i class="fas fa-brain" style="margin-right:5px;"></i>Thinking / Reasoning</summary>
+                    <pre id="sf-lab-thinking-text"></pre>
+                </details>
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+                    <div id="sf-lab-response" class="sf-lab-response"></div>
+                    <button type="button" id="sf-lab-speak-btn" class="btn btn-secondary btn-sm"
+                        style="display:none; padding:3px 8px; flex-shrink:0;" onclick="window.sfSpeakLabResponse()"
+                        title="Listen to this response using the selected TTS engine">
+                        <i class="fas fa-volume-up"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>

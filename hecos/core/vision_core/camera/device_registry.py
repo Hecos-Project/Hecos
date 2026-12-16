@@ -18,6 +18,7 @@ _PROBE_LOCK = threading.RLock()
 _LAST_USB_SCAN: List[Dict[str, Any]] = []
 _LAST_USB_SCAN_TS: float = 0.0
 _SCAN_CACHE_TTL = 20.0
+_CV2_SCAN_WARNED = False
 
 _CANDIDATE_MODES = [
     (3840, 2160),
@@ -84,7 +85,7 @@ def _open_capture_fast(index: int):
 
 def probe_usb_cameras(max_indices: int = 4, force_refresh: bool = False) -> List[Dict[str, Any]]:
     """Probe connected OS cameras (0..max_indices-1) safely without holding hardware locks."""
-    global _LAST_USB_SCAN, _LAST_USB_SCAN_TS
+    global _LAST_USB_SCAN, _LAST_USB_SCAN_TS, _CV2_SCAN_WARNED
     with _PROBE_LOCK:
         now = time.time()
         if not force_refresh and _LAST_USB_SCAN and (now - _LAST_USB_SCAN_TS) < _SCAN_CACHE_TTL:
@@ -94,7 +95,11 @@ def probe_usb_cameras(max_indices: int = 4, force_refresh: bool = False) -> List
         try:
             import cv2  # noqa: F401
         except Exception as exc:
-            logger.warning(f"[VISION:CAM] OpenCV unavailable for USB camera scan: {exc}")
+            if not _CV2_SCAN_WARNED:
+                _CV2_SCAN_WARNED = True
+                logger.warning(f"[VISION:CAM] OpenCV unavailable for USB camera scan: {exc}")
+            _LAST_USB_SCAN = []
+            _LAST_USB_SCAN_TS = now
             return found
 
         for idx in range(max(1, int(max_indices))):

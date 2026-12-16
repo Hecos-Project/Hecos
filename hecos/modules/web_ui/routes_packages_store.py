@@ -497,6 +497,7 @@ def register_store_routes(app, _hecos_src: str, cfg_mgr, log):
             try:
                 with tempfile.TemporaryDirectory(prefix="hecos_hpm_store_") as tmpdir:
                     registry, installer, _ = _get_hpm_components(_hecos_src)
+                    was_installed = registry.get(pkg_id) is not None
                     q = queue.Queue()
 
                     def _dl_progress(done, tot):
@@ -610,10 +611,19 @@ def register_store_routes(app, _hecos_src: str, cfg_mgr, log):
                     if needs_restart:
                         add_to_pending_restart(pkg_id)
                     try:
-                        from hecos.modules.web_ui.routes_packages_list import invalidate_packages_cache
-                        invalidate_packages_cache()
+                        from hecos.modules.web_ui.routes_config_core import clear_hpm_panel_cache
+                        clear_hpm_panel_cache()
                     except Exception:
                         pass
+                    try:
+                        from hecos.modules.web_ui.routes_packages_install import _invalidate_all_caches
+                        _invalidate_all_caches()
+                    except Exception:
+                        try:
+                            from hecos.modules.web_ui.routes_packages_list import invalidate_packages_cache
+                            invalidate_packages_cache()
+                        except Exception:
+                            pass
                     # ─────────────────────────────────────────────────────────────────
 
                     yield _sse("done", {
@@ -625,7 +635,8 @@ def register_store_routes(app, _hecos_src: str, cfg_mgr, log):
                         "config_panel": panel_id if snap.get("config_panel") else "",
                         "pip_installed": pip_installed,
                         "pip_failures": pip_failures,
-                        "requires_restart": needs_restart
+                        "requires_restart": needs_restart,
+                        "is_update": was_installed,
                     })
 
             except Exception as e:

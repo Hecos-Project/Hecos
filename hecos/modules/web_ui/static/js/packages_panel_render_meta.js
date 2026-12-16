@@ -47,6 +47,7 @@ window.HPM_TYPE_META = {
   persona:     { label: window.hpm_ti('Souls', 'Anime', 'Almas'), shortLabel: window.hpm_ti('Soul', 'Anima', 'Alma'), icon: 'fa-masks-theater', color: '#ec4899', order: 6 },
   theme:       { label: window.hpm_ti('Themes', 'Temi', 'Temas'),                            icon: 'fa-palette',           color: '#10b981', order: 7 },
   extension:   { label: window.hpm_ti('Extensions', 'Estensioni', 'Extensiones'),            icon: 'fa-puzzle-piece',      color: '#45a29e', order: 8 },
+  event_pack:  { label: window.hpm_ti('Event Packs', 'Event Pack', 'Paquetes de Eventos'),  icon: 'fa-bolt',              color: '#f59e0b', order: 8.2 },
   playbook:    { label: window.hpm_ti('Playbooks', 'Playbook', 'Playbooks'),                  icon: 'fa-book-open',         color: '#06b6d4', order: 8.5 },
   skill_pack:  { label: window.hpm_ti('Skill Packs', 'Pacchetti Skill', 'Paquetes de Skill'), icon: 'fa-graduation-cap',   color: '#f97316', order: 9 },
   core_module: { label: window.hpm_ti('Core Modules', 'Moduli Core', 'Módulos Core'), shortLabel: window.hpm_ti('Core', 'Core', 'Core'), icon: 'fa-microchip', color: '#ff4444', order: 10 },

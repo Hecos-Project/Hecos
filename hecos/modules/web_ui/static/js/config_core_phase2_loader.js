@@ -47,6 +47,7 @@
             `/static/js/config_audio/ca_xtts_presets.js${VER}`,
             `/static/js/config_audio/ca_xtts_inference.js${VER}`,
             `/static/js/config_audio/ca_fish_presets.js${VER}`,
+            `/static/js/config_audio/ca_fish_inference.js${VER}`,
             `/static/js/config_audio/ca_fish_recorder.js${VER}`,
             `/static/js/config_audio/ca_fish_server.js${VER}`,
             `/static/js/config_audio/ca_engine_runtime.js${VER}`,
@@ -54,7 +55,8 @@
             `/static/js/config_media_logic.js${VER}`,
             `/static/js/config_system_logic.js${VER}`,
             `/static/js/config_persona_logic.js${VER}`,
-            `/static/js/soul_yaml_inspector.js${VER}&syi=5`,
+            `/static/js/soul_yaml_inspector_render.js${VER}&syi=5`,
+            `/static/js/soul_yaml_inspector.js${VER}&syi=6`,
             `/static/js/modules/hecos_gallery.js${VER}`,
         ],
         // Batch C: Aesthetic picker (lazy, only needed for aesthetics tab)

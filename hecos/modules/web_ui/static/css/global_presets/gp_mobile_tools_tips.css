@@ -1,0 +1,383 @@
+/* ── Mobile Adaptation (<= 768px) ────────────────────────────────── */
+@media (max-width: 768px) {
+    #preset-manager-panel, #soul-forge-panel, #session-overrides-panel {
+        left: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: 92vh !important;
+        max-height: 92dvh !important;
+        border-radius: 0 0 14px 14px !important;
+        border-left: none !important;
+        border-right: none !important;
+        z-index: 3000 !important;
+        transform: translateY(-150%) !important;
+    }
+
+    #preset-manager-panel.open, #soul-forge-panel.open, #session-overrides-panel.open {
+        top: 0 !important;
+        transform: translateY(0) !important;
+    }
+
+    #preset-manager-overlay, #soul-forge-overlay, #session-overrides-overlay {
+        z-index: 2999 !important;
+    }
+
+    .sf-header {
+        padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px 14px !important;
+        font-size: 13px !important;
+    }
+
+    #sf-panel-title {
+        font-size: 13px !important;
+        max-width: 165px !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+    }
+
+    .sf-close-btn {
+        width: 34px !important;
+        height: 34px !important;
+        font-size: 17px !important;
+        border-radius: 50% !important;
+        background: rgba(255, 255, 255, 0.12) !important;
+        border: 1px solid rgba(255, 255, 255, 0.22) !important;
+        color: var(--text) !important;
+    }
+
+    .sf-body {
+        padding: 12px 14px !important;
+        gap: 10px !important;
+    }
+
+    .sf-section {
+        padding: 10px 12px !important;
+    }
+
+    .sf-controls-row {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+    }
+
+    .sf-promotion-bar {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 6px !important;
+    }
+
+    .sf-promo-btn {
+        min-width: 0 !important;
+        width: 100% !important;
+        padding: 6px 8px !important;
+        font-size: 11px !important;
+    }
+
+    .sf-sliders-grid {
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+    }
+
+    .sf-footer {
+        padding: 10px 14px !important;
+        flex-wrap: nowrap !important;
+    }
+
+    .sf-footer-close-btn {
+        padding: 6px 16px !important;
+        font-size: 12.5px !important;
+        background: rgba(239, 68, 68, 0.2) !important;
+        border-color: rgba(239, 68, 68, 0.45) !important;
+        color: #fca5a5 !important;
+        margin-left: auto !important;
+        flex-shrink: 0 !important;
+    }
+}
+
+/* ── Granular Tool Selector inside Payload Control ── */
+.sf-tools-scope-panel {
+    margin: -4px 0 8px 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(var(--bg-rgb, 13, 15, 24), 0.38);
+    border: 1px solid var(--border, #252b46);
+    transition: opacity 0.18s ease;
+}
+.sf-tools-scope-panel.sf-tools-disabled {
+    opacity: 0.45;
+    pointer-events: none;
+}
+.sf-tools-mode-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.sf-tools-mode-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1 1 220px;
+}
+.sf-tools-mode-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text, #e2e8f0);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.sf-tools-mode-hint {
+    font-size: 10.5px;
+    color: var(--muted, #8b92a5);
+    line-height: 1.3;
+}
+.sf-tools-mode-switch {
+    display: inline-flex;
+    background: var(--bg, #0d0f18);
+    border: 1px solid var(--border, #252b46);
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+}
+.sf-tools-mode-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted, #9a9aa6);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.sf-tools-mode-btn.active {
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.18);
+    color: var(--accent, #6c8cff);
+}
+.sf-tools-custom-body {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border, #252b46);
+}
+.sf-tools-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+.sf-tools-search {
+    flex: 1 1 180px;
+    min-width: 140px;
+    background: var(--bg3, #1c2033);
+    border: 1px solid var(--border, #252b46);
+    border-radius: 6px;
+    color: var(--text, #e2e8f0);
+    font-size: 11.5px;
+    padding: 5px 9px;
+}
+.sf-tools-search:focus {
+    outline: none;
+    border-color: var(--accent, #6c8cff);
+}
+.sf-tools-toolbar-actions {
+    display: inline-flex;
+    gap: 4px;
+}
+.sf-tools-mini-btn {
+    background: var(--bg3, #1c2033);
+    border: 1px solid var(--border, #252b46);
+    color: var(--text, #e2e8f0);
+    border-radius: 5px;
+    font-size: 11px;
+    padding: 4px 8px;
+    cursor: pointer;
+}
+.sf-tools-mini-btn:hover {
+    border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.45);
+    background: var(--glass-b, rgba(108, 140, 255, 0.1));
+}
+.sf-tools-live-stats {
+    margin-left: auto;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--glass-b, rgba(108, 140, 255, 0.1));
+    border: 1px solid var(--glass-border, rgba(108, 140, 255, 0.2));
+    color: var(--accent, #6c8cff);
+    white-space: nowrap;
+}
+.sf-tools-orphan-note {
+    font-size: 10.5px;
+    color: var(--yellow, #fbbf24);
+    background: rgba(var(--yellow-rgb, 251, 191, 36), 0.08);
+    border: 1px solid rgba(var(--yellow-rgb, 251, 191, 36), 0.24);
+    border-radius: 6px;
+    padding: 5px 8px;
+    margin-bottom: 8px;
+}
+.sf-tools-tree {
+    max-height: 280px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 3px;
+}
+.sf-tools-loading, .sf-tools-empty {
+    font-size: 11px;
+    color: var(--muted, #8b92a5);
+    padding: 10px 6px;
+    text-align: center;
+}
+.sf-tool-mod {
+    border: 1px solid var(--border, #252b46);
+    border-radius: 6px;
+    background: rgba(var(--bg-rgb, 13, 15, 24), 0.35);
+}
+.sf-tool-mod-header {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 8px;
+    cursor: pointer;
+    user-select: none;
+}
+.sf-tool-mod-header:hover {
+    background: var(--glass, rgba(108, 140, 255, 0.05));
+}
+.sf-tool-mod-caret {
+    width: 14px;
+    text-align: center;
+    font-size: 10px;
+    color: var(--muted, #9a9aa6);
+    cursor: pointer;
+}
+.sf-tool-mod-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text, #e2e8f0);
+}
+.sf-tool-mod-tag {
+    font-family: monospace;
+    font-size: 10px;
+    color: var(--muted, #8b92a5);
+}
+.sf-tool-mod-badge {
+    font-size: 9.5px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-weight: 600;
+}
+.sf-tool-mod-badge.ram {
+    background: rgba(var(--green-rgb, 52, 211, 153), 0.1);
+    color: var(--green, #34d399);
+}
+.sf-tool-mod-badge.lazy {
+    background: rgba(var(--yellow-rgb, 251, 191, 36), 0.1);
+    color: var(--yellow, #fbbf24);
+}
+.sf-tool-mod-badge.builtin {
+    background: rgba(var(--accent2-rgb, 167, 139, 250), 0.12);
+    color: var(--accent2, #a78bfa);
+}
+.sf-tool-mod-meta {
+    margin-left: auto;
+    font-size: 10px;
+    color: var(--muted, #8b92a5);
+    white-space: nowrap;
+}
+.sf-tool-mod-list {
+    border-top: 1px solid rgba(var(--border-rgb, 37, 43, 70), 0.65);
+    padding: 4px 8px 6px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.sf-tool-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    padding: 3px 4px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+}
+.sf-tool-item:hover {
+    background: var(--glass, rgba(108, 140, 255, 0.06));
+}
+.sf-tool-item-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+.sf-tool-item-name {
+    font-family: monospace;
+    font-size: 11px;
+    color: var(--accent, #6c8cff);
+}
+.sf-tool-item-desc {
+    font-size: 10px;
+    color: var(--muted, #8b92a5);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.sf-tool-item-tok {
+    font-size: 10px;
+    color: var(--muted, #7f7f8a);
+    white-space: nowrap;
+    margin-left: 6px;
+}
+
+/* ── Unified Hecos '?' Help Tooltip Badges inside Preset Manager ── */
+#preset-manager-panel .sf-slider-item label {
+    align-items: center;
+}
+#preset-manager-panel .sf-slider-name {
+    display: inline-flex;
+    align-items: center;
+    color: var(--muted, #8b92a5);
+    font-weight: 600;
+}
+#preset-manager-panel .sf-help-tip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    margin-left: 5px;
+    border-radius: 50%;
+    border: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.4);
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.08);
+    color: var(--muted, #94a3b8);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: help;
+    vertical-align: middle;
+    flex-shrink: 0;
+    text-transform: none;
+    letter-spacing: 0;
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+}
+#preset-manager-panel .sf-help-tip:hover {
+    color: var(--accent, #6c8cff);
+    border-color: var(--accent, #6c8cff);
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.18);
+    opacity: 1;
+}
+#preset-manager-panel .sf-soul-desc-hint {
+    margin-top: 6px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.07);
+    border: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.22);
+    color: var(--muted, #94a3b8);
+    font-size: 11px;
+    line-height: 1.4;
+}

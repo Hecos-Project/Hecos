@@ -137,6 +137,7 @@ _CONSECUTIVE_FAILS: dict = {}
 _NEXT_RETRY_AT: dict = {}
 _BACKOFF_BASE_SEC = 15.0
 _BACKOFF_MAX_SEC = 120.0
+_CV2_MISSING_WARNED = False
 
 
 def clear_capture_backoff(source_id: Optional[str] = None) -> None:
@@ -189,11 +190,20 @@ def _capture_opencv_source(
     jpeg_quality: int = 85,
     allow_backoff: bool = False,
 ) -> Optional[EphemeralFrame]:
+    global _CV2_MISSING_WARNED
     with _CAPTURE_LOCK:
         if allow_backoff and time.monotonic() < _NEXT_RETRY_AT.get(source_id, 0.0):
             return None
         try:
-            import cv2
+            try:
+                import cv2
+            except ImportError as exc:
+                if not _CV2_MISSING_WARNED:
+                    _CV2_MISSING_WARNED = True
+                    logger.warning(f"[VISION:BROKER] OpenCV (cv2) unavailable ({exc}); skipping local OpenCV capture.")
+                if allow_backoff:
+                    _NEXT_RETRY_AT[source_id] = time.monotonic() + _BACKOFF_MAX_SEC
+                return None
             bgr = None
             if isinstance(target, int) and os.name == "nt" and hasattr(cv2, "CAP_DSHOW"):
                 dshow_opened, bgr = _try_read_single_backend(target, cv2.CAP_DSHOW, width, height, warmup_frames)
