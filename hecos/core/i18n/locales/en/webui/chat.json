@@ -154,5 +154,12 @@
     "chat_audio_speed_tip": "Playback speed",
     "chat_audio_download_tip": "Download audio (.wav)",
     "chat_audio_autoplay_blocked": "👆 Click Play to listen (Browser Autoplay Blocked)",
-    "chat_audio_error_retry": "Audio Error (Click to retry)"
+    "chat_audio_error_retry": "Audio Error (Click to retry)",
+    "webui_chat_pinned_group": "Pinned",
+    "webui_chat_pin": "Pin conversation",
+    "webui_chat_unpin": "Unpin conversation",
+    "webui_chat_resize_handle_tip": "Drag to resize chat list · Double-click to reset",
+    "webui_chat_expand_all": "Expand all groups",
+    "webui_chat_collapse_all": "Collapse all groups",
+    "webui_chat_group_toggle_tip": "Click to expand or collapse"
 }

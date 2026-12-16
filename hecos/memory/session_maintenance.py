@@ -43,15 +43,19 @@ def delete_all_sessions(include_archived: bool = False) -> bool:
 
 
 def archive_all_sessions() -> bool:
-    """Marks all non-RAM normal sessions as archived."""
+    """Marks all non-pinned, non-RAM normal sessions as archived."""
     try:
         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         conn = sqlite3.connect(PATH_DB)
         cur  = conn.cursor()
-        cur.execute("UPDATE sessions SET is_archived = 1, updated_at = ? WHERE is_archived = 0 AND privacy_mode = 'normal'", (now,))
+        cur.execute(
+            "UPDATE sessions SET is_archived = 1, updated_at = ? "
+            "WHERE is_archived = 0 AND privacy_mode = 'normal' AND COALESCE(is_pinned, 0) = 0",
+            (now,),
+        )
         conn.commit()
         conn.close()
-        logger.info("[SESSION] Archived all active DB sessions")
+        logger.info("[SESSION] Archived all unpinned active DB sessions")
         return True
     except Exception as e:
         logger.error(f"[SESSION] archive_all_sessions error: {e}")

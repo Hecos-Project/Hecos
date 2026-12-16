@@ -223,10 +223,15 @@
 
 /* ── Room Footer ───────────────────────────────────────────────────────────── */
 #room-footer {
-  padding: 10px 14px;
+  height: var(--panel-footer-height, 58px);
+  min-height: var(--panel-footer-height, 58px);
+  padding: 8px 14px;
   border-top: 1px solid var(--border);
   flex-shrink: 0;
   background: var(--bg2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* ── Sidebar Expand Button ─────────────────────────────────────────────────── */

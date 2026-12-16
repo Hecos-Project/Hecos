@@ -152,5 +152,12 @@
     "chat_audio_speed_tip": "Velocidad de reproducción",
     "chat_audio_download_tip": "Descargar audio (.wav)",
     "chat_audio_autoplay_blocked": "👆 Pulsa Play para escuchar (Bloqueo de reproducción automática)",
-    "chat_audio_error_retry": "Error de audio (Haz clic para reintentar)"
+    "chat_audio_error_retry": "Error de audio (Haz clic para reintentar)",
+    "webui_chat_pinned_group": "Fijadas",
+    "webui_chat_pin": "Fijar arriba",
+    "webui_chat_unpin": "Desfijar",
+    "webui_chat_resize_handle_tip": "Arrastra para redimensionar · Doble clic para restablecer",
+    "webui_chat_expand_all": "Expandir todo",
+    "webui_chat_collapse_all": "Contraer todo",
+    "webui_chat_group_toggle_tip": "Haz clic para expandir o contraer"
 }

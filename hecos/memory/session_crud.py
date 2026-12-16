@@ -27,6 +27,7 @@ def create_session(title: str = None, privacy_mode: str = "normal") -> str:
             "updated_at":   now,
             "privacy_mode": "incognito",
             "is_incognito": 1,
+            "is_pinned":    0,
             "messages":     []
         }
         logger.info(f"[SESSION] Created RAM session: {session_id} (mode=incognito)")
@@ -55,16 +56,17 @@ def get_sessions(include_archived: bool = False) -> list:
         cur  = conn.cursor()
         
         query = """
-            SELECT s.id, s.title, s.created_at, s.updated_at, s.privacy_mode, s.is_incognito, s.is_archived
+            SELECT s.id, s.title, s.created_at, s.updated_at, s.privacy_mode, s.is_incognito, s.is_archived,
+                   COALESCE(s.is_pinned, 0) AS is_pinned
             FROM sessions s
             WHERE s.privacy_mode = 'normal'
         """
         if not include_archived:
             query += " AND s.is_archived = 0 "
+            query += " ORDER BY COALESCE(s.is_pinned, 0) DESC, s.updated_at DESC "
         else:
             query += " AND s.is_archived = 1 "
-            
-        query += " ORDER BY s.updated_at DESC "
+            query += " ORDER BY s.updated_at DESC "
         cur.execute(query)
         results = [dict(r) for r in cur.fetchall()]
         conn.close()
@@ -106,11 +108,15 @@ def get_sessions(include_archived: bool = False) -> list:
             "privacy_mode":  sess["privacy_mode"],
             "is_incognito":  sess["is_incognito"],
             "is_archived":   0,
+            "is_pinned":     int(sess.get("is_pinned", 0)),
             "message_count": len(sess["messages"])
         })
 
     all_sessions = ram_rows + results
-    all_sessions.sort(key=lambda s: s.get("updated_at", ""), reverse=True)
+    if not include_archived:
+        all_sessions.sort(key=lambda s: (int(s.get("is_pinned") or 0), s.get("updated_at", "")), reverse=True)
+    else:
+        all_sessions.sort(key=lambda s: s.get("updated_at", ""), reverse=True)
     return all_sessions
 
 
@@ -125,6 +131,7 @@ def get_session(session_id: str) -> dict | None:
             "updated_at":    sess["updated_at"],
             "privacy_mode":  sess["privacy_mode"],
             "is_incognito":  sess["is_incognito"],
+            "is_pinned":     int(sess.get("is_pinned", 0)),
         }
     try:
         conn = sqlite3.connect(PATH_DB)
@@ -222,21 +229,54 @@ def update_ram_last_assistant_meta(session_id: str, model_info: str = None, audi
 
 
 def archive_session(session_id: str, archived: bool = True) -> bool:
-    """Archives or restores a session (DB only)."""
+    """Archives or restores a session (DB only). Archiving automatically unpins."""
     if session_id in _ram_sessions:
         return True
     try:
         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         conn = sqlite3.connect(PATH_DB)
         cur  = conn.cursor()
-        cur.execute("UPDATE sessions SET is_archived = ?, updated_at = ? WHERE id = ?", 
-                    (1 if archived else 0, now, session_id))
+        if archived:
+            cur.execute(
+                "UPDATE sessions SET is_archived = 1, is_pinned = 0, updated_at = ? WHERE id = ?",
+                (now, session_id),
+            )
+        else:
+            cur.execute(
+                "UPDATE sessions SET is_archived = 0, updated_at = ? WHERE id = ?",
+                (now, session_id),
+            )
         conn.commit()
         conn.close()
         logger.info(f"[SESSION] {'Archived' if archived else 'Restored'} {session_id}")
         return True
     except Exception as e:
         logger.error(f"[SESSION] archive_session error: {e}")
+        return False
+
+
+def pin_session(session_id: str, pinned: bool = True) -> bool:
+    """Pins or unpins a session (RAM and DB). Preserves original updated_at."""
+    val = 1 if pinned else 0
+    if session_id in _ram_sessions:
+        _ram_sessions[session_id]["is_pinned"] = val
+        logger.info(f"[SESSION] {'Pinned' if pinned else 'Unpinned'} RAM session {session_id}")
+        return True
+    try:
+        conn = sqlite3.connect(PATH_DB)
+        cur  = conn.cursor()
+        if pinned:
+            cur.execute("UPDATE sessions SET is_pinned = 1, is_archived = 0 WHERE id = ?", (session_id,))
+        else:
+            cur.execute("UPDATE sessions SET is_pinned = 0 WHERE id = ?", (session_id,))
+        changed = cur.rowcount > 0
+        conn.commit()
+        conn.close()
+        if changed:
+            logger.info(f"[SESSION] {'Pinned' if pinned else 'Unpinned'} DB session {session_id}")
+        return changed
+    except Exception as e:
+        logger.error(f"[SESSION] pin_session error: {e}")
         return False
 
 

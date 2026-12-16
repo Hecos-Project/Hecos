@@ -173,6 +173,26 @@ def archive_session(session_id):
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
+@history_bp.route("/api/chat/sessions/<session_id>/pin", methods=["POST"])
+def pin_session(session_id):
+    """Pins or unpins a session. Body: {pinned?: bool} (toggles when omitted)."""
+    try:
+        sm = _sm()
+        sess = sm.get_session(session_id)
+        if not sess:
+            return jsonify({"ok": False, "error": "Session not found"}), 404
+        data = request.get_json(silent=True) or {}
+        if "pinned" in data:
+            next_state = bool(data.get("pinned"))
+        else:
+            next_state = not bool(sess.get("is_pinned", 0))
+        ok = sm.pin_session(session_id, pinned=next_state)
+        return jsonify({"ok": ok, "pinned": next_state})
+    except Exception as e:
+        logger.error(f"[HISTORY] pin_session error: {e}")
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
 @history_bp.route("/api/chat/sessions/<session_id>", methods=["DELETE"])
 def delete_session(session_id):
     """Deletes a session and all its messages."""
@@ -319,7 +339,7 @@ def restore_chat_history():
     """
     import sqlite3, uuid as _uuid
     from datetime import datetime
-    from hecos.memory.session_manager import PATH_DB, _is_ram_mode
+    from hecos.memory import session_state
 
     try:
         data = request.get_json(force=True) or {}
@@ -336,18 +356,18 @@ def restore_chat_history():
 
         for s in sessions_payload:
             # Skip RAM-mode sessions from backup (they can't be restored meaningfully)
-            if _is_ram_mode(s.get("privacy_mode", "normal")):
+            if session_state._is_ram_mode(s.get("privacy_mode", "normal")):
                 continue
 
             # Always create a new ID to avoid collisions in duplicate mode
             new_sid = str(_uuid.uuid4())
             now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-            conn = sqlite3.connect(PATH_DB)
+            conn = sqlite3.connect(session_state.PATH_DB)
             cur  = conn.cursor()
             cur.execute(
-                "INSERT OR IGNORE INTO sessions (id, title, created_at, updated_at, privacy_mode, is_incognito, is_archived) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT OR IGNORE INTO sessions (id, title, created_at, updated_at, privacy_mode, is_incognito, is_archived, is_pinned) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     new_sid,
                     s.get("title", "Restored Session"),
@@ -355,7 +375,8 @@ def restore_chat_history():
                     s.get("updated_at", now),
                     "normal",
                     0,
-                    int(s.get("is_archived", 0))
+                    int(s.get("is_archived", 0)),
+                    int(s.get("is_pinned", 0)),
                 )
             )
             conn.commit()

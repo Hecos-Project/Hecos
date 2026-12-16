@@ -102,6 +102,11 @@
         order: 9999 !important;
         flex-shrink: 0;
       }
+      #topbar-pin-btn.is-pinned {
+        color: var(--accent);
+        border-color: rgba(var(--accent-rgb), 0.55);
+        background: rgba(var(--accent-rgb), 0.14);
+      }
     </style>
   </div>
   <div class="topbar-chips" style="flex-wrap: wrap;">
@@ -114,6 +119,9 @@
       <i class="fas fa-terminal"></i> <span>Workspace</span> <span id="topbar-runner-badge" class="wr-topbar-badge">0</span>
     </button>
     {% set _show_topbar_export = (_wui_exp_cfg.get('chatui_show_topbar_export_btn', True) if _wui_exp_cfg is defined else (zconfig.get('plugins', {}).get('WEB_UI', {}).get('chatui_show_topbar_export_btn', True) if zconfig else True)) %}
+    <button id="topbar-pin-btn" type="button" class="topbar-link" onclick="window.togglePinActiveSession && window.togglePinActiveSession()" title="{{ t('webui_chat_pin') if t('webui_chat_pin') != 'webui_chat_pin' else 'Pin conversation' }}" aria-pressed="false" style="cursor:pointer;">
+      <i class="fas fa-thumbtack"></i>
+    </button>
     <button id="topbar-export-btn" type="button" class="topbar-link" onclick="window.HecosChatExport && window.HecosChatExport.exportCurrentConversation()" title="{{ t('chat_btn_export_chat_tooltip') if t('chat_btn_export_chat_tooltip') != 'chat_btn_export_chat_tooltip' else 'Export entire conversation (.md, .html, .txt, .json)' }}" style="cursor:pointer;{% if not _show_topbar_export %} display:none;{% endif %}">
       <i class="fas fa-file-export"></i> <span>{{ t('chat_btn_export_chat') if t('chat_btn_export_chat') != 'chat_btn_export_chat' else 'Export' }}</span>
     </button>
