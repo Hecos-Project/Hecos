@@ -1141,3 +1141,301 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* ── Prompt Presets & Anti-Hallucination Override Box ── */
+.vc-prompt-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.vc-prompt-toolbar .config-input {
+    flex: 1 1 260px;
+}
+.vc-override-box {
+    margin-top: 16px;
+    padding: 14px;
+    border-radius: 10px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-left: 3px solid #f59e0b;
+}
+.vc-override-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+.vc-override-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--text, #eef2ff);
+}
+.vc-override-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.vc-override-textarea {
+    width: 100%;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: rgba(0, 0, 0, 0.24);
+    color: var(--text, #eef2ff);
+    resize: vertical;
+}
+.vc-reset-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border);
+    color: var(--muted, #94a3b8);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.vc-reset-btn:hover {
+    color: var(--text, #eef2ff);
+    border-color: var(--accent, #6c8cff);
+}
+
+/* ── Visual Perception 4-Tab Workspace Bar (Matches Proactive Companion) ── */
+.vc-subtabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    border-bottom: 2px solid var(--border, rgba(255, 255, 255, 0.1));
+    padding: 0 2px;
+    margin: 4px 0 14px 0;
+}
+.vc-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 14px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+    background: transparent;
+    color: var(--muted, #94a3b8);
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 12.5px;
+    cursor: pointer;
+    border-radius: 8px 8px 0 0;
+    transition: color .15s, border-color .15s, background .15s;
+}
+.vc-tab-btn:hover {
+    color: var(--text, #eef2ff);
+    background: rgba(255, 255, 255, 0.04);
+}
+.vc-tab-btn.is-active {
+    color: var(--accent, #6c8cff);
+    border-bottom-color: var(--accent, #6c8cff);
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.08);
+}
+.vc-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.16);
+    color: var(--accent, #6c8cff);
+    border: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.35);
+    line-height: 1.3;
+}
+.vc-tab-badge.is-zero {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--muted, #94a3b8);
+    border-color: var(--border, rgba(255, 255, 255, 0.12));
+}
+.vc-tab-pane {
+    display: none;
+}
+.vc-tab-pane.is-active {
+    display: block;
+}
+.vc-tab-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+/* ── Visual Perception Preset Bar Toolbar (Spacious Companion-Harmonized Layout) ── */
+#tab-vision .vc-preset-bar-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px 20px !important;
+    margin-bottom: 18px;
+}
+#tab-vision .vc-preset-bar {
+    padding: 14px 16px;
+    background: linear-gradient(135deg, rgba(var(--accent-rgb, 108, 140, 255), 0.08), var(--bg3, rgba(10, 14, 26, 0.58)));
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+#tab-vision .vc-preset-bar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+#tab-vision .vc-preset-bar-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text, #eef2ff);
+}
+#tab-vision .vc-preset-io-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+#tab-vision .vc-io-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px !important;
+    font-size: 11.5px !important;
+}
+#tab-vision .vc-preset-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    user-select: none;
+}
+#tab-vision .vc-preset-pill.is-neutral { background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border); color: var(--muted, #94a3b8); }
+#tab-vision .vc-preset-pill.is-builtin { background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.34); color: #60a5fa; }
+#tab-vision .vc-preset-pill.is-custom  { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.36); color: #34d399; }
+#tab-vision .vc-preset-pill.is-dirty   { background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.36); color: #fbbf24; }
+#tab-vision .vc-preset-count {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted, #94a3b8);
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+}
+#tab-vision .vc-preset-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+#tab-vision .vc-preset-select {
+    flex: 1 1 360px;
+    min-width: 260px;
+    padding: 9px 14px;
+    border-radius: 9px;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.16));
+    background: var(--bg2, rgba(10, 14, 26, 0.72));
+    color: var(--text, #f8fafc);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+#tab-vision .vc-preset-select:focus {
+    outline: none;
+    border-color: var(--accent, #6c8cff);
+    box-shadow: 0 0 0 2px rgba(var(--accent-rgb, 108, 140, 255), 0.2);
+}
+#tab-vision .vc-preset-btn-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+#tab-vision .vc-preset-btn-group .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 8px;
+    white-space: nowrap;
+}
+#tab-vision .vc-preset-desc {
+    font-size: 12.5px;
+    color: var(--muted, #94a3b8);
+    line-height: 1.48;
+    padding: 0 2px;
+}
+#tab-vision .vc-btn-star.is-active {
+    color: #fbbf24 !important;
+    border-color: rgba(251, 191, 36, 0.45) !important;
+    background: rgba(251, 191, 36, 0.14) !important;
+}
+#tab-vision .vc-btn-muted {
+    opacity: 0.5;
+}
+#tab-vision .vc-rec-thumb-wrap {
+    position: relative;
+    width: 92px;
+    height: 52px;
+    flex-shrink: 0;
+    border-radius: 7px;
+    overflow: hidden;
+    cursor: pointer;
+    background: #07090f;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#tab-vision .vc-rec-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+#tab-vision .vc-rec-play-badge {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.32);
+    color: #fff;
+    font-size: 13px;
+    opacity: 0.82;
+    transition: opacity 0.15s ease, background 0.15s ease;
+}
+#tab-vision .vc-rec-thumb-wrap:hover .vc-rec-play-badge {
+    opacity: 1;
+    background: rgba(108, 140, 255, 0.48);
+}
+

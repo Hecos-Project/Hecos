@@ -9,6 +9,8 @@
     const _FA_ICON_RE = /^fa[srbl]?\s+fa-[a-z0-9-]+(?:\s+fa-[a-z0-9-]+)*$/i;
     const _DEFAULT_WIDGET_ICONS = {
         webcam_feed: 'fas fa-video',
+        webcam_feed_pro: 'fas fa-video',
+        simple_webcam_feed: 'fas fa-video',
         telemetry_widget: 'fas fa-tachometer-alt',
         voice_visualizer: 'fas fa-wave-square',
         reminder: 'fas fa-bell',
@@ -26,7 +28,7 @@
         return _DEFAULT_WIDGET_ICONS[extId] || 'fas fa-cube';
     }
 
-    function _applyWidgetMetaToDom(extId, iconClass, title) {
+    function _applyWidgetMetaToDom(extId, iconClass, title, camCode) {
         if (!extId) return;
         const safeId = String(extId).replace(/"/g, '\\"');
         const nodes = document.querySelectorAll(
@@ -37,11 +39,18 @@
                 const iconEl = item.querySelector('.room-card-topbar-icon i');
                 if (iconEl) iconEl.className = iconClass;
             }
+            if (camCode) {
+                const idPill = item.querySelector('.room-cam-id-pill');
+                if (idPill) idPill.textContent = camCode;
+            }
             if (title) {
                 const titleWrap = item.querySelector('.room-card-topbar-title');
                 const nameEl = item.querySelector('.room-card-topbar-name');
                 if (nameEl) nameEl.textContent = title;
-                if (titleWrap) titleWrap.setAttribute('title', title);
+                if (titleWrap) {
+                    const isCam = (extId === 'webcam_feed_pro' || extId === 'webcam_feed' || String(extId).startsWith('webcam_feed_pro__') || String(extId).startsWith('webcam_feed__'));
+                    titleWrap.setAttribute('title', isCam ? `${camCode ? camCode + ' · ' : ''}${title} — Click name to rename` : title);
+                }
             }
         });
     }
@@ -55,11 +64,13 @@
             if (!extId) return;
             const iconClass = _sanitizeIconClass(data.iconClass, extId);
             const title = typeof data.title === 'string' ? data.title.trim() : '';
+            const camCode = typeof data.camCode === 'string' ? data.camCode.trim() : '';
             _widgetMetaCache[extId] = {
                 iconClass,
-                title: title || (_widgetMetaCache[extId] && _widgetMetaCache[extId].title) || ''
+                title: title || (_widgetMetaCache[extId] && _widgetMetaCache[extId].title) || '',
+                camCode: camCode || (_widgetMetaCache[extId] && _widgetMetaCache[extId].camCode) || ''
             };
-            _applyWidgetMetaToDom(extId, iconClass, title);
+            _applyWidgetMetaToDom(extId, iconClass, title, camCode);
         });
     }
 
@@ -161,14 +172,22 @@
                 const displayName = (cachedMeta && cachedMeta.title)
                     ? cachedMeta.title
                     : String(w.display_name || id || '').replace(/_/g, ' ');
+                const camCode = (cachedMeta && cachedMeta.camCode) || String(w.cam_code || '');
+                const isCamWidget = (id === 'webcam_feed_pro' || id === 'webcam_feed' || String(id).startsWith('webcam_feed_pro__') || String(id).startsWith('webcam_feed__'));
                 const iconClass = (cachedMeta && cachedMeta.iconClass)
                     ? cachedMeta.iconClass
                     : _sanitizeIconClass(w.icon, id);
+                const camBadgeHtml = isCamWidget && camCode
+                    ? `<span class="room-cam-id-pill" style="display:inline-flex;align-items:center;padding:1px 5px;margin-right:4px;border-radius:4px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.35);color:#7dd3fc;font-family:var(--font-mono,monospace);font-size:9.5px;font-weight:700;letter-spacing:0.04em;flex-shrink:0;" title="Auto-assigned Camera ID: ${_esc(camCode)} (${_esc(id)})">${_esc(camCode)}</span>`
+                    : '';
+                const nameClickAttr = isCamWidget
+                    ? ` style="cursor:pointer;" onclick="event.stopPropagation(); _roomGridRenameWidget && _roomGridRenameWidget('${_esc(id)}', this)" title="Click to rename this camera"`
+                    : '';
                 const contentHtml = `
                     <div class="room-card-topbar">
-                        <span class="room-card-topbar-title" title="${_esc(displayName)}">
+                        <span class="room-card-topbar-title" title="${_esc(isCamWidget ? `${camCode ? camCode + ' · ' : ''}${displayName} — Click name to rename` : displayName)}">
                             <span class="room-card-topbar-icon"><i class="${_esc(iconClass)}"></i></span>
-                            <span class="room-card-topbar-name">${_esc(displayName)}</span>
+                            ${camBadgeHtml}<span class="room-card-topbar-name"${nameClickAttr}>${_esc(displayName)}</span>
                         </span>
                         <div class="room-card-topbar-right">
                             <div class="room-card-view-actions">

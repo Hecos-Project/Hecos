@@ -256,8 +256,8 @@
             if (_editBtn) {
                 const isHomeBtn = _editBtn.id === 'home-edit-btn';
                 _editBtn.innerHTML = _editing
-                    ? (isHomeBtn ? '<i class="fas fa-check"></i><span>Done</span>' : '<i class="fas fa-check"></i>')
-                    : (isHomeBtn ? '<i class="fas fa-pen-to-square"></i><span>Edit</span>' : '<i class="fas fa-pen-to-square"></i>');
+                    ? (isHomeBtn ? '<i class="fas fa-check"></i><span class="cr-btn-lbl">Done</span>' : '<i class="fas fa-check"></i>')
+                    : (isHomeBtn ? '<i class="fas fa-pen-to-square"></i><span class="cr-btn-lbl">Edit</span>' : '<i class="fas fa-pen-to-square"></i>');
                 _editBtn.title = _editing ? 'Save layout' : 'Edit layout';
                 _editBtn.classList.toggle('active', _editing);
             }
@@ -267,13 +267,14 @@
         isEditing() { return _editing; },
 
         /**
-         * Automatically expand row heights (`h`) for widgets whose full content
-         * overflows vertically inside their iframe (e.g. Weather Pro), and persist
-         * updated heights cleanly so both header and footer remain visible.
+         * Automatically adjust row heights (`h`) — expanding overflowing widgets
+         * and shrinking oversized widgets (e.g. Webcam Feed after manual edits or
+         * collapsed sections) — so cards fit their actual content without blank gaps.
          */
         async autoFitHeights(btnEl) {
             if (!_gsGrid || !_grid) return;
             const CELL_H = 110;
+            const MIN_ROWS = 1;
             const MAX_ROWS = 16;
             const items = _gsGrid.getGridItems().slice();
             if (items.length === 0) return;
@@ -304,13 +305,55 @@
                     if (!wrapper) continue;
 
                     const curRows = Math.max(1, Number(node.h) || 3);
-                    const curFrameH = iframe.clientHeight || wrapper.clientHeight || (curRows * CELL_H - 30);
+                    const curFrameH = iframe.clientHeight || wrapper.clientHeight || (curRows * CELL_H - 52);
                     const overhead = Math.max(12, (curRows * CELL_H) - curFrameH);
-                    const scrollH = Math.max(wrapper.scrollHeight || 0, doc.body ? (doc.body.scrollHeight || 0) : 0);
 
-                    if (scrollH > curFrameH + 2) {
-                        const targetRows = Math.min(MAX_ROWS, Math.max(curRows, Math.ceil((scrollH + overhead + 14) / CELL_H)));
-                        if (targetRows > curRows) {
+                    // Probe natural content height by temporarily releasing 100%-stretch styles
+                    let naturalH = 0;
+                    let probeStyle = null;
+                    try {
+                        const win = iframe.contentWindow;
+                        if (win && typeof win.hecosGetAutoFitHeight === 'function') {
+                            naturalH = Number(win.hecosGetAutoFitHeight()) || 0;
+                        }
+                        if (!naturalH) {
+                            probeStyle = doc.getElementById('cr-autofit-probe-style');
+                            if (!probeStyle && doc.head) {
+                                probeStyle = doc.createElement('style');
+                                probeStyle.id = 'cr-autofit-probe-style';
+                                probeStyle.textContent = [
+                                    'html, body { height: auto !important; min-height: 0 !important; overflow: visible !important; }',
+                                    '#main-wrapper { height: auto !important; min-height: 0 !important; overflow: visible !important; }',
+                                    '#main-wrapper > *, .sidebar-card { height: auto !important; min-height: 0 !important; }',
+                                    '#main-wrapper #webcam-feed-widget { height: auto !important; min-height: 0 !important; }',
+                                    '#main-wrapper #webcam-feed-body { flex: 0 0 auto !important; height: auto !important; overflow: visible !important; }',
+                                    '#main-wrapper #webcam-feed-clips-drawer { flex: 0 0 auto !important; height: auto !important; overflow: visible !important; }',
+                                    '#main-wrapper #webcam-feed-clips-list { flex: 0 0 auto !important; max-height: 360px !important; }',
+                                    '#webcam-feed-widget.wf-hud-wide #webcam-feed-body { grid-template-rows: auto auto auto auto auto auto !important; }',
+                                    '#webcam-feed-widget.wf-hud-wide #webcam-feed-telemetry-panel { height: auto !important; align-self: start !important; }',
+                                    '#webcam-feed-widget.wf-hud-wide #webcam-feed-monitor-log { flex: 0 0 auto !important; }'
+                                ].join('\n');
+                                doc.head.appendChild(probeStyle);
+                            }
+                            void wrapper.offsetHeight;
+                            const firstChild = wrapper.firstElementChild;
+                            const childH = firstChild ? Math.ceil(firstChild.getBoundingClientRect().height || 0) : 0;
+                            const wrapRectH = Math.ceil(wrapper.getBoundingClientRect().height || 0);
+                            const wrapScrollH = wrapper.scrollHeight || 0;
+                            naturalH = Math.max(childH, wrapRectH, wrapScrollH);
+                        }
+                    } finally {
+                        if (probeStyle && probeStyle.parentNode) {
+                            probeStyle.parentNode.removeChild(probeStyle);
+                        }
+                    }
+
+                    if (naturalH > 0) {
+                        const targetRows = Math.max(
+                            MIN_ROWS,
+                            Math.min(MAX_ROWS, Math.ceil((naturalH + overhead + 2) / CELL_H))
+                        );
+                        if (targetRows !== curRows) {
                             updates.push({ item, id, h: targetRows });
                         }
                     }

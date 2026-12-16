@@ -82,6 +82,8 @@ def _make_page_id(name: str, existing_ids: set) -> str:
 
 _DEFAULT_WIDGET_ICONS = {
     "webcam_feed": "fas fa-video",
+    "webcam_feed_pro": "fas fa-video",
+    "simple_webcam_feed": "fas fa-video",
     "telemetry_widget": "fas fa-tachometer-alt",
     "voice_visualizer": "fas fa-wave-square",
     "reminder": "fas fa-bell",
@@ -128,8 +130,147 @@ def _extract_widget_prefs(cfg: dict, ext_id: str) -> dict:
     return _as_dict(raw)
 
 
+_WEBCAM_PRO_BASES = ("webcam_feed_pro", "webcam_feed")
+
+
+def _base_widget_id(ext_id: str) -> str:
+    return str(ext_id or "").split("__", 1)[0]
+
+
+def _is_webcam_pro_base(base_id: str) -> bool:
+    return base_id in _WEBCAM_PRO_BASES
+
+
+def _strip_webcam_prefix(ext_id: str) -> str:
+    s = str(ext_id or "")
+    for prefix in ("webcam_feed_pro__", "webcam_feed__"):
+        if s.startswith(prefix):
+            return s[len(prefix):]
+    return ""
+
+
+def _extract_cam_number_from_id(ext_id: str) -> int:
+    if ext_id in _WEBCAM_PRO_BASES:
+        return 1
+    suffix = _strip_webcam_prefix(ext_id)
+    m = re.match(r"^cam[_-]?(\d+)(?:$|[_-])", suffix, re.IGNORECASE)
+    if m:
+        try:
+            return max(1, int(m.group(1)))
+        except Exception:
+            pass
+    return 0
+
+
+def _resolve_webcam_identity(ext_id: str, cfg: dict = None, cams_by_id: dict = None) -> dict:
+    """Resolve auto-assigned Camera Number, CAM-XX ID badge, and custom/default display name."""
+    cfg = cfg or {}
+    prefs = _extract_widget_prefs(cfg, ext_id)
+    custom_name = str(prefs.get("display_name") or "").strip()
+
+    cam_num = 0
+    raw_num = prefs.get("cam_number")
+    if isinstance(raw_num, int) and raw_num > 0:
+        cam_num = raw_num
+    elif isinstance(raw_num, str) and raw_num.isdigit() and int(raw_num) > 0:
+        cam_num = int(raw_num)
+
+    if not cam_num:
+        cam_num = _extract_cam_number_from_id(ext_id)
+
+    cams = cams_by_id if cams_by_id is not None else _get_vision_cameras_map()
+    suffix = _strip_webcam_prefix(ext_id)
+    cam = cams.get(suffix) if suffix else None
+
+    if not cam_num:
+        if suffix and suffix in cams:
+            ordered_ids = sorted(cams.keys())
+            cam_num = 2 + ordered_ids.index(suffix)
+        else:
+            # Deterministic stable fallback >= 2 for legacy custom suffixes
+            per_widget = (cfg.get("widgets", {}) or {}).get("per_widget", {}) or {}
+            extra_cams = sorted(
+                wid for wid in per_widget.keys()
+                if str(wid).startswith("webcam_feed_pro__") or str(wid).startswith("webcam_feed__")
+            )
+            if ext_id in extra_cams:
+                cam_num = 2 + extra_cams.index(ext_id)
+            else:
+                cam_num = 2
+
+    cam_code = f"CAM-{cam_num:02d}"
+    if cam and cam.get("name"):
+        default_name = str(cam.get("name")).strip()
+    elif ext_id in _WEBCAM_PRO_BASES:
+        default_name = "Camera 1"
+    elif suffix and not re.match(r"^cam[_-]?\d+", suffix, re.IGNORECASE):
+        default_name = suffix.replace("_", " ").title()
+    else:
+        default_name = f"Camera {cam_num}"
+
+    return {
+        "cam_number": cam_num,
+        "cam_code": cam_code,
+        "default_name": default_name,
+        "display_name": custom_name or default_name,
+        "is_custom_name": bool(custom_name),
+    }
+
+
+def _get_vision_cameras_map() -> dict:
+    try:
+        from hecos.core.vision_core import get_vision_core, list_all_cameras
+
+        vcfg = get_vision_core().get_config()
+        cams = list_all_cameras(vcfg.camera_hub, probe_hardware=False)
+        return {
+            str(c.get("id") or ""): c
+            for c in cams
+            if c.get("id") and c.get("id") != "browser" and c.get("kind") != "browser"
+        }
+    except Exception:
+        return {}
+
+
+def _resolve_widget_manifest(ext_id: str, active_map: dict, cams_by_id: dict = None, cfg: dict = None) -> dict:
+    base_id = _base_widget_id(ext_id)
+    if ext_id in active_map:
+        manifest = dict(active_map[ext_id])
+        if _is_webcam_pro_base(base_id):
+            ident = _resolve_webcam_identity(ext_id, cfg=cfg, cams_by_id=cams_by_id)
+            manifest.update({
+                "display_name": ident["display_name"],
+                "cam_number": ident["cam_number"],
+                "cam_code": ident["cam_code"],
+            })
+        return manifest
+    # Legacy alias: if page still references webcam_feed while webcam_feed_pro is active
+    resolved_base = base_id
+    if resolved_base == "webcam_feed" and "webcam_feed" not in active_map and "webcam_feed_pro" in active_map:
+        resolved_base = "webcam_feed_pro"
+    if _is_webcam_pro_base(base_id) and resolved_base in active_map and (ext_id != resolved_base):
+        base = active_map[resolved_base]
+        suffix = _strip_webcam_prefix(ext_id)
+        cams = cams_by_id if cams_by_id is not None else _get_vision_cameras_map()
+        cam = cams.get(suffix) if suffix else None
+        ident = _resolve_webcam_identity(ext_id, cfg=cfg, cams_by_id=cams)
+        preselect = f"vcam:{suffix}" if cam else ""
+        return {
+            **base,
+            "extension_id": ext_id,
+            "base_extension_id": resolved_base,
+            "display_name": ident["display_name"],
+            "cam_number": ident["cam_number"],
+            "cam_code": ident["cam_code"],
+            "description": f"Multi-camera live & recording tile ({ident['cam_code']} · {ident['display_name']})",
+            "preselect_camera": preselect,
+        }
+    return None
+
+
 def _enrich_room_widget(w: dict, cfg: dict) -> dict:
     ext_id = w.get("extension_id", "?")
+    base_id = _base_widget_id(ext_id)
     prefs = _extract_widget_prefs(cfg, ext_id)
     room_span = prefs.get("room_span", prefs.get("sidebar_span", prefs.get("standalone_span", w.get("room_span", 1))))
     if room_span not in (1, 2):
@@ -140,10 +281,11 @@ def _enrich_room_widget(w: dict, cfg: dict) -> dict:
         room_theme = room_theme.value
     bg_color = prefs.get("bg_color", w.get("bg_color", ""))
     bg_image = prefs.get("bg_image", w.get("bg_image", ""))
-    return {
+    custom_disp = str(prefs.get("display_name") or "").strip()
+    out = {
         **w,
-        "display_name": _resolve_widget_display_name(w.get("display_name"), ext_id),
-        "icon": _resolve_widget_icon(w.get("icon"), ext_id),
+        "display_name": custom_disp or _resolve_widget_display_name(w.get("display_name"), base_id),
+        "icon": _resolve_widget_icon(w.get("icon"), base_id),
         "room_visible": True,
         "room_span": room_span,
         "room_height": room_height,
@@ -151,6 +293,12 @@ def _enrich_room_widget(w: dict, cfg: dict) -> dict:
         "bg_color": bg_color or "",
         "bg_image": bg_image or "",
     }
+    if _is_webcam_pro_base(base_id):
+        ident = _resolve_webcam_identity(ext_id, cfg=cfg)
+        out["cam_number"] = ident["cam_number"]
+        out["cam_code"] = ident["cam_code"]
+        out["display_name"] = ident["display_name"]
+    return out
 
 
 def _load_or_init_pages(cfg: dict, all_widgets: list, config_manager, _save_config, auto_persist: bool = True) -> list:
@@ -258,10 +406,13 @@ def _persist_pages(pages: list, config_manager, _save_config, affected_widget_id
     return bool(ok)
 
 
-def _serialize_pages(pages: list, active_map: dict) -> list:
+def _serialize_pages(pages: list, active_map: dict, cams_by_id: dict = None) -> list:
     out = []
     for p in pages:
-        active_wids = [wid for wid in p["widgets"] if wid in active_map]
+        active_wids = [
+            wid for wid in p["widgets"]
+            if (wid in active_map) or (_resolve_widget_manifest(wid, active_map, cams_by_id) is not None)
+        ]
         out.append({
             "id": p["id"],
             "name": p["name"],
@@ -302,9 +453,10 @@ def init_widget_room_routes(app, config_manager, _log, _get_config, _save_config
         if active_page is None:
             active_page = pages[0]
 
+        cams_by_id = _get_vision_cameras_map()
         room_widgets = []
         for ext_id in active_page["widgets"]:
-            w = active_map.get(ext_id)
+            w = _resolve_widget_manifest(ext_id, active_map, cams_by_id, cfg=cfg)
             if w:
                 room_widgets.append(_enrich_room_widget(w, cfg))
 
@@ -315,17 +467,64 @@ def init_widget_room_routes(app, config_manager, _log, _get_config, _save_config
                 widget_pages_map.setdefault(wid, []).append(p["id"])
 
         available_widgets = []
+        seen_avail = set()
         for ext_id, w in active_map.items():
-            available_widgets.append({
+            seen_avail.add(ext_id)
+            prefs = _extract_widget_prefs(cfg, ext_id)
+            custom_disp = str(prefs.get("display_name") or "").strip()
+            disp = custom_disp or _resolve_widget_display_name(w.get("display_name"), ext_id)
+            item_meta = {
                 "extension_id": ext_id,
-                "display_name": _resolve_widget_display_name(w.get("display_name"), ext_id),
+                "display_name": disp,
                 "description": w.get("description") or "",
                 "version": w.get("version") or "1.0",
                 "icon": _resolve_widget_icon(w.get("icon"), ext_id),
                 "visible": bool(w.get("visible", False)),
                 "room_visible": bool(ext_id in widget_pages_map),
                 "pages": widget_pages_map.get(ext_id, []),
-            })
+            }
+            if _is_webcam_pro_base(ext_id):
+                ident = _resolve_webcam_identity(ext_id, cfg=cfg, cams_by_id=cams_by_id)
+                item_meta["display_name"] = ident["display_name"]
+                item_meta["cam_number"] = ident["cam_number"]
+                item_meta["cam_code"] = ident["cam_code"]
+            available_widgets.append(item_meta)
+        pro_base = next((b for b in _WEBCAM_PRO_BASES if b in active_map), None)
+        if pro_base:
+            for cid in cams_by_id:
+                v_id = f"{pro_base}__{cid}"
+                if v_id not in seen_avail:
+                    seen_avail.add(v_id)
+                    vm = _resolve_widget_manifest(v_id, active_map, cams_by_id, cfg=cfg)
+                    available_widgets.append({
+                        "extension_id": v_id,
+                        "display_name": vm["display_name"],
+                        "cam_number": vm.get("cam_number"),
+                        "cam_code": vm.get("cam_code"),
+                        "description": vm["description"],
+                        "version": vm.get("version") or "1.0",
+                        "icon": _resolve_widget_icon(vm.get("icon"), pro_base),
+                        "visible": False,
+                        "room_visible": bool(v_id in widget_pages_map),
+                        "pages": widget_pages_map.get(v_id, []),
+                    })
+            for wid in list(widget_pages_map.keys()):
+                if wid not in seen_avail and _is_webcam_pro_base(_base_widget_id(wid)):
+                    vm = _resolve_widget_manifest(wid, active_map, cams_by_id, cfg=cfg)
+                    if vm:
+                        seen_avail.add(wid)
+                        available_widgets.append({
+                            "extension_id": wid,
+                            "display_name": vm["display_name"],
+                            "cam_number": vm.get("cam_number"),
+                            "cam_code": vm.get("cam_code"),
+                            "description": vm["description"],
+                            "version": vm.get("version") or "1.0",
+                            "icon": _resolve_widget_icon(vm.get("icon"), pro_base),
+                            "visible": False,
+                            "room_visible": True,
+                            "pages": widget_pages_map.get(wid, []),
+                        })
 
         _log.debug(
             f"[ROOM] [{ctx}] page={active_page['id']} returning "
@@ -334,7 +533,7 @@ def init_widget_room_routes(app, config_manager, _log, _get_config, _save_config
 
         resp = jsonify({
             "ok": True,
-            "pages": _serialize_pages(pages, active_map),
+            "pages": _serialize_pages(pages, active_map, cams_by_id),
             "active_page_id": active_page["id"],
             "widgets": room_widgets,
             "available_widgets": available_widgets,
@@ -592,20 +791,31 @@ def init_widget_room_routes(app, config_manager, _log, _get_config, _save_config
 
         cfg = _get_config()
         widgets = get_all_widgets(config=cfg)
-        manifest = next((w for w in widgets if w["extension_id"] == ext_id), None)
+        active_map = {w["extension_id"]: w for w in widgets if w.get("extension_id")}
+        manifest = _resolve_widget_manifest(ext_id, active_map, cfg=cfg)
 
         if not manifest:
             return "Widget not found", 404
 
-        widget_theme = _extract_widget_prefs(cfg, ext_id).get("theme", "default")
+        base_ext_id = str(manifest.get("base_extension_id") or _base_widget_id(ext_id))
+        prefs = _extract_widget_prefs(cfg, ext_id)
+        widget_theme = prefs.get("theme", "default")
         if hasattr(widget_theme, "value"):
             widget_theme = widget_theme.value
+
+        cam_ident = _resolve_webcam_identity(ext_id, cfg=cfg) if _is_webcam_pro_base(base_ext_id) else {}
+        disp_name = str(prefs.get("display_name") or manifest.get("display_name") or "")
 
         trans = get_translator().get_translations()
 
         html = render_template(
             "modules/control_room_widget_frame.html",
             ext_id=ext_id,
+            base_ext_id=base_ext_id,
+            preselect_camera=str(manifest.get("preselect_camera") or ""),
+            widget_display_name=disp_name,
+            widget_cam_number=cam_ident.get("cam_number", 0),
+            widget_cam_code=cam_ident.get("cam_code", ""),
             ext_manifest=manifest,
             widget_theme=widget_theme,
             zconfig=cfg,
@@ -693,6 +903,45 @@ def init_widget_room_routes(app, config_manager, _log, _get_config, _save_config
         return jsonify({"ok": False, "error": "Failed to update config"}), 500
 
 
+    @app.route("/api/widgets/<ext_id>/room_name", methods=["POST"])
+    @login_required
+    def api_set_widget_room_name(ext_id):
+        """Rename a widget or multi-camera slot cleanly and return resolved ID + display name."""
+        data = request.get_json(silent=True) or {}
+        raw_name = _sanitize_name(data.get("display_name") or data.get("name") or "")
+        cfg = _get_config()
+        base_id = _base_widget_id(ext_id)
+
+        if raw_name:
+            config_manager.set(raw_name, "widgets", "per_widget", ext_id, "display_name")
+        else:
+            config_manager.set("", "widgets", "per_widget", ext_id, "display_name")
+
+        raw_num = data.get("cam_number")
+        if isinstance(raw_num, int) and raw_num > 0:
+            config_manager.set(raw_num, "widgets", "per_widget", ext_id, "cam_number")
+
+        _save_config()
+        invalidate_widgets_cache()
+
+        updated_cfg = _get_config()
+        if _is_webcam_pro_base(base_id):
+            ident = _resolve_webcam_identity(ext_id, cfg=updated_cfg)
+            return jsonify({
+                "ok": True,
+                "ext_id": ext_id,
+                "display_name": ident["display_name"],
+                "cam_number": ident["cam_number"],
+                "cam_code": ident["cam_code"],
+            })
+
+        return jsonify({
+            "ok": True,
+            "ext_id": ext_id,
+            "display_name": raw_name or _resolve_widget_display_name("", base_id),
+        })
+
+
     @app.route("/api/widgets/room/layout", methods=["PATCH"])
     @login_required
     def api_set_room_layout():
@@ -717,7 +966,7 @@ def init_widget_room_routes(app, config_manager, _log, _get_config, _save_config
                 for w in all_widgets
                 if w.get("extension_id") and w.get("enabled", True) and w.get("plugin_active", True)
             }
-            inactive_tail = [wid for wid in target["widgets"] if wid not in active_ids and wid not in clean_layout]
+            inactive_tail = [wid for wid in target["widgets"] if _base_widget_id(wid) not in active_ids and wid not in clean_layout]
             target["widgets"] = clean_layout + inactive_tail
             _log.info(f"WIDGETS: Saving unified layout for page [{target['id']}] -> {clean_layout}")
             if _persist_pages(pages, config_manager, _save_config):

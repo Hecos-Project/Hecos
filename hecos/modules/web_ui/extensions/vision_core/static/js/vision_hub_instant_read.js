@@ -13,7 +13,7 @@
             <div class="card-header">
                 <div class="card-title-group">
                     <div class="card-title" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <span><i class="fas fa-crosshairs"></i> Instant Optical Read</span>
+                        <i class="fas fa-crosshairs"></i><span>Instant Optical Read</span>
                         <span class="vc-lock-status-pill is-active" id="vc-ir-shortcut-pill" title="Customize in Keyboard Shortcuts tab">
                             <i class="fas fa-keyboard"></i> HOTKEY: F2
                         </span>
@@ -42,7 +42,14 @@
                     </label>
                 </div>
 
-                <div class="vc-grid-2" style="margin-top:14px;">
+                <div class="vc-grid-3" style="margin-top:14px;">
+                    <div class="field">
+                        <label for="vc-ir-delivery">Chat Delivery Mode ${tip('Chat Turn routes the snapshot directly into your live Chat pipeline (uses Active Global Preset, Soul, Memory, Viewer Identity, Payload & Tools). Proactive Companion uses a 2-stage Soul reaction bubble.', 'Delivery Mode')}</label>
+                        <select id="vc-ir-delivery" class="config-input" onchange="window.vcSaveConfig()">
+                            <option value="chat_message" selected>Chat Turn (Full Persona, Memory &amp; Tools)</option>
+                            <option value="proactive_companion">Proactive Companion Bubble (2-Stage Soul)</option>
+                        </select>
+                    </div>
                     <div class="field">
                         <label for="vc-ir-focus">Reading Priority Mode ${tip('Auto reads text/labels first when visible or describes the foreground object. OCR Focus strictly prioritizes reading text/numbers verbatim.', 'Reading Focus Mode')}</label>
                         <select id="vc-ir-focus" class="config-input" onchange="window.vcSaveConfig()">
@@ -104,6 +111,7 @@
         const maxResVal = Number.isFinite(Number(maxResRaw)) ? Math.max(0, Math.min(4096, Number(maxResRaw))) : 1280;
         return {
             enabled: getChk('vc-ir-enabled', true),
+            delivery_mode: getVal('vc-ir-delivery', 'chat_message') || 'chat_message',
             focus_mode: getVal('vc-ir-focus', 'auto') || 'auto',
             vlm_max_resolution_px: maxResVal,
             vlm_jpeg_quality: Math.max(40, Math.min(100, Number(getVal('vc-ir-jpeg-q', '90')) || 90)),
@@ -118,6 +126,7 @@
         const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
         const ir = (cfg && cfg.instant_read) || {};
         setChk('vc-ir-enabled', ir.enabled !== false);
+        setVal('vc-ir-delivery', ir.delivery_mode || 'chat_message');
         setVal('vc-ir-focus', ir.focus_mode || 'auto');
         setVal('vc-ir-max-res', String(ir.vlm_max_resolution_px ?? 1280));
         setVal('vc-ir-jpeg-q', ir.vlm_jpeg_quality ?? 90);

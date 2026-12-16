@@ -82,7 +82,16 @@ def update_vision_core_sections(patch: Dict[str, Any]) -> VisionConfig:
                 else:
                     merged_sub.update(patch[key])
                 current[key] = merged_sub
-        for scalar_key in ("enabled", "max_resolution_px", "jpeg_quality", "timeout_seconds"):
+        for scalar_key in (
+            "enabled",
+            "max_resolution_px",
+            "jpeg_quality",
+            "timeout_seconds",
+            "anti_hallucination_guard_enabled",
+            "anti_hallucination_prompt",
+            "active_vision_preset",
+            "default_vision_preset",
+        ):
             if scalar_key in patch:
                 current[scalar_key] = patch[scalar_key]
         validated = VisionConfig.model_validate(current)

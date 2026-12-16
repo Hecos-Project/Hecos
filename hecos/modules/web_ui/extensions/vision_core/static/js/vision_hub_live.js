@@ -15,7 +15,7 @@
             <div class="card-header">
                 <div class="card-title-group">
                     <div class="card-title" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <span><i class="fas fa-eye"></i> Continuous Live Vision ("Eyes Always Open")</span>
+                        <i class="fas fa-eye"></i><span>Continuous Live Vision ("Eyes Always Open")</span>
                         <span class="vc-lock-status-pill is-inactive" id="vc-live-status-pill">
                             <i class="fas fa-circle" style="font-size:7px; opacity:0.65;"></i> INACTIVE
                         </span>
@@ -240,11 +240,68 @@
                             <input type="number" id="vc-hud-max-lines" min="4" max="40" step="1" value="16" class="config-input" onchange="window.vcSaveConfig()">
                         </div>
                     </div>
+
+                    <div class="vc-grid-2" style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                Show Filtered Phantoms (Ghost Debug)
+                                ${tip('Draws dashed orange debug reticles over suppressed background shadows or false secondary detections so you can locate and cover them physically.', 'Filtered Phantom Debug Reticles')}
+                                <div class="toggle-sub">Reveals exactly where false background faces occur on the video feed.</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-hud-phantoms" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                CPU Motion Regions Overlay
+                                ${tip('Draws real-time dashed cyan bounding boxes around active movement contours (zero extra VRAM/models).', 'CPU Motion Regions')}
+                                <div class="toggle-sub">Highlights live moving areas (~1 ms CPU).</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-hud-motion-regions" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="toggle-row" style="grid-column: 1 / -1;">
+                            <div class="toggle-info" style="display:flex; flex-direction:column; gap:4px;">
+                                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                    <span>Multi-Object Tracking (YOLOv8n ONNX · CPU)</span>
+                                    <span class="vc-lock-status-pill is-inactive" id="vc-obj-model-pill">NOT INSTALLED</span>
+                                    ${tip('Runs a local 12 MB YOLOv8n COCO detector on CPU to draw labeled multi-target reticles across people, cups, bottles, phones, pets, laptops, chairs, etc.', 'Local Multi-Object Tracking')}
+                                    <button type="button" class="vc-reset-btn" id="vc-obj-dl-btn" onclick="window.vcDownloadObjectModel && window.vcDownloadObjectModel()">
+                                        <i class="fas fa-download"></i> Download YOLOv8n (12.2 MB)
+                                    </button>
+                                </div>
+                                <div class="toggle-sub">100% local &amp; offline CPU detector (80 COCO classes). Independent from Face Identity and Motion Regions.</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-hud-objects" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="vc-grid-3" style="margin-top:10px;">
+                        <div class="field">
+                            <label for="vc-hud-obj-conf">Object Min Confidence ${tip('Minimum YOLOv8n confidence score (0.15-0.90) to draw an object reticle (default: 0.42).', 'Object Confidence')}</label>
+                            <input type="number" id="vc-hud-obj-conf" min="0.15" max="0.90" step="0.02" value="0.42" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-hud-obj-interval">Object Scan Interval (sec) ${tip('Seconds between CPU multi-object passes (0.2-10s; default: 1.2s).', 'Object Scan Interval')}</label>
+                            <input type="number" id="vc-hud-obj-interval" min="0.2" max="10" step="0.2" value="1.2" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-hud-obj-classes">Object Class Filter (Blank = All 80) ${tip('Comma-separated COCO labels to highlight, e.g. person, cup, bottle, cell phone, cat, dog, laptop. Leave blank to track all 80 classes.', 'Object Class Filter')}</label>
+                            <input type="text" id="vc-hud-obj-classes" class="config-input" placeholder="All 80 (or: person, cup, cell phone, cat)" onchange="window.vcSaveConfig()">
+                        </div>
+                    </div>
                 </details>
 
                 <!-- Live Scene Readout -->
                 <div class="vc-model-cap-note is-auto" id="vc-live-telemetry-box" style="margin-top:12px;">
-                    <i class="fas fa-radar"></i>
+                    <i class="fas fa-wave-square"></i>
                     <span id="vc-live-telemetry-text">Continuous Live Vision standby. Toggle ON here or via the Chat sidebar VISION button.</span>
                 </div>
             </div>

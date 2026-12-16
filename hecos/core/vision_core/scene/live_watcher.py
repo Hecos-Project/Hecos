@@ -22,6 +22,11 @@ from hecos.core.logging import logger
 from hecos.core.vision_core.camera import EphemeralFrame, capture_ephemeral_frame, list_all_cameras
 from hecos.core.vision_core.config.store import is_incognito
 from hecos.core.vision_core.monitor import get_vision_monitor
+from hecos.core.vision_core.scene.motion_detector import (
+    _SENS_GRAY_SIZE,
+    compute_frame_motion_score,
+    compute_motion_regions,
+)
 from hecos.core.vision_core.scene.scene_analyzer import analyze_ephemeral_scene
 
 EVT_VISION_LIVE_COMMENTARY = "vision.live.commentary"
@@ -61,33 +66,6 @@ PROFILE_PRESETS: Dict[str, Dict[str, float]] = {
         "min_comment_sec": 8.0,
     },
 }
-
-_SENS_GRAY_SIZE = (96, 72)
-
-
-def compute_frame_motion_score(prev_gray: Any, cur_bgr: Any) -> Tuple[float, Any]:
-    """
-    Compute lightweight normalized mean absolute difference [0..1] on CPU.
-    Returns (motion_score, downscaled_gray_array). First frame returns (1.0, gray).
-    """
-    if cur_bgr is None:
-        return 0.0, prev_gray
-    try:
-        import cv2
-        import numpy as np
-
-        gray = cv2.cvtColor(cur_bgr, cv2.COLOR_BGR2GRAY)
-        small = cv2.resize(gray, _SENS_GRAY_SIZE, interpolation=cv2.INTER_AREA)
-        blurred = cv2.GaussianBlur(small, (5, 5), 0)
-        if prev_gray is None or getattr(prev_gray, "shape", None) != blurred.shape:
-            return 1.0, blurred
-        diff = np.abs(blurred.astype(np.float32) - prev_gray.astype(np.float32))
-        score = float(np.mean(diff) / 255.0)
-        return round(score, 5), blurred
-    except Exception as exc:
-        logger.debug(f"[VISION:LIVE] Motion score fallback: {exc}")
-        return 0.0, prev_gray
-
 
 def parse_live_scene_json(raw_text: str) -> Dict[str, Any]:
     """Parse structured JSON returned by the VLM, tolerating markdown fences or prose."""
@@ -167,6 +145,8 @@ class LiveVisionWatcher:
         get_viewer_fn: Optional[Callable[[], Dict[str, Any]]] = None,
         is_busy_fn: Optional[Callable[[], bool]] = None,
         emit_event_fn: Optional[Callable[..., Any]] = None,
+        on_motion_frame_fn: Optional[Callable[[str, Any], Any]] = None,
+        on_motion_hit_fn: Optional[Callable[[str], Any]] = None,
     ) -> None:
         self._get_cfg = get_cfg_fn
         self._capture_fn = capture_fn or capture_ephemeral_frame
@@ -174,6 +154,8 @@ class LiveVisionWatcher:
         self._get_viewer_fn = get_viewer_fn or (lambda: {})
         self._is_busy_fn = is_busy_fn or _default_is_system_busy
         self._emit_fn = emit_event_fn or event_bus.emit
+        self._on_motion_frame_fn = on_motion_frame_fn
+        self._on_motion_hit_fn = on_motion_hit_fn
 
         self._lock = threading.RLock()
         self._stop_ev = threading.Event()
@@ -300,6 +282,17 @@ class LiveVisionWatcher:
         hist_block = "\n".join(hist_lines) if hist_lines else "- (First observation since Live Vision started)"
         viewer_line = f"Recognized person at desk: {viewer_name}\n" if viewer_name else ""
 
+        guard_line = ""
+        try:
+            from hecos.modules.web_ui.vision.config import get_vision_anti_hallucination_directive
+            vcfg_obj = self._get_cfg() if callable(self._get_cfg) else None
+            vcfg_dict = vcfg_obj.model_dump(mode="json") if hasattr(vcfg_obj, "model_dump") else (vcfg_obj if isinstance(vcfg_obj, dict) else None)
+            guard = get_vision_anti_hallucination_directive(vcfg_dict)
+            if guard:
+                guard_line = f"\n{guard}\n"
+        except Exception:
+            guard_line = ""
+
         return (
             "You are Hecos's real-time optical perception module watching a live camera feed.\n"
             f"Camera: '{camera_name}' (id={camera_id}) | Time of day: {_time_of_day_label()}\n"
@@ -311,7 +304,8 @@ class LiveVisionWatcher:
             "someone entering/leaving the room, eating/drinking, or potential safety issues.\n"
             "Be truthful and strictly grounded in what is actually visible — NEVER invent unseen details.\n"
             "Set `should_comment` to true whenever there is something genuinely fresh, interesting, social, or actionable a real friend/companion in the room would naturally comment on now (e.g. holding up or using a new item like a mug/remote -> object_shown, waving/gesturing -> gesture, starting a meal/snack -> eating, pet appearing/doing something cute -> pet, new person arriving -> person_entered, clear new activity, or safety alert).\n"
-            "Set `should_comment` to false if the scene is essentially a continuation of what was just observed.\n\n"
+            "Set `should_comment` to false if the scene is essentially a continuation of what was just observed.\n"
+            f"{guard_line}\n"
             "Return ONLY one compact JSON object with these exact keys:\n"
             "{\n"
             '  "scene_summary": "concise factual description in <= 25 words",\n'
@@ -399,6 +393,7 @@ class LiveVisionWatcher:
             get_vision_monitor().clear()
             return {"ok": False, "skipped": True, "reason": "incognito_paused"}
         if live_cfg.pause_when_llm_busy and self._is_busy_fn():
+            get_vision_monitor().record_pause_reason("system_busy")
             return {"ok": False, "skipped": True, "reason": "system_busy"}
 
         cams = self.resolve_watched_cameras(cfg)
@@ -430,7 +425,19 @@ class LiveVisionWatcher:
                 prev_gray = self._prev_gray.get(cam_id)
                 last_vlm = self._last_vlm_ts.get(cam_id, 0.0)
 
-            motion_score, next_gray = compute_frame_motion_score(prev_gray, frame.bgr)
+            ignored_zones = list(getattr(getattr(cfg, "camera_hub", None), "ignored_zones", []) or [])
+            motion_score, next_gray = compute_frame_motion_score(
+                prev_gray,
+                frame.bgr,
+                ignored_zones=ignored_zones,
+                camera_id=cam_id,
+            )
+            show_motion_regions = bool(getattr(getattr(cfg, "optical_hud", None), "show_motion_regions", False))
+            motion_regions = (
+                compute_motion_regions(prev_gray, next_gray, ignored_zones=ignored_zones, camera_id=cam_id)
+                if show_motion_regions
+                else []
+            )
             is_first = prev_gray is None
             with self._lock:
                 self._prev_gray[cam_id] = next_gray
@@ -443,8 +450,20 @@ class LiveVisionWatcher:
             motion_hit = is_first or (motion_score >= float(tuning["motion_threshold"]))
             heartbeat_hit = heartbeat_sec > 0 and (elapsed_vlm >= heartbeat_sec)
 
+            if callable(self._on_motion_frame_fn):
+                try:
+                    self._on_motion_frame_fn(cam_id, frame.bgr)
+                except Exception:
+                    pass
+            if motion_hit and not is_first and callable(self._on_motion_hit_fn):
+                try:
+                    self._on_motion_hit_fn(cam_id)
+                except Exception:
+                    pass
+
             if not force_vlm:
                 if not motion_hit and not heartbeat_hit:
+                    next_hb = max(0.0, heartbeat_sec - elapsed_vlm) if (heartbeat_sec > 0 and last_vlm > 0) else (heartbeat_sec if heartbeat_sec > 0 else None)
                     get_vision_monitor().record_motion_tick(
                         camera_id=cam_id,
                         camera_name=cam_label,
@@ -452,6 +471,8 @@ class LiveVisionWatcher:
                         threshold=float(tuning["motion_threshold"]),
                         hit=False,
                         reason="below_motion_threshold",
+                        next_heartbeat_sec=next_hb,
+                        motion_regions=motion_regions,
                     )
                     return {
                         "ok": True,
@@ -468,6 +489,8 @@ class LiveVisionWatcher:
                         threshold=float(tuning["motion_threshold"]),
                         hit=bool(motion_hit),
                         reason="min_vlm_interval",
+                        next_heartbeat_sec=max(0.0, min_vlm_sec - elapsed_vlm),
+                        motion_regions=motion_regions,
                     )
                     return {
                         "ok": True,
@@ -484,6 +507,7 @@ class LiveVisionWatcher:
                 threshold=float(tuning["motion_threshold"]),
                 hit=True,
                 reason="vlm_trigger",
+                motion_regions=motion_regions,
             )
             trigger_kind = "manual" if force_vlm else ("motion" if motion_hit else "heartbeat")
             get_vision_monitor().record_vlm_start(

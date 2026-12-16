@@ -3,8 +3,47 @@ MODULE: Vision (Multimodal Perception) Config Schema
 DESCRIPTION: Pydantic v2 model for config/vision.yaml, including shared Vision Core
              (Camera Hub, Optical Privacy Shutter, and Local Face Identity).
 """
-from typing import Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field, model_validator
+
+
+DEFAULT_VISION_ANTI_HALLUCINATION_PROMPT = (
+    "STRICT VISUAL GROUNDING & ANTI-HALLUCINATION RULES:\n"
+    "1. Describe ONLY objects, people, clothing, facial features (such as glasses or facial hair), "
+    "text, and background details that are clearly and unambiguously visible in the frame.\n"
+    "2. Do NOT invent, guess, extrapolate, or assume unseen details, text, brand names, actions, or props "
+    "from persona lore or prior turns.\n"
+    "3. If a detail is dark, blurry, cropped, occluded, or too small to read reliably, explicitly state "
+    "that it is unclear or not visible rather than filling in the gap."
+)
+
+DEFAULT_VISION_INSPECTION_PROMPTS = {
+    "standard": (
+        "Describe in detail and objectively the visual elements of the image: "
+        "subjects, actions, visible text, colors, setting, and notable details."
+    ),
+    "full_scene_background": (
+        "Describe thoroughly and objectively BOTH the foreground subject(s) and the full surrounding environment/background: "
+        "people (posture, clothing, expression, accessories), furniture, objects on tables/desks, walls, lighting, "
+        "doors/windows, and spatial layout of the room."
+    ),
+    "person_clothing": (
+        "Focus objectively on the person(s) visible in frame: approximate age/appearance, hair/glasses/facial features, "
+        "exact clothing items and colors, hand positions, gaze direction, and posture, plus brief room context behind them."
+    ),
+    "held_object": (
+        "Focus closely on the item, tool, package, food/drink, or device held or placed in the foreground: "
+        "shape, material, colors, labels, logos, indicator lights, and current state or quantity."
+    ),
+    "ocr_screen": (
+        "Transcribe accurately any legible text, labels, numbers, codes, receipts, documents, UI elements, "
+        "or screen content visible in the image verbatim, then briefly note where each text appears."
+    ),
+    "security_anomaly": (
+        "Audit the scene objectively for presence, movement, entryways, unfamiliar objects, or potential anomalies: "
+        "note how many people are visible, their positions relative to doors/windows/desks, and any unusual state."
+    ),
+}
 
 
 class VisionBridgeConfig(BaseModel):
@@ -17,8 +56,12 @@ class VisionBridgeConfig(BaseModel):
     )
     cloud_model: str = Field(default="gemini/gemini-2.5-flash", description="Cloud vision model for rapid image inspection")
     local_model: str = Field(default="default", description="Ollama vision model (or 'default' to use active chat model)")
+    inspection_prompt_preset: str = Field(
+        default="standard",
+        description="Selected preset key for the Objective Inspection Prompt (standard, full_scene_background, person_clothing, held_object, ocr_screen, security_anomaly, custom)",
+    )
     inspection_prompt: str = Field(
-        default="Describe in detail and objectively the visual elements of the image: subjects, actions, visible text, colors, setting, and notable details.",
+        default=DEFAULT_VISION_INSPECTION_PROMPTS["standard"],
         description="Prompt sent to the vision inspector model"
     )
 
@@ -37,6 +80,66 @@ class VisionCameraSourceConfig(BaseModel):
     index: Optional[int] = Field(default=None, ge=0, le=16)
     url: str = Field(default="", description="RTSP/HTTP snapshot or stream URL (for IP cameras or OmniStage relay)")
     enabled: bool = Field(default=True)
+
+
+class VisionIgnoredZoneConfig(BaseModel):
+    """Normalized camera-space rectangle masked out as a known false-positive zone (e.g. mirror, reflection, poster)."""
+    id: str = Field(min_length=1, max_length=64)
+    camera_id: str = Field(default="", description="Optional camera ID filter; empty = applies to active/all cameras")
+    label: str = Field(default="False Positive Zone", max_length=120)
+    norm_bbox: List[float] = Field(
+        min_length=4, max_length=4,
+        description="Normalized [x, y, w, h] coordinates in camera frame space [0.0 .. 1.0]",
+    )
+    ignore_faces: bool = Field(default=True)
+    ignore_objects: bool = Field(default=True)
+    ignore_motion: bool = Field(default=True)
+
+
+def match_ignored_zone(
+    norm_bbox: Any,
+    ignored_zones: Any,
+    *,
+    camera_id: str = "",
+    kind: str = "face",
+) -> Optional[Any]:
+    """Return the matching VisionIgnoredZoneConfig (or dict) if `norm_bbox` falls inside it, else None."""
+    if not norm_bbox or len(norm_bbox) < 4 or not ignored_zones:
+        return None
+    bx, by, bw, bh = [float(v) for v in norm_bbox[:4]]
+    if bw <= 0.0 or bh <= 0.0:
+        return None
+    cx = bx + bw * 0.5
+    cy = by + bh * 0.5
+    area = max(1e-9, bw * bh)
+    cam = str(camera_id or "").strip().lower()
+    flag_map = {"face": "ignore_faces", "object": "ignore_objects", "motion": "ignore_motion"}
+    flag_key = flag_map.get(kind, "ignore_faces")
+
+    for zone in ignored_zones:
+        z_get = (lambda k, d=None: zone.get(k, d)) if isinstance(zone, dict) else (lambda k, d=None: getattr(zone, k, d))
+        if not bool(z_get(flag_key, True)):
+            continue
+        z_cam = str(z_get("camera_id", "") or "").strip().lower()
+        if z_cam and cam and z_cam != cam:
+            continue
+        zb = z_get("norm_bbox", None)
+        if not zb or len(zb) < 4:
+            continue
+        zx, zy, zw, zh = [float(v) for v in zb[:4]]
+        if zw <= 0.0 or zh <= 0.0:
+            continue
+        if zx <= cx <= (zx + zw) and zy <= cy <= (zy + zh):
+            return zone
+        ix1 = max(bx, zx)
+        iy1 = max(by, zy)
+        ix2 = min(bx + bw, zx + zw)
+        iy2 = min(by + bh, zy + zh)
+        if ix2 > ix1 and iy2 > iy1:
+            inter = (ix2 - ix1) * (iy2 - iy1)
+            if (inter / area) >= 0.40:
+                return zone
+    return None
 
 
 class VisionCameraHubConfig(BaseModel):
@@ -58,6 +161,10 @@ class VisionCameraHubConfig(BaseModel):
         description="Optional OmniStage / go2rtc HTTP frame snapshot URL for zero-conflict shared streaming"
     )
     custom_cameras: List[VisionCameraSourceConfig] = Field(default_factory=list)
+    ignored_zones: List[VisionIgnoredZoneConfig] = Field(
+        default_factory=list,
+        description="User-masked false-positive camera zones (e.g. mirrors/posters) excluded from Face, Motion, and Object alerts",
+    )
 
 
 class VisionOpticalPrivacyConfig(BaseModel):
@@ -103,12 +210,12 @@ class VisionFaceIdentityConfig(BaseModel):
     poll_interval_sec: float = Field(default=8.0, ge=2.0, le=300.0)
     absence_timeout_sec: float = Field(default=45.0, ge=5.0, le=600.0)
     similarity_threshold: float = Field(
-        default=0.38, ge=0.20, le=0.85,
+        default=0.35, ge=0.20, le=0.85,
         description="SFace cosine similarity threshold for viewer recognition (OpenCV recommended baseline: 0.363)"
     )
     continuity_threshold_delta: float = Field(
-        default=0.06, ge=0.0, le=0.15,
-        description="Cosine similarity grace margin to keep an already-confirmed viewer recognized at full-body distance"
+        default=0.10, ge=0.0, le=0.18,
+        description="Cosine similarity grace margin to keep an already-confirmed viewer recognized at full-body distance or angled poses"
     )
     continuity_window_sec: float = Field(
         default=120.0, ge=10.0, le=600.0,
@@ -139,8 +246,12 @@ class VisionFaceIdentityConfig(BaseModel):
         description="Suppress stationary low-motion background false positives (walls/posters/objects) during background unknown transitions"
     )
     static_ghost_min_motion: float = Field(
-        default=0.008, ge=0.001, le=0.10,
+        default=0.020, ge=0.001, le=0.20,
         description="Minimum normalized luminance delta inside a recurring unknown face ROI to distinguish a real visitor from a static wall phantom"
+    )
+    solo_home_desk_mode: bool = Field(
+        default=False,
+        description="Hardens unknown-visitor gates (min detection score 0.88, 4+ misses, extended stationary phantom memory) for single-person home desk setups"
     )
     face_login_enabled: bool = Field(
         default=False,
@@ -269,6 +380,30 @@ class VisionOpticalHudConfig(BaseModel):
         default=True,
         description="Draw live corner tracking reticles and identity tags over detected faces",
     )
+    show_filtered_phantoms: bool = Field(
+        default=False,
+        description="Draw dashed debug reticles over suppressed background phantoms / low-score false faces to help physically block or adjust them",
+    )
+    show_motion_regions: bool = Field(
+        default=False,
+        description="Highlight real-time CPU motion contours as cyan tracking boxes on the Webcam Feed HUD",
+    )
+    show_object_reticles: bool = Field(
+        default=False,
+        description="Run local CPU multi-object detection (YOLOv8n ONNX) to draw labeled tracking reticles across visible objects and people",
+    )
+    object_det_confidence: float = Field(
+        default=0.42, ge=0.15, le=0.90,
+        description="Minimum confidence score (0.15-0.90) for local YOLOv8n multi-object tracking reticles",
+    )
+    object_det_interval_sec: float = Field(
+        default=1.2, ge=0.2, le=10.0,
+        description="Minimum interval in seconds between CPU multi-object detection passes",
+    )
+    object_det_classes: List[str] = Field(
+        default_factory=list,
+        description="Optional COCO class allowlist (empty = all 80 classes, e.g. ['person','cup','bottle','cell phone','cat'])",
+    )
     show_motion_bar: bool = Field(
         default=True,
         description="Display CPU motion gate meter and live threshold indicator",
@@ -288,10 +423,14 @@ class VisionOpticalHudConfig(BaseModel):
 
 
 class VisionInstantReadConfig(BaseModel):
-    """Configuration for Instant Optical Read (on-demand snap, text OCR, and immediate voice readout)."""
+    """Configuration for Instant Optical Read (on-demand snap, text OCR, and immediate readout)."""
     enabled: bool = Field(
         default=True,
-        description="Enable Instant Optical Read (sidebar Look & Read button + customizable hotkey)",
+        description="Enable Instant Optical Read (sidebar SNAP button + customizable hotkey)",
+    )
+    delivery_mode: Literal["chat_message", "proactive_companion"] = Field(
+        default="chat_message",
+        description="chat_message (real Chat turn with Global Preset, Memory, Viewer Identity & Tools) | proactive_companion (2-stage Soul Companion alert)",
     )
     focus_mode: Literal["auto", "ocr_text", "object_detail"] = Field(
         default="auto",
@@ -328,6 +467,58 @@ class VisionInstantReadConfig(BaseModel):
     )
 
 
+class VisionRecordingConfig(BaseModel):
+    """Configuration for NVR Video Recording, segmentation, retention, and event auto-triggers."""
+    enabled: bool = Field(
+        default=True,
+        description="Enable explicit user video recording (Stop/Rec buttons on Webcam Feed & Hub)",
+    )
+    output_dir: str = Field(
+        default="",
+        description="Recording folder path (empty = default hecos/media/video)",
+    )
+    fps: int = Field(
+        default=15, ge=5, le=60,
+        description="Target frame rate (FPS) for server-side RTSP/USB recordings",
+    )
+    max_segment_minutes: int = Field(
+        default=15, ge=1, le=120,
+        description="Split continuous NVR recordings into safe segments every N minutes",
+    )
+    retention_days: int = Field(
+        default=7, ge=0, le=365,
+        description="Auto-delete clips older than N days (0 = keep forever until storage cap)",
+    )
+    max_storage_gb: float = Field(
+        default=10.0, ge=0.5, le=500.0,
+        description="Maximum disk space quota (GB) for video recordings (oldest clips rotated FIFO)",
+    )
+    record_audio_default: bool = Field(
+        default=False,
+        description="Include microphone audio by default during browser WebRTC recordings (OFF by default for privacy)",
+    )
+    auto_record_on_motion: bool = Field(
+        default=False,
+        description="Automatically record a short clip when CPU motion triggers (respecting Ignored Zones)",
+    )
+    auto_record_on_unknown_face: bool = Field(
+        default=False,
+        description="Automatically record a short clip when an unrecognized face is confirmed",
+    )
+    pre_roll_seconds: int = Field(
+        default=4, ge=0, le=15,
+        description="RAM ring-buffer seconds prepended before automatic event triggers (wiped on privacy lock)",
+    )
+    post_roll_seconds: int = Field(
+        default=10, ge=2, le=120,
+        description="Keep recording N seconds after the last motion/unknown-face trigger",
+    )
+    burn_in_timestamp: bool = Field(
+        default=True,
+        description="Burn real-time date, time, camera ID, and trigger OSD directly into recorded video frames",
+    )
+
+
 class VisionConfig(BaseModel):
     """Root schema for config/vision.yaml (Multimodal Perception + Shared Vision Core)."""
     enabled: bool = Field(default=True, description="Master switch for vision / multimodal perception")
@@ -347,3 +538,20 @@ class VisionConfig(BaseModel):
     live_vision: VisionLiveVisionConfig = Field(default_factory=VisionLiveVisionConfig)
     optical_hud: VisionOpticalHudConfig = Field(default_factory=VisionOpticalHudConfig)
     instant_read: VisionInstantReadConfig = Field(default_factory=VisionInstantReadConfig)
+    recording: VisionRecordingConfig = Field(default_factory=VisionRecordingConfig)
+    anti_hallucination_guard_enabled: bool = Field(
+        default=True,
+        description="Inject strict visual-grounding and anti-hallucination rules across Vision Bridge, Native Chat Vision, Live Vision, and Instant Optical Read"
+    )
+    anti_hallucination_prompt: str = Field(
+        default=DEFAULT_VISION_ANTI_HALLUCINATION_PROMPT,
+        description="Configurable anti-hallucination directive appended to all visual analysis prompts when enabled"
+    )
+    active_vision_preset: str = Field(
+        default="balanced_companion",
+        description="ID of the currently active Visual Perception preset pack"
+    )
+    default_vision_preset: str = Field(
+        default="balanced_companion",
+        description="Startup fallback Visual Perception preset pack ID"
+    )

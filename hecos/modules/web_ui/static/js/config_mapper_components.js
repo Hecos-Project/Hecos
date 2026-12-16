@@ -332,7 +332,21 @@ async function populateVisionUI() {
     setCheck('vision-bridge-enabled',       b.enabled                   ?? true);
     setVal('vision-bridge-mode',            b.mode                     || 'auto');
     setCheck('vision-bridge-cloud-enabled', b.cloud_enabled            ?? false);
-    setVal('vision-inspection-prompt',      b.inspection_prompt        || 'Describe in detail and objectively the visual elements of the image: subjects, actions, visible text, colors, setting, and notable details.');
+    const defaultPrompt = (window._VISION_PROMPT_PRESETS && window._VISION_PROMPT_PRESETS.standard)
+        || 'Describe in detail and objectively the visual elements of the image: subjects, actions, visible text, colors, setting, and notable details.';
+    setVal('vision-inspection-prompt',      b.inspection_prompt        || defaultPrompt);
+    const presetSel = document.getElementById('vision-inspection-preset');
+    if (presetSel) {
+        presetSel.value = b.inspection_prompt_preset || 'standard';
+        if (typeof window._markVisionPromptCustom === 'function' && !b.inspection_prompt_preset) {
+            window._markVisionPromptCustom();
+        }
+    }
+    setCheck('vision-anti-hallucination-enabled', v.anti_hallucination_guard_enabled ?? true);
+    setVal(
+        'vision-anti-hallucination-prompt',
+        v.anti_hallucination_prompt || window._VISION_ANTI_HALLUCINATION_DEFAULT || ''
+    );
 
     // Populate rich dropdowns mirroring AI Backend
     const sysOptions = window.sysOptions || {};
@@ -364,17 +378,20 @@ function buildVisionPayload() {
 
     return {
         vision: {
-            enabled:           effectiveVisionEnabled,
-            max_resolution_px: maxResOut,
-            jpeg_quality:      parseInt(getV('vision-quality', v.jpeg_quality)) || 90,
-            timeout_seconds:   parseInt(getV('vision-timeout', v.timeout_seconds)) || 5,
+            enabled:                          effectiveVisionEnabled,
+            max_resolution_px:                maxResOut,
+            jpeg_quality:                     parseInt(getV('vision-quality', v.jpeg_quality)) || 90,
+            timeout_seconds:                  parseInt(getV('vision-timeout', v.timeout_seconds)) || 5,
+            anti_hallucination_guard_enabled: getC('vision-anti-hallucination-enabled', v.anti_hallucination_guard_enabled ?? true),
+            anti_hallucination_prompt:        getV('vision-anti-hallucination-prompt', v.anti_hallucination_prompt || ''),
             bridge: {
-                enabled:           getC('vision-bridge-enabled',       b.enabled ?? true),
-                mode:              getV('vision-bridge-mode',          b.mode || 'auto'),
-                cloud_enabled:     getC('vision-bridge-cloud-enabled', b.cloud_enabled ?? false),
-                cloud_model:       cloudModelEl ? cloudModelEl.value : (b.cloud_model || 'gemini/gemini-2.5-flash'),
-                local_model:       localModelEl ? localModelEl.value : (b.local_model || 'default'),
-                inspection_prompt: getV('vision-inspection-prompt', b.inspection_prompt || '')
+                enabled:                  getC('vision-bridge-enabled',       b.enabled ?? true),
+                mode:                     getV('vision-bridge-mode',          b.mode || 'auto'),
+                cloud_enabled:            getC('vision-bridge-cloud-enabled', b.cloud_enabled ?? false),
+                cloud_model:              cloudModelEl ? cloudModelEl.value : (b.cloud_model || 'gemini/gemini-2.5-flash'),
+                local_model:              localModelEl ? localModelEl.value : (b.local_model || 'default'),
+                inspection_prompt_preset: getV('vision-inspection-preset',    b.inspection_prompt_preset || 'standard'),
+                inspection_prompt:        getV('vision-inspection-prompt',    b.inspection_prompt || '')
             }
         }
     };

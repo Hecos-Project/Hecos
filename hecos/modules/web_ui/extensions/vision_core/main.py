@@ -10,6 +10,7 @@ import base64
 import json
 import os
 import threading
+import uuid
 from flask import Response, jsonify, request, send_from_directory, stream_with_context
 from flask_login import current_user, login_required, login_user
 
@@ -23,7 +24,25 @@ from hecos.core.vision_core import (
     start_vision_core,
     update_vision_core_sections,
 )
+from hecos.core.vision_core.identity.model_manager import (
+    download_object_model,
+    get_object_model_status,
+)
 from hecos.core.vision_core.monitor import get_vision_monitor
+from hecos.core.vision_core.presets import list_vision_presets
+from hecos.modules.web_ui.extensions.vision_core.routes_identity import (
+    init_vision_identity_routes,
+)
+from hecos.modules.web_ui.extensions.vision_core.routes_monitor import (
+    init_vision_monitor_routes,
+)
+from hecos.modules.web_ui.extensions.vision_core.routes_presets import (
+    enrich_vision_preset_summaries,
+    init_vision_preset_routes,
+)
+from hecos.modules.web_ui.extensions.vision_core.routes_recording import (
+    init_vision_recording_routes,
+)
 
 
 def _list_auth_users() -> list:
@@ -71,12 +90,16 @@ def init_routes(app):
             svc = get_vision_core()
             cfg = svc.get_config(force_reload=True)
             probe = request.args.get("probe", "0").lower() in ("1", "true", "yes")
+            packs = list_vision_presets()
             return jsonify({
                 "ok": True,
                 "config": cfg.model_dump(mode="json"),
                 "status": svc.get_status(probe_cameras=probe),
                 "profiles": svc.vault.list_profiles(),
                 "users": _list_auth_users(),
+                "vision_presets": enrich_vision_preset_summaries(packs, cfg),
+                "active_vision_preset": getattr(cfg, "active_vision_preset", "balanced_companion") or "balanced_companion",
+                "default_vision_preset": getattr(cfg, "default_vision_preset", "balanced_companion") or "balanced_companion",
             })
         except Exception as exc:
             logger.error(f"[Ext:VisionCore] GET config error: {exc}")
@@ -274,6 +297,9 @@ def init_routes(app):
                 image_b64=body.get("image_b64") or body.get("data_url"),
                 camera_id=body.get("camera_id"),
                 focus_mode=body.get("focus_mode"),
+                delivery_mode=body.get("delivery_mode"),
+                session_id=body.get("session_id"),
+                has_chat_frontend=bool(body.get("has_chat_frontend")),
                 interrupt_active=body.get("interrupt_active"),
             )
             status_code = 200 if res.get("ok") else 400
@@ -282,86 +308,8 @@ def init_routes(app):
             logger.error(f"[Ext:VisionCore] instant-read error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
 
-    # ── Optical Telemetry HUD & Real-Time Monitor Feed ────────────────────────
-
-    @app.route("/api/ext/vision_core/monitor/snapshot", methods=["GET"])
-    @login_required
-    def api_vision_core_monitor_snapshot():
-        try:
-            svc = get_vision_core()
-            cfg = svc.get_config()
-            since_seq = int(request.args.get("since_seq", 0) or 0)
-            hud_cfg = cfg.optical_hud.model_dump(mode="json")
-            snap = get_vision_monitor().get_snapshot(
-                since_seq=since_seq,
-                max_events=int(hud_cfg.get("max_log_lines", 16) or 16),
-                hud_cfg=hud_cfg,
-            )
-            snap["vision_enabled"] = bool(cfg.enabled)
-            snap["shutter_open"] = bool(cfg.optical_privacy.shutter_open)
-            snap["live_enabled"] = bool(cfg.live_vision.enabled)
-            return jsonify(snap)
-        except Exception as exc:
-            return jsonify({"ok": False, "error": str(exc)}), 500
-
-    @app.route("/api/ext/vision_core/monitor/clear", methods=["POST"])
-    @login_required
-    def api_vision_core_monitor_clear():
-        try:
-            get_vision_monitor().clear()
-            return jsonify({"ok": True})
-        except Exception as exc:
-            return jsonify({"ok": False, "error": str(exc)}), 500
-
-    @app.route("/api/ext/vision_core/monitor/stream", methods=["GET"])
-    @login_required
-    def api_vision_core_monitor_stream():
-        svc = get_vision_core()
-        mon = get_vision_monitor()
-        try:
-            start_seq = int(request.args.get("since_seq", 0) or 0)
-        except Exception:
-            start_seq = 0
-
-        def _gen():
-            last_sent = max(0, start_seq - 1)
-            # Send immediate initial state snapshot
-            cfg = svc.get_config()
-            hud_cfg = cfg.optical_hud.model_dump(mode="json")
-            init_snap = mon.get_snapshot(
-                since_seq=0,
-                max_events=int(hud_cfg.get("max_log_lines", 16) or 16),
-                hud_cfg=hud_cfg,
-            )
-            init_snap["vision_enabled"] = bool(cfg.enabled)
-            init_snap["shutter_open"] = bool(cfg.optical_privacy.shutter_open)
-            init_snap["live_enabled"] = bool(cfg.live_vision.enabled)
-            last_sent = int(init_snap.get("seq", 0))
-            yield f"data: {json.dumps(init_snap)}\n\n"
-
-            while True:
-                cur_seq = mon.wait_for_update(last_sent, timeout_sec=10.0)
-                if cur_seq > last_sent:
-                    cfg_now = svc.get_config()
-                    hud_now = cfg_now.optical_hud.model_dump(mode="json")
-                    delta = mon.get_snapshot(
-                        since_seq=last_sent,
-                        max_events=int(hud_now.get("max_log_lines", 16) or 16),
-                        hud_cfg=hud_now,
-                    )
-                    delta["vision_enabled"] = bool(cfg_now.enabled)
-                    delta["shutter_open"] = bool(cfg_now.optical_privacy.shutter_open)
-                    delta["live_enabled"] = bool(cfg_now.live_vision.enabled)
-                    last_sent = int(delta.get("seq", cur_seq))
-                    yield f"data: {json.dumps(delta)}\n\n"
-                else:
-                    yield ": keepalive\n\n"
-
-        return Response(
-            stream_with_context(_gen()),
-            mimetype="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-        )
+    # ── Optical Telemetry HUD & Ignored Zones ────────────────────────────────
+    init_vision_monitor_routes(app)
 
     @app.route("/api/ext/vision_core/models/status", methods=["GET"])
     @login_required
@@ -391,150 +339,36 @@ def init_routes(app):
         except Exception as exc:
             return jsonify({"ok": False, "error": str(exc)}), 500
 
-    @app.route("/api/ext/vision_core/identities", methods=["GET"])
+    @app.route("/api/ext/vision_core/object-models/status", methods=["GET"])
     @login_required
-    def api_vision_core_list_identities():
-        svc = get_vision_core()
-        return jsonify({"ok": True, "profiles": svc.vault.list_profiles()})
+    def api_vision_core_object_models_status():
+        return jsonify({"ok": True, "object_model": get_object_model_status()})
 
-    @app.route("/api/ext/vision_core/identities/profile", methods=["POST"])
+    @app.route("/api/ext/vision_core/object-models/download", methods=["POST"])
     @login_required
-    def api_vision_core_upsert_profile():
+    def api_vision_core_object_models_download():
         try:
-            body = request.get_json(force=True) or {}
-            svc = get_vision_core()
-            profile = svc.vault.upsert_profile(
-                person_key=body.get("person_key") or body.get("display_name") or "",
-                display_name=body.get("display_name") or body.get("person_key") or "Person",
-                linked_username=body.get("linked_username") or "",
-                relation=body.get("relation") or "guest",
-                can_face_login=bool(body.get("can_face_login", False)),
-                notes=body.get("notes") or "",
-            )
-            return jsonify({"ok": True, "profile": profile, "profiles": svc.vault.list_profiles()})
-        except Exception as exc:
-            return jsonify({"ok": False, "error": str(exc)}), 400
+            st = get_object_model_status()
+            if st.get("ready"):
+                return jsonify({"ok": True, "already_ready": True, "object_model": st})
+            if st.get("download", {}).get("downloading"):
+                return jsonify({"ok": True, "started": False, "object_model": st})
 
-    @app.route("/api/ext/vision_core/identities/enroll", methods=["POST"])
-    @login_required
-    def api_vision_core_enroll():
-        try:
-            body = request.get_json(force=True) or {}
-            svc = get_vision_core()
-            res = svc.enroll_face_sample(
-                person_key=body.get("person_key") or body.get("display_name") or "",
-                display_name=body.get("display_name") or body.get("person_key") or "Person",
-                linked_username=body.get("linked_username") or "",
-                relation=body.get("relation") or "guest",
-                can_face_login=bool(body.get("can_face_login", False)),
-                notes=body.get("notes") or "",
-                sample_label=body.get("sample_label") or "angle",
-                camera_id=body.get("camera_id"),
-                image_b64=body.get("image_b64"),
-                save_thumbnail=bool(body.get("save_thumbnail", True)),
-            )
-            res["profiles"] = svc.vault.list_profiles()
-            return jsonify(res), (200 if res.get("ok") else 400)
-        except Exception as exc:
-            logger.error(f"[Ext:VisionCore] Enroll error: {exc}")
-            return jsonify({"ok": False, "error": str(exc)}), 500
+            def _bg():
+                res = download_object_model()
+                if res.get("ok"):
+                    try:
+                        get_vision_core().sync_from_config()
+                    except Exception:
+                        pass
 
-    @app.route("/api/ext/vision_core/identities/<person_key>", methods=["DELETE"])
-    @login_required
-    def api_vision_core_delete_identity(person_key):
-        svc = get_vision_core()
-        deleted = svc.vault.delete_profile(person_key)
-        return jsonify({"ok": True, "deleted": deleted, "profiles": svc.vault.list_profiles()})
-
-    @app.route("/api/ext/vision_core/identities/samples/<int:sample_id>/thumb", methods=["GET"])
-    @login_required
-    def api_vision_core_sample_thumb(sample_id):
-        svc = get_vision_core()
-        raw = svc.vault.get_sample_thumb(sample_id)
-        if not raw:
-            return jsonify({"ok": False, "error": "Thumbnail not found"}), 404
-        return Response(raw, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
-
-    @app.route("/api/ext/vision_core/identities/<person_key>/samples/<int:sample_id>", methods=["DELETE"])
-    @login_required
-    def api_vision_core_delete_sample(person_key, sample_id):
-        svc = get_vision_core()
-        deleted = svc.vault.delete_sample(person_key, sample_id)
-        return jsonify({"ok": True, "deleted": deleted, "profiles": svc.vault.list_profiles()})
-
-    @app.route("/api/ext/vision_core/identities/<person_key>/clear-thumbs", methods=["POST"])
-    @login_required
-    def api_vision_core_clear_thumbs(person_key):
-        svc = get_vision_core()
-        cleared = svc.vault.clear_thumbnails(person_key)
-        return jsonify({"ok": True, "cleared": cleared, "profiles": svc.vault.list_profiles()})
-
-    @app.route("/api/ext/vision_core/identify", methods=["POST"])
-    @login_required
-    def api_vision_core_identify_now():
-        try:
-            body = request.get_json(silent=True) or {}
-            svc = get_vision_core()
-            logged_user = getattr(current_user, "username", "") if getattr(current_user, "is_authenticated", False) else ""
-            res = svc.identify_now(
-                camera_id=body.get("camera_id"),
-                image_b64=body.get("image_b64"),
-                logged_in_username=logged_user,
-                explicit_user_action=True,
-                update_tracker=True,
-                emit_events=True,
-            )
-            return jsonify(res), (200 if res.get("ok") else 400)
+            threading.Thread(target=_bg, name="VisionObjectModelDownloader", daemon=True).start()
+            return jsonify({"ok": True, "started": True, "object_model": get_object_model_status()})
         except Exception as exc:
             return jsonify({"ok": False, "error": str(exc)}), 500
 
-    # ── Pre-Auth Opt-In Face Login Endpoints (strictly gated) ─────────────────
+    # ── Face Identity Vault, Recognition & Opt-In Face Login ─────────────────
+    init_vision_identity_routes(app)
 
-    @app.route("/api/ext/vision_core/face-login/status", methods=["GET"])
-    def api_vision_core_face_login_status():
-        try:
-            svc = get_vision_core()
-            cfg = svc.get_config(force_reload=True)
-            st = svc.get_status(probe_cameras=False)
-            return jsonify({
-                "ok": True,
-                "available": bool(st.get("face_login_ready")),
-                "require_liveness": bool(cfg.face_identity.face_login_require_liveness),
-            })
-        except Exception:
-            return jsonify({"ok": True, "available": False, "require_liveness": True})
-
-    @app.route("/api/ext/vision_core/face-login/authenticate", methods=["POST"])
-    def api_vision_core_face_login_auth():
-        try:
-            body = request.get_json(silent=True) or {}
-            frames = body.get("frames")
-            if isinstance(frames, str):
-                frames = [frames]
-            remember = bool(body.get("remember", True))
-
-            svc = get_vision_core()
-            res = svc.verify_face_login(
-                image_b64_frames=frames if isinstance(frames, list) and frames else None,
-                camera_id=body.get("camera_id"),
-            )
-            if not res.get("ok"):
-                return jsonify(res), 401
-
-            from hecos.core.auth.auth_manager import auth_mgr
-            user = auth_mgr.get_user_by_username(res["username"])
-            if not user:
-                return jsonify({"ok": False, "error": "Linked Hecos account not found."}), 401
-
-            login_user(user, remember=remember)
-            logger.info(f"[Ext:VisionCore] Biometric Face Login succeeded for '{user.username}'.")
-            return jsonify({
-                "ok": True,
-                "username": user.username,
-                "display_name": res.get("display_name") or user.username,
-                "confidence": res.get("confidence", 0.0),
-                "redirect": "/chat",
-            })
-        except Exception as exc:
-            logger.error(f"[Ext:VisionCore] Face Login error: {exc}")
-            return jsonify({"ok": False, "error": str(exc)}), 500
+    init_vision_preset_routes(app)
+    init_vision_recording_routes(app)

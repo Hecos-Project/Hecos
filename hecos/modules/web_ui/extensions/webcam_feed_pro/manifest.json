@@ -1,0 +1,20 @@
+{
+    "extension_id": "webcam_feed_pro",
+    "parent_plugin": "WEB_UI",
+    "display_name": "Webcam Feed Pro",
+    "version": "1.4.0",
+    "description": "Pro multi-camera WebRTC & NVR widget with full-frame Fit, Zoom/Pan, Optical Telemetry HUD, RTSP/USB cameras, MP4 recording, Playback Mode, forensic metadata & SHA-256 reports, auto Camera IDs & click-to-rename.",
+    "sidebar_widget": true,
+    "eager_load": true,
+    "visible": true,
+    "room_visible": true,
+    "room_span": 1,
+    "room_height": 300,
+    "config_schema": {
+        "webcam_feed_pro_enabled": {
+            "type": "bool",
+            "default": true,
+            "description": "Enable Webcam Feed Pro widget"
+        }
+    }
+}

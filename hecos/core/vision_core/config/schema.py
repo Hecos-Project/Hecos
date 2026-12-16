@@ -13,6 +13,7 @@ from hecos.config.schemas.vision_schema import (
     VisionNetSearchConfig,
     VisionOpticalHudConfig,
     VisionOpticalPrivacyConfig,
+    VisionRecordingConfig,
 )
 
 __all__ = [
@@ -26,4 +27,5 @@ __all__ = [
     "VisionLiveVisionConfig",
     "VisionOpticalHudConfig",
     "VisionInstantReadConfig",
+    "VisionRecordingConfig",
 ]

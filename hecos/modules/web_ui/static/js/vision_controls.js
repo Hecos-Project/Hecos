@@ -105,19 +105,9 @@
     pill = document.createElement('div');
     pill.id = 'tb-vision-pill';
     pill.className = 'tool-mode-chip tool-mode-disabled';
-    pill.style.cursor = 'pointer';
-    pill.setAttribute('role', 'button');
-    pill.setAttribute('tabindex', '0');
+    pill.setAttribute('role', 'status');
+    pill.setAttribute('aria-live', 'polite');
     pill.innerHTML = '<i class="fas fa-eye-slash" id="tb-vision-icon"></i> <span id="tb-vision-lbl">Vision: OFF</span>';
-    pill.addEventListener('click', () => {
-      if (typeof window.toggleLiveVision === 'function') window.toggleLiveVision();
-    });
-    pill.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        if (typeof window.toggleLiveVision === 'function') window.toggleLiveVision();
-      }
-    });
     anchor.parentNode.insertBefore(pill, anchor.nextSibling);
     return pill;
   }
@@ -169,12 +159,12 @@
         if (pTxt) pTxt.textContent = `Vision: LIVE (${PROFILE_SHORT[prof]})${camSuffix}`;
         const obs = _state.last_observation ? `\nLast seen: ${_state.last_observation}` : '';
         const modeTxt = _state.vlm_mode === 'cloud_unlocked' ? 'Cloud Opt-in' : 'Local Ollama';
-        pill.title = `Continuous Live Vision ON (${modeTxt})${obs}\nClick to pause`;
+        pill.title = `Continuous Live Vision ON (${modeTxt})${obs} — configure in Sidebar or Vision Hub`;
       } else {
         pill.classList.add('tool-mode-disabled');
         if (pIcon) pIcon.className = 'fas fa-eye-slash';
         if (pTxt) pTxt.textContent = 'Vision: OFF';
-        pill.title = 'Click (or press Alt+V) to enable Continuous Live Vision';
+        pill.title = 'Continuous Live Vision OFF — use the Sidebar toggle or Alt+V';
       }
     }
 

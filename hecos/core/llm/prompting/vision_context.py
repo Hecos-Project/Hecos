@@ -104,13 +104,26 @@ def inject_vision_avatars(
                 logger.error(f"[PromptBuilder] Failed to inject AI avatar: {e}")
 
 
+def _resolve_anti_hallucination_directive() -> str:
+    """Return configured Vision anti-hallucination directive when enabled."""
+    try:
+        from hecos.modules.web_ui.vision.config import get_vision_anti_hallucination_directive
+        return str(get_vision_anti_hallucination_directive() or "").strip()
+    except Exception:
+        return ""
+
+
 def build_vision_note(images) -> str:
     """Return the system-prompt directive when images are attached to the turn."""
     if not images:
         return ""
-    return (
+    base = (
         "\n### VISION INPUT ###\n"
         "You have native visual analysis capability. One or more images have been "
         "attached to this message. Analyse them directly and describe their contents "
         "in your response. Do NOT say you cannot see or do not have a visual module.\n"
     )
+    guard = _resolve_anti_hallucination_directive()
+    if guard:
+        base += f"\n{guard}\n"
+    return base

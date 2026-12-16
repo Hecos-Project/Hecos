@@ -180,6 +180,7 @@ def append_proactive_message_to_active_session(
     audio_url: str = "",
     quiet_hours_muted: bool = False,
     quiet_hours_window: str = "",
+    session_id: Optional[str] = None,
 ) -> Optional[str]:
     """
     Persist a proactive `webui_chat` announcement into the active chat session.
@@ -195,7 +196,8 @@ def append_proactive_message_to_active_session(
         from hecos.memory import session_manager
         from hecos.memory.brain_interface import _db_path, initialize_user_vault, is_memory_enabled
 
-        session_id = _resolve_active_session_id()
+        target_sid = str(session_id or "").strip() or _resolve_active_session_id()
+        session_id = target_sid
         if not session_id:
             logger.debug(
                 f"[PROACTIVE:CHAT] No active chat session found for '{event_type}'; "

@@ -936,7 +936,7 @@ def test_optical_telemetry_hud_monitor_bus_and_routes(tmp_path):
     from hecos.core.vision_core.config.store import load_vision_core_config, save_vision_core_config
     from hecos.core.vision_core.monitor import get_vision_monitor
     from hecos.modules.web_ui.extensions.vision_core.main import init_routes
-    from hecos.modules.web_ui.extensions.webcam_feed.main import init_routes as init_wf_routes
+    from hecos.modules.web_ui.extensions.webcam_feed_pro.main import init_routes as init_wf_routes
 
     mon = get_vision_monitor()
     mon.clear()
@@ -1017,14 +1017,767 @@ def test_optical_telemetry_hud_monitor_bus_and_routes(tmp_path):
             r_clr = client.post("/api/ext/vision_core/monitor/clear")
             assert r_clr.status_code == 200 and r_clr.get_json()["ok"] is True
             assert mon.get_snapshot(since_seq=0)["events"] == []
+            assert "reactivity_profile" in js_snap
 
-        # Modular webcam_feed static/hud/ assets are served cleanly
+        # Modular webcam_feed_pro static/hud/ assets are served cleanly
         for rel in ("hud/hud_styles.css", "hud/hud_overlay.js", "hud/hud_ticker.js", "hud/hud_controller.js"):
-            r_asset = client.get(f"/ext/webcam_feed/{rel}")
+            r_asset = client.get(f"/ext/webcam_feed_pro/{rel}")
             assert r_asset.status_code == 200, f"Missing asset {rel}"
     finally:
         save_vision_core_config(orig_cfg)
         mon.clear()
+
+
+def test_anti_hallucination_injected_and_toggleable():
+    from hecos.config.schemas.vision_schema import (
+        DEFAULT_VISION_ANTI_HALLUCINATION_PROMPT,
+        DEFAULT_VISION_INSPECTION_PROMPTS,
+        VisionConfig,
+    )
+    from hecos.core.llm.prompting.vision_context import build_vision_note
+    from hecos.core.vision_core.scene.live_watcher import LiveVisionWatcher
+    from hecos.modules.web_ui.vision import inspector
+
+    assert "full_scene_background" in DEFAULT_VISION_INSPECTION_PROMPTS
+    assert "STRICT VISUAL GROUNDING" in DEFAULT_VISION_ANTI_HALLUCINATION_PROMPT
+
+    cfg_on = VisionConfig(
+        anti_hallucination_guard_enabled=True,
+        anti_hallucination_prompt="STRICT VISUAL GROUNDING: Never invent beards or hats.",
+    ).model_dump(mode="json")
+    cfg_off = VisionConfig(
+        anti_hallucination_guard_enabled=False,
+        anti_hallucination_prompt="Never invent beards.",
+    ).model_dump(mode="json")
+
+    with patch("hecos.modules.web_ui.vision.config.load_vision_config", return_value=cfg_on):
+        note_on = build_vision_note(["img.jpg"])
+        assert "Never invent beards or hats." in note_on
+
+    with patch("hecos.modules.web_ui.vision.config.load_vision_config", return_value=cfg_off):
+        note_off = build_vision_note(["img.jpg"])
+        assert "Never invent beards." not in note_off
+
+    captured_prompts = []
+
+    def _fake_ollama(img_dict, prompt, bcfg):
+        captured_prompts.append(prompt)
+        return "Objective description"
+
+    with patch.object(inspector, "_inspect_via_ollama", side_effect=_fake_ollama):
+        res1 = inspector.inspect_image(
+            {"data_b64": "abc"},
+            custom_prompt="Describe background.",
+            config={**cfg_on, "bridge": {**cfg_on["bridge"], "mode": "local_ollama"}},
+        )
+        assert res1 == "Objective description"
+        assert "Never invent beards or hats." in captured_prompts[-1]
+
+        # Already containing the guard directive must not double-append
+        inspector.inspect_image(
+            {"data_b64": "abc"},
+            custom_prompt="Describe background.\n\nSTRICT VISUAL GROUNDING: custom",
+            config={**cfg_on, "bridge": {**cfg_on["bridge"], "mode": "local_ollama"}},
+        )
+        assert captured_prompts[-1].count("STRICT VISUAL GROUNDING") == 1
+
+    watcher_on = LiveVisionWatcher(get_cfg_fn=lambda: VisionConfig(anti_hallucination_guard_enabled=True))
+    p_on = watcher_on._build_vlm_prompt("usb_0", "Cam", 100.0)
+    assert "STRICT VISUAL GROUNDING" in p_on
+
+    watcher_off = LiveVisionWatcher(get_cfg_fn=lambda: VisionConfig(anti_hallucination_guard_enabled=False))
+    p_off = watcher_off._build_vlm_prompt("usb_0", "Cam", 100.0)
+    assert "STRICT VISUAL GROUNDING" not in p_off
+
+
+def test_yunet_landmark_plausibility_guard():
+    from hecos.core.vision_core.identity.face_engine import LocalFaceEngine
+
+    # Plausible human face in 200x200 box
+    good_row = [100, 100, 120, 140, 130, 145, 185, 145, 158, 175, 138, 205, 178, 205, 0.91]
+    assert LocalFaceEngine._has_plausible_face_geometry(good_row) is True
+
+    # Zeroed / test-mock landmarks pass safely
+    mock_zero = [100, 100, 120, 140, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.85]
+    assert LocalFaceEngine._has_plausible_face_geometry(mock_zero) is True
+
+    # Collapsed eyes (non-face dark corner phantom) -> rejected
+    collapsed_eyes = [400, 0, 200, 200, 480, 70, 482, 70, 485, 110, 470, 150, 495, 150, 0.82]
+    assert LocalFaceEngine._has_plausible_face_geometry(collapsed_eyes) is False
+
+    # Upside-down mouth above eyes -> rejected
+    inverted = [100, 100, 120, 140, 130, 200, 185, 200, 158, 170, 138, 130, 178, 130, 0.84]
+    assert LocalFaceEngine._has_plausible_face_geometry(inverted) is False
+
+
+def test_multizone_static_ghost_and_solo_desk_mode(tmp_path):
+    import numpy as np
+    from hecos.config.schemas.vision_schema import VisionConfig
+    from hecos.core.vision_core.identity.presence_tracker import PresenceTracker
+    from hecos.core.vision_core.monitor import get_vision_monitor
+    from hecos.core.vision_core.service import VisionCoreService
+
+    svc = VisionCoreService(vault_db_path=str(tmp_path / "ghost_vault.db"))
+    bgr = np.zeros((480, 640, 3), dtype=np.uint8)
+    bgr[10:210, 400:600] = 42  # Dark static corner
+    bgr[150:310, 80:220] = 95  # Second static shelf zone
+
+    # First sight registers each zone; second sight detects motionless phantom in BOTH slots
+    assert svc._check_static_ghost(bgr, [400, 10, 180, 190], 0.020)[0] is False
+    assert svc._check_static_ghost(bgr, [80, 150, 140, 160], 0.020)[0] is False
+    is_ghost_a, delta_a = svc._check_static_ghost(bgr, [402, 12, 178, 188], 0.020)
+    is_ghost_b, delta_b = svc._check_static_ghost(bgr, [82, 152, 138, 158], 0.020)
+    assert is_ghost_a is True and delta_a < 0.020
+    assert is_ghost_b is True and delta_b < 0.020
+
+    # Solo Home Desk mode requires >= 4 consecutive unknown misses before emitting unknown_person
+    cfg_solo = VisionConfig()
+    cfg_solo.face_identity.solo_home_desk_mode = True
+    cfg_solo.face_identity.confirm_unknown_misses = 2
+    emitted = []
+    tracker = PresenceTracker(
+        poll_callback=lambda: None,
+        get_cfg_fn=lambda: cfg_solo,
+    )
+    with patch("hecos.core.vision_core.identity.presence_tracker.event_bus.emit", side_effect=lambda et, pl, **kw: emitted.append((et, pl))):
+        tracker.record_observation({
+            "status": "recognized",
+            "face_count": 1,
+            "primary_person": {"person_key": "tony", "display_name": "Tony", "confidence": 0.62, "relation": "owner"},
+            "inconclusive": False,
+        }, allow_hysteresis=True)
+        for _ in range(3):
+            tracker.record_observation({"status": "unknown", "face_count": 1, "primary_person": None, "inconclusive": False}, allow_hysteresis=True)
+        assert not any(e[0] == "vision.identity.unknown_person" for e in emitted)
+        tracker.record_observation({"status": "unknown", "face_count": 1, "primary_person": None, "inconclusive": False}, allow_hysteresis=True)
+        assert any(e[0] == "vision.identity.unknown_person" for e in emitted)
+
+    mon = get_vision_monitor()
+    mon.clear()
+    mon.record_motion_tick(
+        camera_id="usb_0",
+        camera_name="Cam",
+        motion_score=0.004,
+        threshold=0.024,
+        hit=False,
+        reason="below_motion_threshold",
+        next_heartbeat_sec=27.4,
+    )
+    snap1 = mon.get_snapshot()
+    assert snap1["motion"]["reason"] == "below_motion_threshold"
+    assert snap1["motion"]["next_heartbeat_sec"] == 27.4
+    mon.record_pause_reason("system_busy")
+    snap2 = mon.get_snapshot()
+    assert snap2["pause_reason"] == "system_busy"
+    mon.clear()
+
+
+def test_yolov8_decoder_motion_regions_and_multi_hud_toggles(tmp_path):
+    import numpy as np
+    from flask import Flask
+    from flask_login import LoginManager
+
+    from hecos.core.vision_core.config.store import load_vision_core_config, save_vision_core_config
+    from hecos.core.vision_core.monitor import get_vision_monitor
+    from hecos.core.vision_core.scene.live_watcher import compute_motion_regions
+    from hecos.core.vision_core.scene.object_detector import decode_yolov8_predictions
+    from hecos.core.vision_core.service import VisionCoreService
+    from hecos.modules.web_ui.extensions.vision_core.main import init_routes
+
+    # 1. Synthetic YOLOv8 tensor (1, 84, 3): cup (cid=41), cell phone (cid=67), person (cid=0)
+    raw = np.zeros((1, 84, 3), dtype=np.float32)
+    # Center box (320, 320, 100, 100) at scale=1, pad=(0, 80) on 640x480 frame -> (270, 190, 100, 100)
+    raw[0, :4, 0] = [320.0, 320.0, 100.0, 100.0]
+    raw[0, 4 + 41, 0] = 0.88  # cup
+    raw[0, :4, 1] = [100.0, 200.0, 60.0, 120.0]
+    raw[0, 4 + 67, 1] = 0.79  # cell phone
+    raw[0, :4, 2] = [500.0, 300.0, 140.0, 200.0]
+    raw[0, 4 + 0, 2] = 0.92   # person
+
+    all_objs = decode_yolov8_predictions(raw, 640, 480, 1.0, 0.0, 80.0, conf_threshold=0.4)
+    labels = {o["label"] for o in all_objs}
+    assert {"cup", "cell phone", "person"} <= labels
+
+    filtered_objs = decode_yolov8_predictions(
+        raw, 640, 480, 1.0, 0.0, 80.0, conf_threshold=0.4, allowed_classes=["cup", "cat"]
+    )
+    assert [o["label"] for o in filtered_objs] == ["cup"]
+
+    # 2. CPU motion region contours
+    g1 = np.zeros((72, 96), dtype=np.uint8)
+    g2 = g1.copy()
+    g2[15:40, 20:50] = 200
+    regions = compute_motion_regions(g1, g2)
+    assert len(regions) == 1
+    assert 0.15 < regions[0]["norm_bbox"][0] < 0.25
+
+    # 3. Monitor telemetry exposes phantom_faces, motion_regions, and objects
+    mon = get_vision_monitor()
+    mon.clear()
+    mon.record_face_scan(
+        frame_width=640,
+        frame_height=480,
+        faces=[],
+        status="absent",
+        filtered_phantoms=[{"bbox": [400, 0, 180, 180], "det_score": 0.81, "reason": "geometry_guard"}],
+    )
+    mon.record_motion_tick(
+        camera_id="usb_0",
+        camera_name="Cam",
+        motion_score=0.05,
+        threshold=0.02,
+        hit=True,
+        motion_regions=regions,
+    )
+    mon.record_object_detections(camera_id="usb_0", objects=all_objs)
+    snap = mon.get_snapshot()
+    assert len(snap["phantom_faces"]) == 1 and snap["phantom_faces"][0]["reason"] == "geometry_guard"
+    assert len(snap["motion_regions"]) == 1
+    assert len(snap["objects"]) == 3
+
+    # 4. API persistence + object-models status
+    orig_cfg = load_vision_core_config(force_reload=True)
+    svc = VisionCoreService(vault_db_path=str(tmp_path / "multi_hud.db"))
+    app = Flask(__name__)
+    app.secret_key = "test-multi-hud-secret"
+    app.config["LOGIN_DISABLED"] = True
+    LoginManager().init_app(app)
+    with patch("hecos.modules.web_ui.extensions.vision_core.main.start_vision_core"):
+        init_routes(app)
+    client = app.test_client()
+    try:
+        with patch("hecos.modules.web_ui.extensions.vision_core.main.get_vision_core", return_value=svc):
+            r_obj = client.get("/api/ext/vision_core/object-models/status")
+            assert r_obj.status_code == 200 and "yolov8n" in r_obj.get_json()["object_model"]["models"]
+
+            r_save = client.post("/api/ext/vision_core/config", json={
+                "optical_hud": {
+                    "show_filtered_phantoms": True,
+                    "show_motion_regions": True,
+                    "show_object_reticles": True,
+                    "object_det_confidence": 0.5,
+                    "object_det_interval_sec": 0.8,
+                    "object_det_classes": ["cup", "cell phone"],
+                }
+            })
+            assert r_save.status_code == 200
+            hud = load_vision_core_config(force_reload=True).optical_hud
+            assert hud.show_filtered_phantoms is True
+            assert hud.show_motion_regions is True
+            assert hud.show_object_reticles is True
+            assert hud.object_det_classes == ["cup", "cell phone"]
+    finally:
+        svc.stop()
+        save_vision_core_config(orig_cfg)
+        mon.clear()
+
+
+def test_vision_presets_crud_privacy_and_global_preset_f3_integration(tmp_path):
+    from flask import Flask
+    from flask_login import LoginManager
+
+    from hecos.core.global_presets.schema import SoulProfile
+    from hecos.core.vision_core.config.store import load_vision_core_config, save_vision_core_config
+    from hecos.core.vision_core.presets import (
+        apply_vision_preset_to_config,
+        build_builtin_vision_presets,
+        create_custom_vision_preset,
+        delete_vision_preset,
+        duplicate_vision_preset,
+        list_vision_presets,
+        rename_vision_preset,
+        update_custom_vision_preset,
+    )
+    from hecos.core.vision_core.service import VisionCoreService
+    from hecos.modules.web_ui.extensions.vision_core.main import init_routes
+    from hecos.modules.web_ui.routes_global_presets_activation import _sync_vision_config_for_soul
+
+    builtins = build_builtin_vision_presets()
+    assert len(builtins) == 10
+    assert "max_ultra_local" in builtins
+    max_p = builtins["max_ultra_local"]
+    assert max_p.max_resolution_px == 0
+    assert max_p.jpeg_quality == 100
+    assert max_p.live_vision["vlm_max_resolution_px"] == 0
+    assert max_p.live_vision["reactivity_profile"] == "live"
+
+    # Privacy & hardware preservation across preset switches
+    pdir = str(tmp_path / "vision_presets")
+    packs = list_vision_presets(presets_dir=pdir)
+    assert len(packs) == 10
+
+    base_cfg = load_vision_core_config(force_reload=True).model_copy(deep=True)
+    base_cfg.optical_privacy.shutter_open = False
+    base_cfg.optical_privacy.cloud_vision_unlocked = False
+    base_cfg.bridge.cloud_enabled = False
+    base_cfg.camera_hub.active_camera_id = "rtsp_custom_1"
+    base_cfg.face_identity.face_login_enabled = True
+
+    applied = apply_vision_preset_to_config(base_cfg, max_p, preserve_privacy_and_hw=True)
+    assert applied.max_resolution_px == 0
+    assert applied.active_vision_preset == "max_ultra_local"
+    assert applied.optical_privacy.shutter_open is False
+    assert applied.bridge.cloud_enabled is False
+    assert applied.camera_hub.active_camera_id == "rtsp_custom_1"
+    assert applied.face_identity.face_login_enabled is True
+
+    # Core CRUD lifecycle in isolated temp directory
+    created = create_custom_vision_preset(applied, name="Tony Night Desk", description="Test", presets_dir=pdir)
+    assert created.is_builtin is False and created.max_resolution_px == 0
+    applied.jpeg_quality = 88
+    updated = update_custom_vision_preset(applied, preset_id=created.id, presets_dir=pdir)
+    assert updated.jpeg_quality == 88
+    renamed = rename_vision_preset(created.id, "Tony Studio Vision", presets_dir=pdir)
+    assert renamed.name == "Tony Studio Vision"
+    dup = duplicate_vision_preset("low_spec_eco", "My Eco Copy", presets_dir=pdir)
+    assert dup.is_builtin is False and dup.max_resolution_px == 384
+    assert delete_vision_preset(dup.id, presets_dir=pdir) is True
+    assert delete_vision_preset(renamed.id, presets_dir=pdir) is True
+
+    # Flask REST CRUD routes + F3 SoulVision activation hook
+    orig_cfg = load_vision_core_config(force_reload=True)
+    svc = VisionCoreService(vault_db_path=str(tmp_path / "presets_vault.db"))
+    app = Flask(__name__)
+    app.secret_key = "test-vision-presets-secret"
+    app.config["LOGIN_DISABLED"] = True
+    LoginManager().init_app(app)
+    with patch("hecos.modules.web_ui.extensions.vision_core.main.start_vision_core"):
+        init_routes(app)
+    client = app.test_client()
+    created_id = None
+    try:
+        with patch("hecos.modules.web_ui.extensions.vision_core.main.get_vision_core", return_value=svc):
+            r_list = client.get("/api/ext/vision_core/presets")
+            assert r_list.status_code == 200
+            assert len(r_list.get_json()["presets"]) >= 10
+
+            r_new = client.post("/api/ext/vision_core/presets/new", json={
+                "name": "Pytest Vision Pack",
+                "description": "Temp test pack",
+            })
+            assert r_new.status_code == 200 and r_new.get_json()["ok"] is True
+            created_id = r_new.get_json()["saved_preset"]["id"]
+
+            r_ren = client.post("/api/ext/vision_core/presets/rename", json={
+                "old_id": created_id,
+                "new_name": "Pytest Vision Renamed",
+            })
+            assert r_ren.status_code == 200 and r_ren.get_json()["renamed_preset"]["name"] == "Pytest Vision Renamed"
+
+            r_apply = client.post("/api/ext/vision_core/presets/apply", json={"preset_id": "ocr_workspace_reader"})
+            assert r_apply.status_code == 200
+            assert r_apply.get_json()["config"]["bridge"]["inspection_prompt_preset"] == "ocr_screen"
+
+            # Export & Import round-trip (sanitizing privacy/cloud keys)
+            r_exp = client.get("/api/ext/vision_core/presets/__current__/export")
+            assert r_exp.status_code == 200
+            exp_data = r_exp.get_json()
+            assert exp_data["ok"] is True and exp_data["filename"].endswith(".hecos-vision.json")
+            exported_pack = dict(exp_data["pack"])
+            exported_pack["name"] = "Imported Vision Pack"
+            exported_pack["bridge"]["cloud_enabled"] = True  # must be stripped on import
+            r_imp = client.post("/api/ext/vision_core/presets/import", json={"pack": exported_pack, "apply_now": False})
+            assert r_imp.status_code == 200 and r_imp.get_json()["ok"] is True
+            imp_id = r_imp.get_json()["imported_preset"]["id"]
+            assert delete_vision_preset(imp_id) is True
+
+            # Global Preset (F3) SoulVision schema & activation hook
+            soul = SoulProfile()
+            soul.vision.vision_preset_id = "max_ultra_local"
+            soul.vision.live_reactivity_profile = "live"
+            with patch("hecos.core.vision_core.get_vision_core", return_value=svc):
+                _sync_vision_config_for_soul(soul)
+            cfg_after_f3 = load_vision_core_config(force_reload=True)
+            assert cfg_after_f3.active_vision_preset == "max_ultra_local"
+            assert cfg_after_f3.live_vision.reactivity_profile == "live"
+
+            # Static preset JS assets served cleanly
+            assert client.get("/ext/vision_core/static/js/vision_hub_presets.js").status_code == 200
+            assert client.get("/ext/vision_core/static/js/vision_preset_hook.js").status_code == 200
+
+            r_del = client.delete(f"/api/ext/vision_core/presets/{created_id}")
+            assert r_del.status_code == 200
+            created_id = None
+    finally:
+        if created_id:
+            try:
+                delete_vision_preset(created_id)
+            except Exception:
+                pass
+        svc.stop()
+        save_vision_core_config(orig_cfg)
+
+
+def test_ignored_zones_masking_and_rest_lifecycle(tmp_path):
+    """Verify Ctrl+Click false-positive Ignored Zones across schema, detectors, presets, and REST routes."""
+    from flask import Flask
+    from flask_login import LoginManager
+
+    from hecos.config.schemas.vision_schema import VisionIgnoredZoneConfig, match_ignored_zone
+    from hecos.core.vision_core import (
+        VisionCoreService,
+        load_vision_core_config,
+        save_vision_core_config,
+    )
+    from hecos.core.vision_core.camera import EphemeralFrame
+    from hecos.core.vision_core.monitor import get_vision_monitor
+    from hecos.core.vision_core.presets import apply_vision_preset_to_config, get_vision_preset
+    from hecos.core.vision_core.scene.live_watcher import (
+        compute_frame_motion_score,
+        compute_motion_regions,
+    )
+    from hecos.modules.web_ui.extensions.vision_core.main import init_routes
+
+    mirror_zone = VisionIgnoredZoneConfig(
+        id="iz_mirror",
+        camera_id="",
+        label="Specchio Divano",
+        norm_bbox=[0.65, 0.25, 0.25, 0.35],
+    )
+
+    # 1. Geometry matcher checks center & >=40% intersection, plus camera_id and kind flags
+    assert match_ignored_zone([0.70, 0.32, 0.12, 0.18], [mirror_zone], kind="face") is mirror_zone
+    assert match_ignored_zone([0.10, 0.10, 0.15, 0.15], [mirror_zone], kind="face") is None
+    cam_only = VisionIgnoredZoneConfig(
+        id="iz_rtsp",
+        camera_id="rtsp_hall",
+        label="Hall Mirror",
+        norm_bbox=[0.65, 0.25, 0.25, 0.35],
+        ignore_objects=False,
+    )
+    assert match_ignored_zone([0.70, 0.32, 0.12, 0.18], [cam_only], camera_id="usb_0", kind="face") is None
+    assert match_ignored_zone([0.70, 0.32, 0.12, 0.18], [cam_only], camera_id="rtsp_hall", kind="face") is cam_only
+    assert match_ignored_zone([0.70, 0.32, 0.12, 0.18], [cam_only], camera_id="rtsp_hall", kind="object") is None
+
+    # 2. Motion score & contour region filtering inside masked mirror zone
+    frame_a = np.zeros((240, 320, 3), dtype=np.uint8)
+    frame_b = np.zeros((240, 320, 3), dtype=np.uint8)
+    # Bright flicker inside the masked mirror bbox [x:0.65..0.90, y:0.25..0.60] -> [208..288, 60..144]
+    frame_b[75:125, 222:272] = 240
+    _, prev_gray = compute_frame_motion_score(None, frame_a)
+    unmasked_score, cur_gray = compute_frame_motion_score(prev_gray, frame_b)
+    masked_score, _ = compute_frame_motion_score(prev_gray, frame_b, ignored_zones=[mirror_zone])
+    assert unmasked_score > 0.02
+    assert masked_score == 0.0
+    assert len(compute_motion_regions(prev_gray, cur_gray)) >= 1
+    assert compute_motion_regions(prev_gray, cur_gray, ignored_zones=[mirror_zone]) == []
+
+    # 3. Face detection inside masked zone goes to rejected_phantoms ('ignored_zone') and emits no unknown alert
+    import time
+
+    svc = VisionCoreService(vault_db_path=str(tmp_path / "ignored_zone_vault.db"))
+    svc._tracker.record_observation({"face_count": 0, "status": "absent", "primary_person": None, "all_faces": []}, emit_events=False, allow_hysteresis=True)
+    cfg = VisionConfig(
+        enabled=True,
+        optical_privacy=VisionOpticalPrivacyConfig(shutter_open=True),
+        face_identity=VisionFaceIdentityConfig(enabled=True, presence_tracking_enabled=True, confirm_unknown_misses=1),
+    )
+    cfg.camera_hub.ignored_zones = [mirror_zone]
+
+    # Mirror face centered around norm [0.74, 0.35, 0.10, 0.15] in 640x480 -> [474, 168, 64, 72]
+    mirror_face = DetectedFace(bbox=[474, 168, 64, 72], det_score=0.91, embedding=_unit_vec(91), area=4608)
+    cap = EphemeralFrame(
+        bgr=np.full((480, 640, 3), 140, dtype=np.uint8),
+        jpeg_bytes=b"",
+        width=640,
+        height=480,
+        source_id="browser",
+        source_kind="browser",
+        captured_at=time.time(),
+    )
+    events = []
+    sub = lambda env: events.append((env["type"], env.get("payload") or {})) if str(env.get("type", "")).startswith("vision.") else None
+    event_bus.subscribe("*", sub)
+    try:
+        with patch.object(svc, "get_config", return_value=cfg), \
+             patch.object(svc._engine, "is_ready", return_value=True), \
+             patch.object(svc._engine, "detect_and_embed", return_value=[mirror_face]), \
+             patch.object(svc, "capture_frame", return_value=cap):
+            res = svc.identify_now(allow_hysteresis=True, emit_events=True)
+        assert res["status"] == "absent"
+        assert res["face_count"] == 0
+        assert res["all_faces"] == []
+        assert events == []
+        snap = get_vision_monitor().get_snapshot(hud_cfg={"show_filtered_phantoms": True})
+        assert any(p.get("reason") == "ignored_zone" for p in snap.get("phantom_faces", []))
+    finally:
+        try:
+            event_bus.unsubscribe("*", sub)
+        except Exception:
+            pass
+        svc.stop()
+
+    # 4. Preset switching preserves camera_hub.ignored_zones
+    pack = get_vision_preset("max_ultra_local")
+    assert pack is not None
+    switched = apply_vision_preset_to_config(cfg, pack, preserve_privacy_and_hw=True)
+    assert len(switched.camera_hub.ignored_zones) == 1
+    assert switched.camera_hub.ignored_zones[0].label == "Specchio Divano"
+
+    # 5. REST lifecycle: POST add -> GET monitor/snapshot -> DELETE zone -> POST clear
+    orig_cfg = load_vision_core_config(force_reload=True)
+    svc_api = VisionCoreService(vault_db_path=str(tmp_path / "ignored_api_vault.db"))
+    app = Flask(__name__)
+    app.secret_key = "test-ignored-zones-secret"
+    app.config["LOGIN_DISABLED"] = True
+    LoginManager().init_app(app)
+    with patch("hecos.modules.web_ui.extensions.vision_core.main.start_vision_core"):
+        init_routes(app)
+    client = app.test_client()
+    try:
+        with patch("hecos.modules.web_ui.extensions.vision_core.main.get_vision_core", return_value=svc_api):
+            base_count = len(orig_cfg.camera_hub.ignored_zones or [])
+            r_add = client.post("/api/ext/vision_core/ignored-zones/add", json={
+                "norm_bbox": [0.66, 0.24, 0.20, 0.30],
+                "label": "Specchio Test",
+            })
+            assert r_add.status_code == 200
+            add_data = r_add.get_json()
+            assert add_data["ok"] is True
+            zid = add_data["zone"]["id"]
+            assert any(z["id"] == zid for z in add_data["ignored_zones"])
+            assert len(add_data["ignored_zones"]) == base_count + 1
+
+            r_snap = client.get("/api/ext/vision_core/monitor/snapshot")
+            assert r_snap.status_code == 200
+            assert any(z["id"] == zid for z in r_snap.get_json().get("ignored_zones", []))
+
+            r_del = client.delete(f"/api/ext/vision_core/ignored-zones/{zid}")
+            assert r_del.status_code == 200
+            assert not any(z["id"] == zid for z in r_del.get_json()["ignored_zones"])
+
+            client.post("/api/ext/vision_core/ignored-zones/add", json={"norm_bbox": [0.1, 0.1, 0.2, 0.2]})
+            r_clr = client.post("/api/ext/vision_core/ignored-zones/clear")
+            assert r_clr.status_code == 200 and r_clr.get_json()["ignored_zones"] == []
+    finally:
+        svc_api.stop()
+        save_vision_core_config(orig_cfg)
+        get_vision_monitor().clear()
+
+
+def test_nvr_recording_engine_retention_privacy_and_rest_routes(tmp_path):
+    """Verify VideoRecorderManager, FIFO retention, privacy stops, MJPEG gate, and Recording REST routes."""
+    import io
+    import time
+    from flask import Flask
+    from flask_login import LoginManager
+
+    from hecos.config.schemas.vision_schema import VisionRecordingConfig
+    from hecos.core.vision_core import (
+        VisionConfig,
+        VisionCoreService,
+        VisionOpticalPrivacyConfig,
+    )
+    from hecos.core.vision_core.camera import EphemeralFrame
+    from hecos.core.vision_core.monitor import get_vision_monitor
+    from hecos.core.vision_core.presets import apply_vision_preset_to_config, get_vision_preset
+    from hecos.core.vision_core.recording import (
+        VideoRecorderManager,
+        enforce_retention,
+        list_recordings,
+    )
+    from hecos.modules.web_ui.extensions.vision_core.main import init_routes
+    from hecos.modules.web_ui.extensions.webcam_feed_pro.main import init_routes as init_wf_routes
+
+    rec_dir = tmp_path / "recordings"
+    rec_dir.mkdir(parents=True, exist_ok=True)
+    cfg = VisionConfig(
+        enabled=True,
+        optical_privacy=VisionOpticalPrivacyConfig(shutter_open=True),
+        recording=VisionRecordingConfig(
+            enabled=True,
+            output_dir=str(rec_dir),
+            fps=10,
+            retention_days=7,
+            max_storage_gb=0.5,
+            record_audio_default=False,
+            auto_record_on_motion=True,
+            pre_roll_seconds=2,
+            post_roll_seconds=3,
+        ),
+    )
+
+    # Preset switch must preserve user recording settings & quotas
+    switched = apply_vision_preset_to_config(cfg, get_vision_preset("max_ultra_local"), preserve_privacy_and_hw=True)
+    assert switched.recording.auto_record_on_motion is True
+    assert switched.recording.output_dir == str(rec_dir)
+
+    # 1. Retention cleanup deletes expired & FIFO oldest clips above byte cap
+    for idx in range(3):
+        p = rec_dir / f"rec_cam_manual_2026121{idx}_120000.mp4"
+        p.write_bytes(b"0" * 1024)
+        (rec_dir / f"rec_cam_manual_2026121{idx}_120000.meta.json").write_text("{}", encoding="utf-8")
+        os.utime(p, (time.time() - (20 - idx) * 86400, time.time() - (20 - idx) * 86400))
+    ret_res = enforce_retention(rec_dir, retention_days=7, max_storage_gb=10.0)
+    assert ret_res["deleted_age"] == 3 and ret_res["remaining_clips"] == 0
+
+    # 2. Recorder captures frames -> finalizes non-empty MP4 -> privacy shutter stops & wipes pre-roll
+    frame_img = np.full((120, 160, 3), 95, dtype=np.uint8)
+    fake_cap = lambda **kw: EphemeralFrame(
+        bgr=frame_img.copy(), jpeg_bytes=b"", width=160, height=120,
+        source_id="usb_0", source_kind="usb", captured_at=time.time(),
+    )
+    mgr = VideoRecorderManager(get_cfg_fn=lambda: cfg)
+    mgr.push_preroll_frame("usb_0", frame_img)
+    assert "usb_0" in mgr._preroll_buffers
+    with patch("hecos.core.vision_core.recording.recorder_service.capture_ephemeral_frame", side_effect=fake_cap):
+        st = mgr.start_recording("usb_0", trigger="manual")
+        assert st["ok"] is True
+        time.sleep(0.45)
+        stopped = mgr.stop_recording("usb_0")
+        assert stopped["ok"] is True and len(stopped["stopped"]) >= 1
+        clips = list_recordings(cfg)
+        assert len(clips) >= 1 and clips[0]["size_bytes"] > 256
+        assert clips[0]["thumb_url"].endswith(f"/recordings/thumb/{clips[0]['filename']}")
+        assert clips[0]["meta_url"].endswith(f"/recordings/meta/{clips[0]['filename']}")
+        assert len(clips[0]["sha256"]) == 64 and clips[0]["resolution"] == "160x120"
+        assert clips[0]["date_str"] and clips[0]["time_str"] and clips[0]["osd_stamped"] is True
+        assert clips[0]["codec"] and clips[0]["fps"] > 0 and clips[0]["bitrate_kbps"] > 0
+        thumb_file = rec_dir / f"{os.path.splitext(clips[0]['filename'])[0]}.thumb.jpg"
+        assert thumb_file.exists() and thumb_file.stat().st_size > 128
+
+    # Closed shutter blocks start & wipes pre-roll
+    cfg.optical_privacy.shutter_open = False
+    mgr.push_preroll_frame("usb_0", frame_img)
+    assert mgr._preroll_buffers == {}
+    assert mgr.start_recording("usb_0")["ok"] is False
+
+    # 3. REST Routes: upload -> list -> thumb -> range download -> open-folder -> delete -> mjpeg privacy gate
+    cfg.optical_privacy.shutter_open = True
+    svc = VisionCoreService(vault_db_path=str(tmp_path / "rec_vault.db"))
+    app = Flask(__name__)
+    app.secret_key = "test-nvr-rec"
+    app.config["LOGIN_DISABLED"] = True
+    LoginManager().init_app(app)
+    with patch("hecos.modules.web_ui.extensions.vision_core.main.start_vision_core"):
+        init_routes(app)
+    init_wf_routes(app)
+    client = app.test_client()
+    try:
+        with patch("hecos.modules.web_ui.extensions.vision_core.main.get_vision_core", return_value=svc), \
+             patch.object(svc, "get_config", return_value=cfg):
+            # Recorded real MP4 clip serves thumbnail cleanly
+            real_clip_name = clips[0]["filename"]
+            with client.get(f"/api/ext/vision_core/recordings/thumb/{real_clip_name}") as r_th:
+                assert r_th.status_code == 200 and r_th.mimetype == "image/jpeg" and len(r_th.data) > 128
+
+            r_meta = client.get(f"/api/ext/vision_core/recordings/meta/{real_clip_name}")
+            assert r_meta.status_code == 200
+            m_clip = r_meta.get_json()["clip"]
+            assert m_clip["sha256"] and m_clip["resolution"] == "160x120"
+
+            r_rep = client.get(f"/api/ext/vision_core/recordings/meta/{real_clip_name}?download=1")
+            assert r_rep.status_code == 200 and "_report.json" in r_rep.headers.get("Content-Disposition", "")
+
+            with patch("os.startfile", create=True) as mock_startfile, \
+                 patch("subprocess.Popen") as mock_popen:
+                r_open = client.post("/api/ext/vision_core/recordings/open-folder")
+                assert r_open.status_code == 200 and r_open.get_json()["ok"] is True
+                assert (mock_startfile.called or mock_popen.called)
+            # Upload fallback container cleanly persists & exposes clip
+            r_up = client.post(
+                "/api/ext/vision_core/recordings/upload",
+                data={
+                    "video": (io.BytesIO(b"\x00\x00\x00\x20ftypmp42" + b"A" * 2048), "clip.webm"),
+                    "camera_id": "browser",
+                    "trigger": "manual",
+                    "has_audio": "true",
+                    "duration_sec": "4.2",
+                },
+                content_type="multipart/form-data",
+            )
+            assert r_up.status_code == 200 and r_up.get_json()["ok"] is True
+            up_name = r_up.get_json()["clip"]["filename"]
+
+            r_list = client.get("/api/ext/vision_core/recordings")
+            assert r_list.status_code == 200
+            assert any(c["filename"] == up_name for c in r_list.get_json()["clips"])
+
+            with client.get(f"/api/ext/vision_core/recordings/file/{up_name}") as r_file:
+                assert r_file.status_code == 200 and len(r_file.data) > 512
+
+            r_del = client.delete(f"/api/ext/vision_core/recordings/file/{up_name}")
+            assert r_del.status_code == 200
+
+            # Closed shutter denies MJPEG stream cleanly
+            cfg.optical_privacy.shutter_open = False
+            r_mj = client.get("/api/ext/vision_core/cameras/usb_0/mjpeg")
+            assert r_mj.status_code == 403
+
+        # Split webcam_feed_pro JS/CSS modules & Vision Hub modules served cleanly
+        assert client.get("/ext/webcam_feed_pro/webcam_feed.css").status_code == 200
+        assert client.get("/ext/webcam_feed_pro/js/wf_camera.js").status_code == 200
+        assert client.get("/ext/webcam_feed_pro/js/wf_capture.js").status_code == 200
+        assert client.get("/ext/webcam_feed_pro/js/wf_recorder.js").status_code == 200
+        assert client.get("/ext/webcam_feed_pro/js/wf_playback.js").status_code == 200
+        assert client.get("/ext/webcam_feed_pro/js/wf_core.js").status_code == 200
+        assert client.get("/ext/vision_core/static/js/vision_hub_zones.js").status_code == 200
+        assert client.get("/ext/vision_core/static/js/vision_hub_vault.js").status_code == 200
+        assert client.get("/ext/vision_core/static/js/vision_hub_recording.js").status_code == 200
+    finally:
+        svc.stop()
+        get_vision_monitor().clear()
+
+
+def test_control_room_multicam_instances_and_toolbar_layout():
+    """Verify multi-instance webcam_feed_pro tiles, auto Camera IDs/renaming, and home.html toolbar layout."""
+    from pathlib import Path
+    from hecos.config.schemas.widgets_schema import WidgetPersistence
+    from hecos.modules.web_ui.routes_widgets_room import (
+        _base_widget_id,
+        _resolve_webcam_identity,
+        _resolve_widget_manifest,
+    )
+
+    assert _base_widget_id("webcam_feed_pro") == "webcam_feed_pro"
+    assert _base_widget_id("webcam_feed_pro__rtsp_hall") == "webcam_feed_pro"
+    assert _base_widget_id("webcam_feed__rtsp_hall") == "webcam_feed"
+
+    active_map = {
+        "webcam_feed_pro": {
+            "extension_id": "webcam_feed_pro",
+            "display_name": "Webcam Feed Pro",
+            "icon": "fa-video",
+            "styles": [],
+            "scripts": [],
+        }
+    }
+    cams = {"rtsp_hall": {"id": "rtsp_hall", "name": "Ingresso RTSP", "kind": "rtsp"}}
+    virt = _resolve_widget_manifest("webcam_feed_pro__rtsp_hall", active_map, cams)
+    assert virt is not None
+    assert virt["extension_id"] == "webcam_feed_pro__rtsp_hall"
+    assert virt["base_extension_id"] == "webcam_feed_pro"
+    assert virt["preselect_camera"] == "vcam:rtsp_hall"
+    assert "Ingresso RTSP" in virt["display_name"]
+    assert virt["cam_code"] == "CAM-02"
+
+    # Legacy alias fallback when old config still points to webcam_feed__*
+    legacy_virt = _resolve_widget_manifest("webcam_feed__rtsp_hall", active_map, cams)
+    assert legacy_virt is not None and legacy_virt["base_extension_id"] == "webcam_feed_pro"
+
+    base_manifest = _resolve_widget_manifest("webcam_feed_pro", active_map, {})
+    assert base_manifest["cam_code"] == "CAM-01"
+    assert base_manifest["display_name"] == "Camera 1"
+
+    slot = _resolve_widget_manifest("webcam_feed_pro__cam_2_ab12", active_map, {})
+    assert slot is not None and slot["base_extension_id"] == "webcam_feed_pro" and slot["preselect_camera"] == ""
+    assert slot["cam_code"] == "CAM-02" and slot["display_name"] == "Camera 2"
+
+    custom_cfg = {"widgets": {"per_widget": {"webcam_feed_pro__cam_3": {"display_name": "Camera Ufficio", "cam_number": 3}}}}
+    ident_custom = _resolve_webcam_identity("webcam_feed_pro__cam_3", cfg=custom_cfg, cams_by_id={})
+    assert ident_custom["cam_code"] == "CAM-03"
+    assert ident_custom["display_name"] == "Camera Ufficio"
+    wp = WidgetPersistence(display_name="Camera Ufficio", cam_number=3)
+    assert wp.display_name == "Camera Ufficio" and wp.cam_number == 3
+
+    # Verify home.html places Auto-Fit & Edit inside #room-pages-bar rather than #home-header
+    home_src = Path(os.path.join(_REPO_ROOT, "hecos", "modules", "web_ui", "templates", "home.html")).read_text(encoding="utf-8")
+    header_part = home_src.split("</header>", 1)[0]
+    pages_bar_part = home_src.split('<div id="room-pages-bar"', 1)[1].split("<!-- Widget Grid", 1)[0]
+    assert 'id="home-autofit-btn"' not in header_part
+    assert 'id="home-edit-btn"' not in header_part
+    assert 'id="home-autofit-btn"' in pages_bar_part
+    assert 'id="home-edit-btn"' in pages_bar_part
 
 
 

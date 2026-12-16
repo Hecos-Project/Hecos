@@ -168,6 +168,21 @@
                     </div>
                 </div>
 
+                <!-- False-Positive Ignored Zones (Ctrl+Click on Webcam Feed) -->
+                <div style="margin-top:12px; padding-top:12px; border-top:1px dashed var(--border);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                        <div style="display:flex; align-items:center; gap:6px; font-size:0.84rem; font-weight:600; color:var(--text);">
+                            <i class="fas fa-ban" style="color:#f87171;"></i>
+                            <span>False-Positive Masked Zones (Ctrl+Click on Webcam)</span>
+                            ${tip('Areas masked out on the live webcam feed (such as mirrors, reflections, or wall posters). Hold Ctrl and Click (or Ctrl+Drag a rectangle) directly over any false reticle on the Webcam Feed widget to ignore faces, objects, and motion inside it. Preserved across Vision Preset switches.', 'False-Positive Masked Zones')}
+                        </div>
+                        <button type="button" class="vc-btn-mini vc-btn-danger" id="vc-clear-ignored-zones-btn" onclick="window.vcClearIgnoredZones()" style="display:none;" title="Remove all masked false-positive zones">
+                            <i class="fas fa-trash-can"></i> Clear All
+                        </button>
+                    </div>
+                    <div id="vc-ignored-zones-list" class="vc-custom-cams-list"></div>
+                </div>
+
                 <!-- RAM-Only Test Preview Stage -->
                 <div id="vc-preview-stage" class="vc-preview-stage" style="display:none;">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.78rem; color:var(--muted);">

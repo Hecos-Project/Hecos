@@ -50,6 +50,16 @@
                             card.style.setProperty('background-image', url, 'important');
                             card.style.setProperty('background-size', 'cover', 'important');
                             card.style.setProperty('background-position', 'center', 'important');
+                        } else if (data.field === 'room_name') {
+                            const nameEl = card.querySelector('.room-card-topbar-name');
+                            if (nameEl && data.value) nameEl.textContent = String(data.value);
+                            const iframe = card.querySelector('iframe.room-widget-iframe');
+                            if (iframe && iframe.contentWindow) {
+                                iframe.contentWindow.postMessage({
+                                    type: 'hecos_widget_renamed',
+                                    display_name: String(data.value || ''),
+                                }, '*');
+                            }
                         }
                     }
                 }
@@ -79,7 +89,7 @@
             if (_widgetChannel) {
                 _widgetChannel.postMessage({ type: 'widget_update', id, field, value, ctx });
             }
-            if (field === 'room_visible' || field === 'room_span' || field === 'room_height' || field === 'room_order') {
+            if (field === 'room_visible' || field === 'room_span' || field === 'room_height' || field === 'room_order' || field === 'room_name') {
                 try { localStorage.setItem('hecos_room_sync', String(Date.now())); } catch (_) {}
             }
         },

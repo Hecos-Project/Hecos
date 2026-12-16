@@ -52,16 +52,16 @@
 
         <div style="margin-top:12px; border-top:1px dashed var(--border); padding-top:10px;">
           <label
-            title="Choose what happens when you click a .onion result link in Search: open inside Hecos's Tor Live Viewer, launch external Tor Browser, or prompt every time."
-            style="font-size:10px; color:var(--muted); text-transform:uppercase; font-weight:700; display:block; margin-bottom:4px;">Dark
-            Web (.onion) Link Opening Action <i class="fas fa-info-circle ns-info-icon"></i></label>
+            title="Choose what happens when clicking 'Open with Tor' on any search result or .onion link: open inside Hecos's Tor Live Viewer, launch standalone Tor Browser, or choose each time."
+            style="font-size:10px; color:var(--muted); text-transform:uppercase; font-weight:700; display:block; margin-bottom:4px;">&quot;Open
+            with Tor&quot; Target (Search Results &amp; .onion) <i class="fas fa-info-circle ns-info-icon"></i></label>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
             <select id="search-tor-onion-action" onchange="window.updateNetSearchConfig('tor.onion_action', this.value)"
-              title="Default handler when opening .onion links from search results"
+              title="Default handler when clicking Open with Tor on search results"
               style="flex:1; min-width:200px; padding:5px 8px; border-radius:6px; border:1px solid var(--border); background:var(--bg0); color:var(--text); font-size:12px;">
-              <option value="hecos_viewer">Hecos Tor Live Viewer (In-App Cross-Browser)</option>
-              <option value="tor_browser">External Tor Browser</option>
-              <option value="ask_menu">Always Show Choices Menu</option>
+              <option value="hecos_viewer">Hecos Tor Live Viewer (In-App SOCKS5h Proxy)</option>
+              <option value="tor_browser">Tor Browser Standalone (External App)</option>
+              <option value="ask_menu">Always Ask (Viewer or Standalone)</option>
             </select>
           </div>
           <div>

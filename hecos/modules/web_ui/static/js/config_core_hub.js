@@ -208,6 +208,10 @@ window.injectIconsInPanel = function(specificId = null) {
             const titles = panel.querySelectorAll('.card-title, .panel-title, .section-title');
             titles.forEach(title => {
                 if (title.getAttribute('data-icon-injected')) return;
+                if (title.querySelector('i[class*="fa-"], svg')) {
+                    title.setAttribute('data-icon-injected', 'true');
+                    return;
+                }
                 const icon = window.getIconForModule(m.id, m.label, m.icon);
                 let cleanText = title.innerHTML.trim();
 

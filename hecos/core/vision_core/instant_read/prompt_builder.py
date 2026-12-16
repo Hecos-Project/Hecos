@@ -35,7 +35,7 @@ def build_instant_read_prompt(
     language_code: str = "en",
     custom_prompt: str = "",
 ) -> str:
-    """Build a concise, TTS-friendly prompt for immediate visual readout."""
+    """Build a concise prompt for Stage-1 optical inspection."""
     mode = str(focus_mode or "auto").strip().lower()
     directive = _MODE_DIRECTIVES.get(mode, _MODE_DIRECTIVES["auto"])
     lang_name = get_language_display_name(language_code)
@@ -49,3 +49,31 @@ def build_instant_read_prompt(
     if extra:
         parts.append(f"Additional user preference: {extra}")
     return " ".join(parts)
+
+
+_CHAT_MODE_DIRECTIVES = {
+    "ocr_text": (
+        "Read verbatim any visible text, labels, numbers, codes, or screen content "
+        "I am showing you in this camera snapshot right now."
+    ),
+    "object_detail": (
+        "Identify and describe the object, tool, or item I am showing you in this "
+        "camera snapshot right now."
+    ),
+    "auto": (
+        "Look at what I am showing you in this camera snapshot right now: read any "
+        "legible text/label/screen if present, otherwise tell me clearly what you see."
+    ),
+}
+
+
+def build_instant_chat_instruction(
+    *,
+    focus_mode: str = "auto",
+    custom_prompt: str = "",
+) -> str:
+    """Build user-side prompt sent with the RAM snapshot through a real Hecos Chat turn."""
+    mode = str(focus_mode or "auto").strip().lower()
+    base = _CHAT_MODE_DIRECTIVES.get(mode, _CHAT_MODE_DIRECTIVES["auto"])
+    extra = str(custom_prompt or "").strip()
+    return f"{base} ({extra})" if extra else base

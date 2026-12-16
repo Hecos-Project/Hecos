@@ -25,16 +25,23 @@ class VisionMonitorHub:
 
     def _reset_locked(self) -> None:
         self._pipeline_phase: str = "standby"
+        self._pause_reason: str = ""
         self._active_camera_id: str = ""
         self._active_camera_name: str = ""
         self._frame_size: List[int] = [0, 0]
         self._faces: List[Dict[str, Any]] = []
+        self._phantom_faces: List[Dict[str, Any]] = []
         self._face_status: str = "absent"
         self._face_updated_ts: float = 0.0
+        self._motion_regions: List[Dict[str, Any]] = []
+        self._objects: List[Dict[str, Any]] = []
+        self._objects_updated_ts: float = 0.0
         self._motion: Dict[str, Any] = {
             "score": 0.0,
             "threshold": 0.024,
             "hit": False,
+            "reason": "",
+            "next_heartbeat_sec": None,
             "camera_id": "",
             "camera_name": "",
             "updated_ts": 0.0,
@@ -122,6 +129,7 @@ class VisionMonitorHub:
         camera_id: str = "",
         inconclusive: bool = False,
         static_ghost: bool = False,
+        filtered_phantoms: Optional[List[Dict[str, Any]]] = None,
     ) -> None:
         fw = max(1, int(frame_width or 1))
         fh = max(1, int(frame_height or 1))
@@ -147,6 +155,24 @@ class VisionMonitorHub:
                 "status": face_status,
             })
 
+        norm_phantoms: List[Dict[str, Any]] = []
+        for ph in (filtered_phantoms or []):
+            bx, by, bw, bh = [float(v) for v in (ph.get("bbox") or [0, 0, 0, 0])[:4]]
+            if bw <= 0 or bh <= 0:
+                continue
+            norm_phantoms.append({
+                "bbox": [int(bx), int(by), int(bw), int(bh)],
+                "norm_bbox": [
+                    round(max(0.0, min(1.0, bx / fw)), 4),
+                    round(max(0.0, min(1.0, by / fh)), 4),
+                    round(max(0.0, min(1.0, bw / fw)), 4),
+                    round(max(0.0, min(1.0, bh / fh)), 4),
+                ],
+                "det_score": round(float(ph.get("det_score") or 0.0), 3),
+                "reason": str(ph.get("reason") or "phantom"),
+                "label": "PHANTOM",
+            })
+
         with self._lock:
             prev_status = self._face_status
             prev_key = (self._faces[0].get("person_key") if self._faces else None)
@@ -154,6 +180,7 @@ class VisionMonitorHub:
 
             self._frame_size = [int(frame_width or 0), int(frame_height or 0)]
             self._faces = norm_faces
+            self._phantom_faces = norm_phantoms
             self._face_status = str(status or "absent")
             self._face_updated_ts = time.time()
 
@@ -202,6 +229,18 @@ class VisionMonitorHub:
                 self._seq += 1
                 self._cond.notify_all()
 
+    def record_pause_reason(self, reason: str = "") -> None:
+        """Record why Continuous Live Vision paused a poll tick (e.g. 'system_busy')."""
+        with self._lock:
+            norm = str(reason or "").strip()
+            changed = norm != self._pause_reason
+            self._pause_reason = norm
+            if norm and self._vlm.get("status") != "inspecting":
+                self._pipeline_phase = "standby"
+            if changed:
+                self._seq += 1
+                self._cond.notify_all()
+
     def record_motion_tick(
         self,
         *,
@@ -211,15 +250,22 @@ class VisionMonitorHub:
         threshold: float,
         hit: bool,
         reason: str = "",
+        next_heartbeat_sec: Optional[float] = None,
+        motion_regions: Optional[List[Dict[str, Any]]] = None,
     ) -> None:
         with self._lock:
             prev_hit = bool(self._motion.get("hit"))
             self._active_camera_id = camera_id
             self._active_camera_name = camera_name
+            self._pause_reason = "" if hit else str(reason or "")
+            if motion_regions is not None:
+                self._motion_regions = list(motion_regions)
             self._motion = {
                 "score": round(float(motion_score or 0.0), 5),
                 "threshold": round(float(threshold or 0.0), 5),
                 "hit": bool(hit),
+                "reason": str(reason or ""),
+                "next_heartbeat_sec": round(max(0.0, float(next_heartbeat_sec)), 1) if next_heartbeat_sec is not None else None,
                 "camera_id": camera_id,
                 "camera_name": camera_name,
                 "updated_ts": round(time.time(), 3),
@@ -242,6 +288,31 @@ class VisionMonitorHub:
                 self._seq += 1
                 self._cond.notify_all()
 
+    def record_object_detections(
+        self,
+        *,
+        camera_id: str,
+        objects: List[Dict[str, Any]],
+    ) -> None:
+        """Record latest multi-object YOLO tracking boxes for HUD canvas rendering."""
+        norm_objs: List[Dict[str, Any]] = []
+        for item in (objects or [])[:20]:
+            nb = item.get("norm_bbox")
+            if not nb or len(nb) < 4:
+                continue
+            norm_objs.append({
+                "label": str(item.get("label") or "object"),
+                "confidence": round(float(item.get("confidence") or 0.0), 3),
+                "norm_bbox": [round(float(v), 4) for v in nb[:4]],
+                "bbox": list(item.get("bbox") or []),
+                "camera_id": str(camera_id or ""),
+            })
+        with self._lock:
+            self._objects = norm_objs
+            self._objects_updated_ts = time.time()
+            self._seq += 1
+            self._cond.notify_all()
+
     def record_vlm_start(
         self,
         *,
@@ -253,6 +324,7 @@ class VisionMonitorHub:
         with self._lock:
             now_w = round(time.time(), 3)
             self._pipeline_phase = "vlm_inspecting"
+            self._pause_reason = ""
             self._active_camera_id = camera_id
             self._active_camera_name = camera_name
             self._vlm.update({
@@ -357,8 +429,14 @@ class VisionMonitorHub:
     ) -> Dict[str, Any]:
         with self._lock:
             now_w = time.time()
-            # Expire stale face boxes after 12s without presence poll so HUD does not freeze old boxes
-            active_faces = list(self._faces) if (now_w - self._face_updated_ts) <= 12.0 else []
+            # Expire stale overlays so HUD never freezes old boxes after tracking stops
+            face_fresh = (now_w - self._face_updated_ts) <= 12.0
+            active_faces = list(self._faces) if face_fresh else []
+            active_phantoms = list(self._phantom_faces) if face_fresh else []
+            motion_fresh = (now_w - float(self._motion.get("updated_ts") or 0.0)) <= 6.0
+            active_motion_regions = list(self._motion_regions) if motion_fresh else []
+            obj_fresh = (now_w - self._objects_updated_ts) <= 6.0
+            active_objects = list(self._objects) if obj_fresh else []
             ev_list = [e for e in self._events if int(e.get("seq", 0)) > int(since_seq)]
             if max_events > 0 and len(ev_list) > max_events:
                 ev_list = ev_list[-max_events:]
@@ -366,11 +444,15 @@ class VisionMonitorHub:
                 "ok": True,
                 "seq": self._seq,
                 "pipeline_phase": self._pipeline_phase,
+                "pause_reason": self._pause_reason,
                 "active_camera_id": self._active_camera_id,
                 "active_camera_name": self._active_camera_name,
                 "frame_size": list(self._frame_size),
                 "face_status": self._face_status if active_faces else "absent",
                 "faces": active_faces,
+                "phantom_faces": active_phantoms,
+                "motion_regions": active_motion_regions,
+                "objects": active_objects,
                 "motion": dict(self._motion),
                 "vlm": dict(self._vlm),
                 "events": ev_list,

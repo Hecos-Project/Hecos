@@ -178,12 +178,22 @@ button:hover {
 }
 </style>
 
+{% set tpl_id = base_ext_id or ext_id %}
 <!-- Load widget-specific CSS -->
 {% if ext_manifest and ext_manifest.styles %}
   {% for style in ext_manifest.styles %}
-  <link rel="stylesheet" href="/ext/{{ ext_id }}/{{ style }}?v={{ version }}">
+  <link rel="stylesheet" href="/ext/{{ tpl_id }}/{{ style }}?v={{ version }}">
   {% endfor %}
 {% endif %}
+
+<script>
+window.HECOS_WIDGET_INSTANCE = {{ ext_id | tojson }};
+window.HECOS_WIDGET_BASE = {{ tpl_id | tojson }};
+window.HECOS_PRESELECT_CAMERA = {{ (preselect_camera or '') | tojson }};
+window.HECOS_WIDGET_DISPLAY_NAME = {{ (widget_display_name or '') | tojson }};
+window.HECOS_WIDGET_CAM_NUMBER = {{ (widget_cam_number or 0) | tojson }};
+window.HECOS_WIDGET_CAM_CODE = {{ (widget_cam_code or '') | tojson }};
+</script>
 
 <!-- Shared Core Resources for Widgets -->
 <link rel="stylesheet" href="/static/css/hecos_wheel_picker.css?v={{ version }}">
@@ -199,7 +209,7 @@ button:hover {
 <body class="wt-{{ widget_theme or 'default' }}">
 
 <div id="main-wrapper">
-  {% include ext_id ~ '_widget.html' %}
+  {% include tpl_id ~ '_widget.html' %}
 </div>
 
 <!-- Core Shared JS for Widgets -->
@@ -209,15 +219,18 @@ button:hover {
 <!-- Load widget-specific JS -->
 {% if ext_manifest and ext_manifest.scripts %}
   {% for script in ext_manifest.scripts %}
-  <script src="/ext/{{ ext_id }}/{{ script }}?v={{ version }}"></script>
+  <script src="/ext/{{ tpl_id }}/{{ script }}?v={{ version }}"></script>
   {% endfor %}
 {% endif %}
 
 <script>
 (function () {
   var EXT_ID = {{ ext_id | tojson }};
+  var BASE_ID = {{ tpl_id | tojson }};
   var FALLBACK_ICONS = {
     webcam_feed: 'fas fa-video',
+    webcam_feed_pro: 'fas fa-video',
+    simple_webcam_feed: 'fas fa-video',
     telemetry_widget: 'fas fa-tachometer-alt',
     voice_visualizer: 'fas fa-wave-square',
     reminder: 'fas fa-bell',
@@ -239,12 +252,17 @@ button:hover {
     var iconEl = root.querySelector('.sidebar-card-title > .ql-icon i, .vv-header > .vv-title i');
     var iconClass = (iconEl && iconEl.className) ? String(iconEl.className).trim() : '';
     if (!/^fa[srbl]?\s+fa-[a-z0-9-]+/i.test(iconClass)) {
-      iconClass = FALLBACK_ICONS[EXT_ID] || 'fas fa-cube';
+      iconClass = FALLBACK_ICONS[EXT_ID] || FALLBACK_ICONS[BASE_ID] || 'fas fa-cube';
     }
 
     var titleEl = root.querySelector('.sidebar-card-title > .ql-title, .vv-header > .vv-title');
-    var title = _cleanText(titleEl);
-    return { iconClass: iconClass, title: title };
+    var title = window.HECOS_WIDGET_DISPLAY_NAME || _cleanText(titleEl);
+    return {
+      iconClass: iconClass,
+      title: title,
+      camNumber: window.HECOS_WIDGET_CAM_NUMBER || 0,
+      camCode: window.HECOS_WIDGET_CAM_CODE || ''
+    };
   }
 
   function _dedupHeaders() {
@@ -279,10 +297,23 @@ button:hover {
         type: 'hecos_widget_meta',
         extId: EXT_ID,
         iconClass: meta.iconClass,
-        title: meta.title
+        title: meta.title,
+        camNumber: meta.camNumber,
+        camCode: meta.camCode
       }, '*');
     } catch (e) {}
   }
+
+  window.addEventListener('message', function (ev) {
+    var d = ev && ev.data;
+    if (d && d.type === 'hecos_widget_renamed') {
+      if (d.display_name) window.HECOS_WIDGET_DISPLAY_NAME = String(d.display_name);
+      if (d.camCode) window.HECOS_WIDGET_CAM_CODE = String(d.camCode);
+      if (window.webcamFeed && typeof window.webcamFeed.applyExternalRename === 'function') {
+        window.webcamFeed.applyExternalRename(d.display_name, d.camCode, d.camNumber);
+      }
+    }
+  });
 
   function _init() {
     _dedupHeaders();

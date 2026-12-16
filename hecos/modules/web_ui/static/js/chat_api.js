@@ -736,7 +736,7 @@ window.sendMessage = async function(opts = {}) {
 };
 
 window.sendInternalMessage = async function(text, opts = {}) {
-  if(!text || window.isStreaming) return;
+  if(!text || (window.isStreaming && !(opts && opts.force))) return;
 
   window._lastVoiceCmdText = text;
   window._lastVoiceCmdTime = Date.now();
@@ -753,13 +753,27 @@ window.sendInternalMessage = async function(text, opts = {}) {
   if (window.showStopVoiceBtn) window.showStopVoiceBtn(false);
   if (window.hideWelcome) window.hideWelcome();
 
+  const passedImgs = (opts && Array.isArray(opts.images)) ? opts.images : [];
   if (opts && opts.visibleUserBubble && typeof window.addBubble === 'function') {
     window.chatHistory.push({role:'user', content:text});
-    const { bubble: uBubble, msg: uMsg } = window.addBubble('user', '');
-    if (uMsg) uMsg.dataset.rawContent = text;
-    uBubble.innerHTML = typeof window.renderMarkdown === 'function'
+    const { bubble: uBubble, msg: userMsg } = window.addBubble('user', '');
+    if (userMsg) userMsg.dataset.rawContent = text;
+    let imgHtml = '';
+    if (passedImgs.length > 0) {
+      imgHtml = '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">';
+      passedImgs.forEach(img => {
+        if (img && img.data_b64) {
+          const mime = img.mime_type || 'image/jpeg';
+          const src = `data:${mime};base64,${img.data_b64}`;
+          imgHtml += `<img src="${src}" style="max-height:100px; border-radius:6px; background:#0d0e14; border:1px solid rgba(255,255,255,0.1); cursor:pointer;" onclick="if(window.openLightbox) window.openLightbox(this.src)" title="${img.name || 'snap'}">`;
+        }
+      });
+      imgHtml += '</div>';
+    }
+    const renderedVis = typeof window.renderMarkdown === 'function'
       ? window.renderMarkdown(opts.visibleUserBubble)
       : opts.visibleUserBubble;
+    uBubble.innerHTML = (imgHtml || '') + renderedVis;
     if (window.HecosMermaid && typeof window.HecosMermaid.renderInContainer === 'function') {
         window.HecosMermaid.renderInContainer(uBubble, { streaming: false });
     }
@@ -790,7 +804,7 @@ window.sendInternalMessage = async function(text, opts = {}) {
     const payload = {
       message: text, 
       history: window.chatHistory, 
-      images: [],
+      images: passedImgs,
       session_id: pendingSid,
       tab_id: window.hecosTabId,
       plan_only: effectivePlanOnly,

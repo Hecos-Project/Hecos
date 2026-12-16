@@ -106,6 +106,8 @@ class PresenceTracker:
         face_cfg = getattr(cfg, "face_identity", None)
         absence_timeout = float(getattr(face_cfg, "absence_timeout_sec", 45.0))
         confirm_misses = max(1, int(getattr(face_cfg, "confirm_unknown_misses", 3)))
+        if bool(getattr(face_cfg, "solo_home_desk_mode", False)):
+            confirm_misses = max(confirm_misses, 4)
         suppress_changed_on_unknown = bool(getattr(face_cfg, "suppress_changed_on_unknown", True))
         allow_emit = emit_events and bool(getattr(face_cfg, "emit_bus_events", True))
 

@@ -18,14 +18,13 @@
             }
         } catch (_) {}
         try {
-            if (typeof global.stopAll === 'function') {
-                // Silence local player + active LLM without showing redundant toast
-                if (typeof global.stopAudioPlayback === 'function') global.stopAudioPlayback();
-                if (global.HecosAudioBus && typeof global.HecosAudioBus.stopAll === 'function') {
-                    global.HecosAudioBus.stopAll('instant_vision_read');
-                }
-            } else if (typeof global.stopAudioPlayback === 'function') {
-                global.stopAudioPlayback();
+            if (typeof global.stopAudioPlayback === 'function') global.stopAudioPlayback();
+            if (global.HecosAudioBus && typeof global.HecosAudioBus.stopAll === 'function') {
+                global.HecosAudioBus.stopAll('instant_vision_read');
+            }
+            if (global.isStreaming) {
+                global.isStreaming = false;
+                if (typeof global.updateStopAllBtn === 'function') global.updateStopAllBtn();
             }
         } catch (_) {}
         if (_standaloneAudio) {
@@ -47,8 +46,6 @@
     }
 
     function _playStandaloneAudioIfNeeded(data) {
-        // In Chat view, companion_chat_hook.js handles SSE companion_event bubble + autoplay.
-        // On /home (Control Room) or Central Hub, play the returned audio directly here.
         if (global._hecosCompanionChatHookLoaded) return;
         const ev = data && data.event;
         if (!ev || !ev.audio_url || ev.auto_play_browser === false) return;
@@ -66,6 +63,17 @@
         } catch (_) {}
     }
 
+    function _resolveActiveSessionId() {
+        if (global.chatHistoryState && global.chatHistoryState.activeSessionId) {
+            return String(global.chatHistoryState.activeSessionId);
+        }
+        try {
+            return String(localStorage.getItem('hecos_active_session_id') || '');
+        } catch (_) {
+            return '';
+        }
+    }
+
     NS.trigger = async function (opts) {
         if (_inFlight) {
             if (typeof global.showToast === 'function') {
@@ -79,7 +87,7 @@
         _stopAllLocalAudioAndGeneration();
 
         if (typeof global.showToast === 'function') {
-            global.showToast('👁️ Capturing & reading frame…', 2200, 'info');
+            global.showToast('👁️ Capturing frame…', 2000, 'info');
         }
 
         try {
@@ -90,9 +98,14 @@
                 imageB64 = await NS.captureQuickFrame({ maxPx: 1280 });
             }
 
+            const hasChatFrontend = typeof global.sendInternalMessage === 'function'
+                && Boolean(document.getElementById('chat-area'));
             const payload = {
                 image_b64: imageB64 || undefined,
                 focus_mode: (opts && opts.focus_mode) || undefined,
+                delivery_mode: (opts && opts.delivery_mode) || undefined,
+                session_id: _resolveActiveSessionId() || undefined,
+                has_chat_frontend: hasChatFrontend,
             };
 
             const res = await fetch('/api/ext/vision_core/instant-read', {
@@ -108,6 +121,28 @@
                     global.showToast('⚠️ ' + err, 4500, 'warning');
                 }
                 return data;
+            }
+
+            // Mode A: Full real Chat Turn (Global Preset, Memory, Viewer Identity, Payload, Tools & Streaming)
+            if (data.delivery_mode === 'chat_message' && hasChatFrontend && data.image_dict && data.chat_prompt) {
+                const modeLabel = data.focus_mode === 'ocr_text'
+                    ? 'OCR'
+                    : (data.focus_mode === 'object_detail' ? 'Object' : 'Auto');
+                await global.sendInternalMessage(data.chat_prompt, {
+                    images: [data.image_dict],
+                    visibleUserBubble: `📸 **[SNAP · ${modeLabel}]**`,
+                    force: true,
+                });
+                return data;
+            }
+
+            // Mode B: Proactive Companion Bubble (guarantee DOM render even if SSE lags/disconnects)
+            if (data.event && global.HecosCompanionChat && typeof global.HecosCompanionChat.renderCompanionChatBubble === 'function') {
+                setTimeout(() => {
+                    try {
+                        global.HecosCompanionChat.renderCompanionChatBubble(data.event, 0, { autoplayAudio: false });
+                    } catch (_) {}
+                }, 140);
             }
 
             _playStandaloneAudioIfNeeded(data);

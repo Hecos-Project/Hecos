@@ -10,6 +10,7 @@
         SPAN:    (id) => `/api/widgets/${id}/room_span`,
         VISIBLE: (id) => `/api/widgets/${id}/room_visible`,
         HEIGHT:  (id) => `/api/widgets/${id}/room_height`,
+        NAME:    (id) => `/api/widgets/${id}/room_name`,
     };
 
     const _getCtx = () => global.controlRoomGrid ? global.controlRoomGrid.getContext() : 'sidebar';
@@ -241,6 +242,81 @@
             }
         });
     }
+
+    global._roomGridRenameWidget = function (id, nameEl) {
+        const card = _findCardById(id);
+        const spanEl = nameEl || (card && card.querySelector('.room-card-topbar-name'));
+        if (!spanEl || spanEl.dataset.editing === '1') return;
+        spanEl.dataset.editing = '1';
+
+        const prevName = spanEl.textContent.trim();
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.value = prevName;
+        inp.maxLength = 48;
+        inp.className = 'room-card-rename-input';
+        inp.style.cssText = 'width:130px;max-width:100%;height:20px;padding:1px 6px;font-size:11px;font-weight:600;border-radius:4px;border:1px solid rgba(56,189,248,0.65);background:#0f172a;color:#f1f5f9;outline:none;';
+
+        let finished = false;
+        const finish = async (commit) => {
+            if (finished) return;
+            finished = true;
+            spanEl.dataset.editing = '0';
+            const nextRaw = commit ? inp.value.trim() : prevName;
+            spanEl.style.display = '';
+            if (inp.parentNode) inp.parentNode.removeChild(inp);
+
+            if (!commit || nextRaw === prevName) {
+                spanEl.textContent = prevName;
+                return;
+            }
+            if (global.controlRoomGrid) global.controlRoomGrid.lockRefresh(2000);
+            try {
+                const resp = await fetch(`${API.NAME(id)}?context=${_getCtx()}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ display_name: nextRaw }),
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.ok) throw new Error(data.error || 'Rename failed');
+                const resolved = data.display_name || nextRaw || prevName;
+                spanEl.textContent = resolved;
+                if (data.cam_code && card) {
+                    const pill = card.querySelector('.room-cam-id-pill');
+                    if (pill) pill.textContent = data.cam_code;
+                }
+                if (card) {
+                    const iframe = card.querySelector('iframe.room-widget-iframe');
+                    if (iframe && iframe.contentWindow) {
+                        iframe.contentWindow.postMessage({
+                            type: 'hecos_widget_renamed',
+                            display_name: resolved,
+                            camCode: data.cam_code || '',
+                            camNumber: data.cam_number || 0,
+                        }, '*');
+                    }
+                }
+                if (global._roomGridSync) {
+                    global._roomGridSync.notify(id, 'room_name', resolved, _getCtx());
+                }
+            } catch (err) {
+                spanEl.textContent = prevName;
+                console.warn('[RoomGrid] rename error:', err);
+            }
+        };
+
+        inp.addEventListener('click', (e) => e.stopPropagation());
+        inp.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+            else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+        });
+        inp.addEventListener('blur', () => finish(true));
+
+        spanEl.style.display = 'none';
+        spanEl.parentNode.insertBefore(inp, spanEl.nextSibling);
+        setTimeout(() => { inp.focus(); inp.select(); }, 10);
+    };
 
     global._persistLayout = _persistLayout;
 

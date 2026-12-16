@@ -10,6 +10,7 @@ from hecos.core.vision_core.config.schema import (
     VisionLiveVisionConfig,
     VisionOpticalHudConfig,
     VisionOpticalPrivacyConfig,
+    VisionRecordingConfig,
 )
 from hecos.core.vision_core.config.store import (
     get_vision_yaml_path,
@@ -28,6 +29,7 @@ __all__ = [
     "VisionLiveVisionConfig",
     "VisionOpticalHudConfig",
     "VisionInstantReadConfig",
+    "VisionRecordingConfig",
     "get_vision_yaml_path",
     "load_vision_core_config",
     "save_vision_core_config",

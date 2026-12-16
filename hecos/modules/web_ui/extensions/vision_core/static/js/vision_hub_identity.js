@@ -128,7 +128,7 @@
                     </div>
                     <div class="field">
                         <label for="vc-fi-sim">Recognition Threshold (Cosine) ${tip('Minimum SFace cosine similarity (0.20–0.85) needed to recognize a face in chat/presence. Higher = stricter fewer false positives; lower = recognizes farther away (default: 0.38).', 'Recognition Threshold')}</label>
-                        <input type="number" id="vc-fi-sim" min="0.20" max="0.85" step="0.01" value="0.38" class="config-input" onchange="window.vcSaveConfig()">
+                        <input type="number" id="vc-fi-sim" min="0.20" max="0.85" step="0.01" value="0.35" class="config-input" onchange="window.vcSaveConfig()">
                     </div>
                     <div class="field">
                         <label for="vc-fi-login-sim">Face Login Threshold (Stricter) ${tip('Stricter cosine similarity threshold (0.30–0.90) enforced exclusively during biometric /login sign-in (recommended: 0.45–0.55).', 'Face Login Threshold')}</label>
@@ -179,6 +179,18 @@
 
                         <div class="toggle-row">
                             <div class="toggle-info">
+                                Solo / Home Desk Shield (Anti-Phantom)
+                                ${tip('Recommended when only you use this desk: raises unknown-visitor gates (det >= 0.88, size >= 56px, 4+ misses) and remembers stationary room shadows/corners for 10 minutes so looking sideways or distant views do not trigger stranger alerts.', 'Solo / Home Desk Shield')}
+                                <div class="toggle-sub">Strict false-alarm protection against dark room corners, chairs, and sideways poses at a solo desk.</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-fi-solo-desk" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+
+                        <div class="toggle-row">
+                            <div class="toggle-info">
                                 Suppress Double Changed Event on Unknown
                                 ${tip('Emits only vision.identity.unknown_person instead of firing both identity.changed and unknown_person on unknown transitions.', 'Suppress Double Changed Event')}
                                 <div class="toggle-sub">Avoids duplicate Proactive Companion triggers when an unknown person appears.</div>
@@ -192,20 +204,20 @@
 
                     <div class="vc-grid-3" style="margin-top:10px;">
                         <div class="field">
-                            <label for="vc-fi-ghost-motion">Ghost Filter Min Motion ${tip('Minimum normalized pixel luminance change inside a stationary unknown face box (0.001–0.10). Higher ignores subtle light flicker; lower reacts to subtler movement (default: 0.008).', 'Ghost Filter Min Motion')}</label>
-                            <input type="number" id="vc-fi-ghost-motion" min="0.001" max="0.10" step="0.001" value="0.008" class="config-input" onchange="window.vcSaveConfig()">
+                            <label for="vc-fi-ghost-motion">Ghost Filter Min Motion ${tip('Minimum normalized pixel luminance change inside a stationary unknown face box (0.001-0.20). Higher ignores subtle light flicker; lower reacts to subtler movement (default: 0.020).', 'Ghost Filter Min Motion')}</label>
+                            <input type="number" id="vc-fi-ghost-motion" min="0.001" max="0.20" step="0.002" value="0.020" class="config-input" onchange="window.vcSaveConfig()">
                         </div>
                         <div class="field">
-                            <label for="vc-fi-unknown-misses">Confirm Unknown Polls ${tip('Consecutive non-inconclusive unrecognized background polls required before confirming Unknown Visitor — applies both when leaving desk and when returning from absent (default: 3).', 'Confirm Unknown Polls')}</label>
+                            <label for="vc-fi-unknown-misses">Confirm Unknown Polls ${tip('Consecutive non-inconclusive unrecognized background polls required before confirming Unknown Visitor — applies both when leaving desk and when returning from absent (default: 3, or 4 in Solo Desk mode).', 'Confirm Unknown Polls')}</label>
                             <input type="number" id="vc-fi-unknown-misses" min="1" max="10" step="1" value="3" class="config-input" onchange="window.vcSaveConfig()">
                         </div>
                         <div class="field">
-                            <label for="vc-fi-absence">Absence Timeout (sec) ${tip('Seconds without a visible face before emitting vision.presence.left (default: 20s).', 'Absence Timeout')}</label>
-                            <input type="number" id="vc-fi-absence" min="5" max="600" step="1" value="20" class="config-input" onchange="window.vcSaveConfig()">
+                            <label for="vc-fi-absence">Absence Timeout (sec) ${tip('Seconds without a visible face before emitting vision.presence.left (default: 45s).', 'Absence Timeout')}</label>
+                            <input type="number" id="vc-fi-absence" min="5" max="600" step="1" value="45" class="config-input" onchange="window.vcSaveConfig()">
                         </div>
                         <div class="field">
-                            <label for="vc-fi-cont-delta">Continuity Grace Delta ${tip('Cosine similarity margin (0.00–0.15) keeping an already-confirmed viewer recognized when moving farther away or holding a mic (never used on Face Login; default: 0.06).', 'Continuity Grace Delta')}</label>
-                            <input type="number" id="vc-fi-cont-delta" min="0" max="0.15" step="0.01" value="0.06" class="config-input" onchange="window.vcSaveConfig()">
+                            <label for="vc-fi-cont-delta">Continuity Grace Delta ${tip('Cosine similarity margin (0.00-0.18) keeping an already-confirmed viewer recognized when moving farther away, leaning, or looking sideways (never used on Face Login; default: 0.10).', 'Continuity Grace Delta')}</label>
+                            <input type="number" id="vc-fi-cont-delta" min="0" max="0.18" step="0.01" value="0.10" class="config-input" onchange="window.vcSaveConfig()">
                         </div>
                         <div class="field">
                             <label for="vc-fi-cont-win">Continuity Window (sec) ${tip('Seconds since last confirmed recognition during which the continuity grace margin remains active (default: 120s).', 'Continuity Window')}</label>
@@ -415,6 +427,11 @@
         const pills = document.getElementById('vc-vault-summary-pills');
         const items = Array.isArray(profiles) ? profiles : [];
         if (cnt) cnt.textContent = String(items.length);
+        const tabProfBadge = document.getElementById('vc-tab-badge-profiles');
+        if (tabProfBadge) {
+            tabProfBadge.textContent = String(items.length);
+            tabProfBadge.classList.toggle('is-zero', items.length === 0);
+        }
 
         if (pills) {
             const totalSamples = items.reduce((acc, p) => acc + Number(p.sample_count || 0), 0);
@@ -762,449 +779,13 @@
         }
     };
 
-    window.vcPrefillProfile = function (personKey) {
-        const prof = (VC.getProfiles() || []).find((p) => p.person_key === personKey);
-        if (!prof) return;
-        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
-        setVal('vc-enr-name', prof.display_name);
-        setVal('vc-enr-user', prof.linked_username || '');
-        setVal('vc-enr-rel', prof.relation || 'guest');
-        setVal('vc-enr-notes', prof.notes || '');
-        showIdentityResult(
-            `Ready to add another angle for <strong>${VC.escHtml(prof.display_name)}</strong> ` +
-            `(${prof.sample_count} sample(s) stored). Capture a live frame or upload photos below.`,
-            false
-        );
-        const box = document.getElementById('vc-enroll-box');
-        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        document.getElementById('vc-enr-name')?.focus();
-    };
-
-    function _findExistingProfileByName(name) {
-        const norm = String(name || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
-        return (VC.getProfiles() || []).find((p) =>
-            p.person_key === norm || String(p.display_name || '').trim().toLowerCase() === String(name || '').trim().toLowerCase()
-        ) || null;
-    }
-
-    function collectEnrollMeta() {
-        const displayName = (document.getElementById('vc-enr-name')?.value || '').trim();
-        const existing = _findExistingProfileByName(displayName);
-        return {
-            display_name: displayName,
-            linked_username: document.getElementById('vc-enr-user')?.value || (existing?.linked_username || ''),
-            relation: document.getElementById('vc-enr-rel')?.value || 'guest',
-            notes: (document.getElementById('vc-enr-notes')?.value || '').trim(),
-            can_face_login: existing ? Boolean(existing.can_face_login) : false,
-            save_thumbnail: Boolean(document.getElementById('vc-enr-save-thumb')?.checked ?? true),
-            camera_id: document.getElementById('vc-active-camera')?.value || 'usb_0',
-        };
-    }
-
-    window.vcQuickToggleFaceLogin = async function (personKey, enabled, checkboxEl) {
-        const prof = (VC.getProfiles() || []).find((p) => p.person_key === personKey);
-        if (!prof) return;
-        let linkedUser = prof.linked_username || '';
-        if (enabled && !linkedUser) {
-            if (_usersList.length === 1 && _usersList[0]?.username) {
-                linkedUser = _usersList[0].username;
-            } else {
-                if (checkboxEl) checkboxEl.checked = false;
-                window.vcToggleProfileEdit(personKey, true);
-                VC.toast('Select a Linked Hecos Account in Edit before enabling Face Login.', true);
-                document.getElementById(`vc-ed-user-${personKey}`)?.focus();
-                return;
-            }
-        }
-        try {
-            const res = await fetch('/api/ext/vision_core/identities/profile', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    person_key: prof.person_key,
-                    display_name: prof.display_name,
-                    linked_username: linkedUser,
-                    relation: prof.relation || 'guest',
-                    notes: prof.notes || '',
-                    can_face_login: Boolean(enabled),
-                }),
-            });
-            const data = await res.json();
-            if (res.ok && data.ok) {
-                VC.setProfiles(data.profiles || []);
-                VC.renderProfiles(data.profiles || []);
-                if (typeof VC.refreshStatus === 'function') VC.refreshStatus();
-                const saved = data.profile || {};
-                VC.toast(
-                    saved.can_face_login
-                        ? `✓ Face Login ENABLED for ${saved.display_name} (@${saved.linked_username}).`
-                        : `Face Login disabled for ${saved.display_name || prof.display_name}.`,
-                    false
-                );
-            } else {
-                if (checkboxEl) checkboxEl.checked = !enabled;
-                VC.toast(data.error || 'Failed to update Face Login.', true);
-            }
-        } catch (err) {
-            if (checkboxEl) checkboxEl.checked = !enabled;
-            VC.toast('Face Login update error: ' + err, true);
-        }
-    };
-
-    window.vcQuickAddPhotosFor = function (personKey) {
-        window.vcPrefillProfile(personKey);
-        document.getElementById('vc-enr-files')?.click();
-    };
-
-    window.vcToggleProfileEdit = function (personKey, forceState) {
-        const el = document.getElementById(`vc-edit-${personKey}`);
-        if (!el) return;
-        const open = typeof forceState === 'boolean' ? forceState : (el.style.display === 'none' || !el.style.display);
-        el.style.display = open ? 'block' : 'none';
-    };
-
-    window.vcSaveInlineProfile = async function (personKey) {
-        const displayName = (document.getElementById(`vc-ed-name-${personKey}`)?.value || '').trim();
-        const linkedUsername = document.getElementById(`vc-ed-user-${personKey}`)?.value || '';
-        const relation = document.getElementById(`vc-ed-rel-${personKey}`)?.value || 'guest';
-        const notes = (document.getElementById(`vc-ed-notes-${personKey}`)?.value || '').trim();
-        const canFaceLogin = Boolean(document.getElementById(`vc-ed-login-${personKey}`)?.checked);
-        if (!displayName) {
-            VC.toast('Display Name cannot be empty.', true);
-            return;
-        }
-        if (canFaceLogin && !linkedUsername) {
-            VC.toast('Select a Linked Hecos Account before enabling Face Login.', true);
-            return;
-        }
-        try {
-            const res = await fetch('/api/ext/vision_core/identities/profile', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    person_key: personKey,
-                    display_name: displayName,
-                    linked_username: linkedUsername,
-                    relation,
-                    notes,
-                    can_face_login: canFaceLogin,
-                }),
-            });
-            const data = await res.json();
-            if (res.ok && data.ok) {
-                VC.setProfiles(data.profiles || []);
-                VC.renderProfiles(data.profiles || []);
-                VC.toast(`Saved profile '${displayName}'.`, false);
-            } else {
-                VC.toast(data.error || 'Failed to save profile.', true);
-            }
-        } catch (err) {
-            VC.toast('Save profile error: ' + err, true);
-        }
-    };
-
-    window.vcDeleteSample = async function (personKey, sampleId) {
-        const ok = await VC.confirm({
-            title: 'Remove Face Sample',
-            message: 'Remove this face sample from the profile? Recognition vectors for remaining samples stay intact.',
-            confirmText: 'Remove Sample',
-            danger: true,
-        });
-        if (!ok) return;
-        try {
-            const res = await fetch(`/api/ext/vision_core/identities/${encodeURIComponent(personKey)}/samples/${sampleId}`, {
-                method: 'DELETE',
-            });
-            const data = await res.json();
-            if (res.ok && data.ok) {
-                VC.setProfiles(data.profiles || []);
-                VC.renderProfiles(data.profiles || []);
-                document.getElementById('vc-sample-lightbox')?.remove();
-                VC.toast('Sample removed.', false);
-            }
-        } catch (err) {
-            VC.toast('Failed deleting sample: ' + err, true);
-        }
-    };
-
-    window.vcClearProfileThumbs = async function (personKey) {
-        const ok = await VC.confirm({
-            title: 'Strip Reference Photos',
-            message: 'Remove stored face preview photos for this profile? All 128-D mathematical recognition vectors will remain intact.',
-            confirmText: 'Strip Photos',
-            danger: false,
-        });
-        if (!ok) return;
-        try {
-            const res = await fetch(`/api/ext/vision_core/identities/${encodeURIComponent(personKey)}/clear-thumbs`, {
-                method: 'POST',
-            });
-            const data = await res.json();
-            if (res.ok && data.ok) {
-                VC.setProfiles(data.profiles || []);
-                VC.renderProfiles(data.profiles || []);
-                VC.toast('Stripped stored photos (vectors kept).', false);
-            }
-        } catch (err) {
-            VC.toast('Failed clearing thumbnails: ' + err, true);
-        }
-    };
-
-    window.vcOpenSampleModal = function (personKey, sampleId) {
-        const prof = (VC.getProfiles() || []).find((p) => p.person_key === personKey);
-        const sample = (prof?.samples || []).find((s) => Number(s.id) === Number(sampleId));
-        if (!prof || !sample || !sample.thumb_url) return;
-        document.getElementById('vc-sample-lightbox')?.remove();
-        const esc = VC.escHtml;
-        const wrap = document.createElement('div');
-        wrap.id = 'vc-sample-lightbox';
-        wrap.className = 'vc-lightbox-backdrop';
-        wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
-        wrap.innerHTML = `
-            <div class="vc-lightbox-card">
-                <div class="vc-lightbox-head">
-                    <strong>${esc(prof.display_name)} &middot; ${esc(sample.sample_label || 'sample')}</strong>
-                    <button type="button" class="vc-btn-mini" onclick="document.getElementById('vc-sample-lightbox')?.remove()"><i class="fas fa-times"></i></button>
-                </div>
-                <img src="${esc(sample.thumb_url)}?v=${encodeURIComponent(sample.created_at || '')}" alt="${esc(prof.display_name)}" class="vc-lightbox-img">
-                <div class="vc-lightbox-foot">
-                    <span>Det quality: <strong>${Math.round(Number(sample.det_score || 0) * 100)}%</strong> &middot; ${esc(_formatShortDate(sample.created_at))}</span>
-                    <button type="button" class="vc-btn-mini vc-btn-danger" onclick="window.vcDeleteSample('${esc(prof.person_key)}', ${sample.id})">
-                        <i class="fas fa-trash"></i> Delete Sample
-                    </button>
-                </div>
-            </div>`;
-        document.body.appendChild(wrap);
-    };
-
-    window.vcEnrollSample = async function () {
-        const meta = collectEnrollMeta();
-        if (!meta.display_name) {
-            showIdentityResult('Please enter a Display Name (e.g. Tony or Bob) first.', true);
-            document.getElementById('vc-enr-name')?.focus();
-            return;
-        }
-        const browserB64 = VC.grabBrowserVideoB64 ? VC.grabBrowserVideoB64() : null;
-
-        const btn = document.getElementById('vc-enr-capture-btn');
-        if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Capturing...'; }
-        try {
-            const res = await fetch('/api/ext/vision_core/identities/enroll', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    ...meta,
-                    person_key: meta.display_name,
-                    sample_label: 'camera_live',
-                    image_b64: browserB64,
-                }),
-            });
-            const data = await res.json();
-            if (res.ok && data.ok) {
-                VC.setProfiles(data.profiles || []);
-                VC.renderProfiles(data.profiles || []);
-                const p = data.profile || {};
-                showIdentityResult(
-                    `✓ Enrolled live vector sample for <strong>${VC.escHtml(p.display_name)}</strong> ` +
-                    `(total samples: <strong>${p.sample_count}</strong>, det_score: ${Number(data.det_score || 0).toFixed(2)}, RAM-only frame wiped).`,
-                    false
-                );
-            } else {
-                showEnrollError(data);
-            }
-        } catch (err) {
-            showIdentityResult('Enrollment error: ' + VC.escHtml(String(err)), true);
-        } finally {
-            if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-camera-retro"></i> Capture &amp; Enroll Vector Sample'; }
-        }
-    };
-
-    window.vcEnrollUploadedPhotos = async function () {
-        const meta = collectEnrollMeta();
-        if (!meta.display_name) {
-            showIdentityResult('Please enter a Display Name (e.g. Tony or Bob) before enrolling photos.', true);
-            document.getElementById('vc-enr-name')?.focus();
-            return;
-        }
-        if (!_pendingPhotoFiles.length) {
-            showIdentityResult('Please select or drop at least one face photo first.', true);
-            return;
-        }
-
-        const btn = document.getElementById('vc-enr-upload-btn');
-        const total = _pendingPhotoFiles.length;
-        if (btn) btn.disabled = true;
-
-        let okCount = 0;
-        let lastProfile = null;
-        const details = [];
-        let abortedByMissingModels = false;
-
-        try {
-            for (let i = 0; i < total; i++) {
-                const fname = _pendingPhotoFiles[i].file.name;
-                if (btn) btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Processing ${i + 1}/${total}...`;
-                showIdentityResult(`<i class="fas fa-spinner fa-spin"></i> Extracting 128-D face vector from <strong>${VC.escHtml(fname)}</strong> (${i + 1}/${total})...`, false);
-                try {
-                    const imgB64 = await fileToNormalizedJpegB64(_pendingPhotoFiles[i].file, 960);
-                    const res = await fetch('/api/ext/vision_core/identities/enroll', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            ...meta,
-                            person_key: meta.display_name,
-                            sample_label: `upload_${i + 1}`,
-                            image_b64: imgB64,
-                        }),
-                    });
-                    const data = await res.json();
-                    if (res.ok && data.ok) {
-                        okCount++;
-                        lastProfile = data.profile || lastProfile;
-                        VC.setProfiles(data.profiles || []);
-                        VC.renderProfiles(data.profiles || []);
-                        details.push(`✓ ${VC.escHtml(fname)} (det ${Number(data.det_score || 0).toFixed(2)})`);
-                    } else {
-                        if (data && data.code === 'models_missing') {
-                            showEnrollError(data);
-                            abortedByMissingModels = true;
-                            break;
-                        }
-                        details.push(`✕ ${VC.escHtml(fname)}: ${VC.escHtml(data.error || 'No face detected')}`);
-                    }
-                } catch (err) {
-                    details.push(`✕ ${VC.escHtml(fname)}: ${VC.escHtml(err.message || String(err))}`);
-                }
-            }
-            if (!abortedByMissingModels) {
-                const summary = okCount > 0 && lastProfile
-                    ? `Enrolled <strong>${okCount}/${total}</strong> photo sample(s) for <strong>${VC.escHtml(lastProfile.display_name)}</strong> (total vectors: <strong>${lastProfile.sample_count}</strong> · RAM-only photos wiped).`
-                    : `No face vectors enrolled (${okCount}/${total}). Check details below.`;
-                showIdentityResult(`${summary}<div style="margin-top:6px; font-size:11.5px; color:var(--muted);">${details.join('<br>')}</div>`, okCount === 0);
-                if (okCount > 0) window.vcClearEnrollPhotos();
-            }
-        } finally {
-            renderEnrollPhotoQueue();
-        }
-    };
-
-    window.vcSaveProfile = async function () {
-        const meta = collectEnrollMeta();
-        if (!meta.display_name) {
-            showIdentityResult('Please select a profile (click Edit) or enter a Display Name before saving.', true);
-            document.getElementById('vc-enr-name')?.focus();
-            return;
-        }
-        if (meta.can_face_login && !meta.linked_username) {
-            showIdentityResult(
-                'Please choose a <strong>Linked Hecos Account</strong> (e.g. <code>admin</code>) before enabling biometric Face Login.',
-                true
-            );
-            document.getElementById('vc-enr-user')?.focus();
-            return;
-        }
-        const btn = document.getElementById('vc-enr-save-btn');
-        if (btn) btn.disabled = true;
-        try {
-            const res = await fetch('/api/ext/vision_core/identities/profile', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    ...meta,
-                    person_key: meta.display_name,
-                }),
-            });
-            const data = await res.json();
-            if (res.ok && data.ok) {
-                VC.setProfiles(data.profiles || []);
-                VC.renderProfiles(data.profiles || []);
-                const saved = data.profile || {};
-                const loginMsg = saved.can_face_login
-                    ? `Face Login <strong>ENABLED</strong> for account <strong>${VC.escHtml(saved.linked_username)}</strong>.`
-                    : 'Face Login disabled (requires Linked Hecos Account + checkbox).';
-                showIdentityResult(
-                    `Profile <strong>${VC.escHtml(saved.display_name || meta.display_name)}</strong> (${VC.escHtml(saved.relation || meta.relation)}) saved. ${loginMsg}`,
-                    false
-                );
-            } else {
-                showIdentityResult(VC.escHtml((data && data.error) || 'Failed to save profile settings.'), true);
-            }
-        } catch (err) {
-            showIdentityResult('Save profile error: ' + VC.escHtml(String(err)), true);
-        } finally {
-            if (btn) btn.disabled = false;
-        }
-    };
-
-    function mountSaveProfileControls() {
-        // Controls now live directly inside each Enrolled Face Profile card (per-person 1-click toggle & Edit drawer).
-    }
-
-    const _origRenderProfiles = VC.renderProfiles;
-    VC.renderProfiles = function (profiles) {
-        if (typeof _origRenderProfiles === 'function') _origRenderProfiles(profiles);
-        mountSaveProfileControls();
-    };
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', mountSaveProfileControls);
-    } else {
-        setTimeout(mountSaveProfileControls, 0);
-    }
-
-    window.vcDeleteProfile = async function (personKey) {
-        const ok = await VC.confirm({
-            title: 'Delete Face Profile',
-            message: `Delete face profile '${personKey}' along with all stored vectors and thumbnails? This cannot be undone.`,
-            confirmText: 'Delete Profile',
-            danger: true,
-        });
-        if (!ok) return;
-        try {
-            const res = await fetch(`/api/ext/vision_core/identities/${encodeURIComponent(personKey)}`, { method: 'DELETE' });
-            const data = await res.json();
-            if (res.ok && data.ok) {
-                VC.setProfiles(data.profiles || []);
-                VC.renderProfiles(data.profiles || []);
-                showIdentityResult(`Profile <strong>${VC.escHtml(personKey)}</strong> deleted.`, false);
-            }
-        } catch (err) {
-            showIdentityResult('Delete failed: ' + VC.escHtml(String(err)), true);
-        }
-    };
-
-    window.vcIdentifyNow = async function () {
-        const camId = document.getElementById('vc-active-camera')?.value || 'usb_0';
-        const browserB64 = VC.grabBrowserVideoB64 ? VC.grabBrowserVideoB64() : null;
-        showIdentityResult('<i class="fas fa-spinner fa-spin"></i> Running local CPU face recognition...', false);
-        try {
-            const res = await fetch('/api/ext/vision_core/identify', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ camera_id: camId, image_b64: browserB64 }),
-            });
-            const data = await res.json();
-            if (res.ok && data.ok) {
-                const esc = VC.escHtml;
-                if (!data.present) {
-                    showIdentityResult('No face detected in frame (status: <strong>absent</strong>).', false);
-                } else if (data.primary_person) {
-                    const p = data.primary_person;
-                    const mismatchTag = data.matches_logged_in_user === false
-                        ? ' <span class="vc-badge vc-badge-warn">≠ Logged-in User (Different Person!)</span>'
-                        : (data.matches_logged_in_user === true ? ' <span class="vc-badge vc-badge-ok">✓ Matches Logged-in User</span>' : '');
-                    showIdentityResult(
-                        `Recognized: <strong>${esc(p.display_name)}</strong> (${esc(p.relation)}, confidence: <strong>${(Number(p.confidence || 0) * 100).toFixed(1)}%</strong>)${mismatchTag}`,
-                        false
-                    );
-                } else {
-                    showIdentityResult(`Face detected (${data.face_count}), but <strong>NOT recognized</strong> in Face Identity Vault (Unknown Visitor).`, true);
-                }
-                if (typeof VC.refreshStatus === 'function') VC.refreshStatus();
-            } else {
-                showIdentityResult(VC.escHtml(data.error || 'Recognition failed'), true);
-            }
-        } catch (err) {
-            showIdentityResult('Recognition error: ' + VC.escHtml(String(err)), true);
-        }
+    VC._identityBridge = {
+        showResult: showIdentityResult,
+        showEnrollError: showEnrollError,
+        getUsersList: () => _usersList,
+        getPendingFiles: () => _pendingPhotoFiles,
+        renderPhotoQueue: renderEnrollPhotoQueue,
+        fileToJpegB64: fileToNormalizedJpegB64,
+        formatShortDate: _formatShortDate,
     };
 })();

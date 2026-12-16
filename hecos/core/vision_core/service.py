@@ -27,6 +27,7 @@ from hecos.core.vision_core.config import (
     reload_vision_core_config,
     update_vision_core_sections,
 )
+from hecos.core.vision_core.hud_tracker import run_hud_tracker_loop
 from hecos.core.vision_core.identity import (
     FaceIdentityVault,
     PresenceTracker,
@@ -34,13 +35,17 @@ from hecos.core.vision_core.identity import (
     download_face_models,
     get_face_engine,
     get_models_status,
+    get_object_model_status,
+    is_object_model_ready,
     models_ready,
 )
+from hecos.core.vision_core.identity.face_login import verify_face_login_for_service
 from hecos.core.vision_core.scene import (
     LiveVisionWatcher,
     analyze_ephemeral_scene,
 )
 from hecos.core.vision_core.monitor import get_vision_monitor
+from hecos.core.vision_core.recording import VideoRecorderManager
 
 
 class VisionCoreService:
@@ -50,19 +55,29 @@ class VisionCoreService:
         self._lock = threading.RLock()
         self._vault = FaceIdentityVault(db_path=vault_db_path)
         self._engine = get_face_engine()
-        self._prev_unknown_roi = None  # RAM-only (bbox, 64x64 BGR ROI, ts) for static background phantom filtering
+        self._unknown_roi_ring = []  # RAM-only list of {bbox, roi, ts, hits} for multi-zone static phantom filtering
         self._tracker = PresenceTracker(
             poll_callback=lambda: self._poll_presence_tick(),
             get_cfg_fn=lambda: self.get_config(),
         )
+        self._recorder = VideoRecorderManager(get_cfg_fn=lambda: self.get_config())
         self._live_watcher = LiveVisionWatcher(
             get_cfg_fn=lambda: self.get_config(),
             get_viewer_fn=lambda: self._tracker.get_state(),
+            on_motion_frame_fn=self._recorder.push_preroll_frame,
+            on_motion_hit_fn=lambda cid: self._recorder.notify_event_trigger("motion", camera_id=cid),
         )
+        self._hud_stop_ev = threading.Event()
+        self._hud_thread: Optional[threading.Thread] = None
+        self._hud_prev_gray: Any = None
 
     @property
     def vault(self) -> FaceIdentityVault:
         return self._vault
+
+    @property
+    def recorder(self) -> VideoRecorderManager:
+        return self._recorder
 
     @property
     def tracker(self) -> PresenceTracker:
@@ -81,6 +96,10 @@ class VisionCoreService:
         if not cfg.enabled:
             self.stop()
             return
+        if not cfg.optical_privacy.shutter_open:
+            self._recorder.stop_all_for_privacy("shutter_closed")
+        elif cfg.optical_privacy.pause_in_incognito and is_incognito():
+            self._recorder.stop_all_for_privacy("incognito_active")
         should_run_presence = (
             cfg.enabled
             and cfg.optical_privacy.shutter_open
@@ -102,12 +121,59 @@ class VisionCoreService:
             self._live_watcher.start()
         elif self._live_watcher.is_running():
             self._live_watcher.stop()
+
+        hud_cfg = getattr(cfg, "optical_hud", None)
+        need_obj = bool(
+            cfg.enabled
+            and cfg.optical_privacy.shutter_open
+            and hud_cfg
+            and hud_cfg.enabled
+            and hud_cfg.show_object_reticles
+            and is_object_model_ready("yolov8n")
+        )
+        need_standalone_motion = bool(
+            cfg.enabled
+            and cfg.optical_privacy.shutter_open
+            and hud_cfg
+            and hud_cfg.enabled
+            and hud_cfg.show_motion_regions
+            and not should_run_live
+        )
+        if need_obj or need_standalone_motion:
+            self._start_hud_tracker()
+        else:
+            self._stop_hud_tracker()
         self._broadcast_live_status()
+
+    def _start_hud_tracker(self) -> None:
+        with self._lock:
+            if self._hud_thread and self._hud_thread.is_alive():
+                return
+            self._hud_stop_ev.clear()
+            self._hud_thread = threading.Thread(
+                target=self._hud_tracker_loop,
+                name="VisionHudMultiTracker",
+                daemon=True,
+            )
+            self._hud_thread.start()
+
+    def _stop_hud_tracker(self) -> None:
+        self._hud_stop_ev.set()
+        th = self._hud_thread
+        if th and th.is_alive():
+            th.join(timeout=1.5)
+        self._hud_thread = None
+        self._hud_prev_gray = None
+
+    def _hud_tracker_loop(self) -> None:
+        run_hud_tracker_loop(self)
 
     def stop(self) -> None:
         self._tracker.stop()
         self._live_watcher.stop()
-        self._prev_unknown_roi = None
+        self._recorder.stop_all_for_privacy("service_stopped")
+        self._stop_hud_tracker()
+        self._unknown_roi_ring = []
         get_vision_monitor().clear()
         get_browser_relay().clear()
         self._broadcast_live_status()
@@ -191,7 +257,9 @@ class VisionCoreService:
             ),
             "presence_running": self._tracker.is_running(),
             "live_vision": self._live_watcher.get_status(),
+            "recording": self._recorder.get_status(),
             "models": get_models_status(),
+            "object_model": get_object_model_status(),
             "browser_relay": get_browser_relay().get_status(),
             "cameras": list_all_cameras(
                 cfg.camera_hub,
@@ -259,40 +327,59 @@ class VisionCoreService:
         except Exception:
             return None
 
-    def _check_static_ghost(self, bgr: Any, bbox: list, min_motion: float) -> tuple[bool, float]:
+    def _check_static_ghost(
+        self,
+        bgr: Any,
+        bbox: list,
+        min_motion: float,
+        *,
+        ttl_sec: float = 180.0,
+        iou_threshold: float = 0.45,
+    ) -> tuple[bool, float]:
         """
-        Return (is_static_ghost, motion_delta) if an unrecognized bbox sits in the exact
-        same background location with near-zero luminance change across consecutive polls.
+        Return (is_static_ghost, motion_delta) when an unrecognized bbox matches one of
+        up to 8 recently tracked static background slots with low luminance change.
+        Never reset when the real owner is recognized, preventing alternating phantom alerts.
         """
         cur_roi = self._extract_roi_64(bgr, bbox)
         if cur_roi is None:
             return False, 1.0
         now_ts = time.time()
+        matched_slot = None
+        best_iou = 0.0
         with self._lock:
-            prev = self._prev_unknown_roi
-            self._prev_unknown_roi = (list(bbox[:4]), cur_roi, now_ts)
-        if prev is None:
-            return False, 1.0
-        prev_bbox, prev_roi, prev_ts = prev
-        if (now_ts - float(prev_ts)) > 30.0:
-            return False, 1.0
-        iou = self._bbox_iou(prev_bbox, bbox)
-        if iou < 0.55:
-            return False, 1.0
-        motion_delta = compute_liveness_delta(prev_roi, cur_roi)
+            ring = [
+                slot for slot in self._unknown_roi_ring
+                if (now_ts - float(slot.get("ts") or 0.0)) <= float(ttl_sec)
+            ]
+            for slot in ring:
+                iou = self._bbox_iou(slot["bbox"], bbox)
+                if iou >= float(iou_threshold) and iou > best_iou:
+                    best_iou = iou
+                    matched_slot = slot
+            if matched_slot is None:
+                ring.append({"bbox": list(bbox[:4]), "roi": cur_roi, "ts": now_ts, "hits": 1})
+                if len(ring) > 8:
+                    ring = ring[-8:]
+                self._unknown_roi_ring = ring
+                return False, 1.0
+            motion_delta = compute_liveness_delta(matched_slot["roi"], cur_roi)
+            matched_slot["bbox"] = list(bbox[:4])
+            matched_slot["roi"] = cur_roi
+            matched_slot["ts"] = now_ts
+            matched_slot["hits"] = int(matched_slot.get("hits") or 1) + 1
+            self._unknown_roi_ring = ring
         return (motion_delta < float(min_motion)), float(motion_delta)
 
     @classmethod
-    def _significant_faces(cls, faces: list) -> list:
-        """
-        Keep the primary (largest) face plus only genuine secondary human faces.
-        Filters low-confidence shadows, posters, cushions, and overlapping duplicates.
-        """
+    def _partition_faces(cls, faces: list) -> tuple[list, list]:
+        """Split faces into (kept_significant, rejected_phantoms) for HUD debug diagnostics."""
         if not faces or len(faces) <= 1:
-            return list(faces or [])
+            return list(faces or []), []
         primary = faces[0]
         p_area = max(1.0, float(getattr(primary, "area", 0) or (primary.bbox[2] * primary.bbox[3])))
         kept = [primary]
+        rejected = []
         for sec in faces[1:]:
             sw, sh = float(sec.bbox[2]), float(sec.bbox[3])
             s_area = max(1.0, float(getattr(sec, "area", 0) or (sw * sh)))
@@ -303,8 +390,20 @@ class VisionCoreService:
                     f"[VISION:FACE] Ignored phantom/minor secondary detection "
                     f"(bbox={sec.bbox}, score={score:.2f}, ratio={s_area / p_area:.2f}, iou={iou:.2f})."
                 )
+                if iou < 0.35:
+                    rejected.append({
+                        "bbox": list(sec.bbox),
+                        "det_score": round(score, 4),
+                        "reason": "minor_bg_phantom",
+                    })
                 continue
             kept.append(sec)
+        return kept, rejected
+
+    @classmethod
+    def _significant_faces(cls, faces: list) -> list:
+        """Keep the primary (largest) face plus only genuine secondary human faces."""
+        kept, _ = cls._partition_faces(faces)
         return kept
 
     @staticmethod
@@ -449,16 +548,57 @@ class VisionCoreService:
 
         try:
             use_native_crop = bool(getattr(cfg.face_identity, "align_crop_on_native", True))
+            solo_home = bool(getattr(cfg.face_identity, "solo_home_desk_mode", False))
             static_ghost_enabled = bool(getattr(cfg.face_identity, "static_ghost_filter_enabled", True))
-            static_ghost_min_motion = float(getattr(cfg.face_identity, "static_ghost_min_motion", 0.008))
-            faces = self._significant_faces(
-                self._engine.detect_and_embed(frame.bgr, max_faces=5, use_native_crop=use_native_crop)
-            )
+            static_ghost_min_motion = float(getattr(cfg.face_identity, "static_ghost_min_motion", 0.020))
+            eff_ghost_motion = max(static_ghost_min_motion, 0.040) if solo_home else static_ghost_min_motion
+            ghost_ttl = 600.0 if solo_home else 180.0
+            ghost_iou = 0.40 if solo_home else 0.45
+            rejected_phantoms: List[Dict[str, Any]] = []
+            try:
+                raw_detected = self._engine.detect_and_embed(
+                    frame.bgr,
+                    max_faces=5,
+                    use_native_crop=use_native_crop,
+                    rejected_out=rejected_phantoms,
+                )
+            except TypeError:
+                raw_detected = self._engine.detect_and_embed(
+                    frame.bgr,
+                    max_faces=5,
+                    use_native_crop=use_native_crop,
+                )
+            ignored_zones = list(getattr(getattr(cfg, "camera_hub", None), "ignored_zones", []) or [])
+            if ignored_zones and raw_detected:
+                from hecos.config.schemas.vision_schema import match_ignored_zone
+                fh_f, fw_f = frame.bgr.shape[:2]
+                fw_i = max(1, int(getattr(frame, "width", 0) or fw_f or 640))
+                fh_i = max(1, int(getattr(frame, "height", 0) or fh_f or 480))
+                kept_after_zones = []
+                for det in raw_detected:
+                    bx, by, bw, bh = [float(v) for v in det.bbox[:4]]
+                    nb = [bx / fw_i, by / fh_i, bw / fw_i, bh / fh_i]
+                    z_hit = match_ignored_zone(nb, ignored_zones, camera_id=frame.source_id, kind="face")
+                    if z_hit is not None:
+                        rejected_phantoms.append({
+                            "bbox": list(det.bbox),
+                            "det_score": round(float(det.det_score), 4),
+                            "reason": "ignored_zone",
+                        })
+                        continue
+                    kept_after_zones.append(det)
+                raw_detected = kept_after_zones
+
+            faces, minor_rejected = self._partition_faces(raw_detected)
+            rejected_phantoms.extend(minor_rejected)
             threshold = float(cfg.face_identity.similarity_threshold)
-            cont_delta = float(getattr(cfg.face_identity, "continuity_threshold_delta", 0.06))
+            cont_delta = float(getattr(cfg.face_identity, "continuity_threshold_delta", 0.10))
             cont_window = float(getattr(cfg.face_identity, "continuity_window_sec", 120.0))
             min_px = int(getattr(cfg.face_identity, "min_face_px_for_unknown", 44))
             min_det = float(getattr(cfg.face_identity, "min_det_score_for_unknown", 0.78))
+            if solo_home:
+                min_px = max(min_px, 56)
+                min_det = max(min_det, 0.88)
             anchor_key = self._tracker.get_continuity_anchor(window_sec=cont_window)
             cont_threshold = max(0.20, threshold - cont_delta) if anchor_key else None
 
@@ -500,12 +640,14 @@ class VisionCoreService:
                     static_ghost, ghost_motion = self._check_static_ghost(
                         frame.bgr,
                         faces[0].bbox,
-                        static_ghost_min_motion,
+                        eff_ghost_motion,
+                        ttl_sec=ghost_ttl,
+                        iou_threshold=ghost_iou,
                     )
                 if static_ghost:
                     logger.info(
                         f"[VISION:FACE] Suppressed static background phantom "
-                        f"(bbox={faces[0].bbox}, score={faces[0].det_score:.2f}, motion={ghost_motion:.4f} < {static_ghost_min_motion:.4f})."
+                        f"(bbox={faces[0].bbox}, score={faces[0].det_score:.2f}, motion={ghost_motion:.4f} < {eff_ghost_motion:.4f})."
                     )
                 elif not primary_quality_ok:
                     logger.info(
@@ -517,9 +659,6 @@ class VisionCoreService:
                         f"[VISION:FACE] Unrecognized face observation "
                         f"(bbox={faces[0].bbox}, score={faces[0].det_score:.2f}, best_sim={top_conf:.4f}, threshold={threshold:.2f}, motion={ghost_motion:.4f})."
                     )
-            else:
-                with self._lock:
-                    self._prev_unknown_roi = None
 
             if not faces:
                 status = "absent"
@@ -544,6 +683,7 @@ class VisionCoreService:
                     camera_id=frame.source_id,
                     inconclusive=inconclusive,
                     static_ghost=static_ghost,
+                    filtered_phantoms=rejected_phantoms,
                 )
             except Exception:
                 pass
@@ -566,6 +706,8 @@ class VisionCoreService:
                     emit_events=emit_events,
                     allow_hysteresis=allow_hysteresis,
                 )
+                if emit_events and str(self._tracker.get_state().get("status") or "") == "unknown":
+                    self._recorder.notify_event_trigger("unknown_face", camera_id=frame.source_id)
             return obs
         finally:
             frame.wipe()
@@ -576,93 +718,12 @@ class VisionCoreService:
         image_b64_frames: Optional[List[str]] = None,
         camera_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """
-        Verify biometric Face Login with strict security gates:
-        - Global face_identity.enabled & face_login_enabled must be True
-        - Profile must have can_face_login=True and linked_username non-empty
-        - Strict face_login_threshold cosine score & multi-user margin
-        - Optional 2-frame liveness check to resist static-photo replay
-        """
-        cfg = self.get_config(force_reload=True)
-        if not (cfg.enabled and cfg.face_identity.enabled and cfg.face_identity.face_login_enabled):
-            return {"ok": False, "error": "Face Login is disabled in Visual Perception settings."}
-        if not self._engine.is_ready():
-            return {"ok": False, "error": "Local face recognition models are not installed."}
-        if not self._vault.has_face_login_profiles():
-            return {"ok": False, "error": "No user profiles are authorized for Face Login."}
-
-        frames: List[EphemeralFrame] = []
-        try:
-            if image_b64_frames:
-                for raw in image_b64_frames[:2]:
-                    fr = self.capture_frame(image_b64=raw, explicit_user_action=True)
-                    if fr is not None:
-                        frames.append(fr)
-            else:
-                f1 = self.capture_frame(camera_id=camera_id, explicit_user_action=True)
-                if f1 is not None:
-                    frames.append(f1)
-                if cfg.face_identity.face_login_require_liveness:
-                    time.sleep(0.35)
-                    f2 = self.capture_frame(camera_id=camera_id, explicit_user_action=True)
-                    if f2 is not None:
-                        frames.append(f2)
-
-            if not frames:
-                return {"ok": False, "error": "Unable to capture frame for Face Login."}
-
-            liveness_delta = 1.0
-            if cfg.face_identity.face_login_require_liveness:
-                if len(frames) < 2:
-                    return {"ok": False, "error": "Liveness verification requires 2 sequential frames."}
-                liveness_delta = compute_liveness_delta(frames[0].bgr, frames[1].bgr)
-                # Static identical frame has delta == 0.0; live webcam noise + micro-movement > 0.0025
-                if liveness_delta < 0.002:
-                    logger.warning(f"[VISION:AUTH] Face Login rejected: static frame suspected (delta={liveness_delta:.5f}).")
-                    return {"ok": False, "error": "Liveness check failed (image appears static). Move slightly and retry."}
-
-            check_frame = frames[-1]
-            raw_faces = self._engine.detect_and_embed(check_frame.bgr, max_faces=3)
-            faces = self._significant_faces(raw_faces)
-            if not faces:
-                return {"ok": False, "error": "No face detected. Look directly at the camera."}
-            if len(faces) > 1:
-                logger.warning(
-                    f"[VISION:AUTH] Face Login rejected: {len(faces)} significant faces in frame: "
-                    + ", ".join(f"(bbox={f.bbox}, score={f.det_score:.2f})" for f in faces)
-                )
-                return {"ok": False, "error": "Multiple faces visible. Only the authenticating user may be in frame."}
-
-            match = self._vault.match_embedding(
-                faces[0].embedding,
-                threshold=float(cfg.face_identity.face_login_threshold),
-                require_face_login=True,
-            )
-            if not match.get("matched"):
-                logger.warning(
-                    f"[VISION:AUTH] Face Login denied (best={match.get('confidence', 0):.3f}, reason={match.get('reason')})."
-                )
-                return {
-                    "ok": False,
-                    "error": "Face not recognized or below security threshold.",
-                    "confidence": match.get("confidence", 0.0),
-                }
-
-            logger.info(
-                f"[VISION:AUTH] Face Login VERIFIED for user '{match['linked_username']}' "
-                f"(profile='{match['person_key']}', conf={match['confidence']:.3f}, liveness={liveness_delta:.4f})."
-            )
-            return {
-                "ok": True,
-                "username": match["linked_username"],
-                "person_key": match["person_key"],
-                "display_name": match["display_name"],
-                "confidence": match["confidence"],
-                "liveness_delta": round(liveness_delta, 4),
-            }
-        finally:
-            for fr in frames:
-                fr.wipe()
+        """Verify biometric Face Login with opt-in, threshold, and liveness gates."""
+        return verify_face_login_for_service(
+            self,
+            image_b64_frames=image_b64_frames,
+            camera_id=camera_id,
+        )
 
     def analyze_live_scene(
         self,

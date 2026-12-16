@@ -120,6 +120,13 @@ def inspect_image(
         "inspection_prompt",
         "Describe in detail and objectively the visual elements of the image: subjects, actions, visible text, colors, setting, and notable details."
     )
+    try:
+        from hecos.modules.web_ui.vision.config import get_vision_anti_hallucination_directive
+        guard = get_vision_anti_hallucination_directive(config)
+        if guard and guard not in prompt and "STRICT VISUAL GROUNDING" not in prompt:
+            prompt = f"{prompt.rstrip()}\n\n{guard}"
+    except Exception:
+        pass
 
     # 1. Active Chat Model Mode
     if mode == "active_model":

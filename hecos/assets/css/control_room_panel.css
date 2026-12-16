@@ -828,8 +828,16 @@ body.room-has-expanded-widget #control-room-panel .grid-stack > .grid-stack-item
   transition: all 0.16s ease;
   white-space: nowrap;
 }
-.cr-pages-add-widget-btn {
+.cr-pages-add-widget-btn,
+.cr-pages-ctrl-btn {
   padding: 0 9px;
+}
+.cr-pages-actions-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  margin: 0 2px;
+  flex-shrink: 0;
 }
 .cr-pages-add-btn {
   width: 28px;
@@ -839,6 +847,11 @@ body.room-has-expanded-widget #control-room-panel .grid-stack > .grid-stack-item
   background: var(--glass-b);
   color: var(--accent);
   border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.45);
+}
+.cr-pages-action-btn.active {
+  background: rgba(var(--green-rgb, 52, 211, 153), 0.16);
+  color: var(--green, #34d399);
+  border-color: rgba(var(--green-rgb, 52, 211, 153), 0.55);
 }
 .cr-pages-bar.cr-pages-editing .cr-pages-add-widget-btn {
   border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.42);

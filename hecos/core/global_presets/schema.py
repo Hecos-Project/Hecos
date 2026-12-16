@@ -144,6 +144,20 @@ class SoulCompanion(BaseModel):
     # Optional per-topic overrides
     rule_overrides: Dict[str, SoulCompanionRuleOverride] = Field(default_factory=dict)
 
+class SoulVision(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+    # None or "" = inherit Central Hub active Visual Perception preset; "<id>" = switch preset with this Global Preset
+    vision_preset_id: Optional[str] = None
+    # None = inherit Hub switch; True/False = force Vision ON/OFF
+    vision_enabled: Optional[bool] = None
+    # Optional per-preset bridge / grounding / live overrides
+    bridge_mode: Optional[str] = None  # "active_model" | "local_ollama" | "auto" | "disabled"
+    inspection_prompt_preset: Optional[str] = None
+    anti_hallucination_guard_enabled: Optional[bool] = None
+    live_vision_enabled: Optional[bool] = None
+    live_reactivity_profile: Optional[str] = None
+
+
 class SoulProfile(BaseModel):
     model_config = ConfigDict(extra='ignore')
     
@@ -151,6 +165,7 @@ class SoulProfile(BaseModel):
     persona: SoulPersona = Field(default_factory=SoulPersona)
     inference: SoulInference = Field(default_factory=SoulInference)
     voice: SoulVoice = Field(default_factory=SoulVoice)
+    vision: SoulVision = Field(default_factory=SoulVision)
     model: SoulModel = Field(default_factory=SoulModel)
     payload: SoulPayload = Field(default_factory=SoulPayload)
     awareness: SoulAwareness = Field(default_factory=SoulAwareness)
@@ -162,6 +177,7 @@ GlobalPresetMeta = SoulMeta
 GlobalPresetPersona = SoulPersona
 GlobalPresetInference = SoulInference
 GlobalPresetVoice = SoulVoice
+GlobalPresetVision = SoulVision
 GlobalPresetModel = SoulModel
 GlobalPresetPayload = SoulPayload
 GlobalPresetAwareness = SoulAwareness

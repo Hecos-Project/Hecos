@@ -6,9 +6,10 @@ Zero VRAM overhead, zero dlib/CMake build requirements, 100% offline.
 """
 from __future__ import annotations
 
+import math
 import threading
 from dataclasses import dataclass
-from typing import Any, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import numpy as np
 
@@ -138,12 +139,50 @@ class LocalFaceEngine:
                 return recognizer.alignCrop(roi_up, row_adj)
         return recognizer.alignCrop(src_bgr, row)
 
+    @staticmethod
+    def _has_plausible_face_geometry(row: Any) -> bool:
+        """
+        Reject obvious non-face false positives (dark corners, folded cloth, horizontal
+        shelves) using YuNet bbox aspect ratio and 5-point facial landmark geometry.
+        Passes transparently if landmarks are absent/zeroed (e.g. unit-test mocks).
+        """
+        try:
+            bx, by, bw, bh = [float(v) for v in row[:4]]
+            if bw <= 0.0 or bh <= 0.0:
+                return False
+            aspect = bw / bh
+            if aspect < 0.42 or aspect > 1.85:
+                return False
+            if len(row) < 14:
+                return True
+            pts = [float(v) for v in row[4:14]]
+            if all(abs(v) < 1e-6 for v in pts):
+                return True
+            rex, rey, lex, ley, nx, ny, rmx, rmy, lmx, lmy = pts
+            eye_dist = math.hypot(lex - rex, ley - rey)
+            if eye_dist < (0.14 * bw):
+                return False
+            eye_y = 0.5 * (rey + ley)
+            mouth_y = 0.5 * (rmy + lmy)
+            if mouth_y <= eye_y + (0.06 * bh):
+                return False
+            # Ensure core landmarks sit broadly inside an expanded bbox margin
+            x0, x1 = bx - 0.30 * bw, bx + 1.30 * bw
+            y0, y1 = by - 0.30 * bh, by + 1.30 * bh
+            for lx, ly in ((0.5 * (rex + lex), eye_y), (nx, ny), (0.5 * (rmx + lmx), mouth_y)):
+                if not (x0 <= lx <= x1 and y0 <= ly <= y1):
+                    return False
+            return True
+        except Exception:
+            return True
+
     def detect_and_embed(
         self,
         bgr: Any,
         max_faces: int = 5,
         *,
         use_native_crop: bool = True,
+        rejected_out: Optional[List[Dict[str, Any]]] = None,
     ) -> List[DetectedFace]:
         """Detect faces in an in-memory BGR numpy frame and extract 128-D embeddings."""
         if bgr is None or getattr(bgr, "size", 0) == 0:
@@ -223,6 +262,18 @@ class LocalFaceEngine:
                     score = float(row[-1])
                     if bw < 20 or bh < 20:
                         continue
+                    orig_x = max(0, int(round((bx - pad_x) / scale)))
+                    orig_y = max(0, int(round((by - pad_y) / scale)))
+                    orig_w = max(1, int(round(bw / scale)))
+                    orig_h = max(1, int(round(bh / scale)))
+                    if not self._has_plausible_face_geometry(row):
+                        if isinstance(rejected_out, list):
+                            rejected_out.append({
+                                "bbox": [orig_x, orig_y, orig_w, orig_h],
+                                "det_score": round(score, 4),
+                                "reason": "geometry_guard",
+                            })
+                        continue
                     if native_map_active:
                         row_crop = row.copy()
                         row_crop[0:14] = row[0:14] / float(scale)
@@ -231,10 +282,6 @@ class LocalFaceEngine:
                         aligned = self._align_face_roi(self._recognizer, work_bgr, row, cv2)
                     feat = self._recognizer.feature(aligned)
                     emb = normalize_embedding(feat)
-                    orig_x = max(0, int(round((bx - pad_x) / scale)))
-                    orig_y = max(0, int(round((by - pad_y) / scale)))
-                    orig_w = max(1, int(round(bw / scale)))
-                    orig_h = max(1, int(round(bh / scale)))
                     results.append(DetectedFace(
                         bbox=[orig_x, orig_y, orig_w, orig_h],
                         det_score=round(score, 4),

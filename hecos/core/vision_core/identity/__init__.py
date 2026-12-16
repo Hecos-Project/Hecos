@@ -12,9 +12,12 @@ from hecos.core.vision_core.identity.face_engine import (
 from hecos.core.vision_core.identity.face_vault import FaceIdentityVault
 from hecos.core.vision_core.identity.model_manager import (
     download_face_models,
+    download_object_model,
     get_model_path,
     get_models_status,
+    get_object_model_status,
     get_vision_models_dir,
+    is_object_model_ready,
     models_ready,
 )
 from hecos.core.vision_core.identity.presence_tracker import (
@@ -34,9 +37,12 @@ __all__ = [
     "compute_liveness_delta",
     "FaceIdentityVault",
     "download_face_models",
+    "download_object_model",
     "get_model_path",
     "get_models_status",
+    "get_object_model_status",
     "get_vision_models_dir",
+    "is_object_model_ready",
     "models_ready",
     "PresenceTracker",
     "EVT_VISION_RECOGNIZED",

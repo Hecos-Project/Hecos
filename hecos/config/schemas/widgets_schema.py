@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 # ─── WIDGET PERSISTENCE ───────────────────────────────────────────────────────
 
 class WidgetPersistence(BaseModel):
+    model_config = ConfigDict(extra='allow')
     enabled: bool = True         # Master on/off switch (hides from sidebar AND room)
     visible: bool = True
     room_visible: bool = True
@@ -21,6 +22,8 @@ class WidgetPersistence(BaseModel):
     theme: str = "default"
     bg_color: str = ""
     bg_image: str = ""
+    display_name: str = ""
+    cam_number: Optional[int] = None
 
 
 class ControlRoomPage(BaseModel):

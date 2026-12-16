@@ -159,13 +159,70 @@ def _sync_audio_config_for_soul(soul: SoulProfile) -> None:
         logger.error(f"[GlobalPresets] Error updating audio.yaml: {e}")
 
 
+def _sync_vision_config_for_soul(soul: SoulProfile) -> None:
+    """Apply optional Global Preset Visual Perception overrides without touching privacy locks."""
+    try:
+        vis = getattr(soul, "vision", None)
+        if vis is None:
+            return
+        vis_unset = vis.model_dump(exclude_unset=True, exclude_none=True)
+        if not vis_unset:
+            return
+        from hecos.config.schemas.vision_schema import DEFAULT_VISION_INSPECTION_PROMPTS
+        from hecos.core.vision_core import (
+            get_vision_core,
+            save_vision_core_config,
+        )
+        from hecos.core.vision_core.presets import (
+            apply_vision_preset_to_config,
+            get_vision_preset,
+        )
+
+        svc = get_vision_core()
+        cfg = svc.get_config(force_reload=True)
+        changed = False
+
+        if vis.vision_preset_id:
+            pack = get_vision_preset(vis.vision_preset_id)
+            if pack is not None:
+                cfg = apply_vision_preset_to_config(cfg, pack, preserve_privacy_and_hw=True)
+                changed = True
+
+        if vis.vision_enabled is not None:
+            cfg.enabled = bool(vis.vision_enabled)
+            changed = True
+        if vis.bridge_mode and vis.bridge_mode != "cloud":
+            cfg.bridge.mode = vis.bridge_mode
+            changed = True
+        if vis.inspection_prompt_preset:
+            cfg.bridge.inspection_prompt_preset = vis.inspection_prompt_preset
+            if vis.inspection_prompt_preset in DEFAULT_VISION_INSPECTION_PROMPTS:
+                cfg.bridge.inspection_prompt = DEFAULT_VISION_INSPECTION_PROMPTS[vis.inspection_prompt_preset]
+            changed = True
+        if vis.anti_hallucination_guard_enabled is not None:
+            cfg.anti_hallucination_guard_enabled = bool(vis.anti_hallucination_guard_enabled)
+            changed = True
+        if vis.live_vision_enabled is not None:
+            cfg.live_vision.enabled = bool(vis.live_vision_enabled)
+            changed = True
+        if vis.live_reactivity_profile in ("quiet", "balanced", "live"):
+            cfg.live_vision.reactivity_profile = vis.live_reactivity_profile
+            changed = True
+
+        if changed:
+            save_vision_core_config(cfg)
+            svc.sync_from_config()
+    except Exception as exc:
+        logger.error(f"[GlobalPresets] Error updating vision.yaml: {exc}")
+
+
 def _apply_session_preset_overrides(session_id: str, soul_id: str, soul: SoulProfile | None, data: dict) -> None:
     from hecos.memory.session_config_db import get_session_config, set_session_config
 
     overrides = get_session_config(session_id) or {}
 
     if soul:
-        for k in ["ai", "backend", "inference", "voice", "persona", "model", "payload", "payload_control", "draft"]:
+        for k in ["ai", "backend", "inference", "voice", "vision", "persona", "model", "payload", "payload_control", "draft"]:
             overrides.pop(k, None)
 
         overrides["active_global_preset"] = soul_id
@@ -191,6 +248,10 @@ def _apply_session_preset_overrides(session_id: str, soul_id: str, soul: SoulPro
             overrides["inference"] = soul.inference.model_dump(exclude_none=True)
         if soul.voice:
             overrides["voice"] = soul.voice.model_dump(exclude_none=True)
+        if getattr(soul, "vision", None):
+            v_dump = soul.vision.model_dump(exclude_none=True)
+            if v_dump:
+                overrides["vision"] = v_dump
         if soul.payload:
             p_dump = soul.payload.model_dump(exclude_none=True)
             overrides["payload"] = p_dump
@@ -276,6 +337,7 @@ def activate_soul_preset(data: dict, cfg_mgr, serialize_fn):
             _apply_global_preset_patch(cfg_mgr, soul_id, soul)
             if soul:
                 _sync_audio_config_for_soul(soul)
+                _sync_vision_config_for_soul(soul)
     else:
         _apply_session_preset_overrides(session_id, soul_id, soul, data)
 
