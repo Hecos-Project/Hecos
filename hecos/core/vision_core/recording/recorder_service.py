@@ -50,9 +50,9 @@ def _stamp_osd_frame(bgr: Any, *, camera_id: str, trigger: str, ts: Optional[flo
             return img
         dt_str = datetime.fromtimestamp(ts or time.time()).strftime("%Y-%m-%d %H:%M:%S")
         tz = time.tzname[0] if time.tzname else ""
-        label = f"HECOS NVR | {camera_id} | {dt_str} {tz} | {str(trigger or 'manual').upper()}"
+        label = f"HECOS Helping Companion System | {camera_id} | {dt_str} {tz} | {str(trigger or 'manual').upper()}"
         font = cv2.FONT_HERSHEY_SIMPLEX
-        scale = max(0.36, min(0.70, w / 1650.0))
+        scale = max(0.32, min(0.62, w / 2100.0))
         thick = 1 if scale < 0.55 else 2
         (tw, th), _ = cv2.getTextSize(label, font, scale, thick)
         pad_x, pad_y = 8, 5
@@ -108,6 +108,10 @@ class _EncoderPipe:
                     "23",
                     "-pix_fmt",
                     "yuv420p",
+                    "-metadata",
+                    "comment=Recorded by HECOS - Helping Companion System",
+                    "-metadata",
+                    "artist=HECOS - Helping Companion System",
                     "-movflags",
                     "+faststart",
                     str(self.out_path),
@@ -328,6 +332,7 @@ class _CameraRecordingSession:
             br_kbps = int(probed.get("bitrate_kbps") or (round((size_b * 8.0) / final_dur / 1000.0) if final_dur > 0 else 0))
             write_clip_meta(out_path, {
                 "filename": out_path.name,
+                "recorded_by": "HECOS - Helping Companion System",
                 "camera_id": self.camera_id,
                 "trigger": self.trigger,
                 "has_audio": False,

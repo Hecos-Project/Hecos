@@ -7,25 +7,13 @@
     const FRAME_URL = (id) => `/api/widgets/room/${id}/frame`;
     const DEFAULT_H = 3;
     const _FA_ICON_RE = /^fa[srbl]?\s+fa-[a-z0-9-]+(?:\s+fa-[a-z0-9-]+)*$/i;
-    const _DEFAULT_WIDGET_ICONS = {
-        webcam_feed: 'fas fa-video',
-        webcam_feed_pro: 'fas fa-video',
-        simple_webcam_feed: 'fas fa-video',
-        telemetry_widget: 'fas fa-tachometer-alt',
-        voice_visualizer: 'fas fa-wave-square',
-        reminder: 'fas fa-bell',
-        lists_widget: 'fas fa-list-check',
-        calendar: 'fas fa-calendar-alt',
-        weather_pro_widget: 'fas fa-cloud-sun',
-        quick_links: 'fas fa-bolt'
-    };
     const _widgetMetaCache = Object.create(null);
 
-    function _sanitizeIconClass(raw, extId) {
+    function _sanitizeIconClass(raw) {
         const cleaned = String(raw || '').trim();
         if (_FA_ICON_RE.test(cleaned)) return cleaned;
         if (/^fa-[a-z0-9-]+$/i.test(cleaned)) return `fas ${cleaned}`;
-        return _DEFAULT_WIDGET_ICONS[extId] || 'fas fa-cube';
+        return 'fas fa-cube';
     }
 
     function _applyWidgetMetaToDom(extId, iconClass, title, camCode) {
@@ -48,8 +36,8 @@
                 const nameEl = item.querySelector('.room-card-topbar-name');
                 if (nameEl) nameEl.textContent = title;
                 if (titleWrap) {
-                    const isCam = (extId === 'webcam_feed_pro' || extId === 'webcam_feed' || String(extId).startsWith('webcam_feed_pro__') || String(extId).startsWith('webcam_feed__'));
-                    titleWrap.setAttribute('title', isCam ? `${camCode ? camCode + ' · ' : ''}${title} — Click name to rename` : title);
+                    const effectiveCode = camCode || item.dataset.slotCode || '';
+                    titleWrap.setAttribute('title', effectiveCode ? `${title} (${effectiveCode})` : title);
                 }
             }
         });
@@ -173,21 +161,14 @@
                     ? cachedMeta.title
                     : String(w.display_name || id || '').replace(/_/g, ' ');
                 const camCode = (cachedMeta && cachedMeta.camCode) || String(w.cam_code || '');
-                const isCamWidget = (id === 'webcam_feed_pro' || id === 'webcam_feed' || String(id).startsWith('webcam_feed_pro__') || String(id).startsWith('webcam_feed__'));
                 const iconClass = (cachedMeta && cachedMeta.iconClass)
                     ? cachedMeta.iconClass
-                    : _sanitizeIconClass(w.icon, id);
-                const camBadgeHtml = isCamWidget && camCode
-                    ? `<span class="room-cam-id-pill" style="display:inline-flex;align-items:center;padding:1px 5px;margin-right:4px;border-radius:4px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.35);color:#7dd3fc;font-family:var(--font-mono,monospace);font-size:9.5px;font-weight:700;letter-spacing:0.04em;flex-shrink:0;" title="Auto-assigned Camera ID: ${_esc(camCode)} (${_esc(id)})">${_esc(camCode)}</span>`
-                    : '';
-                const nameClickAttr = isCamWidget
-                    ? ` style="cursor:pointer;" onclick="event.stopPropagation(); _roomGridRenameWidget && _roomGridRenameWidget('${_esc(id)}', this)" title="Click to rename this camera"`
-                    : '';
+                    : _sanitizeIconClass(w.icon);
                 const contentHtml = `
                     <div class="room-card-topbar">
-                        <span class="room-card-topbar-title" title="${_esc(isCamWidget ? `${camCode ? camCode + ' · ' : ''}${displayName} — Click name to rename` : displayName)}">
+                        <span class="room-card-topbar-title" title="${_esc(camCode ? `${displayName} (${camCode})` : displayName)}">
                             <span class="room-card-topbar-icon"><i class="${_esc(iconClass)}"></i></span>
-                            ${camBadgeHtml}<span class="room-card-topbar-name"${nameClickAttr}>${_esc(displayName)}</span>
+                            <span class="room-card-topbar-name">${_esc(displayName)}</span>
                         </span>
                         <div class="room-card-topbar-right">
                             <div class="room-card-view-actions">

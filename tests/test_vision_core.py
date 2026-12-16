@@ -1658,6 +1658,8 @@ def test_nvr_recording_engine_retention_privacy_and_rest_routes(tmp_path):
              patch.object(svc, "get_config", return_value=cfg):
             # Recorded real MP4 clip serves thumbnail cleanly
             real_clip_name = clips[0]["filename"]
+            assert real_clip_name.startswith("HECOS_Helping_Companion_System_REC_")
+            assert clips[0]["recorded_by"] == "HECOS - Helping Companion System"
             with client.get(f"/api/ext/vision_core/recordings/thumb/{real_clip_name}") as r_th:
                 assert r_th.status_code == 200 and r_th.mimetype == "image/jpeg" and len(r_th.data) > 128
 
@@ -1720,12 +1722,13 @@ def test_nvr_recording_engine_retention_privacy_and_rest_routes(tmp_path):
 
 
 def test_control_room_multicam_instances_and_toolbar_layout():
-    """Verify multi-instance webcam_feed_pro tiles, auto Camera IDs/renaming, and home.html toolbar layout."""
+    """Verify generic manifest-driven multi-instance widget tiles, auto slot IDs/renaming, and home.html toolbar layout."""
+    import json
     from pathlib import Path
     from hecos.config.schemas.widgets_schema import WidgetPersistence
     from hecos.modules.web_ui.routes_widgets_room import (
         _base_widget_id,
-        _resolve_webcam_identity,
+        _resolve_slot_identity,
         _resolve_widget_manifest,
     )
 
@@ -1733,38 +1736,47 @@ def test_control_room_multicam_instances_and_toolbar_layout():
     assert _base_widget_id("webcam_feed_pro__rtsp_hall") == "webcam_feed_pro"
     assert _base_widget_id("webcam_feed__rtsp_hall") == "webcam_feed"
 
+    real_manifest = json.loads(
+        Path(os.path.join(_REPO_ROOT, "hecos", "modules", "web_ui", "extensions", "webcam_feed_pro", "manifest.json")).read_text(encoding="utf-8")
+    )
+    assert real_manifest.get("multi_instance") is True
+    assert real_manifest.get("slot_code_prefix") == "CAM"
+    assert real_manifest.get("icon") == "fas fa-video"
+
     active_map = {
         "webcam_feed_pro": {
+            **real_manifest,
             "extension_id": "webcam_feed_pro",
             "display_name": "Webcam Feed Pro",
-            "icon": "fa-video",
             "styles": [],
             "scripts": [],
         }
     }
-    cams = {"rtsp_hall": {"id": "rtsp_hall", "name": "Ingresso RTSP", "kind": "rtsp"}}
+    cams = {"rtsp_hall": {"id": "rtsp_hall", "name": "Ingresso RTSP", "preselect": "vcam:rtsp_hall"}}
     virt = _resolve_widget_manifest("webcam_feed_pro__rtsp_hall", active_map, cams)
     assert virt is not None
     assert virt["extension_id"] == "webcam_feed_pro__rtsp_hall"
     assert virt["base_extension_id"] == "webcam_feed_pro"
     assert virt["preselect_camera"] == "vcam:rtsp_hall"
-    assert "Ingresso RTSP" in virt["display_name"]
+    assert virt["display_name"] == "Webcam Feed Pro"
+    assert "Ingresso RTSP" in virt["cam_display_name"]
     assert virt["cam_code"] == "CAM-02"
 
-    # Legacy alias fallback when old config still points to webcam_feed__*
+    # Legacy alias fallback declared via manifest legacy_aliases
     legacy_virt = _resolve_widget_manifest("webcam_feed__rtsp_hall", active_map, cams)
     assert legacy_virt is not None and legacy_virt["base_extension_id"] == "webcam_feed_pro"
 
     base_manifest = _resolve_widget_manifest("webcam_feed_pro", active_map, {})
     assert base_manifest["cam_code"] == "CAM-01"
-    assert base_manifest["display_name"] == "Camera 1"
+    assert base_manifest["display_name"] == "Webcam Feed Pro"
+    assert base_manifest["cam_display_name"] == "Camera 1"
 
     slot = _resolve_widget_manifest("webcam_feed_pro__cam_2_ab12", active_map, {})
     assert slot is not None and slot["base_extension_id"] == "webcam_feed_pro" and slot["preselect_camera"] == ""
-    assert slot["cam_code"] == "CAM-02" and slot["display_name"] == "Camera 2"
+    assert slot["cam_code"] == "CAM-02" and slot["cam_display_name"] == "Camera 2"
 
     custom_cfg = {"widgets": {"per_widget": {"webcam_feed_pro__cam_3": {"display_name": "Camera Ufficio", "cam_number": 3}}}}
-    ident_custom = _resolve_webcam_identity("webcam_feed_pro__cam_3", cfg=custom_cfg, cams_by_id={})
+    ident_custom = _resolve_slot_identity("webcam_feed_pro__cam_3", active_map["webcam_feed_pro"], cfg=custom_cfg, slots_by_id={})
     assert ident_custom["cam_code"] == "CAM-03"
     assert ident_custom["display_name"] == "Camera Ufficio"
     wp = WidgetPersistence(display_name="Camera Ufficio", cam_number=3)
@@ -1778,6 +1790,105 @@ def test_control_room_multicam_instances_and_toolbar_layout():
     assert 'id="home-edit-btn"' not in header_part
     assert 'id="home-autofit-btn"' in pages_bar_part
     assert 'id="home-edit-btn"' in pages_bar_part
+
+
+def test_webcam_feed_pro_plugin_tools_slash_commands_and_bus(tmp_path):
+    """Verify WEBCAM_PRO__* AI tools, HDCS slash commands, and real-time widget SSE command bus."""
+    import json
+    import threading
+    import time
+    from pathlib import Path
+    from flask import Flask
+    from flask_login import LoginManager
+
+    from hecos.core.commands.registry import CommandRegistry
+    from hecos.core.vision_core.monitor.telemetry_bus import VisionMonitorHub
+    from hecos.hpm.webcam_feed_pro.main import WebcamFeedProPlugin
+    from hecos.modules.web_ui.extensions.vision_core.main import init_routes
+
+    # 1. Command bus enqueue + concurrent ACK roundtrip
+    hub = VisionMonitorHub()
+    assert hub.get_cmd_seq() == 0
+
+    def _sim_browser():
+        time.sleep(0.08)
+        snap = hub.get_snapshot(since_seq=0, since_cmd_seq=0)
+        assert len(snap["commands"]) == 1
+        c = snap["commands"][0]
+        assert c["action"] == "view" and c["params"]["zoom"] == 2.0
+        hub.record_widget_command_ack(
+            c["cmd_id"],
+            ok=True,
+            message="zoom 2.00x",
+            data={"zoom": 2.0},
+            state={"is_live": True, "cam_code": "CAM-01", "cam_display_name": "Camera 1", "zoom": 2.0},
+            widget_instance="webcam_feed_pro",
+        )
+
+    t = threading.Thread(target=_sim_browser, daemon=True)
+    t.start()
+    bus_res = hub.enqueue_widget_command("view", {"zoom": 2.0}, target="CAM-01", timeout_sec=1.5)
+    t.join(timeout=1.5)
+    assert bus_res["ok"] is True and bus_res["acked"] is True
+    assert bus_res["results"][0]["message"] == "zoom 2.00x"
+    assert hub.get_widget_states()["webcam_feed_pro"]["zoom"] == 2.0
+
+    # 2. REST endpoints for widget-command, ack, state
+    app = Flask(__name__)
+    app.secret_key = "test-wf-remote"
+    app.config["LOGIN_DISABLED"] = True
+    LoginManager().init_app(app)
+    with patch("hecos.modules.web_ui.extensions.vision_core.main.start_vision_core"):
+        init_routes(app)
+    client = app.test_client()
+    r_st = client.post(
+        "/api/ext/vision_core/widget-state",
+        json={"widget_instance": "webcam_feed_pro", "state": {"is_live": True, "cam_code": "CAM-01"}},
+    )
+    assert r_st.status_code == 200
+    r_get_st = client.get("/api/ext/vision_core/widget-state")
+    assert r_get_st.status_code == 200 and r_get_st.get_json()["widget_states"]["webcam_feed_pro"]["cam_code"] == "CAM-01"
+
+    r_cmd = client.post(
+        "/api/ext/vision_core/widget-command",
+        json={"action": "power", "params": {"mode": "start"}, "timeout_sec": 0.05},
+    )
+    assert r_cmd.status_code == 200 and r_cmd.get_json()["dispatched"] is True
+
+    # 3. Manifest tool_schema & slash_commands integrity (all 8 tools + 7 commands)
+    plugin = WebcamFeedProPlugin()
+    mf = json.loads(Path(_REPO_ROOT, "hecos", "hpm", "webcam_feed_pro", "manifest.json").read_text(encoding="utf-8"))
+    assert len(mf["tool_schema"]) == 8
+    tool_names = [t["function"]["name"] for t in mf["tool_schema"]]
+    for req_tool in (
+        "WEBCAM_PRO__camera_power",
+        "WEBCAM_PRO__view_control",
+        "WEBCAM_PRO__capture_photo",
+        "WEBCAM_PRO__recording_control",
+        "WEBCAM_PRO__playback_control",
+        "WEBCAM_PRO__recordings_library",
+        "WEBCAM_PRO__hud_and_vision",
+        "WEBCAM_PRO__manage_cameras",
+    ):
+        assert req_tool in tool_names
+        method_name = req_tool.split("__", 1)[1]
+        assert callable(getattr(plugin, method_name))
+
+    assert len(plugin.slash_commands) == 7
+    for sc in plugin.slash_commands:
+        assert callable(getattr(plugin, sc["method"]))
+
+    # 4. Slash command adapters dispatch cleanly with mocked monitor hub
+    with patch("hecos.hpm.webcam_feed_pro.main._get_monitor", return_value=hub):
+        out_zoom = plugin._slash_camzoom("2.5")
+        out_photo = plugin._slash_camphoto("nosend CAM-01")
+        out_rec = plugin._slash_camrec("start")
+        out_play = plugin._slash_camplay("latest")
+        assert "zoom" in out_zoom or "view_control" in out_zoom
+        assert "capture_photo" in out_photo or "Captured" in out_photo
+        assert "recording" in out_rec or "Recording" in out_rec
+        assert "playback" in out_play or "Playing" in out_play
+
 
 
 

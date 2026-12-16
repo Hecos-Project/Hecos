@@ -73,9 +73,36 @@ def sanitize_widgets_yaml(widgets_path, hecos_dir):
             raw = _yaml.safe_load(f) or {}
 
         per_widget = raw.get("widgets", {}).get("per_widget", {})
+        modified = False
+
+        # Migrate legacy `webcam_feed` IDs to `webcam_feed_pro` when installed
+        if "webcam_feed_pro" in allowed_ids and "webcam_feed" not in allowed_ids:
+            for k in list(per_widget.keys()):
+                if k == "webcam_feed" or k.startswith("webcam_feed__"):
+                    new_k = "webcam_feed_pro" + k[len("webcam_feed"):]
+                    if new_k not in per_widget:
+                        per_widget[new_k] = per_widget.pop(k)
+                    else:
+                        per_widget.pop(k)
+                    modified = True
+            for layout_key in ("home_layout", "room_layout"):
+                lay = raw.get("widgets", {}).get(layout_key)
+                if isinstance(lay, list):
+                    new_lay = [("webcam_feed_pro" + w[len("webcam_feed"):]) if (w == "webcam_feed" or str(w).startswith("webcam_feed__")) else w for w in lay]
+                    if new_lay != lay:
+                        raw["widgets"][layout_key] = new_lay
+                        modified = True
+            pages = raw.get("widgets", {}).get("room_pages")
+            if isinstance(pages, list):
+                for pg in pages:
+                    if isinstance(pg, dict) and isinstance(pg.get("widgets"), list):
+                        new_pw = [("webcam_feed_pro" + w[len("webcam_feed"):]) if (w == "webcam_feed" or str(w).startswith("webcam_feed__")) else w for w in pg["widgets"]]
+                        if new_pw != pg["widgets"]:
+                            pg["widgets"] = new_pw
+                            modified = True
+
         stale = [k for k in per_widget if k not in allowed_ids]
 
-        modified = False
         if stale:
             for k in stale:
                 per_widget.pop(k)

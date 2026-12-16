@@ -417,7 +417,7 @@ class VisionOpticalHudConfig(BaseModel):
         description="Show scrolling optical detection & recognition telemetry ticker",
     )
     max_log_lines: int = Field(
-        default=16, ge=4, le=40,
+        default=80, ge=4, le=200,
         description="Maximum number of live telemetry entries retained in the monitor console",
     )
 

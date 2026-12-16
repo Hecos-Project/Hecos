@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ zconfig.language or 'en' }}">
+<html lang="{{ zconfig.language or 'en' }}" class="hecos-control-room">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -156,26 +156,6 @@ button:hover {
     padding: 10px 14px 14px 14px !important;
 }
 
-/* Control Room Header Deduplication:
-   Icon + title live in the outer .room-card-topbar; keep only widget-specific
-   action controls (settings cog, LIVE pill, week arrows, mode select) inside the frame. */
-#main-wrapper .sidebar-card-title > .ql-icon,
-#main-wrapper .sidebar-card-title > .ql-title,
-#main-wrapper .sidebar-card-title > .ql-chevron,
-#main-wrapper .vv-header > .vv-title {
-    display: none !important;
-}
-#main-wrapper .sidebar-card-title {
-    cursor: default !important;
-    min-height: 0 !important;
-    margin-bottom: 4px !important;
-}
-#main-wrapper .sidebar-card-title.cr-header-hidden {
-    display: none !important;
-}
-#main-wrapper .vv-header {
-    justify-content: flex-end !important;
-}
 </style>
 
 {% set tpl_id = base_ext_id or ext_id %}
@@ -187,10 +167,13 @@ button:hover {
 {% endif %}
 
 <script>
+window.HECOS_WIDGET_FRAME = true;
 window.HECOS_WIDGET_INSTANCE = {{ ext_id | tojson }};
 window.HECOS_WIDGET_BASE = {{ tpl_id | tojson }};
+window.HECOS_WIDGET_ICON = {{ (widget_icon or (ext_manifest.icon if ext_manifest else '') or 'fas fa-cube') | tojson }};
 window.HECOS_PRESELECT_CAMERA = {{ (preselect_camera or '') | tojson }};
 window.HECOS_WIDGET_DISPLAY_NAME = {{ (widget_display_name or '') | tojson }};
+window.HECOS_WIDGET_CAM_NAME = {{ (widget_cam_name or '') | tojson }};
 window.HECOS_WIDGET_CAM_NUMBER = {{ (widget_cam_number or 0) | tojson }};
 window.HECOS_WIDGET_CAM_CODE = {{ (widget_cam_code or '') | tojson }};
 </script>
@@ -226,67 +209,22 @@ window.HECOS_WIDGET_CAM_CODE = {{ (widget_cam_code or '') | tojson }};
 <script>
 (function () {
   var EXT_ID = {{ ext_id | tojson }};
-  var BASE_ID = {{ tpl_id | tojson }};
-  var FALLBACK_ICONS = {
-    webcam_feed: 'fas fa-video',
-    webcam_feed_pro: 'fas fa-video',
-    simple_webcam_feed: 'fas fa-video',
-    telemetry_widget: 'fas fa-tachometer-alt',
-    voice_visualizer: 'fas fa-wave-square',
-    reminder: 'fas fa-bell',
-    lists_widget: 'fas fa-list-check',
-    calendar: 'fas fa-calendar-alt',
-    weather_pro_widget: 'fas fa-cloud-sun',
-    quick_links: 'fas fa-bolt'
-  };
+  var DEFAULT_ICON = 'fas fa-cube';
 
-  function _cleanText(el) {
-    if (!el) return '';
-    return String(el.textContent || '').replace(/\s+/g, ' ').trim();
+  function _normalizeIconClass(raw) {
+    var s = String(raw || '').trim();
+    if (/^fa[srbl]?\s+fa-[a-z0-9-]+$/i.test(s)) return s;
+    if (/^fa-[a-z0-9-]+$/i.test(s)) return 'fas ' + s;
+    return DEFAULT_ICON;
   }
 
   function _extractMeta() {
-    var root = document.getElementById('main-wrapper');
-    if (!root) return { iconClass: FALLBACK_ICONS[EXT_ID] || 'fas fa-cube', title: '' };
-
-    var iconEl = root.querySelector('.sidebar-card-title > .ql-icon i, .vv-header > .vv-title i');
-    var iconClass = (iconEl && iconEl.className) ? String(iconEl.className).trim() : '';
-    if (!/^fa[srbl]?\s+fa-[a-z0-9-]+/i.test(iconClass)) {
-      iconClass = FALLBACK_ICONS[EXT_ID] || FALLBACK_ICONS[BASE_ID] || 'fas fa-cube';
-    }
-
-    var titleEl = root.querySelector('.sidebar-card-title > .ql-title, .vv-header > .vv-title');
-    var title = window.HECOS_WIDGET_DISPLAY_NAME || _cleanText(titleEl);
     return {
-      iconClass: iconClass,
-      title: title,
+      iconClass: _normalizeIconClass(window.HECOS_WIDGET_ICON),
+      title: String(window.HECOS_WIDGET_DISPLAY_NAME || '').trim(),
       camNumber: window.HECOS_WIDGET_CAM_NUMBER || 0,
       camCode: window.HECOS_WIDGET_CAM_CODE || ''
     };
-  }
-
-  function _dedupHeaders() {
-    var root = document.getElementById('main-wrapper');
-    if (!root) return;
-    var headers = root.querySelectorAll('.sidebar-card-title');
-    headers.forEach(function (hdr) {
-      // Never collapse widget body when clicking empty space in Control Room utility bar
-      if (hdr.hasAttribute('onclick')) {
-        hdr.removeAttribute('onclick');
-      }
-      var hasControls = false;
-      Array.prototype.forEach.call(hdr.children, function (child) {
-        if (
-          child.classList.contains('ql-icon') ||
-          child.classList.contains('ql-title') ||
-          child.classList.contains('ql-chevron')
-        ) {
-          return;
-        }
-        hasControls = true;
-      });
-      hdr.classList.toggle('cr-header-hidden', !hasControls);
-    });
   }
 
   function _syncMetaToParent() {
@@ -307,16 +245,18 @@ window.HECOS_WIDGET_CAM_CODE = {{ (widget_cam_code or '') | tojson }};
   window.addEventListener('message', function (ev) {
     var d = ev && ev.data;
     if (d && d.type === 'hecos_widget_renamed') {
-      if (d.display_name) window.HECOS_WIDGET_DISPLAY_NAME = String(d.display_name);
+      if (d.display_name) window.HECOS_WIDGET_CAM_NAME = String(d.display_name);
       if (d.camCode) window.HECOS_WIDGET_CAM_CODE = String(d.camCode);
-      if (window.webcamFeed && typeof window.webcamFeed.applyExternalRename === 'function') {
-        window.webcamFeed.applyExternalRename(d.display_name, d.camCode, d.camNumber);
+      try {
+        window.dispatchEvent(new CustomEvent('hecos:widget-renamed', { detail: d }));
+      } catch (e) {}
+      if (typeof window.hecosOnWidgetRename === 'function') {
+        try { window.hecosOnWidgetRename(d); } catch (e) {}
       }
     }
   });
 
   function _init() {
-    _dedupHeaders();
     _syncMetaToParent();
     setTimeout(_syncMetaToParent, 250);
   }

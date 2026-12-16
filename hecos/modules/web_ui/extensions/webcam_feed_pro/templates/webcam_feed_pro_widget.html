@@ -1,9 +1,11 @@
 <div class="sidebar-card" id="webcam-feed-widget">
 
-    <!-- Header (matches System Telemetry exact visual structure) -->
-    <div class="sidebar-card-title wf-header" onclick="webcamFeed.toggleBody()">
+    <!-- Header -->
+    <div class="sidebar-card-title wf-header" {% if not in_control_room %}onclick="webcamFeed.toggleBody()"{% endif %}>
+        {% if not in_control_room %}
         <span class="ql-icon"><i class="fas fa-video"></i></span>
-        <span class="ql-title">Webcam Feed</span>
+        <span class="ql-title">{{ t('ext_webcam_feed_pro_title') }}</span>
+        {% endif %}
         <div class="wf-cam-identity" id="webcam-feed-cam-identity" onclick="event.stopPropagation()">
             <span class="wf-cam-id-pill" id="webcam-feed-cam-id-pill" title="Auto-assigned Camera ID">CAM-01</span>
             <button type="button" class="wf-cam-name-btn" id="webcam-feed-cam-name-btn"
@@ -24,9 +26,11 @@
         <span class="wf-cog" onclick="event.stopPropagation(); webcamFeed.toggleSettings()" title="Webcam Settings">
             <i class="fas fa-cog"></i>
         </span>
+        {% if not in_control_room %}
         <span class="ql-chevron wf-chevron" id="webcam-feed-chevron">
             <i class="fas fa-chevron-down"></i>
         </span>
+        {% endif %}
     </div>
 
     <!-- Strictly Vertical Body: Settings (optional) -> Video Stage -> Bottom Controls -->
@@ -352,13 +356,14 @@
     </div>
 </div>
 
-<link rel="stylesheet" href="/ext/webcam_feed_pro/webcam_feed.css?v=1.4.0">
-<link rel="stylesheet" href="/ext/webcam_feed_pro/hud/hud_styles.css?v=1.4.0">
-<script src="/ext/webcam_feed_pro/hud/hud_overlay.js?v=1.4.0"></script>
-<script src="/ext/webcam_feed_pro/hud/hud_ticker.js?v=1.4.0"></script>
-<script src="/ext/webcam_feed_pro/hud/hud_controller.js?v=1.4.0"></script>
-<script src="/ext/webcam_feed_pro/js/wf_camera.js?v=1.4.0"></script>
-<script src="/ext/webcam_feed_pro/js/wf_capture.js?v=1.4.0"></script>
-<script src="/ext/webcam_feed_pro/js/wf_recorder.js?v=1.4.0"></script>
-<script src="/ext/webcam_feed_pro/js/wf_playback.js?v=1.4.0"></script>
-<script src="/ext/webcam_feed_pro/js/wf_core.js?v=1.4.0"></script>
+<link rel="stylesheet" href="/ext/webcam_feed_pro/webcam_feed.css?v={{ version or '1.5.3' }}&wf=1.5.3">
+<link rel="stylesheet" href="/ext/webcam_feed_pro/hud/hud_styles.css?v={{ version or '1.5.3' }}&wf=1.5.3">
+<script src="/ext/webcam_feed_pro/hud/hud_overlay.js?v={{ version or '1.5.3' }}&wf=1.5.3"></script>
+<script src="/ext/webcam_feed_pro/hud/hud_ticker.js?v={{ version or '1.5.3' }}&wf=1.5.3"></script>
+<script src="/ext/webcam_feed_pro/hud/hud_controller.js?v={{ version or '1.5.3' }}&wf=1.5.3"></script>
+<script src="/ext/webcam_feed_pro/js/wf_camera.js?v={{ version or '1.5.3' }}&wf=1.5.3"></script>
+<script src="/ext/webcam_feed_pro/js/wf_capture.js?v={{ version or '1.5.3' }}&wf=1.5.3"></script>
+<script src="/ext/webcam_feed_pro/js/wf_recorder.js?v={{ version or '1.5.3' }}&wf=1.5.3"></script>
+<script src="/ext/webcam_feed_pro/js/wf_playback.js?v={{ version or '1.5.3' }}&wf=1.5.3"></script>
+<script src="/ext/webcam_feed_pro/js/wf_core.js?v={{ version or '1.5.3' }}&wf=1.5.3"></script>
+<script src="/ext/webcam_feed_pro/js/wf_remote.js?v={{ version or '1.5.3' }}&wf=1.5.3"></script>

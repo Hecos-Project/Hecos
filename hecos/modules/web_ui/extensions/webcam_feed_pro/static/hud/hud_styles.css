@@ -343,7 +343,7 @@
 #webcam-feed-widget.wf-hud-wide #webcam-feed-body {
     display: grid !important;
     grid-template-columns: minmax(0, 1.45fr) minmax(220px, 1fr);
-    grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr);
+    grid-template-rows: auto max-content auto auto auto minmax(min-content, 1fr);
     gap: 6px 8px;
     align-content: start;
 }
@@ -356,6 +356,7 @@
 #webcam-feed-widget.wf-hud-wide #webcam-feed-stage {
     grid-column: 1;
     grid-row: 2;
+    align-self: start;
 }
 
 #webcam-feed-widget.wf-hud-wide #webcam-feed-stage-resizer {
@@ -365,8 +366,34 @@
 
 #webcam-feed-widget.wf-hud-wide #webcam-feed-telemetry-panel {
     grid-column: 2;
-    grid-row: 2 / span 5;
+    grid-row: 2 / -1;
     min-height: 0;
+}
+
+#webcam-feed-widget.wf-hud-wide #webcam-feed-telemetry-panel.has-custom-log-h,
+#webcam-feed-widget.wf-hud-wide #webcam-feed-telemetry-panel.is-log-collapsed {
+    align-self: start;
+}
+
+#main-wrapper #webcam-feed-widget:not(.wf-hud-wide) #webcam-feed-telemetry-panel:not(.has-custom-log-h):not(.is-log-collapsed) {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+#main-wrapper #webcam-feed-widget:not(.wf-hud-wide) #wf-mon-log-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+#main-wrapper #webcam-feed-widget:not(.wf-hud-wide) #webcam-feed-monitor-log:not(.has-custom-log-h):not(.is-log-collapsed) {
+    flex: 1 1 auto;
+    min-height: 68px;
+    max-height: none;
+}
+
+#main-wrapper #webcam-feed-telemetry-panel.has-custom-log-h,
+#main-wrapper #webcam-feed-telemetry-panel.is-log-collapsed {
+    flex: 0 0 auto;
 }
 
 #webcam-feed-widget.wf-hud-wide #wf-mon-log-wrap {
@@ -380,6 +407,10 @@
 }
 
 #webcam-feed-widget.wf-hud-wide #webcam-feed-monitor-log.has-custom-log-h {
+    flex: 0 0 auto;
+}
+
+#webcam-feed-monitor-log.has-custom-log-h {
     flex: 0 0 auto;
 }
 
@@ -397,8 +428,9 @@
 #webcam-feed-widget.wf-hud-wide #webcam-feed-clips-drawer {
     grid-column: 1;
     grid-row: 6;
-    height: 100%;
-    min-height: 110px;
+    height: auto;
+    min-height: 135px;
+    align-self: stretch;
 }
 
 /* 1-Column Stacked with Log Above Video */

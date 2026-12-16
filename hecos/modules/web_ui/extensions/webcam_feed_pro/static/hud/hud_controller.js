@@ -25,6 +25,7 @@
         _pollTimer: null,
         _resizeObs: null,
         _lastSeq: 0,
+        _lastCmdSeq: 0,
         _lastSnapshot: null,
         _serverHudCfg: null,
         _wfHost: null,
@@ -55,7 +56,7 @@
                 showMotion: this._getBoolPref(LS_KEYS.MOTION, 'show_motion_bar', true),
                 showLog: this._getBoolPref(LS_KEYS.LOG, 'show_event_log', true),
                 showVlmSync: this._serverHudCfg ? (this._serverHudCfg.show_vlm_sync_banner !== false) : true,
-                maxLines: Number((this._serverHudCfg && this._serverHudCfg.max_log_lines) || 16),
+                maxLines: Number((this._serverHudCfg && this._serverHudCfg.max_log_lines) || 80),
                 wfState: this._wfHost ? {
                     fitMode: this._wfHost.fitMode,
                     zoom: this._wfHost.zoom,
@@ -165,13 +166,22 @@
             if (data.seq && data.seq > this._lastSeq) {
                 this._lastSeq = Number(data.seq);
             }
+            if (typeof data.cmd_seq === 'number' && data.cmd_seq > this._lastCmdSeq) {
+                this._lastCmdSeq = Number(data.cmd_seq);
+            }
             this._lastSnapshot = data;
+            if (Array.isArray(data.commands) && data.commands.length && window.webcamFeedRemote) {
+                try {
+                    window.webcamFeedRemote.handleCommands(data.commands);
+                } catch (_) {}
+            }
             this.renderFrame();
         },
 
         async fetchSnapshot() {
             try {
-                const res = await fetch(`/api/ext/vision_core/monitor/snapshot?since_seq=${this._lastSeq}`, { cache: 'no-store' });
+                const cmdQs = this._lastCmdSeq ? `&since_cmd_seq=${this._lastCmdSeq}` : '';
+                const res = await fetch(`/api/ext/vision_core/monitor/snapshot?since_seq=${this._lastSeq}${cmdQs}`, { cache: 'no-store' });
                 if (!res.ok) return;
                 const data = await res.json();
                 this._applySnapshot(data);
@@ -206,9 +216,7 @@
         _startPollFallback() {
             if (this._pollTimer) return;
             this._pollTimer = setInterval(() => {
-                if (this.getOptions().hudEnabled) {
-                    this.fetchSnapshot();
-                }
+                this.fetchSnapshot();
             }, 2000);
         },
 
@@ -247,10 +255,8 @@
             localStorage.setItem(LS_KEYS.ENABLED, String(next));
             if (next) {
                 this.fetchSnapshot();
-                this._connectStream();
-            } else {
-                this._disconnectStream();
             }
+            this._connectStream();
             this.renderFrame();
         },
 
@@ -330,7 +336,7 @@
                 if (rawH < 24) {
                     this._setLogCollapsed(true, false);
                 } else {
-                    const maxH = Math.max(320, window.innerHeight - 160);
+                    const maxH = Math.max(1200, (window.innerHeight || 800) * 2);
                     const clamped = Math.max(36, Math.min(maxH, rawH));
                     this._setLogCollapsed(false, false);
                     this._logHeightPx = clamped;
@@ -359,30 +365,35 @@
         },
 
         _applyLogHeight() {
+            const panel = document.getElementById('webcam-feed-telemetry-panel');
             const logBox = document.getElementById('webcam-feed-monitor-log');
             const lbl = document.getElementById('webcam-feed-log-resizer-lbl');
             const ico = document.getElementById('webcam-feed-collapse-log-ico');
             if (!logBox) return;
 
             logBox.classList.toggle('is-log-collapsed', Boolean(this._logCollapsed));
+            if (panel) panel.classList.toggle('is-log-collapsed', Boolean(this._logCollapsed));
             if (ico) ico.className = this._logCollapsed ? 'fas fa-chevron-down' : 'fas fa-chevron-up';
 
             if (this._logCollapsed) {
                 logBox.classList.remove('has-custom-log-h');
+                if (panel) panel.classList.remove('has-custom-log-h');
                 logBox.style.height = '0px';
                 logBox.style.maxHeight = '0px';
                 if (lbl) lbl.textContent = 'Logs Collapsed (click ▼ or drag down)';
             } else if (this._logHeightPx && this._logHeightPx >= 36) {
                 const px = `${Math.round(this._logHeightPx)}px`;
                 logBox.classList.add('has-custom-log-h');
+                if (panel) panel.classList.add('has-custom-log-h');
                 logBox.style.height = px;
                 logBox.style.maxHeight = px;
                 if (lbl) lbl.textContent = `Log ${px}`;
             } else {
                 logBox.classList.remove('has-custom-log-h');
+                if (panel) panel.classList.remove('has-custom-log-h');
                 logBox.style.height = '';
                 logBox.style.maxHeight = '';
-                if (lbl) lbl.textContent = 'Log Height (drag to resize)';
+                if (lbl) lbl.textContent = 'Log Height (Auto-Fill · drag)';
             }
         },
 
@@ -592,9 +603,7 @@
                 this._resizeObs.observe(widget);
             }
             this.fetchSnapshot().then(() => {
-                if (this.getOptions().hudEnabled) {
-                    this._connectStream();
-                }
+                this._connectStream();
                 this.renderFrame();
             });
         },

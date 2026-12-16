@@ -376,17 +376,20 @@
             <div class="cr-widget-picker-list" id="cr-widget-picker-list"></div>
         `;
 
-        const hasWebcam = availableWidgets.some(w => w.extension_id === 'webcam_feed_pro' || w.extension_id === 'webcam_feed');
+        const multiWidgets = (availableWidgets || []).filter(w => w && w.multi_instance);
+        const primaryMulti = multiWidgets.find(w => !String(w.extension_id || '').includes('__')) || multiWidgets[0] || null;
+        const multiBtnLabel = primaryMulti ? `${primaryMulti.slot_label || primaryMulti.display_name || 'Widget'} Tile` : '';
+        const multiBtnIcon = (primaryMulti && primaryMulti.icon) ? primaryMulti.icon : 'fas fa-plus-square';
         const footerHtml = `
             <div class="cr-modal-footer-left" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="cr-btn cr-btn-link" id="cr-open-hub-widgets">
                     <i class="fas fa-external-link-alt"></i>
                     <span>${esc(tr('room_page_manage_hub', 'Manage all widgets in Central Hub'))}</span>
                 </button>
-                ${hasWebcam ? `
-                <button type="button" class="cr-btn" id="cr-add-camera-slot-btn" title="Add an extra independent Camera Tile to this Control Room page (multi-cam wall)">
-                    <i class="fas fa-video"></i>
-                    <span>+ Camera Tile</span>
+                ${primaryMulti ? `
+                <button type="button" class="cr-btn" id="cr-add-multi-slot-btn" title="Add an extra independent ${esc(multiBtnLabel)} to this Control Room page">
+                    <i class="${esc(multiBtnIcon)}"></i>
+                    <span>+ ${esc(multiBtnLabel)}</span>
                 </button>` : ''}
             </div>
             <div class="cr-modal-footer-right">
@@ -420,44 +423,46 @@
             });
         }
 
-        const camSlotBtn = modal.querySelector('#cr-add-camera-slot-btn');
-        if (camSlotBtn) {
-            camSlotBtn.addEventListener('click', async () => {
+        const multiSlotBtn = modal.querySelector('#cr-add-multi-slot-btn');
+        if (multiSlotBtn && primaryMulti) {
+            multiSlotBtn.addEventListener('click', async () => {
                 const curPage = ctx.getActivePage();
                 if (!curPage) return;
-                camSlotBtn.disabled = true;
+                multiSlotBtn.disabled = true;
                 try {
-                    const proBase = (ctx.getAvailableWidgets() || []).some(w => w && w.extension_id === 'webcam_feed_pro')
-                        ? 'webcam_feed_pro'
-                        : 'webcam_feed';
-                    const isCamId = (wid) => wid === 'webcam_feed_pro' || wid === 'webcam_feed' || String(wid).startsWith('webcam_feed_pro__') || String(wid).startsWith('webcam_feed__');
-                    const allCamIds = new Set();
+                    const baseId = String(primaryMulti.extension_id).split('__')[0];
+                    const slotPrefix = String(primaryMulti.slot_prefix || 'slot').replace(/[^a-z0-9_-]/gi, '') || 'slot';
+                    const codePrefix = String(primaryMulti.slot_code_prefix || 'SLOT').toUpperCase();
+                    const slotLabel = String(primaryMulti.slot_label || primaryMulti.display_name || 'Slot');
+                    const isSlotForBase = (wid) => wid === baseId || String(wid).startsWith(`${baseId}__`);
+                    const allSlotIds = new Set();
                     (ctx.getPages() || []).forEach(p => {
                         (p.widgets || []).forEach(w => {
-                            if (isCamId(w)) allCamIds.add(w);
+                            if (isSlotForBase(w)) allSlotIds.add(w);
                         });
                     });
                     (ctx.getAvailableWidgets() || []).forEach(w => {
                         const eid = w && w.extension_id;
-                        if (isCamId(eid)) allCamIds.add(eid);
+                        if (isSlotForBase(eid)) allSlotIds.add(eid);
                     });
 
+                    const slotRx = new RegExp(`^${baseId}__${slotPrefix}[_-]?(\\d+)`, 'i');
                     let maxNum = 1;
-                    allCamIds.forEach(eid => {
-                        if (eid === 'webcam_feed_pro' || eid === 'webcam_feed') {
+                    allSlotIds.forEach(eid => {
+                        if (eid === baseId) {
                             maxNum = Math.max(maxNum, 1);
                             return;
                         }
-                        const m = String(eid).match(/^webcam_feed(?:_pro)?__cam[_-]?(\d+)/i);
+                        const m = String(eid).match(slotRx);
                         if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10) || 1);
                     });
 
                     let nextNum = Math.max(2, maxNum + 1);
-                    while (allCamIds.has(`${proBase}__cam_${nextNum}`)) {
+                    while (allSlotIds.has(`${baseId}__${slotPrefix}_${nextNum}`)) {
                         nextNum += 1;
                     }
-                    const slotId = `${proBase}__cam_${nextNum}`;
-                    const defaultCamName = `Camera ${nextNum}`;
+                    const slotId = `${baseId}__${slotPrefix}_${nextNum}`;
+                    const defaultSlotName = `${slotLabel} ${nextNum}`;
 
                     const resp = await fetch(`/api/widgets/${encodeURIComponent(slotId)}/room_visible`, {
                         method: 'POST',
@@ -465,21 +470,21 @@
                         body: JSON.stringify({ visible: true, page_id: curPage.id }),
                     });
                     const data = await resp.json();
-                    if (!data.ok) throw new Error(data.error || 'Failed adding camera tile');
+                    if (!data.ok) throw new Error(data.error || 'Failed adding tile');
                     await fetch(`/api/widgets/${encodeURIComponent(slotId)}/room_name`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ display_name: defaultCamName, cam_number: nextNum }),
+                        body: JSON.stringify({ display_name: defaultSlotName, cam_number: nextNum }),
                     }).catch(() => {});
                     closeModal();
                     if (global.controlRoomGrid) {
                         await global.controlRoomGrid.refresh({ force: true, pageId: curPage.id });
                     }
                     notifyCrossTab('update', { pageId: curPage.id });
-                    toast(`Added CAM-${String(nextNum).padStart(2, '0')} (${defaultCamName}) — click its name at the top to rename anytime.`, 'success');
+                    toast(`Added ${codePrefix}-${String(nextNum).padStart(2, '0')} (${defaultSlotName}) — click its name at the top to rename anytime.`, 'success');
                 } catch (err) {
-                    toast(err.message || 'Errore aggiunta camera', 'error');
-                    camSlotBtn.disabled = false;
+                    toast(err.message || 'Errore aggiunta tile', 'error');
+                    multiSlotBtn.disabled = false;
                 }
             });
         }

@@ -104,7 +104,7 @@
                 this.camNumber = Math.max(1, num);
                 this.camCode = String(window.HECOS_WIDGET_CAM_CODE || `CAM-${String(this.camNumber).padStart(2, '0')}`);
 
-                let savedName = String(window.HECOS_WIDGET_DISPLAY_NAME || '').trim();
+                let savedName = String(window.HECOS_WIDGET_CAM_NAME || '').trim();
                 if (!savedName) {
                     try { savedName = String(localStorage.getItem(this.KEY_CAM_NAME) || '').trim(); } catch (_) {}
                 }
@@ -118,7 +118,6 @@
             _syncCameraIdentityUI () {
                 const pill = this.$('webcam-feed-cam-id-pill');
                 const nameEl = this.$('webcam-feed-cam-name');
-                const qtEl = document.querySelector('#webcam-feed-widget .ql-title');
                 const setInp = this.$('webcam-feed-settings-cam-name');
                 const setIdEl = this.$('webcam-feed-settings-cam-id');
 
@@ -127,7 +126,6 @@
                     pill.title = `Auto-assigned ID: ${this.camCode} (slot: ${this.camInstanceId})`;
                 }
                 if (nameEl) nameEl.textContent = this.camDisplayName;
-                if (qtEl) qtEl.textContent = this.camDisplayName;
                 if (setInp && document.activeElement !== setInp) setInp.value = this.camDisplayName;
                 if (setIdEl) setIdEl.textContent = `${this.camCode} · ${this.camInstanceId}`;
             },
@@ -199,7 +197,7 @@
                     this.camDisplayName = String(data.display_name || clean || `Camera ${this.camNumber}`);
                     if (data.cam_code) this.camCode = String(data.cam_code);
                     if (data.cam_number) this.camNumber = Number(data.cam_number);
-                    window.HECOS_WIDGET_DISPLAY_NAME = this.camDisplayName;
+                    window.HECOS_WIDGET_CAM_NAME = this.camDisplayName;
                     window.HECOS_WIDGET_CAM_CODE = this.camCode;
                     window.HECOS_WIDGET_CAM_NUMBER = this.camNumber;
                     try { localStorage.setItem(this.KEY_CAM_NAME, this.camDisplayName); } catch (_) {}
@@ -210,7 +208,7 @@
                             type: 'hecos_widget_meta',
                             extId: inst,
                             iconClass: 'fas fa-video',
-                            title: this.camDisplayName,
+                            title: window.HECOS_WIDGET_DISPLAY_NAME || 'Webcam Feed Pro',
                             camCode: this.camCode,
                             camNumber: this.camNumber,
                         }, '*');
@@ -482,6 +480,43 @@
     );
 
     window.webcamFeed = webcamFeed;
+
+    window.hecosOnWidgetRename = function (d) {
+        if (d && typeof webcamFeed.applyExternalRename === 'function') {
+            webcamFeed.applyExternalRename(d.display_name, d.camCode, d.camNumber);
+        }
+    };
+    window.addEventListener('hecos:widget-renamed', function (ev) {
+        if (ev && ev.detail) window.hecosOnWidgetRename(ev.detail);
+    });
+
+    window.hecosGetAutoFitHeight = function () {
+        const widget = document.getElementById('webcam-feed-widget');
+        if (!widget) return 0;
+        let probe = document.getElementById('wf-autofit-probe-style');
+        if (!probe && document.head) {
+            probe = document.createElement('style');
+            probe.id = 'wf-autofit-probe-style';
+            probe.textContent = [
+                'html, body { height: auto !important; min-height: 0 !important; overflow: visible !important; }',
+                '#main-wrapper, #main-wrapper #webcam-feed-widget { height: auto !important; min-height: 0 !important; }',
+                '#main-wrapper #webcam-feed-body { flex: 0 0 auto !important; height: auto !important; overflow: visible !important; }',
+                '#main-wrapper #webcam-feed-clips-drawer { flex: 0 0 auto !important; height: auto !important; overflow: visible !important; }',
+                '#main-wrapper #webcam-feed-clips-list { flex: 0 0 auto !important; max-height: 360px !important; }',
+                '#webcam-feed-widget.wf-hud-wide #webcam-feed-body { grid-template-rows: auto max-content auto auto auto auto !important; }',
+                '#webcam-feed-widget.wf-hud-wide #webcam-feed-telemetry-panel { height: auto !important; align-self: start !important; }',
+                '#main-wrapper #webcam-feed-telemetry-panel, #main-wrapper #wf-mon-log-wrap { flex: 0 0 auto !important; height: auto !important; }',
+                '#main-wrapper #webcam-feed-monitor-log:not(.has-custom-log-h) { flex: 0 0 auto !important; max-height: 110px !important; }'
+            ].join('\n');
+            document.head.appendChild(probe);
+        }
+        try {
+            void widget.offsetHeight;
+            return Math.ceil(widget.getBoundingClientRect().height || widget.scrollHeight || 0);
+        } finally {
+            if (probe && probe.parentNode) probe.parentNode.removeChild(probe);
+        }
+    };
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => webcamFeed.init());

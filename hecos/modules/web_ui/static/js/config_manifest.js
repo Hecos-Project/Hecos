@@ -198,21 +198,12 @@ window.CONFIG_HUB = {
 };
 
 window.getIconForModule = function(id, name, metaIcon) {
-    if (metaIcon && metaIcon.includes('<i ') && !metaIcon.includes('fa-puzzle-piece')) return metaIcon;
-
-    const extIcons = {
-        'netsearch':           '<i class="fas fa-satellite-dish"></i>',
-        'net_search':          '<i class="fas fa-satellite-dish"></i>',
-        'media_player_widget': '<i class="fas fa-music"></i>',
-        'quick_links':         '<i class="fas fa-bolt"></i>',
-        'calendar':            '<i class="fas fa-calendar-days"></i>',
-        'emoticons':           '<i class="fas fa-face-smile"></i>',
-        'weather_widget':      '<i class="fas fa-cloud-sun"></i>',
-        'telemetry_widget':    '<i class="fas fa-gauge-high"></i>',
-        'weather':             '<i class="fas fa-cloud-sun"></i>',
-        'dashboard':           '<i class="fas fa-gauge-high"></i>'
-    };
-    if (extIcons[id]) return extIcons[id];
+    if (metaIcon && typeof metaIcon === 'string') {
+        const cleaned = metaIcon.trim();
+        if (cleaned.includes('<i ') && !cleaned.includes('fa-puzzle-piece')) return cleaned;
+        if (/^fa[srbl]?\s+fa-[a-z0-9-]+$/i.test(cleaned)) return `<i class="${cleaned}"></i>`;
+        if (/^fa-[a-z0-9-]+$/i.test(cleaned)) return `<i class="fas ${cleaned}"></i>`;
+    }
 
     const item = window.CONFIG_HUB.modules.find(m => m.id === id);
     if (item) return item.icon;

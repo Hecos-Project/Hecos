@@ -1762,5 +1762,147 @@
         "category": "PLUGINS",
         "module_type": "hpm",
         "slash_commands": []
+    },
+    "WEBCAM_PRO": {
+        "description": "Pro multi-camera WebRTC & NVR widget + autonomous AI/voice tool suite (`WEBCAM_PRO__*`) and HDCS direct commands (`/cam`, `/camzoom`, `/camphoto`, `/scatta`, `/rec`, `/playback`, `/clips`, `/hud`).",
+        "commands": {
+            "camera_power": "Turn Webcam Feed Pro camera on/off, check status, or switch video device.",
+            "view_control": "Adjust zoom, fit, horizontal mirror, framing, video/log height or collapse, and monitor layout.",
+            "capture_photo": "Take a snapshot photo from the live Webcam Feed Pro widget and optionally send it to Chat.",
+            "recording_control": "Start, stop, or inspect NVR/WebRTC MP4 video recording and configure microphone audio or burned-in OSD.",
+            "playback_control": "Switch Live/Playback mode, play/pause/skip clips, set speed, toggle recordings drawer, or open recordings folder.",
+            "recordings_library": "List saved NVR clips, inspect forensic technical specs & SHA-256, export JSON report, or delete a clip.",
+            "hud_and_vision": "Toggle Optical Telemetry HUD features (reticles, YOLO objects, motion bar, logs), speed profile, or Privacy Shutter.",
+            "manage_cameras": "List cameras & CAM-XX IDs, rename a camera slot, or add a new multi-camera tile to Control Room."
+        },
+        "status": "ONLINE (DORMANT)",
+        "example": "",
+        "routing_instructions": "WEBCAM_PRO CONTROL RULE: When the user asks to control the Webcam Feed widget, turn cameras on/off, switch camera sources, rename cameras (e.g. CAM-01 / Camera Ufficio), zoom, mirror, collapse video/logs, start/stop MP4 video recording, switch to Playback mode, inspect or play recorded clips, toggle Optical HUD reticles/YOLO objects/motion/privacy shutter, ALWAYS use `WEBCAM_PRO__*` tools. Use `WEBCAM__desktop_screenshot` only when asked to look at the computer screen.",
+        "is_class_based": true,
+        "is_lazy": true,
+        "icon": "📹",
+        "category": "PLUGINS",
+        "module_type": "hpm",
+        "slash_commands": [
+            {
+                "id": "cam",
+                "manifest_version": "1",
+                "aliases": [
+                    "/cam",
+                    "/camera"
+                ],
+                "description": "Control Webcam Feed Pro camera power, devices, list & rename",
+                "usage": "/cam [start|stop|status|list|add|switch <name>|rename <id> <name>]",
+                "example": "/cam start",
+                "icon": "📹",
+                "method": "_slash_cam",
+                "args_schema": {
+                    "args": "str?"
+                },
+                "requires_args": false
+            },
+            {
+                "id": "camzoom",
+                "manifest_version": "1",
+                "aliases": [
+                    "/camzoom",
+                    "/zoomcam"
+                ],
+                "description": "Adjust zoom, fit, mirror, framing, or collapse video/logs",
+                "usage": "/camzoom [<zoom>|in|out|fit|mirror|fill|collapse|logs]",
+                "example": "/camzoom 2.0",
+                "icon": "🔍",
+                "method": "_slash_camzoom",
+                "args_schema": {
+                    "args": "str?"
+                },
+                "requires_args": false
+            },
+            {
+                "id": "camphoto",
+                "manifest_version": "1",
+                "aliases": [
+                    "/camphoto",
+                    "/scatta"
+                ],
+                "description": "Take snapshot from Webcam Feed Pro and attach to Chat",
+                "usage": "/camphoto [CAM-01|nosend]",
+                "example": "/scatta",
+                "icon": "📸",
+                "method": "_slash_camphoto",
+                "args_schema": {
+                    "args": "str?"
+                },
+                "requires_args": false
+            },
+            {
+                "id": "camrec",
+                "manifest_version": "1",
+                "aliases": [
+                    "/camrec",
+                    "/rec"
+                ],
+                "description": "Start/stop MP4 video recording or toggle mic audio & OSD",
+                "usage": "/rec [start|stop|status|audio on|off|osd on|off]",
+                "example": "/rec start",
+                "icon": "⏺️",
+                "method": "_slash_camrec",
+                "args_schema": {
+                    "args": "str?"
+                },
+                "requires_args": false
+            },
+            {
+                "id": "camplay",
+                "manifest_version": "1",
+                "aliases": [
+                    "/camplay",
+                    "/playback"
+                ],
+                "description": "Switch Live/Playback mode, play clips, speed, drawer & folder",
+                "usage": "/playback [on|live|latest|next|prev|pause|play|speed <x>|clips|cards|list|folder]",
+                "example": "/playback latest",
+                "icon": "🎬",
+                "method": "_slash_camplay",
+                "args_schema": {
+                    "args": "str?"
+                },
+                "requires_args": false
+            },
+            {
+                "id": "camclips",
+                "manifest_version": "1",
+                "aliases": [
+                    "/camclips",
+                    "/clips"
+                ],
+                "description": "List, inspect forensic technical info, or delete NVR clips",
+                "usage": "/clips [list|info [filename]|delete <filename>]",
+                "example": "/clips info",
+                "icon": "🗂️",
+                "method": "_slash_camclips",
+                "args_schema": {
+                    "args": "str?"
+                },
+                "requires_args": false
+            },
+            {
+                "id": "camhud",
+                "manifest_version": "1",
+                "aliases": [
+                    "/camhud",
+                    "/hud"
+                ],
+                "description": "Control Optical HUD overlays, YOLO objects, speed & shutter",
+                "usage": "/hud [on|off|reticles|objects|clear|quiet|balanced|live|shutter open|close]",
+                "example": "/hud objects on",
+                "icon": "🎯",
+                "method": "_slash_camhud",
+                "args_schema": {
+                    "args": "str?"
+                },
+                "requires_args": false
+            }
+        ]
     }
 }

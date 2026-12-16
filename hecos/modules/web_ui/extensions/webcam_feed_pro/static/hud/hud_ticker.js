@@ -168,7 +168,7 @@
         if (!hudEnabled || !showLog) return;
 
         const incoming = (snapshot && Array.isArray(snapshot.events)) ? snapshot.events : [];
-        const maxLines = Math.max(4, Math.min(40, Number((opts && opts.maxLines) || 16)));
+        const maxLines = Math.max(80, Math.min(200, Number((opts && opts.maxLines) || 80)));
         incoming.forEach((ev) => {
             if (!ev || !ev.seq) return;
             if (_history.some((x) => x.seq === ev.seq)) return;

@@ -46,7 +46,7 @@ def build_clip_filename(camera_id: str, trigger: str = "manual", part: int = 1, 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     part_suffix = f"_p{int(part):02d}" if int(part) > 1 else ""
     clean_ext = ext if str(ext).startswith(".") else f".{ext}"
-    return f"rec_{cam_tok}_{trig_tok}_{stamp}{part_suffix}{clean_ext}"
+    return f"HECOS_Helping_Companion_System_REC_{cam_tok}_{trig_tok}_{stamp}{part_suffix}{clean_ext}"
 
 
 def write_clip_meta(clip_path: Path, meta: Dict[str, Any]) -> None:
@@ -244,10 +244,17 @@ def list_recordings(
             meta = read_clip_meta(p)
             dirty_meta = False
             cid = str(meta.get("camera_id") or "")
-            if not cid and p.stem.startswith("rec_"):
-                parts = p.stem.split("_")
-                if len(parts) >= 4:
-                    cid = parts[1]
+            if not cid:
+                stem = p.stem
+                if stem.startswith("HECOS_Helping_Companion_System_REC_"):
+                    rest = stem[len("HECOS_Helping_Companion_System_REC_"):]
+                    parts = rest.split("_")
+                    if len(parts) >= 3:
+                        cid = parts[0]
+                elif stem.startswith("rec_"):
+                    parts = stem.split("_")
+                    if len(parts) >= 4:
+                        cid = parts[1]
 
             if cam_filter and cid.strip().lower() != cam_filter:
                 continue
@@ -280,6 +287,7 @@ def list_recordings(
 
             items.append({
                 "filename": p.name,
+                "recorded_by": str(meta.get("recorded_by") or "HECOS - Helping Companion System"),
                 "camera_id": cid or "unknown",
                 "trigger": str(meta.get("trigger") or "manual"),
                 "has_audio": bool(meta.get("has_audio", False)),

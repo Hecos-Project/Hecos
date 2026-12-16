@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import threading
 import time
+import uuid
 from collections import deque
 from datetime import datetime
 from typing import Any, Deque, Dict, List, Optional
@@ -16,10 +17,14 @@ from typing import Any, Deque, Dict, List, Optional
 class VisionMonitorHub:
     """In-memory telemetry state and bounded event ticker for live optical monitoring."""
 
-    def __init__(self, max_events: int = 40) -> None:
+    def __init__(self, max_events: int = 200) -> None:
         self._lock = threading.RLock()
         self._seq: int = 0
+        self._cmd_seq: int = 0
         self._events: Deque[Dict[str, Any]] = deque(maxlen=max(10, int(max_events)))
+        self._commands: Deque[Dict[str, Any]] = deque(maxlen=100)
+        self._cmd_acks: Dict[str, Dict[str, Any]] = {}
+        self._widget_states: Dict[str, Dict[str, Any]] = {}
         self._cond = threading.Condition(self._lock)
         self._reset_locked()
 
@@ -414,6 +419,121 @@ class VisionMonitorHub:
                     camera_id=camera_id,
                 )
 
+    def get_cmd_seq(self) -> int:
+        with self._lock:
+            return self._cmd_seq
+
+    def enqueue_widget_command(
+        self,
+        action: str,
+        params: Optional[Dict[str, Any]] = None,
+        target: str = "",
+        timeout_sec: float = 1.6,
+    ) -> Dict[str, Any]:
+        """Dispatch a real-time command to live Webcam Feed Pro widget(s) and await fast ACK."""
+        cmd_id = f"wfc_{uuid.uuid4().hex[:10]}"
+        ev = threading.Event()
+        with self._lock:
+            self._cmd_seq += 1
+            self._seq += 1
+            cmd_obj = {
+                "cmd_id": cmd_id,
+                "cmd_seq": self._cmd_seq,
+                "action": str(action or "").strip(),
+                "params": dict(params or {}),
+                "target": str(target or "").strip(),
+                "ts": round(time.time(), 3),
+            }
+            self._commands.append(cmd_obj)
+            self._cmd_acks[cmd_id] = {
+                "event": ev,
+                "results": [],
+                "ts": time.time(),
+            }
+            # Trim old ack entries (> 120s)
+            cutoff = time.time() - 120.0
+            for k in [k for k, v in self._cmd_acks.items() if float(v.get("ts") or 0.0) < cutoff]:
+                self._cmd_acks.pop(k, None)
+            self._cond.notify_all()
+
+        if timeout_sec > 0:
+            ev.wait(timeout=max(0.05, float(timeout_sec)))
+
+        with self._lock:
+            ack_entry = self._cmd_acks.get(cmd_id) or {}
+            results = list(ack_entry.get("results") or [])
+            states = {k: dict(v) for k, v in self._widget_states.items()}
+
+        if results:
+            first_ok = any(bool(r.get("ok", True)) for r in results)
+            return {
+                "ok": first_ok,
+                "dispatched": True,
+                "acked": True,
+                "cmd_id": cmd_id,
+                "results": results,
+                "widget_states": states,
+            }
+        return {
+            "ok": True,
+            "dispatched": True,
+            "acked": False,
+            "cmd_id": cmd_id,
+            "results": [],
+            "widget_states": states,
+        }
+
+    def record_widget_command_ack(
+        self,
+        cmd_id: str,
+        *,
+        ok: bool = True,
+        message: str = "",
+        data: Optional[Dict[str, Any]] = None,
+        state: Optional[Dict[str, Any]] = None,
+        widget_instance: str = "",
+    ) -> bool:
+        with self._lock:
+            if widget_instance and isinstance(state, dict):
+                self._widget_states[str(widget_instance)] = {
+                    **dict(state),
+                    "widget_instance": str(widget_instance),
+                    "updated_ts": time.time(),
+                }
+            entry = self._cmd_acks.get(str(cmd_id or ""))
+            if entry is None:
+                return False
+            entry.setdefault("results", []).append({
+                "ok": bool(ok),
+                "message": str(message or ""),
+                "data": dict(data or {}),
+                "widget_instance": str(widget_instance or ""),
+            })
+            ev = entry.get("event")
+            if isinstance(ev, threading.Event):
+                ev.set()
+            return True
+
+    def update_widget_state(self, widget_instance: str, state: Dict[str, Any]) -> None:
+        if not widget_instance or not isinstance(state, dict):
+            return
+        with self._lock:
+            self._widget_states[str(widget_instance)] = {
+                **dict(state),
+                "widget_instance": str(widget_instance),
+                "updated_ts": time.time(),
+            }
+
+    def get_widget_states(self) -> Dict[str, Dict[str, Any]]:
+        with self._lock:
+            now_w = time.time()
+            # Prune inactive instances unseen for > 180s
+            fresh = {}
+            for k, v in self._widget_states.items():
+                if (now_w - float(v.get("updated_ts") or 0.0)) <= 180.0:
+                    fresh[k] = dict(v)
+            return fresh
+
     def wait_for_update(self, last_seq: int, timeout_sec: float = 15.0) -> int:
         with self._cond:
             if self._seq <= last_seq:
@@ -424,7 +544,8 @@ class VisionMonitorHub:
         self,
         *,
         since_seq: int = 0,
-        max_events: int = 20,
+        since_cmd_seq: Optional[int] = None,
+        max_events: int = 120,
         hud_cfg: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         with self._lock:
@@ -440,9 +561,14 @@ class VisionMonitorHub:
             ev_list = [e for e in self._events if int(e.get("seq", 0)) > int(since_seq)]
             if max_events > 0 and len(ev_list) > max_events:
                 ev_list = ev_list[-max_events:]
+            cmd_list = []
+            if since_cmd_seq is not None:
+                cmd_list = [c for c in self._commands if int(c.get("cmd_seq", 0)) > int(since_cmd_seq)]
             return {
                 "ok": True,
                 "seq": self._seq,
+                "cmd_seq": self._cmd_seq,
+                "commands": cmd_list,
                 "pipeline_phase": self._pipeline_phase,
                 "pause_reason": self._pause_reason,
                 "active_camera_id": self._active_camera_id,

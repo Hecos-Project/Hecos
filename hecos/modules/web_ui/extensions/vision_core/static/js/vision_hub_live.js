@@ -236,8 +236,8 @@
                             </label>
                         </div>
                         <div class="field">
-                            <label for="vc-hud-max-lines">Max Log Lines (4–40)</label>
-                            <input type="number" id="vc-hud-max-lines" min="4" max="40" step="1" value="16" class="config-input" onchange="window.vcSaveConfig()">
+                            <label for="vc-hud-max-lines">Max Log Lines (4–200)</label>
+                            <input type="number" id="vc-hud-max-lines" min="4" max="200" step="1" value="80" class="config-input" onchange="window.vcSaveConfig()">
                         </div>
                     </div>
 

@@ -22,6 +22,158 @@
     let _lastRenderedPageId = null;
     let _refreshSeq = 0;             // Monotonic counter to drop stale in-flight fetches
     let _context = 'sidebar';
+    let _scrollRestoring = false;
+    let _scrollSaveTimer = null;
+    let _scrollRestoreTimers = [];
+    let _scrollListenersBound = false;
+    const _restoredPages = new Set();
+    const _userInteractedPages = new Set();
+
+    function _scrollKey(pageId) {
+        return `hecos_cr_scroll:${_context}:${pageId || 'main'}`;
+    }
+
+    function _isSidebarPanelOpen() {
+        if (_context !== 'sidebar') return true;
+        const panel = document.getElementById('control-room-panel');
+        return Boolean(panel && panel.classList.contains('open') && _grid && _grid.offsetWidth >= 50);
+    }
+
+    function _readSavedScroll(pageId) {
+        try {
+            const raw = localStorage.getItem(_scrollKey(pageId));
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object') return null;
+            return {
+                gridTop: Math.max(0, Number(parsed.gridTop) || 0),
+                winTop: Math.max(0, Number(parsed.winTop) || 0),
+            };
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function _readCurrentScroll() {
+        return {
+            gridTop: _grid ? Math.max(0, Math.round(_grid.scrollTop || 0)) : 0,
+            winTop: (_context === 'standalone')
+                ? Math.max(0, Math.round(window.scrollY || (document.scrollingElement && document.scrollingElement.scrollTop) || 0))
+                : 0,
+        };
+    }
+
+    function _canWriteScroll(pageId) {
+        const pid = pageId || _lastRenderedPageId;
+        if (!pid || _isRendering || _scrollRestoring) return false;
+        if (!_restoredPages.has(pid)) return false;
+        if (!_grid || !_gsGrid || _gsGrid.getGridItems().length === 0) return false;
+        if (!_isSidebarPanelOpen()) return false;
+        return true;
+    }
+
+    function _writeSavedScroll(pageId) {
+        const pid = pageId || _lastRenderedPageId;
+        if (!_canWriteScroll(pid)) return;
+        try {
+            const pos = _readCurrentScroll();
+            localStorage.setItem(_scrollKey(pid), JSON.stringify({
+                gridTop: pos.gridTop,
+                winTop: pos.winTop,
+                ts: Date.now(),
+            }));
+        } catch (_) {}
+    }
+
+    function _clearScrollRestoreTimers() {
+        while (_scrollRestoreTimers.length) {
+            clearTimeout(_scrollRestoreTimers.pop());
+        }
+    }
+
+    function _applyScrollPos(pos) {
+        if (!pos) return;
+        _scrollRestoring = true;
+        try {
+            if (_grid && typeof pos.gridTop === 'number') {
+                _grid.scrollTop = pos.gridTop;
+            }
+            if (_context === 'standalone' && typeof pos.winTop === 'number') {
+                try {
+                    window.scrollTo({ top: pos.winTop, left: window.scrollX || 0, behavior: 'instant' });
+                } catch (_) {
+                    window.scrollTo(window.scrollX || 0, pos.winTop);
+                }
+            }
+        } finally {
+            requestAnimationFrame(() => { _scrollRestoring = false; });
+        }
+    }
+
+    function _scheduleScrollRestore(pageId, overridePos = null) {
+        const pid = pageId || _lastRenderedPageId || 'main';
+        _clearScrollRestoreTimers();
+        const target = overridePos || _readSavedScroll(pid);
+        if (!target || ((target.gridTop || 0) <= 0 && (target.winTop || 0) <= 0)) {
+            _restoredPages.add(pid);
+            return;
+        }
+        _userInteractedPages.delete(pid);
+        const runRestore = () => {
+            if (_lastRenderedPageId !== pid) return;
+            if (!overridePos && _userInteractedPages.has(pid)) return;
+            if (!_isSidebarPanelOpen()) return;
+            _applyScrollPos(target);
+            _restoredPages.add(pid);
+        };
+        requestAnimationFrame(runRestore);
+        if (!overridePos) {
+            [120, 320, 650].forEach((ms) => {
+                _scrollRestoreTimers.push(setTimeout(runRestore, ms));
+            });
+        }
+    }
+
+    function _bindScrollPersistence() {
+        if (_scrollListenersBound || !_grid) return;
+        _scrollListenersBound = true;
+
+        const markUserScroll = () => {
+            if (_lastRenderedPageId) {
+                _userInteractedPages.add(_lastRenderedPageId);
+                _restoredPages.add(_lastRenderedPageId);
+            }
+            _clearScrollRestoreTimers();
+        };
+
+        const onScroll = () => {
+            if (_isRendering || _scrollRestoring) return;
+            clearTimeout(_scrollSaveTimer);
+            _scrollSaveTimer = setTimeout(() => _writeSavedScroll(), 90);
+        };
+
+        _grid.addEventListener('scroll', onScroll, { passive: true });
+        _grid.addEventListener('wheel', markUserScroll, { passive: true });
+        _grid.addEventListener('touchstart', markUserScroll, { passive: true });
+        _grid.addEventListener('pointerdown', markUserScroll, { passive: true });
+
+        if (_context === 'standalone') {
+            if ('scrollRestoration' in history) {
+                try { history.scrollRestoration = 'manual'; } catch (_) {}
+            }
+            window.addEventListener('scroll', onScroll, { passive: true });
+            window.addEventListener('wheel', markUserScroll, { passive: true });
+            window.addEventListener('touchstart', markUserScroll, { passive: true });
+            window.addEventListener('pointerdown', markUserScroll, { passive: true });
+        }
+
+        const flushNow = () => {
+            clearTimeout(_scrollSaveTimer);
+            _writeSavedScroll();
+        };
+        window.addEventListener('pagehide', flushNow);
+        window.addEventListener('beforeunload', flushNow);
+    }
 
     // ─── Cross-tab sync (runs immediately on load) ────────────────────────────
     if (global._roomGridSync) {
@@ -55,6 +207,7 @@
             _grid    = gridEl;
             _editBtn = editBtn || null;
             _context = (_grid && _grid.id === 'home-grid') ? 'standalone' : 'sidebar';
+            _bindScrollPersistence();
 
             if (global.controlRoomPages && typeof global.controlRoomPages.init === 'function') {
                 global.controlRoomPages.init();
@@ -204,6 +357,11 @@
                     ? data.pages.find(p => p.id === resolvedPageId)
                     : null;
                 const pageSwitched = (_lastRenderedPageId !== null && _lastRenderedPageId !== resolvedPageId);
+                if (pageSwitched && _restoredPages.has(_lastRenderedPageId)) {
+                    _writeSavedScroll(_lastRenderedPageId);
+                }
+                const alreadyRestoredPage = _restoredPages.has(resolvedPageId);
+                const preRenderPos = (alreadyRestoredPage && !pageSwitched) ? _readCurrentScroll() : null;
                 _lastRenderedPageId = resolvedPageId;
 
                 const widgets = Array.isArray(data.widgets) ? data.widgets : [];
@@ -220,6 +378,7 @@
                         if (global._roomGridRender) {
                             global._roomGridRender.showEmpty(_grid, activePageObj);
                         }
+                        _restoredPages.add(resolvedPageId);
                     } else {
                         if (global._roomGridRender) {
                             global._roomGridRender.hideEmpty(_grid);
@@ -227,6 +386,7 @@
                                 resetLayout: pageSwitched,
                             });
                         }
+                        _scheduleScrollRestore(resolvedPageId, preRenderPos);
                     }
                     // Preserve edit mode drag/resize capabilities after page switches
                     _gsGrid.enableMove(_editing);
@@ -324,14 +484,7 @@
                                 probeStyle.textContent = [
                                     'html, body { height: auto !important; min-height: 0 !important; overflow: visible !important; }',
                                     '#main-wrapper { height: auto !important; min-height: 0 !important; overflow: visible !important; }',
-                                    '#main-wrapper > *, .sidebar-card { height: auto !important; min-height: 0 !important; }',
-                                    '#main-wrapper #webcam-feed-widget { height: auto !important; min-height: 0 !important; }',
-                                    '#main-wrapper #webcam-feed-body { flex: 0 0 auto !important; height: auto !important; overflow: visible !important; }',
-                                    '#main-wrapper #webcam-feed-clips-drawer { flex: 0 0 auto !important; height: auto !important; overflow: visible !important; }',
-                                    '#main-wrapper #webcam-feed-clips-list { flex: 0 0 auto !important; max-height: 360px !important; }',
-                                    '#webcam-feed-widget.wf-hud-wide #webcam-feed-body { grid-template-rows: auto auto auto auto auto auto !important; }',
-                                    '#webcam-feed-widget.wf-hud-wide #webcam-feed-telemetry-panel { height: auto !important; align-self: start !important; }',
-                                    '#webcam-feed-widget.wf-hud-wide #webcam-feed-monitor-log { flex: 0 0 auto !important; }'
+                                    '#main-wrapper > *, .sidebar-card { height: auto !important; min-height: 0 !important; }'
                                 ].join('\n');
                                 doc.head.appendChild(probeStyle);
                             }
@@ -404,6 +557,16 @@
         lockRefresh(ms = 5000) {
             _ignoringRefreshesUntil = Date.now() + ms;
             console.log(`[RoomGrid] Refresh locked for ${ms}ms`);
+        },
+
+        flushSavedScroll() {
+            clearTimeout(_scrollSaveTimer);
+            _writeSavedScroll();
+        },
+
+        restoreSavedScroll() {
+            if (!_lastRenderedPageId) return;
+            _scheduleScrollRestore(_lastRenderedPageId);
         },
 
         persistLayout() {

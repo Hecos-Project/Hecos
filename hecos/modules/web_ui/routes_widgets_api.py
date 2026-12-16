@@ -10,7 +10,7 @@ from flask import jsonify, request
 from flask_login import login_required
 
 # ── In-memory cache ───────────────────────────────────────────────────────────
-_WIDGETS_CACHE: dict = {}  # {"data": [...], "ts": float}
+_WIDGETS_CACHE: dict = {}  # {lang: {"data": [...], "ts": float}}
 _WIDGETS_CACHE_TTL = 30    # seconds
 
 def invalidate_widgets_cache() -> None:
@@ -26,12 +26,16 @@ def init_widget_api_routes(app, config_manager, _log, _get_config, _save_config)
     def api_get_widgets():
         """
         Returns all sidebar widgets with their current status.
-        Results are cached in-memory (TTL: _WIDGETS_CACHE_TTL seconds).
+        Results are cached in-memory per active language (TTL: _WIDGETS_CACHE_TTL seconds).
         Response: { ok: true, widgets: [ {...manifest, plugin_active, visible, order_index } ] }
         """
+        from hecos.core.i18n.translator import get_translator
+        lang = getattr(get_translator(), "language", "en") or "en"
+
         # ── Cache hit ─────────────────────────────────────────────────────────
-        if _WIDGETS_CACHE.get("data") and (time.time() - _WIDGETS_CACHE.get("ts", 0)) < _WIDGETS_CACHE_TTL:
-            return jsonify({"ok": True, "widgets": _WIDGETS_CACHE["data"], "cached": True})
+        entry = _WIDGETS_CACHE.get(lang)
+        if entry and entry.get("data") and (time.time() - entry.get("ts", 0)) < _WIDGETS_CACHE_TTL:
+            return jsonify({"ok": True, "widgets": entry["data"], "cached": True})
         # ──────────────────────────────────────────────────────────────────────
 
         from hecos.core.system.extension_loader import get_all_widgets
@@ -40,8 +44,7 @@ def init_widget_api_routes(app, config_manager, _log, _get_config, _save_config)
             widgets = get_all_widgets(config=cfg)
 
             # ── Save to cache ─────────────────────────────────────────────────
-            _WIDGETS_CACHE["data"] = widgets
-            _WIDGETS_CACHE["ts"]   = time.time()
+            _WIDGETS_CACHE[lang] = {"data": widgets, "ts": time.time()}
             # ──────────────────────────────────────────────────────────────────
 
             return jsonify({"ok": True, "widgets": widgets})

@@ -27,10 +27,13 @@ def init_vision_monitor_routes(app) -> None:
             svc = _vc_main.get_vision_core()
             cfg = svc.get_config()
             since_seq = int(request.args.get("since_seq", 0) or 0)
+            raw_cmd_seq = request.args.get("since_cmd_seq")
+            since_cmd_seq = int(raw_cmd_seq) if raw_cmd_seq not in (None, "") else None
             hud_cfg = cfg.optical_hud.model_dump(mode="json")
             snap = get_vision_monitor().get_snapshot(
                 since_seq=since_seq,
-                max_events=int(hud_cfg.get("max_log_lines", 16) or 16),
+                since_cmd_seq=since_cmd_seq,
+                max_events=max(80, int(hud_cfg.get("max_log_lines", 80) or 80)),
                 hud_cfg=hud_cfg,
             )
             snap["vision_enabled"] = bool(cfg.enabled)
@@ -63,11 +66,13 @@ def init_vision_monitor_routes(app) -> None:
 
         def _gen():
             last_sent = max(0, start_seq - 1)
+            last_cmd_seq = mon.get_cmd_seq()
             cfg = svc.get_config()
             hud_cfg = cfg.optical_hud.model_dump(mode="json")
             init_snap = mon.get_snapshot(
                 since_seq=0,
-                max_events=int(hud_cfg.get("max_log_lines", 16) or 16),
+                since_cmd_seq=last_cmd_seq,
+                max_events=max(80, int(hud_cfg.get("max_log_lines", 80) or 80)),
                 hud_cfg=hud_cfg,
             )
             init_snap["vision_enabled"] = bool(cfg.enabled)
@@ -76,6 +81,7 @@ def init_vision_monitor_routes(app) -> None:
             init_snap["reactivity_profile"] = str(getattr(cfg.live_vision, "reactivity_profile", "balanced") or "balanced")
             init_snap["ignored_zones"] = _serialize_ignored_zones(cfg)
             last_sent = int(init_snap.get("seq", 0))
+            last_cmd_seq = int(init_snap.get("cmd_seq", last_cmd_seq))
             yield f"data: {json.dumps(init_snap)}\n\n"
 
             while True:
@@ -85,7 +91,8 @@ def init_vision_monitor_routes(app) -> None:
                     hud_now = cfg_now.optical_hud.model_dump(mode="json")
                     delta = mon.get_snapshot(
                         since_seq=last_sent,
-                        max_events=int(hud_now.get("max_log_lines", 16) or 16),
+                        since_cmd_seq=last_cmd_seq,
+                        max_events=max(80, int(hud_now.get("max_log_lines", 80) or 80)),
                         hud_cfg=hud_now,
                     )
                     delta["vision_enabled"] = bool(cfg_now.enabled)
@@ -94,6 +101,7 @@ def init_vision_monitor_routes(app) -> None:
                     delta["reactivity_profile"] = str(getattr(cfg_now.live_vision, "reactivity_profile", "balanced") or "balanced")
                     delta["ignored_zones"] = _serialize_ignored_zones(cfg_now)
                     last_sent = int(delta.get("seq", cur_seq))
+                    last_cmd_seq = int(delta.get("cmd_seq", last_cmd_seq))
                     yield f"data: {json.dumps(delta)}\n\n"
                 else:
                     yield ": keepalive\n\n"
@@ -201,3 +209,55 @@ def init_vision_monitor_routes(app) -> None:
         except Exception as exc:
             logger.error(f"[Ext:VisionCore] ignored-zone clear error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/vision_core/widget-command", methods=["POST"])
+    @login_required
+    def api_vision_core_widget_command():
+        try:
+            body = request.get_json(silent=True) or {}
+            action = str(body.get("action") or "").strip()
+            if not action:
+                return jsonify({"ok": False, "error": "action is required"}), 400
+            params = body.get("params") if isinstance(body.get("params"), dict) else {}
+            target = str(body.get("target") or "").strip()
+            timeout_sec = float(body.get("timeout_sec", 1.6) or 1.6)
+            res = get_vision_monitor().enqueue_widget_command(
+                action=action,
+                params=params,
+                target=target,
+                timeout_sec=min(5.0, max(0.0, timeout_sec)),
+            )
+            return jsonify(res)
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/vision_core/widget-command/ack", methods=["POST"])
+    @login_required
+    def api_vision_core_widget_command_ack():
+        try:
+            body = request.get_json(silent=True) or {}
+            cmd_id = str(body.get("cmd_id") or "").strip()
+            recorded = get_vision_monitor().record_widget_command_ack(
+                cmd_id,
+                ok=bool(body.get("ok", True)),
+                message=str(body.get("message") or ""),
+                data=body.get("data") if isinstance(body.get("data"), dict) else None,
+                state=body.get("state") if isinstance(body.get("state"), dict) else None,
+                widget_instance=str(body.get("widget_instance") or ""),
+            )
+            return jsonify({"ok": True, "matched": recorded})
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/vision_core/widget-state", methods=["GET", "POST"])
+    @login_required
+    def api_vision_core_widget_state():
+        mon = get_vision_monitor()
+        if request.method == "POST":
+            body = request.get_json(silent=True) or {}
+            inst = str(body.get("widget_instance") or body.get("instance") or "").strip()
+            state = body.get("state") if isinstance(body.get("state"), dict) else {}
+            if inst and state:
+                mon.update_widget_state(inst, state)
+            return jsonify({"ok": True})
+        return jsonify({"ok": True, "widget_states": mon.get_widget_states()})

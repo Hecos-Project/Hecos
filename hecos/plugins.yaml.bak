@@ -1,0 +1,144 @@
+plugins:
+  DASHBOARD:
+    enabled: true
+    lazy_load: false
+    console_telemetry_enabled: true
+    console_telemetry_cpu: false
+    console_telemetry_ram: false
+    console_telemetry_vram: false
+  HELP:
+    enabled: true
+    lazy_load: true
+    show_disabled: false
+  SYSTEM:
+    enabled: true
+    lazy_load: false
+    enable_config_set: true
+    shell_command_timeout: 15
+    shell_command_whitelist: []
+    explorer_mappings: {}
+    programs: {}
+  WEB_UI:
+    enabled: true
+    lazy_load: false
+    port: 7070
+    api_port: 5000
+    auto_open_browser: false
+    https_enabled: false
+    force_login: true
+    cert_file: certs/cert.pem
+    key_file: certs/key.pem
+    control_room_panel: true
+    control_room_home: true
+    chatui_welcome_mode: hybrid
+    chatui_cursor_style: console
+    dcc_new_first: true
+    dcc_new_highlight_hours: 72
+    chatui_show_msg_save_btn: true
+    chatui_show_topbar_export_btn: true
+    chatui_export_default_format: md
+    chatui_export_quick_save: false
+    chatui_export_include_meta: true
+    chatui_export_include_trace: true
+    chatui_export_include_thinking: false
+    chatui_export_default_dir: ''
+  EXECUTOR:
+    enabled: true
+    lazy_load: false
+    timeout_seconds: 10
+    enable_shell_commands: true
+    shell_timeout: 15
+    max_read_lines: 200
+    workspace_dir: media/sandbox
+    important_paths: {}
+    coding_enabled: false
+    auto_verify_syntax_on_write: true
+    auto_run_existing_tests_on_write: true
+    auto_generate_unit_tests: false
+    default_run_timeout_seconds: 30
+    allow_ui_script_execution: true
+    aider_enabled: true
+    aider_global_preset: hecos_coder
+    aider_model: ''
+    aider_num_ctx: 0
+    aider_edit_format: ''
+    aider_auto_lint: true
+    enable_anti_hallucination_guard: true
+    anti_hallucination_directive: 'CRITICAL EXECUTOR ANTI-HALLUCINATION DIRECTIVE:
+
+      1. NEVER claim, imply, or announce that files or apps were created, edited,
+      fixed, verified, or started unless you ACTUALLY called an EXECUTOR tool (`EXECUTOR__read_file`,
+      `EXECUTOR__run_aider_task`, `EXECUTOR__patch_file`, `EXECUTOR__write_file`,
+      `EXECUTOR__start_app`, `EXECUTOR__run_project_test`) and observed its real output
+      in this turn.
+
+      2. When asked to inspect, fix, or build a project, DO NOT paste full updated
+      files in chat claiming the fix is applied: invoke `EXECUTOR__read_file` first
+      or `EXECUTOR__run_aider_task` / `EXECUTOR__patch_file` directly on disk, then
+      verify with `EXECUTOR__start_app` or `EXECUTOR__run_project_test`.
+
+      3. If your model is in text-only tool mode, emit explicit `EXECUTOR__tool_name(arg="...")`
+      calls and always use forward slashes `/` in Windows paths (e.g. `C:/Hecos/hecos/media/workspace/...`).
+
+      4. Execute step by step: write 1-2 concise files per turn via `EXECUTOR__write_file`
+      (or delegate multi-file generation to `EXECUTOR__run_aider_task`) and wait for
+      disk confirmation BEFORE calling `check_syntax`, `run_project_test`, `start_app`,
+      or `probe_url`.'
+    model_directive_override: ''
+  ACTION_PLANS:
+    enabled: true
+    lazy_load: false
+    llm_callable: true
+    plan_mode: manual
+    auto_plan_min_steps_hint: 3
+    planning_directive: ''
+    expose_tools_in_custom_presets: true
+    checkpoint_enabled: true
+    resume_banner_enabled: true
+    resume_extra_steps: 10
+    retention_days: 14
+    flows_checkpoint_enabled: true
+    approval_timeout_seconds: 300
+  BROWSER:
+    enabled: true
+    lazy_load: true
+    headless: false
+    block_ads: true
+    startup_url: http://localhost:7070
+    browser_type: chromium
+    browser_engine_mode: cdp_mode
+    cdp_port: 9222
+    thread_timeout: 60.0
+    nav_timeout: 30.0
+    wait_timeout: 8.0
+    action_timeout: 5.0
+    search:
+      enabled: true
+      default_mode: clear
+      default_limit: 15
+      safe_search: false
+      auto_fallback_tor: true
+      tor:
+        enabled: false
+        socks_port: 9055
+        control_port: 9056
+        use_system_tor_if_available: true
+        auto_start: true
+        custom_proxy_url: ''
+      searxng:
+        enabled: false
+        url: http://localhost:8080
+        custom_engines: ''
+      vision:
+        verify_results: true
+        max_thumbnails: 4
+      engines: {}
+      max_concurrent_engines: 6
+      request_timeout_sec: 12.0
+  AUTOMATION:
+    enabled: true
+    move_duration: 0.15
+    type_interval: 0.02
+    allow_window_control: true
+  extra_dirs: []
+extensions: {}

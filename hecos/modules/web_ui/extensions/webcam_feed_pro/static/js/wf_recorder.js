@@ -144,18 +144,18 @@
                         const now = new Date();
                         const pad = (n) => String(n).padStart(2, '0');
                         const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-                        const barText = `HECOS NVR | ${camName} | ${stamp} | REC`;
-                        const fontSize = Math.max(12, Math.min(20, Math.round(cw / 64)));
+                        const barText = `HECOS Helping Companion System | ${camName} | ${stamp} | REC`;
+                        const fontSize = Math.max(10, Math.min(18, Math.round(cw / 74)));
                         ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
-                        const tw = ctx.measureText(barText).width;
-                        const bw = Math.min(cw - 12, tw + 18);
+                        const tw = Math.min(cw - 32, ctx.measureText(barText).width);
+                        const bw = Math.min(cw - 14, tw + 18);
                         const bh = fontSize + 10;
                         const bx = 8;
                         const by = ch - bh - 8;
                         ctx.fillStyle = 'rgba(10, 14, 24, 0.72)';
                         ctx.fillRect(bx, by, bw, bh);
                         ctx.fillStyle = '#ebf5ff';
-                        ctx.fillText(barText, bx + 9, by + fontSize + 2);
+                        ctx.fillText(barText, bx + 9, by + fontSize + 2, bw - 16);
                     };
                     drawOsdFrame();
                     this._recOsdTimer = setInterval(drawOsdFrame, 42);
@@ -300,8 +300,11 @@
             const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
             const video = this.$('webcam-feed-video');
             const fd = new FormData();
+            const recCamId = (typeof this._getRecordingCamTag === 'function')
+                ? this._getRecordingCamTag()
+                : 'browser';
             fd.append('video', blob, 'recording.webm');
-            fd.append('camera_id', 'browser');
+            fd.append('camera_id', recCamId);
             fd.append('trigger', 'manual');
             fd.append('has_audio', this._recHasAudio ? 'true' : 'false');
             fd.append('audio_device', this._recMicLabel || '');
@@ -439,13 +442,19 @@
             if (!list) return;
             list.innerHTML = '<div class="wf-clips-empty">Loading clips...</div>';
             try {
-                const res = await fetch('/api/ext/vision_core/recordings?limit=50');
-                const data = await res.json();
-                const clips = (data && Array.isArray(data.clips)) ? data.clips : [];
+                const res = await fetch('/api/ext/vision_core/recordings?limit=50', { cache: 'no-store' });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data || data.ok === false) {
+                    const errMsg = (data && data.error) || `HTTP ${res.status}`;
+                    list.innerHTML = `<div class="wf-clips-empty">Could not load clips (${errMsg}).</div>`;
+                    this._notify(`Could not load clips: ${errMsg}`, 'error');
+                    return;
+                }
+                const clips = Array.isArray(data.clips) ? data.clips : [];
                 this._pbClips = clips;
                 this._renderClipsIntoDrawer(clips);
-            } catch (_) {
-                list.innerHTML = '<div class="wf-clips-empty">Could not load clips.</div>';
+            } catch (err) {
+                list.innerHTML = `<div class="wf-clips-empty">Could not load clips: ${err?.message || 'network error'}</div>`;
             }
         },
     };

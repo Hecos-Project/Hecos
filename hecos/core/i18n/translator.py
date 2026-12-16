@@ -81,7 +81,7 @@ class Translator:
         en_path = os.path.join(locales_dir, "en.json")
         if os.path.exists(en_path):
             try:
-                with open(en_path, 'r', encoding='utf-8') as f:
+                with open(en_path, 'r', encoding='utf-8-sig') as f:
                     data = json.load(f)
                     self.base_translations.update(data)
                     if self.language == 'en':
@@ -94,14 +94,14 @@ class Translator:
             lang_path = os.path.join(locales_dir, f"{self.language}.json")
             if os.path.exists(lang_path):
                 try:
-                    with open(lang_path, 'r', encoding='utf-8') as f:
+                    with open(lang_path, 'r', encoding='utf-8-sig') as f:
                         self.translations.update(json.load(f))
                 except Exception as e:
                     logger.error(f"I18N: Error loading package locale {self.language}.json from {locales_dir}: {e}")
             else:
                 if os.path.exists(en_path):
                     try:
-                        with open(en_path, 'r', encoding='utf-8') as f:
+                        with open(en_path, 'r', encoding='utf-8-sig') as f:
                             self.translations.update(json.load(f))
                     except Exception:
                         pass

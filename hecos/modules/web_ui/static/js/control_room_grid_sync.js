@@ -51,8 +51,6 @@
                             card.style.setProperty('background-size', 'cover', 'important');
                             card.style.setProperty('background-position', 'center', 'important');
                         } else if (data.field === 'room_name') {
-                            const nameEl = card.querySelector('.room-card-topbar-name');
-                            if (nameEl && data.value) nameEl.textContent = String(data.value);
                             const iframe = card.querySelector('iframe.room-widget-iframe');
                             if (iframe && iframe.contentWindow) {
                                 iframe.contentWindow.postMessage({

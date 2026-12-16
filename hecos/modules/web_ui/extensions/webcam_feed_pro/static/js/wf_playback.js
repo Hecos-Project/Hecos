@@ -50,9 +50,16 @@
 
         async loadPlaybackClips (autoPlayIfEmpty = false) {
             try {
-                const res = await fetch('/api/ext/vision_core/recordings?limit=50');
-                const data = await res.json();
-                const clips = (data && Array.isArray(data.clips)) ? data.clips : [];
+                const res = await fetch('/api/ext/vision_core/recordings?limit=50', { cache: 'no-store' });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data || data.ok === false) {
+                    const errMsg = (data && data.error) || `HTTP ${res.status}`;
+                    const list = this.$('webcam-feed-clips-list');
+                    if (list) list.innerHTML = `<div class="wf-clips-empty">Could not load clips (${errMsg}).</div>`;
+                    this._notify(`Could not load recorded clips: ${errMsg}`, 'error');
+                    return;
+                }
+                const clips = Array.isArray(data.clips) ? data.clips : [];
                 this._pbClips = clips;
                 if (typeof this._renderClipsIntoDrawer === 'function') {
                     this._renderClipsIntoDrawer(clips);

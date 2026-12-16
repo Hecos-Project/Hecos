@@ -190,6 +190,7 @@ def init_vision_recording_routes(app) -> None:
 
             write_clip_meta(final_path, {
                 "filename": final_path.name,
+                "recorded_by": "HECOS - Helping Companion System",
                 "camera_id": camera_id,
                 "trigger": trigger,
                 "has_audio": has_audio,
@@ -276,13 +277,12 @@ def init_vision_recording_routes(app) -> None:
         try:
             svc = _vc_main.get_vision_core()
             rec_dir = str(resolve_recording_dir(svc.get_config()))
-            if os.name == "nt":
-                os.startfile(rec_dir)
-            elif sys.platform == "darwin":
-                subprocess.Popen(["open", rec_dir])
-            else:
-                subprocess.Popen(["xdg-open", rec_dir])
-            return jsonify({"ok": True, "path": rec_dir})
+            os.makedirs(rec_dir, exist_ok=True)
+            from hecos.core.system.os_adapter import OSAdapter
+            details = OSAdapter.open_path_detailed(rec_dir)
+            if details.get("ok"):
+                return jsonify({"ok": True, "path": rec_dir, "details": details})
+            return jsonify({"ok": False, "error": details.get("error") or "Failed opening recordings folder.", "details": details}), 500
         except Exception as exc:
             logger.error(f"[Ext:VisionCore] Open recordings folder error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500

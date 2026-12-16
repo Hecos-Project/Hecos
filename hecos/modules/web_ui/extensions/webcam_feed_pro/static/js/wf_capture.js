@@ -86,9 +86,34 @@
                 chatWin.showToast(msg, 3500, level);
                 return;
             }
+            try {
+                if (window.parent && window.parent !== window && typeof window.parent.showToast === 'function') {
+                    window.parent.showToast(msg, 3500, level);
+                    return;
+                }
+                if (window.top && window.top !== window && typeof window.top.showToast === 'function') {
+                    window.top.showToast(msg, 3500, level);
+                    return;
+                }
+            } catch (_) {}
             if (typeof window.showToast === 'function') {
                 window.showToast(msg, 3500, level);
+                return;
             }
+            const host = this.$('webcam-feed-widget');
+            if (!host) return;
+            let bar = this.$('webcam-feed-inline-toast');
+            if (!bar) {
+                bar = document.createElement('div');
+                bar.id = 'webcam-feed-inline-toast';
+                bar.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;z-index:9999;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:600;background:rgba(15,23,42,0.95);border:1px solid rgba(56,189,248,0.55);color:#e2e8f0;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,0.45);';
+                host.appendChild(bar);
+            }
+            bar.style.borderColor = level === 'error' ? 'rgba(248,113,113,0.85)' : (level === 'warning' ? 'rgba(251,191,36,0.85)' : 'rgba(56,189,248,0.65)');
+            bar.textContent = String(msg || '');
+            bar.style.display = 'block';
+            clearTimeout(this._inlineToastTimer);
+            this._inlineToastTimer = setTimeout(() => { if (bar) bar.style.display = 'none'; }, 3500);
         },
 
         _dataUrlToBlob (dataUrl) {

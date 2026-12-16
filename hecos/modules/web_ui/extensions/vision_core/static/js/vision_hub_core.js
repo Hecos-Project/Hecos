@@ -262,7 +262,7 @@
         setChk('vc-hud-motion', hud.show_motion_bar !== false);
         setChk('vc-hud-sync', hud.show_vlm_sync_banner !== false);
         setChk('vc-hud-log', hud.show_event_log !== false);
-        setVal('vc-hud-max-lines', hud.max_log_lines ?? 16);
+        setVal('vc-hud-max-lines', hud.max_log_lines ?? 80);
         setChk('vc-hud-phantoms', Boolean(hud.show_filtered_phantoms));
         setChk('vc-hud-motion-regions', Boolean(hud.show_motion_regions));
         setChk('vc-hud-objects', Boolean(hud.show_object_reticles));
@@ -371,7 +371,7 @@
                 show_motion_bar: getChk('vc-hud-motion', true),
                 show_vlm_sync_banner: getChk('vc-hud-sync', true),
                 show_event_log: getChk('vc-hud-log', true),
-                max_log_lines: Math.round(getNum('vc-hud-max-lines', 16, 4, 40)),
+                max_log_lines: Math.round(getNum('vc-hud-max-lines', 80, 4, 200)),
             },
         };
     }

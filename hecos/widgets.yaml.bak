@@ -1,0 +1,28 @@
+widgets:
+  sidebar_order: []
+  per_widget: {}
+  sidebar_status_collapsed: false
+  sidebar_audio_collapsed: false
+  sidebar_widgets_enabled: false
+  room_layout:
+  - calendar
+  - lists_widget
+  - quick_links
+  - reminder
+  - telemetry_widget
+  - voice_visualizer
+  - weather_pro_widget
+  - webcam_feed_pro
+  room_pages:
+  - id: main
+    name: Main
+    icon: fa-layer-group
+    widgets:
+    - calendar
+    - lists_widget
+    - quick_links
+    - reminder
+    - telemetry_widget
+    - voice_visualizer
+    - weather_pro_widget
+    - webcam_feed_pro
