@@ -305,11 +305,16 @@
             description: 'Start a fresh conversation',
             contexts: ['chat'],
             handler: function() {
+                if (typeof window.newChatSession === 'function') {
+                    window.newChatSession();
+                    return;
+                }
                 if (typeof window.newChat === 'function') {
                     window.newChat();
                     return;
                 }
-                const btn = document.getElementById('new-chat-btn') ||
+                const btn = document.getElementById('ch-new-chat-btn') ||
+                            document.getElementById('new-chat-btn') ||
                             document.querySelector('[data-action="new-chat"]') ||
                             document.querySelector('.new-chat-btn');
                 if (btn) btn.click();

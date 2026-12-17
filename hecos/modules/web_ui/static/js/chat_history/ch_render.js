@@ -63,7 +63,7 @@ function _dateSeparatorLabel(dayKey) {
     const today     = new Date();
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
-    const fmt = d => d.toISOString().slice(0, 10);
+    const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
     if (dayKey === fmt(today))     return window.I18N?.webui_date_today     || 'Today';
     if (dayKey === fmt(yesterday)) return window.I18N?.webui_date_yesterday  || 'Yesterday';
@@ -296,6 +296,52 @@ window.toggleAllChatHistoryGroups = function (expand) {
     _saveGroupStateMap(stateMap);
 };
 
+window.ensureSessionVisibleInHistory = function (sessionId) {
+    const container = document.getElementById('chat-history-list');
+    const sessions = window.chatHistoryState?.sessions || [];
+    const sess = sessionId ? sessions.find(s => s.id === sessionId) : null;
+    const showArchived = Boolean(window.chatHistoryState?.showArchived);
+    const todayKey = _localTodayKey();
+    const currentMonthKey = _monthKey(todayKey);
+
+    const keysToOpen = [];
+    if (sess && !showArchived && Boolean(Number(sess.is_pinned))) {
+        keysToOpen.push('pinned');
+    } else {
+        const dayKey = sess ? (_dayKey(sess.updated_at || sess.created_at || '') || todayKey) : todayKey;
+        const mKey = _monthKey(dayKey);
+        if (mKey && mKey !== currentMonthKey) {
+            keysToOpen.push(`month:${mKey}`);
+        }
+        keysToOpen.push(`day:${dayKey}`);
+    }
+
+    const stateMap = _loadGroupStateMap();
+    let changed = false;
+    keysToOpen.forEach((k) => {
+        if (stateMap[k] !== true) {
+            stateMap[k] = true;
+            changed = true;
+        }
+    });
+    if (changed) _saveGroupStateMap(stateMap);
+
+    if (!container) return;
+    keysToOpen.forEach((k) => {
+        const header = Array.from(container.querySelectorAll('.ch-group-header[data-group-key]'))
+            .find(el => el.dataset.groupKey === k);
+        if (header) _applyGroupExpandedDom(header, true);
+    });
+
+    if (sessionId) {
+        const item = Array.from(container.querySelectorAll('.history-item[data-id]'))
+            .find(el => el.dataset.id === sessionId);
+        if (item && typeof item.scrollIntoView === 'function') {
+            try { item.scrollIntoView({ block: 'nearest' }); } catch (_) {}
+        }
+    }
+};
+
 function _buildDayGroupHtml(group, activeId, stateMap, todayKey) {
     const key = `day:${group.dayKey || 'unknown'}`;
     const hasActive = Boolean(activeId && group.sessions.some(s => s.id === activeId));
@@ -401,6 +447,8 @@ function renderSessionList() {
         window.updateChatSessionLeds();
     }
 }
+
+window.renderSessionList = renderSessionList;
 
 function _getChatLedLabel(status) {
     const labels = {

@@ -5,7 +5,49 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
+let _newChatSeq = 0;
+
+function _syncArchiveControlsToActiveView() {
+    const btn = document.getElementById('toggle-archive-btn');
+    if (btn) {
+        btn.textContent = '📂';
+        btn.title = window.I18N?.webui_chat_archive_open || 'Open Archive';
+        btn.style.opacity = '0.5';
+    }
+    const delBtn = document.getElementById('ch-delete-all-btn');
+    const newChatBtn = document.getElementById('ch-new-chat-btn');
+    if (delBtn) {
+        delBtn.innerHTML = '<i class="fas fa-archive"></i>';
+        delBtn.title = window.I18N?.webui_chat_archive_all_title || 'Archive all active';
+    }
+    if (newChatBtn) {
+        newChatBtn.innerHTML = '<span class="icon"><i class="fas fa-comment-dots"></i></span> <span class="ch-new-chat-text">' + (window.I18N?.webui_chat_new || 'Nuova Chat') + '</span>';
+        newChatBtn.style.pointerEvents = 'auto';
+        newChatBtn.style.opacity = '1';
+        newChatBtn.style.background = '';
+    }
+}
+
+function _buildOptimisticSession(res, privMode) {
+    if (res.session && res.session.id) return res.session;
+    const now = new Date();
+    const p = n => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())} ${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())}`;
+    return {
+        id: res.session_id,
+        title: `Chat ${p(now.getDate())}/${p(now.getMonth() + 1)}/${now.getFullYear()} ${p(now.getHours())}:${p(now.getMinutes())}`,
+        created_at: stamp,
+        updated_at: stamp,
+        privacy_mode: privMode,
+        is_incognito: privMode === 'incognito' ? 1 : 0,
+        is_archived: 0,
+        is_pinned: 0,
+        message_count: 0,
+    };
+}
+
 window.newChatSession = async function (mode = null) {
+    const seq = ++_newChatSeq;
     const defaultMode = window.getDefaultPrivacyMode ? window.getDefaultPrivacyMode() : 'normal';
     const privMode = window.normalizePrivacyMode ? window.normalizePrivacyMode(mode || defaultMode) : (mode || defaultMode);
     const res = await window._historyPost('/api/chat/sessions', { privacy_mode: privMode });
@@ -15,15 +57,33 @@ window.newChatSession = async function (mode = null) {
         return;
     }
 
+    if (seq !== _newChatSeq) return;
+
     window.chatHistoryState.activeSessionId     = res.session_id;
     window.chatHistoryState.activeMode          = privMode;
     window.chatHistoryState.chatModeHasMessages = false;
+    if (window.chatHistoryState.showArchived) {
+        window.chatHistoryState.showArchived = false;
+        _syncArchiveControlsToActiveView();
+    }
     localStorage.setItem('hecos_active_session_id', res.session_id);
-
     window.chatHistoryState.isUIRendered = true;
 
-    // Reset Soul Forge / overrides panel (topbar quick preset, sidebar panel, etc.)
-    if (window.soLoadActiveSessionState) await window.soLoadActiveSessionState();
+    // Render the new tab immediately in the sidebar without waiting on secondary fetches
+    const newSessObj = _buildOptimisticSession(res, privMode);
+    const existingList = Array.isArray(window.chatHistoryState.sessions) ? window.chatHistoryState.sessions : [];
+    if (!existingList.some(s => s && s.id === res.session_id)) {
+        window.chatHistoryState.sessions = [newSessObj, ...existingList];
+    }
+    if (typeof window.ensureSessionVisibleInHistory === 'function') {
+        window.ensureSessionVisibleInHistory(res.session_id);
+    }
+    if (typeof window.renderSessionList === 'function') {
+        window.renderSessionList();
+    }
+    if (typeof window.ensureSessionVisibleInHistory === 'function') {
+        window.ensureSessionVisibleInHistory(res.session_id);
+    }
 
     if (window._clearChatDOM) window._clearChatDOM();
     else if (window.clearChat) {
@@ -31,14 +91,29 @@ window.newChatSession = async function (mode = null) {
         window.chatArea && (window.chatArea.innerHTML = '');
     }
 
-    // Load the Presenter feed for the new session (clears old entries, loads fresh briefing)
-    if (window.Presenter && typeof window.Presenter.loadSessionFeed === 'function') {
-        window.Presenter.loadSessionFeed(res.session_id, true);
-    } else if (window.Presenter && typeof window.Presenter.updatePlaybookStatus === 'function') {
-        window.Presenter.updatePlaybookStatus(false);
+    try {
+        if (window.Presenter && typeof window.Presenter.loadSessionFeed === 'function') {
+            window.Presenter.loadSessionFeed(res.session_id, true);
+        } else if (window.Presenter && typeof window.Presenter.updatePlaybookStatus === 'function') {
+            window.Presenter.updatePlaybookStatus(false);
+        }
+    } catch (e) {
+        console.warn('[HISTORY] Presenter feed sync failed on new chat:', e);
     }
 
-    await window.loadChatSessions();
+    if (window.loadChatSessions) {
+        await window.loadChatSessions();
+        if (typeof window.ensureSessionVisibleInHistory === 'function') {
+            window.ensureSessionVisibleInHistory(res.session_id);
+        }
+    }
+
+    // Reset Soul Forge / overrides panel without blocking sidebar rendering
+    if (window.soLoadActiveSessionState) {
+        Promise.resolve(window.soLoadActiveSessionState()).catch((e) => {
+            console.warn('[HISTORY] soLoadActiveSessionState failed on new chat:', e);
+        });
+    }
     if (window.HecosChatStatus && typeof window.HecosChatStatus.syncActiveViewControls === 'function') {
         window.HecosChatStatus.syncActiveViewControls();
     }
@@ -84,6 +159,9 @@ window.activateChatSession = async function (sessionId) {
 
     if (window.renderHistoryMessages) window.renderHistoryMessages(res.messages || []);
     if (window.loadChatSessions) await window.loadChatSessions();
+    if (typeof window.ensureSessionVisibleInHistory === 'function') {
+        window.ensureSessionVisibleInHistory(sessionId);
+    }
     if (window.HecosChatStatus && typeof window.HecosChatStatus.syncActiveViewControls === 'function') {
         window.HecosChatStatus.syncActiveViewControls();
     }

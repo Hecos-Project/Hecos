@@ -52,6 +52,8 @@ def create_session():
         # Set the new session as active in the privacy manager
         _pm().set_session(session_id, privacy_mode)
         
+        session_obj = _sm().get_session(session_id)
+
         # Notify Presenter about new chat
         try:
             from hecos.core.events import emit
@@ -59,7 +61,7 @@ def create_session():
         except Exception:
             pass
         
-        return jsonify({"ok": True, "session_id": session_id})
+        return jsonify({"ok": True, "session_id": session_id, "session": session_obj})
     except Exception as e:
         logger.error(f"[HISTORY] create_session error: {e}")
         return jsonify({"ok": False, "error": str(e)}), 500

@@ -19,7 +19,7 @@ window.chatHistoryState = {
 async function _historyGet(url) {
     if (window.HECOS_DEBUG) console.log(`[HISTORY-DEBUG] GET Request to: ${url}`);
     try {
-        const r = await fetch(url);
+        const r = await fetch(url, { cache: 'no-store' });
         const data = await r.json();
         return data;
     } catch (e) {

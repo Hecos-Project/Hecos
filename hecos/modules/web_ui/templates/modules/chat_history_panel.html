@@ -4,13 +4,9 @@
 {%- set _co_tip = t('webui_chat_collapse_all') -%}
 <!-- CHAT HISTORY PANEL - included in chat_sidebar.html -->
 <div class="sidebar-section" id="chat-history-section">
-  <div class="sidebar-label" style="display:flex; justify-content:space-between; align-items:center; padding-right:4px; gap:6px;">
-    <span>{{ t('webui_chat_history_label') }}</span>
-    <div style="display:flex; gap:6px; align-items:center;">
-       <div class="ch-global-controls" title="Expand / Collapse">
-         <button type="button" id="ch-expand-all-btn" class="ch-switcher-btn" onclick="window.toggleAllChatHistoryGroups && window.toggleAllChatHistoryGroups(true)" title="{{ _ex_tip if (_ex_tip and _ex_tip != 'webui_chat_expand_all') else 'Expand all groups' }}"><i class="fas fa-plus-circle"></i></button>
-         <button type="button" id="ch-collapse-all-btn" class="ch-switcher-btn" onclick="window.toggleAllChatHistoryGroups && window.toggleAllChatHistoryGroups(false)" title="{{ _co_tip if (_co_tip and _co_tip != 'webui_chat_collapse_all') else 'Collapse all groups' }}"><i class="fas fa-minus-circle"></i></button>
-       </div>
+  <div class="sidebar-label ch-header-row">
+    <span class="ch-header-title">{{ t('webui_chat_history_label') }}</span>
+    <div class="ch-header-icons">
        <span id="cs-sidebar-search-btn" title="{{ 'Search conversations [Ctrl+K]' if (not _cs_tip or _cs_tip == 'webui_chat_search_trigger_tip') else _cs_tip }}" style="cursor:pointer; font-size: 11px; opacity:0.65; transition:opacity 0.2s, color 0.2s;" onmouseover="this.style.opacity=1; this.style.color='var(--accent)'" onmouseout="this.style.opacity=0.65; this.style.color=''" onclick="window.HecosChatSearch && window.HecosChatSearch.open()"><i class="fas fa-search"></i></span>
        <span id="toggle-archive-btn" title="{{ t('webui_chat_archive_open') }}" style="cursor:pointer; font-size: 11px; opacity:0.5; transition:opacity 0.2s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.5" onclick="window.toggleShowArchived()"><i class="fas fa-folder-open"></i></span>
        <span id="ch-delete-all-btn" title="{{ t('webui_chat_archive_all_title') }}" style="cursor:pointer; font-size: var(--font-size-sm); opacity:0.5; transition:opacity 0.2s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.5" onclick="window.deleteAllChatSessions(event)"><i class="fas fa-archive"></i></span>
@@ -37,10 +33,15 @@
   </div>
   <!-- ── Session list ────────────────────────────────────────────── -->
 
-  <div style="margin-bottom:8px;">
-    <button id="ch-new-chat-btn" class="sidebar-btn" onclick="window.newChatSession()" style="width:100%; justify-content:center; font-size: var(--font-size-sm); padding:8px 6px;">
-      <span class="icon"><i class="fas fa-comment-dots"></i></span> {{ t('webui_chat_new') }}
+  <div class="ch-toolbar-row">
+    <button id="ch-new-chat-btn" class="sidebar-btn ch-new-chat-btn" onclick="window.newChatSession()">
+      <span class="icon"><i class="fas fa-comment-dots"></i></span>
+      <span class="ch-new-chat-text">{{ t('webui_chat_new') }}</span>
     </button>
+    <div class="ch-global-controls" title="Expand / Collapse">
+      <button type="button" id="ch-expand-all-btn" class="ch-switcher-btn" onclick="window.toggleAllChatHistoryGroups && window.toggleAllChatHistoryGroups(true)" title="{{ _ex_tip if (_ex_tip and _ex_tip != 'webui_chat_expand_all') else 'Expand all groups' }}"><i class="fas fa-plus-circle"></i></button>
+      <button type="button" id="ch-collapse-all-btn" class="ch-switcher-btn" onclick="window.toggleAllChatHistoryGroups && window.toggleAllChatHistoryGroups(false)" title="{{ _co_tip if (_co_tip and _co_tip != 'webui_chat_collapse_all') else 'Collapse all groups' }}"><i class="fas fa-minus-circle"></i></button>
+    </div>
   </div>
 
   <!-- Session list -->
@@ -189,24 +190,73 @@
 .history-item-actions { display:none; }
 .history-item:hover .history-item-actions { display:flex; }
 
-/* ── Hub-style global expand / collapse switcher ─────────────────── */
+/* ── Header row & Hub-style global expand / collapse switcher ─────── */
+.ch-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px;
+}
+.ch-header-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ch-header-icons {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.ch-toolbar-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+.ch-new-chat-btn {
+  flex: 1;
+  min-width: 0;
+  width: auto !important;
+  justify-content: center;
+  font-size: var(--font-size-sm);
+  padding: 7px 6px;
+  gap: 6px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ch-new-chat-btn .icon {
+  width: auto !important;
+  flex-shrink: 0;
+}
+.ch-new-chat-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ch-global-controls {
   display: inline-flex;
-  align-items: center;
+  align-items: stretch;
+  flex-shrink: 0;
   background: var(--glass-b);
   padding: 2px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  gap: 1px;
+  gap: 2px;
 }
 .ch-switcher-btn {
   background: none;
   border: none;
   color: var(--muted);
-  padding: 2px 5px;
+  min-width: 24px;
+  padding: 4px 6px;
   cursor: pointer;
   border-radius: 6px;
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1;
   transition: all 0.2s;
   display: inline-flex;

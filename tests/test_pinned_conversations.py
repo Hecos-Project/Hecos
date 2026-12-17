@@ -167,6 +167,15 @@ def test_pin_routes_and_backup_restore(isolated_session_db):
     s1 = sm.create_session(title="Alpha", privacy_mode="normal")
     s2 = sm.create_session(title="Beta", privacy_mode="normal")
 
+    # POST /api/chat/sessions returns session metadata for immediate sidebar render
+    created_resp = client.post("/api/chat/sessions", json={"title": "Gamma", "privacy_mode": "normal"})
+    assert created_resp.status_code == 200
+    created_json = created_resp.get_json()
+    assert created_json["ok"] is True
+    assert created_json["session"]["id"] == created_json["session_id"]
+    assert created_json["session"]["title"] == "Gamma"
+    assert created_json["session"]["is_pinned"] == 0
+
     # Unknown session -> 404
     missing_resp = client.post("/api/chat/sessions/does-not-exist/pin", json={"pinned": True})
     assert missing_resp.status_code == 404
@@ -694,6 +703,217 @@ def test_playwright_hybrid_option_c_collapse_expand_and_month_groups():
             assert saved_state["pinned"] is False
             assert saved_state[f"day:{today_key}"] is False
             assert saved_state[f"month:{pm2_key}"] is False
+
+            # 5. Creating a New Chat while Today is collapsed auto-expands Today and shows the new tab
+            ch_actions_js = (_JS_CH_ROOT / "ch_actions.js").read_text(encoding="utf-8")
+            page.add_script_tag(content=ch_actions_js)
+            page.evaluate(f"""() => {{
+                let createdCount = 0;
+                const origFetch = window.fetch;
+                window.__sessions = {json.dumps(sessions)};
+                window.fetch = async (url, opts = {{}}) => {{
+                    const method = (opts.method || 'GET').toUpperCase();
+                    if (url === '/api/chat/sessions' && method === 'POST') {{
+                        createdCount += 1;
+                        const newId = 's_new_' + createdCount;
+                        window.__sessions.unshift({{
+                            id: newId,
+                            title: 'Chat 16/12/2026 19:55',
+                            updated_at: '{today_key} 19:55:00',
+                            created_at: '{today_key} 19:55:00',
+                            message_count: 0,
+                            privacy_mode: 'normal',
+                            is_archived: 0,
+                            is_pinned: 0
+                        }});
+                        window.__activeId = newId;
+                        return {{ ok: true, json: async () => ({{ ok: true, session_id: newId }}) }};
+                    }}
+                    if (url.startsWith('/api/chat/sessions/active')) {{
+                        return {{ ok: true, json: async () => ({{ ok: true, session_id: window.__activeId || 's_today', mode: 'normal' }}) }};
+                    }}
+                    if (url.startsWith('/api/chat/sessions')) {{
+                        return {{ ok: true, json: async () => ({{ ok: true, sessions: window.__sessions }}) }};
+                    }}
+                    return origFetch(url, opts);
+                }};
+            }}""")
+            page.evaluate("() => window.newChatSession()")
+            page.wait_for_selector('.history-item.active[data-id="s_new_1"]')
+            assert page.get_attribute(f'.ch-group-header[data-group-key="day:{today_key}"]', "aria-expanded") == "true"
+            assert page.is_visible('.history-item.active[data-id="s_new_1"]')
             assert errors == []
+        finally:
+            browser.close()
+
+
+def test_playwright_chat_history_header_and_toolbar_stay_inside_260px_sidebar():
+    playwright = pytest.importorskip("playwright.sync_api")
+    import jinja2
+
+    css_root = _REPO_ROOT / "hecos" / "assets" / "css"
+    vars_css = (css_root / "core" / "variables.css").read_text(encoding="utf-8")
+    layout_css = (css_root / "chat" / "chat_layout_audio.css").read_text(encoding="utf-8")
+    it_i18n = json.loads((_LOCALES_ROOT / "it" / "webui" / "chat.json").read_text(encoding="utf-8"))
+
+    env = jinja2.Environment(loader=jinja2.FileSystemLoader(str(_TPL_ROOT.parent)))
+    env.globals["t"] = lambda key: it_i18n.get(key, key)
+    panel_rendered = env.get_template("modules/chat_history_panel.html").render()
+
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        try:
+            page.set_content(f"""
+                <!DOCTYPE html>
+                <html>
+                <head>
+                  <style>
+                    {vars_css}
+                    {layout_css}
+                  </style>
+                </head>
+                <body>
+                  <div id="sidebar">
+                    {panel_rendered}
+                  </div>
+                </body>
+                </html>
+            """)
+
+            bounds = page.evaluate("""() => {
+                const sec = document.getElementById('chat-history-section').getBoundingClientRect();
+                const ids = [
+                    'cs-sidebar-search-btn',
+                    'toggle-archive-btn',
+                    'ch-delete-all-btn',
+                    'ch-new-chat-btn',
+                    'ch-expand-all-btn',
+                    'ch-collapse-all-btn',
+                ];
+                const items = {};
+                for (const id of ids) {
+                    const r = document.getElementById(id).getBoundingClientRect();
+                    items[id] = { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width };
+                }
+                return {
+                    section: { left: sec.left, right: sec.right, width: sec.width },
+                    items,
+                };
+            }""")
+            sec = bounds["section"]
+            for elem_id, rect in bounds["items"].items():
+                assert rect["left"] >= sec["left"] - 0.5, f"{elem_id} overflows left of section"
+                assert rect["right"] <= sec["right"] + 0.5, f"{elem_id} overflows right of section ({rect['right']} > {sec['right']})"
+            # Expand/Collapse sit cleanly on the same row as New Chat
+            assert abs(bounds["items"]["ch-new-chat-btn"]["top"] - bounds["items"]["ch-expand-all-btn"]["top"]) <= 6
+            assert bounds["items"]["ch-new-chat-btn"]["right"] <= bounds["items"]["ch-expand-all-btn"]["left"] + 1
+        finally:
+            browser.close()
+
+
+def test_playwright_new_chat_renders_immediately_even_if_hooks_fail():
+    playwright = pytest.importorskip("playwright.sync_api")
+
+    now = datetime.now()
+    today_key = now.strftime("%Y-%m-%d")
+    ch_state_js = (_JS_CH_ROOT / "ch_state.js").read_text(encoding="utf-8")
+    ch_render_js = (_JS_CH_ROOT / "ch_render.js").read_text(encoding="utf-8")
+    ch_actions_js = (_JS_CH_ROOT / "ch_actions.js").read_text(encoding="utf-8")
+
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page()
+        page_errors = []
+        page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+        try:
+            html_shell = """
+                <!DOCTYPE html>
+                <html>
+                <head>
+                  <style>
+                    .ch-group-items.is-collapsed, .ch-month-body.is-collapsed { display: none; }
+                  </style>
+                </head>
+                <body>
+                  <button id="toggle-archive-btn" type="button" onclick="window.toggleShowArchived()">💬</button>
+                  <button id="ch-delete-all-btn" type="button"></button>
+                  <button id="ch-new-chat-btn" type="button" onclick="window.newChatSession()">Nuova Chat</button>
+                  <div id="chat-history-list"></div>
+                </body>
+                </html>
+            """
+            page.route(
+                "http://127.0.0.1:9879/",
+                lambda route: route.fulfill(status=200, content_type="text/html", body=html_shell),
+            )
+            page.goto("http://127.0.0.1:9879/")
+
+            page.evaluate(f"""() => {{
+                window.I18N = {{ webui_chat_new: 'Nuova Chat' }};
+                window._clearChatDOM = () => {{}};
+                // Simulate broken / rejecting secondary hooks that must NOT block sidebar tab rendering
+                window.soLoadActiveSessionState = () => Promise.reject(new Error('Simulated preset failure'));
+                window.Presenter = {{
+                    loadSessionFeed: () => {{ throw new Error('Simulated presenter error'); }}
+                }};
+                window.__db = [
+                    {{
+                        id: 's_existing',
+                        title: 'Vecchia Chat',
+                        updated_at: '{today_key} 08:00:00',
+                        created_at: '{today_key} 08:00:00',
+                        message_count: 1,
+                        privacy_mode: 'normal',
+                        is_archived: 0,
+                        is_pinned: 0
+                    }}
+                ];
+                window.__active = 's_existing';
+                window.fetch = async (url, opts = {{}}) => {{
+                    const method = (opts.method || 'GET').toUpperCase();
+                    if (url === '/api/chat/sessions' && method === 'POST') {{
+                        const created = {{
+                            id: 's_brand_new',
+                            title: 'Chat {now.strftime("%d/%m/%Y %H:%M")}',
+                            updated_at: '{today_key} {now.strftime("%H:%M:%S")}',
+                            created_at: '{today_key} {now.strftime("%H:%M:%S")}',
+                            message_count: 0,
+                            privacy_mode: 'normal',
+                            is_archived: 0,
+                            is_pinned: 0
+                        }};
+                        window.__db.unshift(created);
+                        window.__active = created.id;
+                        return {{ ok: true, json: async () => ({{ ok: true, session_id: created.id, session: created }}) }};
+                    }}
+                    if (url.startsWith('/api/chat/sessions/active')) {{
+                        return {{ ok: true, json: async () => ({{ ok: true, session_id: window.__active, mode: 'normal' }}) }};
+                    }}
+                    if (url.startsWith('/api/chat/sessions')) {{
+                        return {{ ok: true, json: async () => ({{ ok: true, sessions: window.__db }}) }};
+                    }}
+                    return {{ ok: true, json: async () => ({{ ok: true }}) }};
+                }};
+            }}""")
+
+            for src in (ch_state_js, ch_render_js, ch_actions_js):
+                page.add_script_tag(content=src)
+
+            page.evaluate(f"""async () => {{
+                window.chatHistoryState.activeSessionId = 's_existing';
+                window.chatHistoryState.isUIRendered = true;
+                window.chatHistoryState.showArchived = true;
+                localStorage.setItem('hecos_ch_group_state_v1', JSON.stringify({{'day:{today_key}': false}}));
+                await window.loadChatSessions();
+            }}""")
+
+            page.click("#ch-new-chat-btn")
+            page.wait_for_selector('.history-item.active[data-id="s_brand_new"]')
+            assert page.is_visible('.history-item.active[data-id="s_brand_new"]')
+            assert page.get_attribute(f'.ch-group-header[data-group-key="day:{today_key}"]', "aria-expanded") == "true"
+            assert page.evaluate("() => window.chatHistoryState.showArchived") is False
+            assert page_errors == []
         finally:
             browser.close()
