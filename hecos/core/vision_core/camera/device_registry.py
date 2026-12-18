@@ -109,6 +109,19 @@ def probe_usb_cameras(max_indices: int = 4, force_refresh: bool = False) -> List
             return list(_LAST_USB_SCAN)
         if not force_refresh and get_browser_relay().is_claimed():
             return list(_LAST_USB_SCAN)
+        if not force_refresh and _LAST_USB_SCAN:
+            try:
+                from hecos.core.vision_core.camera.live_stream import get_live_stream_hub
+                if get_live_stream_hub().get_latest_if_active("usb_0") is not None:
+                    return list(_LAST_USB_SCAN)
+            except Exception:
+                pass
+        if force_refresh:
+            try:
+                from hecos.core.vision_core.camera.live_stream import get_live_stream_hub
+                get_live_stream_hub().release_local_usb_streams()
+            except Exception:
+                pass
 
         found: List[Dict[str, Any]] = []
         try:

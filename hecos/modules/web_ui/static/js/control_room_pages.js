@@ -123,6 +123,15 @@
         _trackEl.addEventListener('scroll', updateScrollArrows, { passive: true });
 
         _trackEl.addEventListener('click', (e) => {
+            const deleteTrigger = e.target.closest('.cr-page-delete-trigger');
+            if (deleteTrigger) {
+                e.stopPropagation();
+                _hideTooltips();
+                const pid = deleteTrigger.dataset.pageId;
+                const page = _pages.find(p => p.id === pid);
+                if (page) openPageModal(page, { confirmDelete: true });
+                return;
+            }
             const editTrigger = e.target.closest('.cr-page-edit-trigger');
             if (editTrigger) {
                 e.stopPropagation();
@@ -237,11 +246,19 @@
         if (!_trackEl) return;
 
         const editTitle = _tr('room_page_edit', 'Edit Page');
+        const deleteTitle = _tr('room_page_delete', 'Delete Page');
+        const canDeletePages = _pages.length > 1;
         const html = _pages.map(p => {
             const isActive = p.id === _activePageId;
             const icon = _safeIcon(p.icon);
             const count = typeof p.count === 'number' ? p.count : (p.widgets ? p.widgets.length : 0);
             const tabTitle = `${p.name} (${count})`;
+            const editHtml = isActive
+                ? `<span class="cr-page-edit-trigger" role="button" tabindex="-1" data-page-id="${_esc(p.id)}" title="${_esc(editTitle)}" aria-label="${_esc(editTitle)}"><i class="fas fa-pen"></i></span>`
+                : '';
+            const deleteHtml = canDeletePages
+                ? `<span class="cr-page-delete-trigger" role="button" tabindex="-1" data-page-id="${_esc(p.id)}" title="${_esc(deleteTitle)}" aria-label="${_esc(deleteTitle)}"><i class="fas fa-times"></i></span>`
+                : '';
             return `
                 <button type="button"
                         class="cr-page-tab${isActive ? ' active' : ''}"
@@ -252,7 +269,8 @@
                     <i class="fas ${icon} cr-page-icon" aria-hidden="true"></i>
                     <span class="cr-page-name">${_esc(p.name)}</span>
                     <span class="cr-page-count">${count}</span>
-                    ${isActive ? `<span class="cr-page-edit-trigger" role="button" tabindex="-1" data-page-id="${_esc(p.id)}" title="${_esc(editTitle)}" aria-label="${_esc(editTitle)}"><i class="fas fa-pen"></i></span>` : ''}
+                    ${editHtml}
+                    ${deleteHtml}
                 </button>
             `;
         }).join('');
@@ -373,6 +391,9 @@
         if (_pages.length && !_pages.some(p => p.id === pageId)) return;
 
         closePopover();
+        if (global.controlRoomGrid && typeof global.controlRoomGrid.cancelPendingSave === 'function') {
+            global.controlRoomGrid.cancelPendingSave();
+        }
         _activePageId = pageId;
         try { localStorage.setItem(STORAGE_ACTIVE_PAGE, _activePageId); } catch (_) {}
         renderBar();
@@ -389,9 +410,9 @@
         if (m) m.closeModal();
     }
 
-    function openPageModal(page) {
+    function openPageModal(page, opts) {
         const m = _modals();
-        if (m) m.openPageModal(_buildCtx(), page);
+        if (m) m.openPageModal(_buildCtx(), page, opts);
     }
 
     function openWidgetPickerModal() {

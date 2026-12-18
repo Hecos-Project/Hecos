@@ -314,17 +314,29 @@ def emit_exchange_events(session_id: str, user_message: str, full_text: str) -> 
         _chat_log.warning(f"[INFERENCE] Could not emit message events: {e}")
 
 
-def handle_tts_delivery(sess: dict, session_id: str, sender_tab_id, full_text: str, clean_voice, active_cfg_mgr, incognito: bool, last_activity: list, tts_fn) -> None:
-    """Run TTS synthesis if enabled and emit audio_ready / system_audio_playing."""
+def handle_tts_delivery(sess: dict, session_id: str, sender_tab_id, full_text: str, clean_voice, active_cfg_mgr, incognito: bool, last_activity: list, tts_fn, cancel_event=None) -> bool:
+    """Run TTS synthesis if enabled and emit audio_ready / system_audio_playing. Returns False if cancelled."""
+    if cancel_event is not None and cancel_event.is_set():
+        return False
+
     from hecos.core.processing import filtri
     voice_text_target = clean_voice if (clean_voice and str(clean_voice).strip()) else (filtri.clean_for_voice(full_text) if full_text else "")
 
     def _on_chunk_ready(chunk_idx, total_chunks, *args):
         last_activity[0] = time.monotonic()
+        if cancel_event is not None and cancel_event.is_set():
+            try:
+                from hecos.modules.web_ui.routes_chat_tts import stop_voice_generation
+                stop_voice_generation()
+            except Exception:
+                pass
 
     t_tts_start = time.monotonic()
     audio_status, audio_id = tts_fn(voice_text_target, active_cfg_mgr, on_chunk_ready=_on_chunk_ready)
     _chat_log.info(f"[INFERENCE] TTS done in {time.monotonic() - t_tts_start:.2f}s | status={audio_status} id={audio_id}")
+
+    if cancel_event is not None and cancel_event.is_set():
+        return False
 
     if audio_status == "web":
         sess["queue"].put({
@@ -352,6 +364,7 @@ def handle_tts_delivery(sess: dict, session_id: str, sender_tab_id, full_text: s
             "session_id": session_id,
             "tab_id": sender_tab_id or "",
         })
+    return True
 
 
 def mark_interrupted_on_error(session_id: str, turn_id: str, exc: Exception) -> None:

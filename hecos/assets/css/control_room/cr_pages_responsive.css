@@ -130,7 +130,8 @@
   background: rgba(var(--accent-rgb, 108, 140, 255), 0.16);
   color: var(--accent);
 }
-.cr-page-edit-trigger {
+.cr-page-edit-trigger,
+.cr-page-delete-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -145,6 +146,15 @@
   transition: all 0.15s ease;
   flex-shrink: 0;
 }
+.cr-page-delete-trigger {
+  opacity: 0;
+  font-size: 10px;
+}
+.cr-page-tab.active .cr-page-delete-trigger,
+.cr-page-tab:hover .cr-page-delete-trigger,
+.cr-pages-bar.cr-pages-editing .cr-page-delete-trigger {
+  opacity: 0.7;
+}
 .cr-page-tab:hover .cr-page-edit-trigger,
 .cr-pages-bar.cr-pages-editing .cr-page-edit-trigger {
   opacity: 0.9;
@@ -152,6 +162,11 @@
 .cr-page-edit-trigger:hover {
   background: rgba(var(--accent-rgb, 108, 140, 255), 0.2);
   color: var(--accent);
+  opacity: 1 !important;
+}
+.cr-page-delete-trigger:hover {
+  background: rgba(239, 68, 68, 0.22);
+  color: #f87171;
   opacity: 1 !important;
 }
 
@@ -226,7 +241,13 @@
   padding: 0 8px;
   font-size: 11px;
   gap: 5px;
-  max-width: 132px;
+  max-width: 152px;
+}
+#control-room-panel.mode-1col .cr-page-edit-trigger,
+#control-room-panel.mode-1col .cr-page-delete-trigger {
+  width: 16px;
+  height: 16px;
+  font-size: 8.5px;
 }
 #control-room-panel.mode-1col .cr-page-name {
   max-width: 78px;

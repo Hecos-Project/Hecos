@@ -146,11 +146,23 @@ def _run_inference(sess: dict, session_id: str, user_message: str, history: list
             except Exception:
                 pass
 
+        if (cancel_event is not None and cancel_event.is_set()) or is_turn_superseded(session_id, turn_id):
+            _chat_log.info(f"[INFERENCE] Turn '{turn_id}' cancelled/superseded before TTS.")
+            if not sess.get("done"):
+                sess["queue"].put({"type": "error", "text": "⛔ Generation aborted."})
+            return
+
         emit_exchange_events(session_id, user_message, full_text)
-        handle_tts_delivery(
+        tts_completed = handle_tts_delivery(
             sess, session_id, sender_tab_id, full_text, clean_voice,
             active_cfg_mgr, incognito, _last_activity, _maybe_generate_tts,
+            cancel_event=cancel_event,
         )
+        if not tts_completed or (cancel_event is not None and cancel_event.is_set()) or is_turn_superseded(session_id, turn_id):
+            _chat_log.info(f"[INFERENCE] Turn '{turn_id}' cancelled/superseded during TTS.")
+            if not sess.get("done"):
+                sess["queue"].put({"type": "error", "text": "⛔ Generation aborted."})
+            return
         sess["queue"].put({"type": "done", "text": ""})
 
     except Exception as exc:

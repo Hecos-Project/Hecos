@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib.util
 import io
 import os
+import re
 import threading
 import time
 import wave
@@ -208,6 +209,37 @@ def _ensure_loaded(whisper_cfg: Dict[str, Any]) -> Tuple[str, Any, Any, Tuple[st
         return backend, _cached_model, _cached_processor, spec
 
 
+_WHISPER_HALLUCINATION_RE = re.compile(
+    r"(?:sottotitoli(?:\s+e\s+revisione)?\s+a\s+cura\s+di(?:\s+qtss)?|subtitles\s+by|amara\.org|traducci[oó]n\s+por)",
+    re.IGNORECASE,
+)
+
+
+def _compute_audio_levels(samples: Any) -> Tuple[float, float]:
+    """Return (rms, peak) for a float32 waveform array."""
+    import numpy as np
+
+    if samples is None or len(samples) == 0:
+        return 0.0, 0.0
+    rms = float(np.sqrt(np.mean(np.square(samples))))
+    peak = float(np.max(np.abs(samples)))
+    return rms, peak
+
+
+def _sanitize_whisper_output(text: str, dur_s: float, rms: float) -> str:
+    """Drop punctuation-only outputs, known subtitle hallucinations, and silence phantoms."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return ""
+    if not re.sub(r"[\W_]+", "", cleaned):
+        return ""
+    if _WHISPER_HALLUCINATION_RE.search(cleaned):
+        return ""
+    if dur_s < 0.85 and rms < 0.005:
+        return ""
+    return cleaned
+
+
 def transcribe_with_whisper_local(
     audio_data: Any,
     locale_bcp47: str,
@@ -225,11 +257,16 @@ def transcribe_with_whisper_local(
         logger.debug("VOICE", f"[STT-WHISPER] Audio too short ({len(samples)} samples / {dur_s:.2f}s) — skipping inference.")
         return ""
 
+    rms, peak = _compute_audio_levels(samples)
+    if rms < 0.0025 and peak < 0.015:
+        logger.debug("VOICE", f"[STT-WHISPER] Low-energy/silence audio skipped (dur={dur_s:.2f}s, rms={rms:.5f}, peak={peak:.5f}).")
+        return ""
+
     t0 = time.monotonic()
     backend, model, processor, spec = _ensure_loaded(cfg)
     logger.debug(
         "VOICE",
-        f"[STT-WHISPER] Running inference (duration={dur_s:.2f}s, lang={iso_lang}, quality={quality}, beam={beam_size}, spec={spec})",
+        f"[STT-WHISPER] Running inference (duration={dur_s:.2f}s, rms={rms:.4f}, lang={iso_lang}, quality={quality}, beam={beam_size}, spec={spec})",
     )
 
     if backend == "faster_whisper":
@@ -239,8 +276,9 @@ def transcribe_with_whisper_local(
             beam_size=beam_size,
             vad_filter=True,
         )
-        out = " ".join((seg.text or "").strip() for seg in segments).strip()
-        logger.debug("VOICE", f"[STT-WHISPER] faster-whisper completed in {time.monotonic() - t0:.2f}s (chars={len(out)})")
+        raw_out = " ".join((seg.text or "").strip() for seg in segments).strip()
+        out = _sanitize_whisper_output(raw_out, dur_s, rms)
+        logger.debug("VOICE", f"[STT-WHISPER] faster-whisper completed in {time.monotonic() - t0:.2f}s (chars={len(out)}, raw_chars={len(raw_out)})")
         return out
 
     import torch
@@ -253,6 +291,7 @@ def transcribe_with_whisper_local(
     gen_kwargs: Dict[str, Any] = {
         "num_beams": beam_size,
         "task": "transcribe",
+        "no_repeat_ngram_size": 4,
     }
     lang_name = _WHISPER_LANGUAGE_NAMES.get(iso_lang)
     if lang_name:
@@ -262,8 +301,9 @@ def transcribe_with_whisper_local(
         predicted_ids = model.generate(input_features, **gen_kwargs)
 
     decoded = processor.batch_decode(predicted_ids, skip_special_tokens=True)
-    out = (decoded[0] if decoded else "").strip()
-    logger.debug("VOICE", f"[STT-WHISPER] transformers completed in {time.monotonic() - t0:.2f}s (chars={len(out)})")
+    raw_out = (decoded[0] if decoded else "").strip()
+    out = _sanitize_whisper_output(raw_out, dur_s, rms)
+    logger.debug("VOICE", f"[STT-WHISPER] transformers completed in {time.monotonic() - t0:.2f}s (chars={len(out)}, raw_chars={len(raw_out)})")
     return out
 
 

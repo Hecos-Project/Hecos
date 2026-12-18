@@ -191,9 +191,21 @@
     return !!(sessionId && _inputBusySessions.has(sessionId));
   }
 
+  function hasActiveStream(sessionId) {
+    if (sessionId) {
+      return _streamingSessions.has(sessionId) || _inputBusySessions.has(sessionId);
+    }
+    return _streamingSessions.size > 0 || _inputBusySessions.size > 0;
+  }
+
+  function getActiveStreamingSessionIds() {
+    return Array.from(new Set([..._streamingSessions, ..._inputBusySessions]));
+  }
+
   function syncActiveViewControls() {
     const activeSid = window.chatHistoryState?.activeSessionId || null;
-    const activeStreaming = isSessionStreaming(activeSid);
+    const anonStreaming = !activeSid && typeof window.hasActiveChatStreams === 'function' && window.hasActiveChatStreams();
+    const activeStreaming = isSessionStreaming(activeSid) || Boolean(anonStreaming);
     window.isStreaming = activeStreaming;
     if (window.sendBtn) window.sendBtn.disabled = activeStreaming;
     if (typeof window.updateStopAllBtn === 'function') window.updateStopAllBtn();
@@ -548,6 +560,8 @@
     markStreamEnd,
     clearSpeakingLocal: _clearSpeakingStatesLocal,
     isSessionStreaming,
+    hasActiveStream,
+    getActiveStreamingSessionIds,
     syncActiveViewControls,
     syncBackendSpeaking,
     isBackendSpeaking,

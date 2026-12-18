@@ -101,3 +101,87 @@ def test_mjpeg_route_and_recorder_capture_without_explicit_user_action_error():
         resp.close()
 
 
+def test_shared_live_stream_keeps_single_capture_and_yields_on_browser_claim():
+    import numpy as np
+    from unittest.mock import MagicMock
+    from hecos.core.vision_core.camera.live_stream import SharedStreamHub
+
+    hub = SharedStreamHub()
+    fake_bgr = np.full((64, 80, 3), 120, dtype=np.uint8)
+    fake_cap = MagicMock()
+    fake_cap.read.return_value = (True, fake_bgr)
+
+    with patch("hecos.core.vision_core.camera.live_stream._open_persistent_capture", return_value=fake_cap) as mock_open:
+        f1 = hub.acquire_frame("usb_0", 0, width=640, height=480, wait_timeout=1.0)
+        assert f1 is not None and f1.seq is not None and f1.seq >= 1
+        f2 = hub.acquire_frame("usb_0", 0, width=640, height=480, wait_after_seq=f1.seq, wait_timeout=1.0)
+        assert f2 is not None and f2.seq > f1.seq
+        f3 = hub.get_latest_if_active("usb_0")
+        assert f3 is not None
+        assert mock_open.call_count == 1
+        hub.release_local_usb_streams()
+        assert fake_cap.release.called
+        assert hub.get_latest_if_active("usb_0") is None
+
+
+def test_frame_broker_reuses_active_live_stream_without_reopening_opencv():
+    import numpy as np
+    from hecos.core.vision_core.camera.frame_broker import EphemeralFrame
+    from hecos.core.vision_core.camera.live_stream import get_live_stream_hub
+
+    cfg = VisionCameraHubConfig(active_camera_id="usb_0", prefer_browser_relay=False)
+    cached_fr = EphemeralFrame(
+        bgr=np.zeros((32, 32, 3), dtype=np.uint8),
+        jpeg_bytes=b"\xff\xd8\xff\xd9",
+        width=32,
+        height=32,
+        source_id="usb_0",
+        source_kind="usb",
+        captured_at=1.0,
+        seq=5,
+    )
+    with patch.object(get_live_stream_hub(), "get_latest_if_active", return_value=cached_fr), \
+         patch.object(frame_broker, "_capture_opencv_source") as mock_raw:
+        out = frame_broker.capture_ephemeral_frame(cfg, camera_id="usb_0", allow_backoff=True)
+        assert out is cached_fr
+        mock_raw.assert_not_called()
+
+
+def test_shared_live_stream_skips_black_startup_frames_and_yields_fast_if_claimed():
+    import time
+    import numpy as np
+    from unittest.mock import MagicMock
+    from hecos.core.vision_core.camera.live_stream import SharedStreamHub
+
+    hub = SharedStreamHub()
+    black_bgr = np.zeros((48, 64, 3), dtype=np.uint8)
+    lit_bgr = np.full((48, 64, 3), 90, dtype=np.uint8)
+    fake_cap = MagicMock()
+    # 2 warmup reads + 2 black startup reads, then lit frames
+    reads = [(True, black_bgr)] * 4 + [(True, lit_bgr)] * 10
+
+    def _read():
+        return reads.pop(0) if reads else (True, lit_bgr)
+
+    fake_cap.read.side_effect = _read
+    with patch("hecos.core.vision_core.camera.live_stream._open_persistent_capture", return_value=fake_cap):
+        fr = hub.acquire_frame("usb_0", 0, width=640, height=480, wait_timeout=1.5)
+        try:
+            assert fr is not None
+            assert float(fr.bgr.mean()) >= 80.0
+        finally:
+            hub.release_all()
+
+    fake_relay = MagicMock()
+    fake_relay.is_claimed.return_value = True
+    t0 = time.monotonic()
+    with patch("hecos.core.vision_core.camera.browser_relay.get_browser_relay", return_value=fake_relay), \
+         patch("hecos.core.vision_core.camera.live_stream._open_persistent_capture") as mock_open:
+        fr2 = hub.acquire_frame("usb_0", 0, width=640, height=480, wait_timeout=2.0)
+        elapsed = time.monotonic() - t0
+        assert fr2 is None
+        assert elapsed < 0.8
+        mock_open.assert_not_called()
+
+
+

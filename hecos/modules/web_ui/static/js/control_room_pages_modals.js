@@ -120,7 +120,7 @@
 
     // ── Create / Edit Page Modal ──────────────────────────────────────────────
 
-    function openPageModal(ctx, page) {
+    function openPageModal(ctx, page, opts = {}) {
         const pages = ctx.getPages();
         const isEdit = Boolean(page && page.id);
         let selectedIcon = safeIcon(isEdit ? page.icon : 'fa-layer-group');
@@ -166,6 +166,7 @@
                 <input type="text" id="cr-page-name-input" class="cr-input" maxlength="32"
                        value="${esc(initialName)}"
                        placeholder="${esc(tr('room_page_name_placeholder', 'e.g. Productivity, System, Lab...'))}">
+                ${!isEdit ? `<div style="margin-top:6px; font-size:11px; color:var(--muted);">${esc(tr('room_page_empty_create_hint', 'New pages start empty — add only the widgets you want with "+ Widget".'))}</div>` : ''}
             </div>
             <div class="cr-field">
                 <label>${esc(tr('room_page_icon', 'Icon'))}</label>
@@ -266,10 +267,14 @@
         const delConfirmBtn = modal.querySelector('#cr-delete-confirm-btn');
 
         if (delBtn && canDelete && delConfirmBox) {
-            delBtn.addEventListener('click', () => {
+            const showDeleteConfirm = () => {
                 delConfirmBox.style.display = 'block';
                 delBtn.style.visibility = 'hidden';
-            });
+            };
+            delBtn.addEventListener('click', showDeleteConfirm);
+            if (opts && opts.confirmDelete) {
+                showDeleteConfirm();
+            }
             delAbortBtn.addEventListener('click', () => {
                 delConfirmBox.style.display = 'none';
                 delBtn.style.visibility = '';

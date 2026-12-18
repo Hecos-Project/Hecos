@@ -229,7 +229,30 @@
                     }
                 }
                 
-                // ── PRIORITY 10: Stop TTS Audio (if playing) ──────────────────
+                // ── PRIORITY 10: Stop active generation (and any companion/TTS chime) together ──
+                const hasActiveGeneration = Boolean(
+                    window.isStreaming ||
+                    window._liveBackendAiBubble ||
+                    (typeof window.hasActiveChatStreams === 'function' && window.hasActiveChatStreams()) ||
+                    (window.HecosChatStatus && typeof window.HecosChatStatus.hasActiveStream === 'function' && window.HecosChatStatus.hasActiveStream())
+                );
+                if (hasActiveGeneration) {
+                    if (window.DocReader && typeof window.DocReader.isReading === 'function' && window.DocReader.isReading()) {
+                        window.DocReader.stop();
+                    }
+                    if (typeof window.stopTTS === 'function') {
+                        window.stopTTS();
+                    }
+                    if (typeof window.abortWebAudioTranscription === 'function') {
+                        window.abortWebAudioTranscription('user_esc');
+                    }
+                    if (typeof window.stopGeneration === 'function' && window.stopGeneration()) {
+                        if (window.showToast) window.showToast('⛔ Generation stopped', 'info');
+                        return;
+                    }
+                }
+
+                // ── PRIORITY 10.2: Stop TTS Audio (when no generation is active) ───
                 if (window.DocReader && typeof window.DocReader.isReading === 'function' && window.DocReader.isReading()) {
                     window.DocReader.stop();
                     if (window.showToast) window.showToast('🔇 Document Reader voice stopped', 'info');
@@ -249,7 +272,7 @@
                     return;
                 }
 
-                // ── PRIORITY 11: Stop LLM Generation (if active) ─────────────
+                // ── PRIORITY 11: Stop LLM Generation (fallback) ──────────────────
                 if (typeof window.stopGeneration === 'function') {
                     if (window.stopGeneration()) {
                         if (window.showToast) window.showToast('⛔ Generation stopped', 'info');

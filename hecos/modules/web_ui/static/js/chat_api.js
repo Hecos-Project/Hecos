@@ -2,8 +2,71 @@
  * chat_api.js — Streaming & Message Dispatch (telemetry helpers in chat_api_telemetry.js)
  */
 
-function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
+const _activeChatStreams = new Set();
+
+function _finalizeAbortedStreamHandle(handle, reason) {
+  if (!handle) return;
+  handle.aborted = true;
+  if (handle.fetchCtrl) {
+    try { handle.fetchCtrl.abort(reason || 'stopped'); } catch (_) {}
+    handle.fetchCtrl = null;
+  }
+  if (handle.evtSrc) {
+    try { handle.evtSrc.close(); } catch (_) {}
+    handle.evtSrc = null;
+  }
+  if (handle.cursor && handle.cursor.parentNode) {
+    try { handle.cursor.remove(); } catch (_) {}
+  }
+  if (handle.aiBubble && handle.aiBubble.isConnected) {
+    const partial = (typeof handle.getText === 'function') ? String(handle.getText() || '') : '';
+    const stoppedLabel = window.I18N?.webui_chat_interrupted || 'Stopped';
+    const stoppedHtml = `<em style="color:var(--muted)"><i class="fas fa-ban"></i> ${stoppedLabel}</em>`;
+    const existingBadge = handle.aiBubble.querySelector('.audio-badge');
+    if (partial.trim()) {
+      const rendered = (typeof window.renderMarkdown === 'function') ? window.renderMarkdown(partial) : partial;
+      handle.aiBubble.innerHTML = `${rendered}<div style="margin-top:6px;">${stoppedHtml}</div>`;
+    } else {
+      handle.aiBubble.innerHTML = stoppedHtml;
+    }
+    if (existingBadge && !handle.aiBubble.contains(existingBadge)) {
+      handle.aiBubble.appendChild(existingBadge);
+    }
+    if (typeof window.syncBubbleVisualState === 'function') {
+      window.syncBubbleVisualState(handle.aiBubble, partial || stoppedLabel, { streaming: false });
+    }
+  }
+  _activeChatStreams.delete(handle);
+}
+
+window.hasActiveChatStreams = function() {
+  return _activeChatStreams.size > 0;
+};
+
+window.abortActiveChatStreams = function(reason = 'stopped') {
+  if (_activeChatStreams.size === 0) return false;
+  const snapshot = Array.from(_activeChatStreams);
+  for (const handle of snapshot) {
+    _finalizeAbortedStreamHandle(handle, reason);
+  }
+  return true;
+};
+
+function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor, streamHandle }) {
   let aiText = '';
+  if (streamHandle) {
+    streamHandle.evtSrc = evtSrc;
+    streamHandle.sessionId = sessionId || streamHandle.sessionId;
+    streamHandle.getText = () => aiText;
+    _activeChatStreams.add(streamHandle);
+  }
+  const _cleanupStreamHandle = () => {
+    if (streamHandle) {
+      streamHandle.evtSrc = null;
+      streamHandle.fetchCtrl = null;
+      _activeChatStreams.delete(streamHandle);
+    }
+  };
   const resolveMeta = () => ({
     sessionId,
     sessionTitle: window.HecosChatStatus?.resolveSessionTitle?.(sessionId) || '',
@@ -173,6 +236,7 @@ function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
         aiBubble.appendChild(existingBadge);
       }
       evtSrc.close();
+      _cleanupStreamHandle();
     } else if (ev.type === 'done' || ev.type === 'error') {
       if (window.AgentUI && isCurrentView()) window.AgentUI.finalize();
       cursor.remove();
@@ -186,6 +250,7 @@ function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
         aiBubble.appendChild(existingBadge);
       }
       evtSrc.close();
+      _cleanupStreamHandle();
 
       if (window.HecosChatStatus && sessionId) {
         window.HecosChatStatus.markStreamEnd(sessionId, ev.type === 'error' ? 'error' : 'done', resolveMeta());
@@ -205,6 +270,10 @@ function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
   };
 
   evtSrc.onerror = () => {
+    if (streamHandle && streamHandle.aborted) {
+      _cleanupStreamHandle();
+      return;
+    }
     const wasStreaming = window.HecosChatStatus && sessionId
       ? window.HecosChatStatus.isSessionStreaming(sessionId)
       : !!window.isStreaming;
@@ -212,10 +281,12 @@ function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
     cursor.remove();
     if (!wasStreaming && aiText) {
       evtSrc.close();
+      _cleanupStreamHandle();
       if (window.HecosChatStatus && sessionId) window.HecosChatStatus.markStreamEnd(sessionId, 'done');
       return;
     }
     evtSrc.close();
+    _cleanupStreamHandle();
     if (window.HecosChatStatus && sessionId) {
       window.HecosChatStatus.markStreamEnd(sessionId, 'error');
     } else {
@@ -388,6 +459,18 @@ window.sendMessage = async function(opts = {}) {
     : Object.assign(document.createElement('span'), { className: 'cursor' });
   aiBubble.appendChild(cursor);
   
+  const fetchCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const streamHandle = {
+    sessionId: pendingSid,
+    fetchCtrl,
+    evtSrc: null,
+    aiBubble,
+    cursor,
+    aborted: false,
+    getText: () => ''
+  };
+  _activeChatStreams.add(streamHandle);
+
   if (window.HecosChatStatus && pendingSid) {
     window.HecosChatStatus.markStreamStart(pendingSid, { personaName: window.HecosPersonaName || null });
   } else {
@@ -407,12 +490,15 @@ window.sendMessage = async function(opts = {}) {
     };
     const res = await fetch('/api/chat', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: fetchCtrl ? fetchCtrl.signal : undefined
     });
     const data = await res.json();
     if(!data.ok) throw new Error(data.error||'Server error');
+    if (streamHandle.aborted) return;
 
     const streamSessionId = data.session_id || pendingSid;
+    streamHandle.sessionId = streamSessionId;
     if (pendingSid && streamSessionId && streamSessionId !== pendingSid && window.HecosChatStatus) {
       window.HecosChatStatus.markStreamEnd(pendingSid, 'done');
     }
@@ -423,6 +509,7 @@ window.sendMessage = async function(opts = {}) {
     }
 
     if (data.intercepted) {
+      _activeChatStreams.delete(streamHandle);
       cursor.remove();
       const msg = window.I18N?.flows_input_sent || "Response sent to flow.";
       const flowAck = `✅ *${msg}*`;
@@ -446,8 +533,12 @@ window.sendMessage = async function(opts = {}) {
     }
 
     const evtSrc = new EventSource(`/api/stream/${data.session_id}`);
-    _attachChatStreamListeners({ evtSrc, sessionId: streamSessionId, aiBubble, cursor });
+    _attachChatStreamListeners({ evtSrc, sessionId: streamSessionId, aiBubble, cursor, streamHandle });
   } catch(err) {
+    _activeChatStreams.delete(streamHandle);
+    if (streamHandle.aborted || err?.name === 'AbortError') {
+      return;
+    }
     cursor.remove();
     const errMsg = '❌ ' + (window.I18N?.err_general || 'Error') + ': ' + err.message;
     aiBubble.textContent = errMsg;
@@ -515,6 +606,18 @@ window.sendInternalMessage = async function(text, opts = {}) {
     : Object.assign(document.createElement('span'), { className: 'cursor' });
   aiBubble.appendChild(cursor);
   
+  const fetchCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const streamHandle = {
+    sessionId: pendingSid,
+    fetchCtrl,
+    evtSrc: null,
+    aiBubble,
+    cursor,
+    aborted: false,
+    getText: () => ''
+  };
+  _activeChatStreams.add(streamHandle);
+
   if (window.HecosChatStatus && pendingSid) {
     window.HecosChatStatus.markStreamStart(pendingSid, { personaName: window.HecosPersonaName || null });
   } else {
@@ -543,12 +646,15 @@ window.sendInternalMessage = async function(text, opts = {}) {
     };
     const res = await fetch('/api/chat', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: fetchCtrl ? fetchCtrl.signal : undefined
     });
     const data = await res.json();
     if(!data.ok) throw new Error(data.error||'Server error');
+    if (streamHandle.aborted) return;
 
     const streamSessionId = data.session_id || pendingSid;
+    streamHandle.sessionId = streamSessionId;
     if (pendingSid && streamSessionId && streamSessionId !== pendingSid && window.HecosChatStatus) {
       window.HecosChatStatus.markStreamEnd(pendingSid, 'done');
     }
@@ -559,6 +665,7 @@ window.sendInternalMessage = async function(text, opts = {}) {
     }
 
     if (data.intercepted) {
+      _activeChatStreams.delete(streamHandle);
       cursor.remove();
       const msg = window.I18N?.flows_input_sent || "Response sent to flow.";
       const flowAck = `✅ *${msg}*`;
@@ -581,8 +688,12 @@ window.sendInternalMessage = async function(text, opts = {}) {
     }
 
     const evtSrc = new EventSource(`/api/stream/${data.session_id}`);
-    _attachChatStreamListeners({ evtSrc, sessionId: streamSessionId, aiBubble, cursor });
+    _attachChatStreamListeners({ evtSrc, sessionId: streamSessionId, aiBubble, cursor, streamHandle });
   } catch(err) {
+    _activeChatStreams.delete(streamHandle);
+    if (streamHandle.aborted || err?.name === 'AbortError') {
+      return;
+    }
     cursor.remove();
     const errMsg = '❌ ' + (window.I18N?.err_general || 'Error') + ': ' + err.message;
     aiBubble.textContent = errMsg;

@@ -14,10 +14,13 @@ from hecos.core.vision_core.camera.frame_broker import (
     decode_base64_frame,
     decode_jpeg_bytes,
 )
+from hecos.core.vision_core.camera.live_stream import SharedStreamHub, get_live_stream_hub
 
 __all__ = [
     "BrowserFrameRelay",
     "get_browser_relay",
+    "SharedStreamHub",
+    "get_live_stream_hub",
     "probe_usb_cameras",
     "list_all_cameras",
     "resolve_camera_descriptor",

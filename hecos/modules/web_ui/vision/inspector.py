@@ -7,11 +7,13 @@ Strictly respects offline boundaries when local mode is selected.
 """
 import os
 import json
+import time
 import logging
 import base64
 from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger("hecos.web_ui.vision.inspector")
+_OLLAMA_OFFLINE_BACKOFF: Dict[str, float] = {}
 
 
 def _get_system_config() -> dict:
@@ -296,6 +298,9 @@ def _inspect_via_ollama(image_dict: dict, prompt: str, bridge_cfg: dict) -> Opti
 
     cfg = _get_system_config()
     ollama_url = resolve_ollama_base_url(cfg)
+    now_mono = time.monotonic()
+    if now_mono < _OLLAMA_OFFLINE_BACKOFF.get(ollama_url, 0.0):
+        return None
     raw_model = str(bridge_cfg.get("local_model", "default") or "default").strip()
     if raw_model.lower().startswith("ollama/"):
         raw_model = raw_model[7:].strip()
@@ -372,6 +377,7 @@ def _inspect_via_ollama(image_dict: dict, prompt: str, bridge_cfg: dict) -> Opti
             resp = requests.post(chat_url, json=payload, timeout=timeout_sec)
 
         if resp.status_code == 200:
+            _OLLAMA_OFFLINE_BACKOFF.pop(ollama_url, None)
             data = resp.json()
             msg = data.get("message") or {}
             response_text = (msg.get("content") or data.get("response") or "").strip()
@@ -387,6 +393,9 @@ def _inspect_via_ollama(image_dict: dict, prompt: str, bridge_cfg: dict) -> Opti
         else:
             logger.warning(f"[VisionInspector] Ollama returned status {resp.status_code}: {resp.text[:200]}")
     except Exception as e:
+        err_str = str(e)
+        if "WinError 10061" in err_str or "ConnectionRefusedError" in err_str or "Failed to establish a new connection" in err_str:
+            _OLLAMA_OFFLINE_BACKOFF[ollama_url] = time.monotonic() + 30.0
         logger.warning(f"[VisionInspector] Local Ollama inspection failed: {e}")
 
     return None

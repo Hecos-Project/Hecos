@@ -32,6 +32,11 @@ class BrowserFrameRelay:
             ttl = 8.0
         with self._lock:
             self._claim_until = max(self._claim_until, time.monotonic() + ttl)
+        try:
+            from hecos.core.vision_core.camera.live_stream import get_live_stream_hub
+            get_live_stream_hub().release_local_usb_streams()
+        except Exception:
+            pass
 
     def release_claim(self) -> None:
         """Release any pending browser-open hardware yield claim."""
@@ -61,6 +66,11 @@ class BrowserFrameRelay:
             self._width = int(w or 0)
             self._height = int(h or 0)
             self._claim_until = 0.0
+        try:
+            from hecos.core.vision_core.camera.live_stream import get_live_stream_hub
+            get_live_stream_hub().release_local_usb_streams()
+        except Exception:
+            pass
         try:
             from hecos.core.vision_core.camera.frame_broker import clear_capture_backoff
             clear_capture_backoff()

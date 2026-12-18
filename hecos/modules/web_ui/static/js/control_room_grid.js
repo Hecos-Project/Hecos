@@ -357,6 +357,9 @@
                     ? data.pages.find(p => p.id === resolvedPageId)
                     : null;
                 const pageSwitched = (_lastRenderedPageId !== null && _lastRenderedPageId !== resolvedPageId);
+                if (pageSwitched) {
+                    this.cancelPendingSave();
+                }
                 if (pageSwitched && _restoredPages.has(_lastRenderedPageId)) {
                     _writeSavedScroll(_lastRenderedPageId);
                 }
@@ -569,12 +572,22 @@
             _scheduleScrollRestore(_lastRenderedPageId);
         },
 
-        persistLayout() {
+        cancelPendingSave() {
+            if (_saveTimer) {
+                clearTimeout(_saveTimer);
+                _saveTimer = null;
+            }
+        },
+
+        persistLayout(explicitPageId = null) {
             if (!_gsGrid || _isRendering) return;
+            const targetPageId = explicitPageId || _lastRenderedPageId || _getActivePageId();
             clearTimeout(_saveTimer);
             _saveTimer = setTimeout(async () => {
+                _saveTimer = null;
                 if (!_gsGrid || _isRendering) return;
-                const pageId = _getActivePageId();
+                const pageId = targetPageId || _getActivePageId();
+                if (_lastRenderedPageId && pageId !== _lastRenderedPageId) return;
                 // Sort visually top-to-bottom, left-to-right using GridStack coordinates
                 const sortedItems = _gsGrid.getGridItems().slice().sort((a, b) => {
                     const na = a.gridstackNode || { y: 0, x: 0 };

@@ -177,6 +177,11 @@ class VisionCoreService(_VisionFaceIdentityMixin):
         self._unknown_roi_ring = []
         get_vision_monitor().clear()
         get_browser_relay().clear()
+        try:
+            from hecos.core.vision_core.camera.live_stream import get_live_stream_hub
+            get_live_stream_hub().release_all()
+        except Exception:
+            pass
         self._broadcast_live_status()
 
     def _broadcast_live_status(self) -> None:

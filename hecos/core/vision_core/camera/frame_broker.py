@@ -39,6 +39,7 @@ class EphemeralFrame:
     source_id: str
     source_kind: str
     captured_at: float
+    seq: Optional[int] = None
 
     def to_b64_dict(
         self,
@@ -267,10 +268,14 @@ def capture_ephemeral_frame(
     image_bytes: Optional[bytes] = None,
     jpeg_quality: int = 85,
     allow_backoff: bool = False,
+    live_stream: bool = False,
+    wait_after_seq: Optional[int] = None,
 ) -> Optional[EphemeralFrame]:
     """
     Capture a single ephemeral frame strictly in RAM using the zero-conflict priority chain:
     direct upload -> OmniStage relay -> Browser relay (if active & preferred) -> selected camera.
+    When `live_stream=True` (or when a shared live stream is already running for the target camera),
+    frames are served from RAM at native FPS without reopening DirectShow every frame.
     """
     if image_bytes:
         return decode_jpeg_bytes(image_bytes, source_id=camera_id or "direct_bytes", source_kind="upload")
@@ -319,6 +324,25 @@ def capture_ephemeral_frame(
         )
 
     if kind == "rtsp" and url:
+        if live_stream:
+            from hecos.core.vision_core.camera.live_stream import get_live_stream_hub
+            s_frame = get_live_stream_hub().acquire_frame(
+                desc["id"],
+                url,
+                source_kind="rtsp",
+                width=0,
+                height=0,
+                jpeg_quality=jpeg_quality,
+                wait_after_seq=wait_after_seq,
+                wait_timeout=0.45,
+            )
+            if s_frame is not None:
+                return s_frame
+        else:
+            from hecos.core.vision_core.camera.live_stream import get_live_stream_hub
+            cached_s = get_live_stream_hub().get_latest_if_active(desc["id"], jpeg_quality=jpeg_quality)
+            if cached_s is not None:
+                return cached_s
         return _capture_opencv_source(
             url,
             source_id=desc["id"],
@@ -339,7 +363,7 @@ def capture_ephemeral_frame(
             if cached:
                 max_w = int(cached.get("max_width") or 0)
                 max_h = int(cached.get("max_height") or 0)
-        if not (max_w and max_h) and not allow_backoff:
+        if not (max_w and max_h) and not allow_backoff and not live_stream:
             try:
                 from hecos.core.vision_core.camera.device_registry import probe_usb_cameras
                 for probed in probe_usb_cameras(max_indices=max(1, idx + 1), force_refresh=False):
@@ -359,16 +383,34 @@ def capture_ephemeral_frame(
         except Exception:
             pass
 
-    frame = _capture_opencv_source(
-        idx,
-        source_id=desc["id"],
-        source_kind="usb",
-        width=req_w,
-        height=req_h,
-        warmup_frames=cfg.warmup_frames,
-        jpeg_quality=jpeg_quality,
-        allow_backoff=allow_backoff,
-    )
+    from hecos.core.vision_core.camera.live_stream import get_live_stream_hub
+    stream_hub = get_live_stream_hub()
+    if live_stream:
+        if relay.is_claimed() and cfg.prefer_browser_relay:
+            return None
+        frame = stream_hub.acquire_frame(
+            desc["id"],
+            idx,
+            source_kind="usb",
+            width=req_w,
+            height=req_h,
+            jpeg_quality=jpeg_quality,
+            wait_after_seq=wait_after_seq,
+            wait_timeout=0.45,
+        )
+    else:
+        frame = stream_hub.get_latest_if_active(desc["id"], jpeg_quality=jpeg_quality)
+        if frame is None:
+            frame = _capture_opencv_source(
+                idx,
+                source_id=desc["id"],
+                source_kind="usb",
+                width=req_w,
+                height=req_h,
+                warmup_frames=cfg.warmup_frames,
+                jpeg_quality=jpeg_quality,
+                allow_backoff=allow_backoff,
+            )
     # Last-resort fallback for throttled background browser tabs still holding hardware USB lock
     if frame is None and cfg.prefer_browser_relay and target_id.startswith("usb_"):
         recent = get_browser_relay().get_fresh_frame(max_age_sec=60.0)

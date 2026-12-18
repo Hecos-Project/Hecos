@@ -52,45 +52,67 @@ def init_vision_recording_routes(app) -> None:
             return jsonify({"ok": False, "error": "Camera stream disabled in Incognito mode."}), 403
 
         def _gen():
-            while True:
-                t0 = time.time()
-                cfg = svc.get_config()
-                if (
-                    not cfg.enabled
-                    or not cfg.optical_privacy.shutter_open
-                    or (cfg.optical_privacy.pause_in_incognito and is_incognito())
-                ):
-                    break
-                frame = capture_ephemeral_frame(
-                    cfg.camera_hub,
-                    camera_id=camera_id,
-                    jpeg_quality=int(getattr(cfg, "jpeg_quality", 85) or 85),
-                    allow_backoff=False,
-                )
-                if frame is not None:
-                    try:
-                        jpg = frame.jpeg_bytes
-                        if not jpg and frame.bgr is not None:
-                            import cv2
-                            ok_enc, enc = cv2.imencode(
-                                ".jpg",
-                                frame.bgr,
-                                [int(cv2.IMWRITE_JPEG_QUALITY), int(getattr(cfg, "jpeg_quality", 85) or 85)],
-                            )
-                            if ok_enc:
-                                jpg = enc.tobytes()
-                        if jpg:
-                            yield (
-                                b"--frame\r\n"
-                                b"Content-Type: image/jpeg\r\n"
-                                + f"Content-Length: {len(jpg)}\r\n\r\n".encode("ascii")
-                                + jpg
-                                + b"\r\n"
-                            )
-                    finally:
-                        frame.wipe()
-                elapsed = time.time() - t0
-                time.sleep(max(0.02, 0.08 - elapsed))
+            last_seq = None
+            last_relay_ts = 0.0
+            logger.debug(f"[VISION:MJPEG] Stream opened for camera '{camera_id}'.")
+            try:
+                while True:
+                    t0 = time.time()
+                    cfg = svc.get_config()
+                    if (
+                        not cfg.enabled
+                        or not cfg.optical_privacy.shutter_open
+                        or (cfg.optical_privacy.pause_in_incognito and is_incognito())
+                    ):
+                        break
+                    frame = capture_ephemeral_frame(
+                        hub_cfg=cfg.camera_hub,
+                        camera_id=camera_id,
+                        jpeg_quality=int(getattr(cfg, "jpeg_quality", 85) or 85),
+                        allow_backoff=False,
+                        live_stream=True,
+                        wait_after_seq=last_seq,
+                    )
+                    if frame is not None:
+                        try:
+                            if getattr(frame, "seq", None) is not None:
+                                last_seq = frame.seq
+                            elif frame.source_kind == "browser_relay" and frame.captured_at <= last_relay_ts:
+                                time.sleep(0.08)
+                                continue
+                            elif frame.source_kind == "browser_relay":
+                                last_relay_ts = frame.captured_at
+
+                            jpg = frame.jpeg_bytes
+                            if not jpg and frame.bgr is not None:
+                                import cv2
+                                ok_enc, enc = cv2.imencode(
+                                    ".jpg",
+                                    frame.bgr,
+                                    [int(cv2.IMWRITE_JPEG_QUALITY), int(getattr(cfg, "jpeg_quality", 85) or 85)],
+                                )
+                                if ok_enc:
+                                    jpg = enc.tobytes()
+                            if jpg:
+                                yield (
+                                    b"--frame\r\n"
+                                    b"Content-Type: image/jpeg\r\n"
+                                    + f"Content-Length: {len(jpg)}\r\n\r\n".encode("ascii")
+                                    + jpg
+                                    + b"\r\n"
+                                )
+                        finally:
+                            frame.wipe()
+                    else:
+                        time.sleep(0.08)
+                        continue
+                    if last_seq is None:
+                        elapsed = time.time() - t0
+                        time.sleep(max(0.02, 0.05 - elapsed))
+            except GeneratorExit:
+                logger.debug(f"[VISION:MJPEG] Client disconnected from camera '{camera_id}'.")
+            except Exception as exc:
+                logger.warning(f"[VISION:MJPEG] Stream error for camera '{camera_id}': {exc}")
 
         return Response(
             stream_with_context(_gen()),

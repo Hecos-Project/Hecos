@@ -46,19 +46,33 @@ window.stopTTS = function() {
   return hadAudio;
 };
 
+function _hasActiveGenerationState() {
+  const hasLocalStream = typeof window.hasActiveChatStreams === 'function' && window.hasActiveChatStreams();
+  const hasTrackerStream = Boolean(window.HecosChatStatus && typeof window.HecosChatStatus.hasActiveStream === 'function' && window.HecosChatStatus.hasActiveStream());
+  return Boolean(window.isStreaming || window._liveBackendAiBubble || hasLocalStream || hasTrackerStream);
+}
+
 /**
  * Stop ONLY LLM generation + reset chat state so new commands can be sent.
  * Returns true if there was an active generation, false otherwise.
  */
 window.stopGeneration = function() {
-  const wasStreaming = !!window.isStreaming;
-  console.log("[Chat] stopGeneration triggered, wasStreaming:", wasStreaming);
-  if (!wasStreaming) return false;
+  const wasActive = _hasActiveGenerationState();
+  console.log("[Chat] stopGeneration triggered, wasActive:", wasActive);
+  if (!wasActive) return false;
 
   try { fetch('/api/system/stop', {method: 'POST'}).catch(()=>{}); } catch(e) {}
-  
-  if (window.HecosChatStatus && window.chatHistoryState?.activeSessionId) {
-    window.HecosChatStatus.markStreamEnd(window.chatHistoryState.activeSessionId, 'stopped');
+  if (typeof window.abortActiveChatStreams === 'function') {
+    window.abortActiveChatStreams('stopped');
+  }
+
+  if (window.HecosChatStatus) {
+    const activeSids = typeof window.HecosChatStatus.getActiveStreamingSessionIds === 'function'
+      ? window.HecosChatStatus.getActiveStreamingSessionIds()
+      : [];
+    const curSid = window.chatHistoryState?.activeSessionId;
+    if (curSid && !activeSids.includes(curSid)) activeSids.push(curSid);
+    activeSids.forEach(sid => window.HecosChatStatus.markStreamEnd(sid, 'stopped'));
   }
   if (window.AgentUI) window.AgentUI.finalize();
   window.isStreaming = false;
@@ -86,15 +100,21 @@ window.stopAll = function() {
   if (window.HecosAudioBus) window.HecosAudioBus.stopAll('main_chat');
   if (window.showStopVoiceBtn) window.showStopVoiceBtn(false);
 
-  // Stop backend generation
+  // Stop backend generation and close any active SSE/fetch stream
   try { fetch('/api/audio/stop', {method: 'POST'}).catch(()=>{}); } catch(e) {}
   try { fetch('/api/system/stop', {method: 'POST'}).catch(()=>{}); } catch(e) {}
+  if (typeof window.abortActiveChatStreams === 'function') {
+    window.abortActiveChatStreams('stopped');
+  }
 
   // Reset chat state unconditionally to recover from any stuck state
   if (window.HecosChatStatus) {
-    if (window.chatHistoryState?.activeSessionId) {
-      window.HecosChatStatus.markStreamEnd(window.chatHistoryState.activeSessionId, 'stopped');
-    }
+    const activeSids = typeof window.HecosChatStatus.getActiveStreamingSessionIds === 'function'
+      ? window.HecosChatStatus.getActiveStreamingSessionIds()
+      : [];
+    const curSid = window.chatHistoryState?.activeSessionId;
+    if (curSid && !activeSids.includes(curSid)) activeSids.push(curSid);
+    activeSids.forEach(sid => window.HecosChatStatus.markStreamEnd(sid, 'stopped'));
     window.HecosChatStatus.clearSpeakingLocal();
   }
   if (window.AgentUI) window.AgentUI.finalize();
@@ -125,7 +145,7 @@ window.updateStopAllBtn = function() {
   if (!btn) return;
   const isCompanionActive = !!(typeof window.companionIsAudioPlaying === 'function' && window.companionIsAudioPlaying());
   const isTTSActive = !!(window.currentAudio && !window.currentAudio.paused) || isCompanionActive;
-  const isLLMActive = !!window.isStreaming;
+  const isLLMActive = _hasActiveGenerationState();
   const isVoiceSttActive = !!(window.isWebAudioRecording || window._webptt_transcribeAbortController);
   const isActive = isTTSActive || isLLMActive || isVoiceSttActive;
   btn.disabled = !isActive;
