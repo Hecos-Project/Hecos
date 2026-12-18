@@ -14,9 +14,16 @@ from hecos.core.logging import logger
 from hecos.core.vision_core.camera.browser_relay import get_browser_relay
 from hecos.core.vision_core.config.schema import VisionCameraHubConfig
 
-_PROBE_LOCK = threading.RLock()
+# Prevent OpenCV 4.13 from probing Orbbec depth devices or spamming C++ warnings on Windows
+os.environ.setdefault("OPENCV_VIDEOIO_PRIORITY_OBSENSOR", "0")
+
+# Shared re-entrant lock protecting ALL OpenCV VideoCapture / DirectShow hardware calls
+# across device probing, background frame broker captures, and plugin snapshots.
+CAMERA_HARDWARE_LOCK = threading.RLock()
+_PROBE_LOCK = CAMERA_HARDWARE_LOCK
 _LAST_USB_SCAN: List[Dict[str, Any]] = []
 _LAST_USB_SCAN_TS: float = 0.0
+_LAST_USB_PROBED: bool = False
 _SCAN_CACHE_TTL = 20.0
 _CV2_SCAN_WARNED = False
 
@@ -83,12 +90,24 @@ def _open_capture_fast(index: int):
     return cv2.VideoCapture(index)
 
 
+def get_cached_usb_camera(camera_id: str) -> Optional[Dict[str, Any]]:
+    """Return cached USB camera metadata without touching OpenCV hardware."""
+    target = str(camera_id or "").strip()
+    with CAMERA_HARDWARE_LOCK:
+        for cam in _LAST_USB_SCAN:
+            if cam.get("id") == target:
+                return dict(cam)
+    return None
+
+
 def probe_usb_cameras(max_indices: int = 4, force_refresh: bool = False) -> List[Dict[str, Any]]:
     """Probe connected OS cameras (0..max_indices-1) safely without holding hardware locks."""
-    global _LAST_USB_SCAN, _LAST_USB_SCAN_TS, _CV2_SCAN_WARNED
-    with _PROBE_LOCK:
+    global _LAST_USB_SCAN, _LAST_USB_SCAN_TS, _LAST_USB_PROBED, _CV2_SCAN_WARNED
+    with CAMERA_HARDWARE_LOCK:
         now = time.time()
-        if not force_refresh and _LAST_USB_SCAN and (now - _LAST_USB_SCAN_TS) < _SCAN_CACHE_TTL:
+        if not force_refresh and _LAST_USB_PROBED and (now - _LAST_USB_SCAN_TS) < _SCAN_CACHE_TTL:
+            return list(_LAST_USB_SCAN)
+        if not force_refresh and get_browser_relay().is_claimed():
             return list(_LAST_USB_SCAN)
 
         found: List[Dict[str, Any]] = []
@@ -100,6 +119,7 @@ def probe_usb_cameras(max_indices: int = 4, force_refresh: bool = False) -> List
                 logger.warning(f"[VISION:CAM] OpenCV unavailable for USB camera scan: {exc}")
             _LAST_USB_SCAN = []
             _LAST_USB_SCAN_TS = now
+            _LAST_USB_PROBED = True
             return found
 
         for idx in range(max(1, int(max_indices))):
@@ -135,6 +155,7 @@ def probe_usb_cameras(max_indices: int = 4, force_refresh: bool = False) -> List
 
         _LAST_USB_SCAN = list(found)
         _LAST_USB_SCAN_TS = now
+        _LAST_USB_PROBED = True
         return found
 
 

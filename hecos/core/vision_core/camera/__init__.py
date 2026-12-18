@@ -3,6 +3,7 @@ hecos/core/vision_core/camera/__init__.py
 """
 from hecos.core.vision_core.camera.browser_relay import BrowserFrameRelay, get_browser_relay
 from hecos.core.vision_core.camera.device_registry import (
+    CAMERA_HARDWARE_LOCK,
     list_all_cameras,
     probe_usb_cameras,
     resolve_camera_descriptor,

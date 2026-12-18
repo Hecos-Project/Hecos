@@ -288,17 +288,22 @@ def start_and_monitor(script_to_run):
                 
         # Natural exit:
         if process.returncode == 42:
-            time.sleep(1) # Safety pause before new incarnation
-            return True # Restart on request code 42
-        else:
-            monitor_log(f"Process exited with code: {process.returncode}")
-            return False # Normal closure or different error, do not restart
+            time.sleep(1)  # Safety pause before new incarnation
+            return "restart_requested"
+        if process.returncode in (0, 15):
+            monitor_log(f"Process exited cleanly with code: {process.returncode}")
+            return "clean_exit"
+        rc = process.returncode
+        hex_code = f"0x{(rc & 0xFFFFFFFF):08X}" if isinstance(rc, int) else str(rc)
+        uptime_s = time.time() - start_time
+        monitor_log(f"Process crashed with exit code: {rc} ({hex_code}) after {uptime_s:.1f}s")
+        return ("crash", uptime_s)
                     
     except Exception as e:
         print(t("error", error=e))
         process.kill()
     
-    return False
+    return "clean_exit"
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Hecos Watchdog Monitor")
@@ -318,23 +323,50 @@ if __name__ == "__main__":
         print(f"[MONITOR] Please close the existing instance before starting a new one.")
         sys.exit(1)
     
+    _CRASH_WINDOW_SEC = 180.0
+    _MAX_RAPID_CRASHES = 5
+    _STABLE_UPTIME_SEC = 60.0
+    _recent_crashes = []
+
     try:
         while True:
             try:
-                should_restart = start_and_monitor(args.script)
-                if not should_restart:
-                    print(f"\n[MONITOR] Hecos shut down normally. Exiting watchdog.")
+                outcome = start_and_monitor(args.script)
+                if outcome in ("clean_exit", False):
+                    print("\n[MONITOR] Hecos shut down normally. Exiting watchdog.")
                     break
-                
-                # If we are here, we need to restart
-                print(f"\n[MONITOR] Restarting Hecos in progress...")
-                time.sleep(1) # Brief pause
+
+                if isinstance(outcome, tuple) and outcome[0] == "crash":
+                    uptime_s = float(outcome[1] or 0.0)
+                    now_ts = time.time()
+                    if uptime_s >= _STABLE_UPTIME_SEC:
+                        _recent_crashes.clear()
+                    else:
+                        _recent_crashes = [ts for ts in _recent_crashes if (now_ts - ts) <= _CRASH_WINDOW_SEC]
+                    _recent_crashes.append(now_ts)
+
+                    if len(_recent_crashes) > _MAX_RAPID_CRASHES:
+                        monitor_log(
+                            f"Too many rapid crashes ({len(_recent_crashes)} in {_CRASH_WINDOW_SEC:.0f}s) — stopping watchdog to avoid crash loop."
+                        )
+                        print("\n[MONITOR] Too many rapid crashes. Exiting watchdog.")
+                        break
+
+                    backoff_s = min(10, 2 * len(_recent_crashes))
+                    monitor_log(f"Auto-restarting Hecos in {backoff_s}s after unexpected crash (attempt {len(_recent_crashes)}/{_MAX_RAPID_CRASHES})...")
+                    print(f"\n[MONITOR] Crash detected — auto-restarting Hecos in {backoff_s}s...")
+                    time.sleep(backoff_s)
+                    continue
+
+                # Requested restart (code 42 or file/config watcher)
+                print("\n[MONITOR] Restarting Hecos in progress...")
+                time.sleep(1)
             except KeyboardInterrupt:
-                print(f"\n[MONITOR] Watchdog terminated by user.")
+                print("\n[MONITOR] Watchdog terminated by user.")
                 break
             except Exception as e:
                 print(f"\n[MONITOR] unexpected error in watchdog loop: {e}")
-                time.sleep(5) # Long pause before retry if something crashed
+                time.sleep(5)  # Long pause before retry if something crashed
     finally:
         # Final safety kill for the child process and its entire tree before exiting
         if _current_child_process and _current_child_process.poll() is None:

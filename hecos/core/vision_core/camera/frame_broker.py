@@ -18,10 +18,15 @@ from typing import Any, Optional
 
 from hecos.core.logging import logger
 from hecos.core.vision_core.camera.browser_relay import get_browser_relay
-from hecos.core.vision_core.camera.device_registry import resolve_camera_descriptor
+from hecos.core.vision_core.camera.device_registry import (
+    CAMERA_HARDWARE_LOCK,
+    get_cached_usb_camera,
+    resolve_camera_descriptor,
+)
 from hecos.core.vision_core.config.schema import VisionCameraHubConfig
 
-_CAPTURE_LOCK = threading.RLock()
+os.environ.setdefault("OPENCV_VIDEOIO_PRIORITY_OBSENSOR", "0")
+_CAPTURE_LOCK = CAMERA_HARDWARE_LOCK
 
 
 @dataclass
@@ -330,6 +335,11 @@ def capture_ephemeral_frame(
         max_w = int(desc.get("max_width") or 0)
         max_h = int(desc.get("max_height") or 0)
         if not (max_w and max_h):
+            cached = get_cached_usb_camera(desc.get("id"))
+            if cached:
+                max_w = int(cached.get("max_width") or 0)
+                max_h = int(cached.get("max_height") or 0)
+        if not (max_w and max_h) and not allow_backoff:
             try:
                 from hecos.core.vision_core.camera.device_registry import probe_usb_cameras
                 for probed in probe_usb_cameras(max_indices=max(1, idx + 1), force_refresh=False):

@@ -7,6 +7,24 @@ import os
 import threading
 import logging
 
+# Native library & OpenCV thread-safety env vars (must precede cv2/torch/onnxruntime imports)
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+os.environ.setdefault("OPENCV_VIDEOIO_PRIORITY_OBSENSOR", "0")
+
+_FAULTHANDLER_LOG_STREAM = None
+try:
+    import faulthandler
+    _logs_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "logs")
+    os.makedirs(_logs_dir, exist_ok=True)
+    _FAULTHANDLER_LOG_STREAM = open(os.path.join(_logs_dir, "hecos_native_crash.log"), "a", encoding="utf-8")
+    faulthandler.enable(file=_FAULTHANDLER_LOG_STREAM, all_threads=True)
+except Exception:
+    pass
+
 if sys.platform == "win32":
     try:
         import ctypes
