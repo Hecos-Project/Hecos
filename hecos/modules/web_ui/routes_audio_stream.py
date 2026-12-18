@@ -63,22 +63,31 @@ def init_audio_stream_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                 tmp_in_path = tmp_in.name
 
             text = ""
+            req_lang = str(request.form.get("language") or request.form.get("lang") or "").strip()
+            sys_cfg = cfg_mgr.config if (cfg_mgr and isinstance(cfg_mgr.config, dict)) else None
+            audio_cfg_ov = sys_cfg.get("audio") if (sys_cfg and isinstance(sys_cfg.get("audio"), dict)) else None
+            from hecos.core.audio.stt_language import resolve_stt_language
+            stt_lang, stt_src = resolve_stt_language(
+                requested_lang=req_lang or None,
+                audio_cfg=audio_cfg_ov,
+                system_cfg=sys_cfg,
+            )
             try:
                 recognizer = sr.Recognizer()
                 with sr.AudioFile(tmp_in_path) as source:
                     audio_data = recognizer.record(source)
-                    raw_text = recognizer.recognize_google(audio_data, language="it-IT", show_all=False)
+                    raw_text = recognizer.recognize_google(audio_data, language=stt_lang, show_all=False)
                     import re
                     text = re.sub(r'^(slash\s*|barra\s*|/\s*)', '/', (raw_text or "").strip(), flags=re.IGNORECASE)
             except sr.UnknownValueError:
-                logger.warning("[WebUI] WebRTC audio transcription could not understand audio.")
+                logger.warning(f"[WebUI] WebRTC audio transcription could not understand audio (lang={stt_lang}, src={stt_src}).")
             except Exception as e:
-                logger.error(f"[WebUI] WebRTC transcription error: {e}")
+                logger.error(f"[WebUI] WebRTC transcription error (lang={stt_lang}, src={stt_src}): {e}")
             finally:
                 if os.path.exists(tmp_in_path):
                     os.remove(tmp_in_path)
 
-            return jsonify({"ok": True, "text": text})
+            return jsonify({"ok": True, "text": text, "language": stt_lang})
 
         except Exception as exc:
             logger.error(f"[WebUI] transcribe_audio error: {exc}")

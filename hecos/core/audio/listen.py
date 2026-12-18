@@ -176,7 +176,10 @@ def listen(state=None):
                 return ""
 
             try:
-                text = _recognizer.recognize_google(audio, language="it-IT", show_all=False)
+                from hecos.core.audio.stt_language import resolve_stt_language
+                stt_lang, stt_src = resolve_stt_language(audio_cfg=conf if conf else None)
+                logger.info("VOICE", f"[STT] Recognizing desktop audio (lang={stt_lang}, src={stt_src})")
+                text = _recognizer.recognize_google(audio, language=stt_lang, show_all=False)
                 logger.info("VOICE", f"[PTT] Transcribed: '{text}'")
                 import re
                 clean_text = text.strip()

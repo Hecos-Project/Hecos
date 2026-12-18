@@ -128,6 +128,7 @@ class AudioConfig(BaseModel):
 
     # --- STT / Listening ---
     listening_status: bool = False
+    stt_language: str = "auto"         # 'auto' or BCP-47 locale (e.g. 'en-US', 'it-IT', 'es-ES')
     energy_threshold: int = 450
     silence_timeout: int = 5
     phrase_limit: int = 15

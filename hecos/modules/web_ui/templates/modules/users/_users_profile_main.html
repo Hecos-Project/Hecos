@@ -37,7 +37,10 @@
           <input type="text" id="my_display_name" class="config-input" placeholder="{{ t('webui_conf_user_display_name_ph') or 'Your Name' }}" style="width:100%;" oninput="debouncedSave()">
         </div>
         <div>
-          <label class="profile-label">{{ t('webui_conf_sys_lang') or 'System Language' }}</label>
+          <label class="profile-label">
+            {{ t('webui_conf_sys_lang') or 'System Language' }}
+            <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help; margin-left:4px;" title="{{ t('webui_conf_sys_lang_tt') or 'Sets the language of Hecos UI texts and interface. Speech synthesis (TTS) and voice recognition (STT) can be configured separately in Voice & Audio settings.' }}"></i>
+          </label>
           <select id="my_language" class="config-input" style="width:100%;" onchange="saveMyProfile(true)">
             <option value="en">🇺🇸 EN — English</option>
             <option value="it">🇮🇹 IT — Italiano</option>

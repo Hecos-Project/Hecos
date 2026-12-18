@@ -1,4 +1,4 @@
-"""Regression & Playwright UI tests for Lists Manager v2.1.3 widget."""
+"""Regression & Playwright UI tests for Lists Manager v2.2.1 widget (Mic Dictation + Voice Settings + Layout)."""
 from __future__ import annotations
 
 import json
@@ -18,7 +18,7 @@ if str(_REPO_ROOT) not in sys.path:
 _LIVE_LISTS = _REPO_ROOT / "hecos" / "hpm" / "lists"
 _LIVE_EXT = _REPO_ROOT / "hecos" / "modules" / "web_ui" / "extensions" / "lists_widget"
 _SRC_LISTS = Path(r"C:\Hecos-Packages\sources\apps\lists_src")
-_PKG_OUT = Path(r"C:\Hecos-Packages\packages\apps\lists-2.1.3.hpkg")
+_PKG_OUT = Path(r"C:\Hecos-Packages\packages\apps\lists-2.2.1.hpkg")
 
 
 def test_lists_widget_sync_modular_split_and_hpkg():
@@ -28,7 +28,11 @@ def test_lists_widget_sync_modular_split_and_hpkg():
             "lists_widget/main.py",
             "lists_widget/static/css/lists_widget.css",
             "lists_widget/static/js/lists_widget.js",
+            "lists_widget/static/js/lists_widget_mic.js",
             "lists_widget/templates/lists_widget_widget.html",
+            "lists_config/config_manager.py",
+            "api.py",
+            "templates/config/config_lists.html",
         ):
             assert (_LIVE_LISTS / rel).read_bytes() == (_SRC_LISTS / rel).read_bytes(), f"Mismatch in {rel}"
 
@@ -36,10 +40,11 @@ def test_lists_widget_sync_modular_split_and_hpkg():
         assert _PKG_OUT.exists()
         with zipfile.ZipFile(_PKG_OUT, "r") as zf:
             manifest_txt = zf.read("hpkg_manifest.toml").decode("utf-8")
-            assert 'version = "2.1.3"' in manifest_txt
+            assert 'version = "2.2.1"' in manifest_txt
             names = set(zf.namelist())
             assert "lists_widget/static/css/lists_widget.css" in names
             assert "lists_widget/static/js/lists_widget.js" in names
+            assert "lists_widget/static/js/lists_widget_mic.js" in names
 
         en_keys = set(json.loads((_SRC_LISTS / "locales" / "en.json").read_text(encoding="utf-8")).keys())
         for lang in ("en", "it", "es"):
@@ -47,25 +52,47 @@ def test_lists_widget_sync_modular_split_and_hpkg():
             assert loc_keys == en_keys
 
     from hecos.hpm.lists.lists_widget.main import init_routes
+    from hecos.hpm.lists.api import lists_cfg_bp
 
     app = Flask(__name__)
     init_routes(app)
+    app.register_blueprint(lists_cfg_bp)
     client = app.test_client()
     assert client.get("/ext/lists_widget/static/css/lists_widget.css").status_code == 200
     assert client.get("/ext/lists_widget/static/js/lists_widget.js").status_code == 200
+    assert client.get("/ext/lists_widget/static/js/lists_widget_mic.js").status_code == 200
+
+    # Verify ListsConfig includes voice dictation options
+    from hecos.hpm.lists.lists_config.config_manager import ListsConfig
+    cfg = ListsConfig()
+    assert cfg.voice_auto_add is False
+    assert cfg.voice_split_items is True
+    assert cfg.voice_language == "auto"
+
+    cfg_get = client.get("/hecos/api/plugins/lists/config").get_json()
+    assert cfg_get["ok"] is True
+    assert "voice_auto_add" in cfg_get["config"]
 
 
 def test_playwright_lists_widget_inverted_add_bar_and_fullscreen_expand():
     playwright = pytest.importorskip("playwright.sync_api")
 
     tpl_dir = _LIVE_EXT / "templates"
-    env = jinja2.Environment(loader=jinja2.FileSystemLoader(str(tpl_dir)))
+    env = jinja2.Environment(loader=jinja2.FileSystemLoader(str(tpl_dir)), autoescape=True)
     en_i18n = json.loads((_LIVE_LISTS / "locales" / "en.json").read_text(encoding="utf-8"))
     env.globals["t"] = lambda key: en_i18n.get(key, key)
-    widget_html = env.get_template("lists_widget_widget.html").render(version="2.1.3", in_control_room=True)
+    widget_html = env.get_template("lists_widget_widget.html").render(version="2.2.1", in_control_room=True)
+    # Regression guard: Jinja macro autoescaping must NOT leak "&amp;" into window.LW_I18N JSON strings
+    fallback_env = jinja2.Environment(loader=jinja2.FileSystemLoader(str(tpl_dir)), autoescape=True)
+    fallback_env.globals["t"] = lambda key: key
+    fb_html = fallback_env.get_template("lists_widget_widget.html").render(version="2.2.1", in_control_room=True)
+    assert "&amp; transcribe" not in fb_html
 
     css_text = (_LIVE_EXT / "static" / "css" / "lists_widget.css").read_text(encoding="utf-8")
     js_text = (_LIVE_EXT / "static" / "js" / "lists_widget.js").read_text(encoding="utf-8")
+    js_mic = (_LIVE_EXT / "static" / "js" / "lists_widget_mic.js").read_text(encoding="utf-8")
+    audio_bus_js = (_REPO_ROOT / "hecos" / "modules" / "web_ui" / "static" / "js" / "audio_bus.js").read_text(encoding="utf-8")
+    audio_enc_js = (_REPO_ROOT / "hecos" / "modules" / "web_ui" / "static" / "js" / "audio_encoder.js").read_text(encoding="utf-8")
 
     with playwright.sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
@@ -99,6 +126,11 @@ def test_playwright_lists_widget_inverted_add_bar_and_fullscreen_expand():
                         {"id": "i2", "text": "Bread", "status": "pending", "priority": 0, "label": ""},
                     ]
                 },
+                "cfg": {
+                    "voice_auto_add": False,
+                    "voice_split_items": True,
+                    "voice_language": "auto",
+                },
             }
 
             def _route_handler(route):
@@ -113,6 +145,16 @@ def test_playwright_lists_widget_inverted_add_bar_and_fullscreen_expand():
                     route.fulfill(status=200, content_type="text/css; charset=utf-8", body=css_text)
                 elif path == "/ext/lists_widget/static/js/lists_widget.js":
                     route.fulfill(status=200, content_type="application/javascript; charset=utf-8", body=js_text)
+                elif path == "/ext/lists_widget/static/js/lists_widget_mic.js":
+                    route.fulfill(status=200, content_type="application/javascript; charset=utf-8", body=js_mic)
+                elif path == "/static/js/audio_bus.js":
+                    route.fulfill(status=200, content_type="application/javascript; charset=utf-8", body=audio_bus_js)
+                elif path == "/static/js/audio_encoder.js":
+                    route.fulfill(status=200, content_type="application/javascript; charset=utf-8", body=audio_enc_js)
+                elif path == "/hecos/api/plugins/lists/config":
+                    if route.request.method == "POST":
+                        state["cfg"].update(json.loads(route.request.post_data or "{}"))
+                    route.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "config": state["cfg"]}))
                 elif path == "/api/lists" and route.request.method == "GET":
                     route.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "lists": state["lists"]}))
                 elif path == "/api/lists" and route.request.method == "POST":
@@ -202,6 +244,30 @@ def test_playwright_lists_widget_inverted_add_bar_and_fullscreen_expand():
             page.mouse.move(cx2, cy2 + 120, steps=6)
             page.mouse.up()
             page.wait_for_function("() => !document.getElementById('lw-labels-pills')?.classList.contains('open')")
+
+            # Test Mic button & Voice Dictation config modes
+            assert page.locator("#lw-mic-btn").is_visible()
+            page.evaluate("() => window._lwMic._setState('listening')")
+            mic_title = page.get_attribute("#lw-mic-btn", "title") or ""
+            assert "&amp;" not in mic_title and "& transcribe" in mic_title
+            page.evaluate("() => window._lwMic._setState('idle')")
+            # Mode 1 (default): review in input box
+            page.evaluate("() => window._lwMic.handleTranscribedText('Fresh Tomatoes')")
+            page.wait_for_function("() => document.getElementById('lw-add-input')?.value === 'Fresh Tomatoes'")
+
+            # Mode 2: voice_auto_add = true + comma split -> immediately appends 2 items to active list
+            page.evaluate("""async () => {
+                document.getElementById('lw-add-input').value = '';
+                await fetch('/hecos/api/plugins/lists/config', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ voice_auto_add: true, voice_split_items: true })
+                });
+                await window._lwMic.handleTranscribedText('Espresso, Biscuits');
+            }""")
+            page.wait_for_function("() => document.querySelectorAll('.lw-row').length >= 2")
+            row_texts = page.evaluate("() => Array.from(document.querySelectorAll('.lw-row-text')).map(el => el.textContent)")
+            assert "Espresso" in row_texts and "Biscuits" in row_texts
             assert errors == []
         finally:
             browser.close()

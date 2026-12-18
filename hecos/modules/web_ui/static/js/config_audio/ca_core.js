@@ -247,6 +247,7 @@ function populateAudioUI() {
     const a = (window.audioConfig && typeof window.audioConfig === 'object')
         ? window.audioConfig
         : ((typeof audioConfig !== 'undefined' && audioConfig) ? audioConfig : {});
+    setVal('a-stt-language', a.stt_language || 'auto');
     setVal('a-threshold', a.energy_threshold ?? 450);
     setVal('a-timeout', a.silence_timeout ?? 5);
     setVal('a-limit', a.phrase_limit ?? 15);
@@ -531,6 +532,7 @@ function buildAudioPayload() {
         piper_inference_presets: v.piper_inference_presets || {},
         piper_timeout: parseInt(getV('v-timeout', v.piper_timeout)) || 180,
         tts_history_max_files: parseInt(getV('v-tts-history-max', v.tts_history_max_files)) || 100,
+        stt_language: getV('a-stt-language', v.stt_language || 'auto'),
         energy_threshold: parseInt(getV('a-threshold', v.energy_threshold)) || 450,
         silence_timeout: parseInt(getV('a-timeout', v.silence_timeout)) || 5,
         phrase_limit: parseInt(getV('a-limit', v.phrase_limit)) || 15,

@@ -39,13 +39,16 @@ def register_audio_settings_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                     "active_engine", "kokoro", "kokoro_presets", "kokoro_inference_presets",
                     "xtts", "xtts_presets", "xtts_inference_presets", "fish_speech",
                     "fish_speech_presets", "fish_speech_inference_presets", "voice_status",
-                    "listening_status", "piper_autostart", "piper_path", "onnx_model", "speed", "noise_scale",
+                    "listening_status", "stt_language", "piper_autostart", "piper_path", "onnx_model", "speed", "noise_scale",
                     "noise_w", "sentence_silence", "volume", "piper_timeout", "energy_threshold",
                     "silence_timeout", "phrase_limit", "tts_history_max_files", "push_to_talk",
                     "ptt_hotkey", "ptt_sources", "custom_ptt_key",
                     "piper_current_preset", "piper_presets", "piper_current_inference_preset", "piper_inference_presets"
                 ]:
                     if k in data:
+                        if k == "stt_language":
+                            cfg[k] = str(data[k] or "auto").strip() or "auto"
+                            continue
                         if (k in preset_dict_keys and isinstance(data[k], dict) and
                                 len(data[k]) == 0 and len(cfg.get(k) or {}) > 0 and not allow_empty_presets):
                             logger.warning(f"[WebUI] Prevented accidental empty overwrite of '{k}' in audio.yaml.")

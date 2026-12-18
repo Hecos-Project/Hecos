@@ -554,6 +554,7 @@ fish_speech_inference_presets:
     use_memory_cache: true
     volume: 1
 listening_status: true
+stt_language: auto
 energy_threshold: 450
 silence_timeout: 5
 phrase_limit: 15

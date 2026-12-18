@@ -15,7 +15,6 @@ function populateSystemUI() {
     setCheck('sys-flask-debug', sys.flask_debug ?? false);
     setCheck('sys-check-local-backend', sys.check_local_backend_on_boot ?? false);
     setCheck('sys-sdk-enabled', sys.sdk_enabled === true);  // default OFF
-    setVal('sys-language', c.language || 'en');
 
     // Input History
     const ihist = c.input_history || {};
@@ -116,7 +115,7 @@ function buildSystemPayload() {
             check_local_backend_on_boot: getC('sys-check-local-backend', sys.check_local_backend_on_boot ?? false),
             sdk_enabled: getC('sys-sdk-enabled', sys.sdk_enabled === true)
         },
-        language: getV('sys-language', sln),
+        language: sln,
         cognition: {
             memory_enabled:          getC('cog-memory-enabled', cog.memory_enabled ?? true),
             episodic_memory:         getC('cog-episodic', cog.episodic_memory ?? true),
