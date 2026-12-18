@@ -78,7 +78,10 @@ window.stopGeneration = function() {
 window.stopAll = function() {
   console.log("[System] stopAll triggered — stopping TTS + LLM");
 
-  // Stop audio
+  // Stop audio & voice transcription
+  if (typeof window.abortWebAudioTranscription === 'function') {
+    window.abortWebAudioTranscription('stop_all');
+  }
   window.stopAudioPlayback();
   if (window.HecosAudioBus) window.HecosAudioBus.stopAll('main_chat');
   if (window.showStopVoiceBtn) window.showStopVoiceBtn(false);
@@ -123,7 +126,8 @@ window.updateStopAllBtn = function() {
   const isCompanionActive = !!(typeof window.companionIsAudioPlaying === 'function' && window.companionIsAudioPlaying());
   const isTTSActive = !!(window.currentAudio && !window.currentAudio.paused) || isCompanionActive;
   const isLLMActive = !!window.isStreaming;
-  const isActive = isTTSActive || isLLMActive;
+  const isVoiceSttActive = !!(window.isWebAudioRecording || window._webptt_transcribeAbortController);
+  const isActive = isTTSActive || isLLMActive || isVoiceSttActive;
   btn.disabled = !isActive;
   btn.classList.toggle('active', isActive);
 };
@@ -298,6 +302,15 @@ window.refreshStatus = async function() {
     if (window._applyTTSState) window._applyTTSState(d.tts === 'ON');
     // PTT can only be ON if MIC is also ON — enforce this dependency client-side
     if (window._applyPTTState) window._applyPTTState(micIsOn && pttIsOn);
+    if (d.audio_backend && typeof d.audio_backend === 'object') {
+        window.HecosAudioStatus = d.audio_backend;
+    }
+    if (typeof window.updateSidebarAudioTooltips === 'function') {
+        window.updateSidebarAudioTooltips(window.HecosAudioStatus);
+    }
+    if (!sessionOverrideActive && window.sfUpdateTooltip && window.sfState?.globalDefaultSoul) {
+        window.sfUpdateTooltip(window.sfState.globalDefaultSoul, window.sfState.globalDefaultSoulId);
+    }
     if (window.HecosChatStatus && typeof window.HecosChatStatus.syncBackendSpeaking === 'function') {
         window.HecosChatStatus.syncBackendSpeaking(Boolean(d.system_speaking), {
             sessionId: d.speaking_session_id || null,

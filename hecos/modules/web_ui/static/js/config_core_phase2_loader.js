@@ -35,6 +35,7 @@
         [
             `/static/js/hecos_file_picker.js${VER}`,
             `/static/js/config_audio/ca_core.js${VER}`,
+            `/static/js/config_audio/ca_stt.js${VER}`,
             `/static/js/config_audio/ca_modals.js${VER}`,
             `/static/js/config_audio/ca_tts_testing.js${VER}`,
             `/static/js/config_audio/ca_piper_presets.js${VER}`,

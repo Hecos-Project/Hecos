@@ -241,7 +241,8 @@ def test_playwright_pinned_conversations_ui():
 
     panel_html = (_TPL_ROOT / "chat_history_panel.html").read_text(encoding="utf-8")
     topbar_tpl = (_TPL_ROOT / "chat_topbar.html").read_text(encoding="utf-8")
-    assert 'id="topbar-pin-btn"' in topbar_tpl
+    assert 'id="topbar-pin-btn"' not in topbar_tpl
+    assert 'id="topbar-export-btn"' not in topbar_tpl
     assert ".ch-group-header.is-pinned" in panel_html
 
     ch_state_js = (_JS_CH_ROOT / "ch_state.js").read_text(encoding="utf-8")
@@ -301,9 +302,6 @@ def test_playwright_pinned_conversations_ui():
                   </style>
                 </head>
                 <body>
-                  <button id="topbar-pin-btn" type="button" class="topbar-link"
-                          onclick="window.togglePinActiveSession && window.togglePinActiveSession()"
-                          aria-pressed="false" title="Pin conversation">Pin</button>
                   <button id="toggle-archive-btn" type="button" onclick="window.toggleShowArchived()">📂</button>
                   <button id="ch-delete-all-btn" type="button"></button>
                   <button id="ch-new-chat-btn" type="button"></button>
@@ -377,7 +375,6 @@ def test_playwright_pinned_conversations_ui():
 
             # 1. Initially no Pinned section exists; s_today is first
             assert page.locator(".ch-group-header.is-pinned").count() == 0
-            assert page.get_attribute("#topbar-pin-btn", "aria-pressed") == "false"
             first_id = page.locator(".history-item").first.get_attribute("data-id")
             assert first_id == "s_today"
 
@@ -395,15 +392,14 @@ def test_playwright_pinned_conversations_ui():
             assert pinned_badge.strip() == "1"
             assert page.locator(".history-item").first.get_attribute("data-id") == "s_yesterday"
             assert page.locator('.history-item[data-id="s_yesterday"] .history-pin-indicator').count() == 1
-            assert page.get_attribute("#topbar-pin-btn", "aria-pressed") == "false"
 
-            # 3. Pin active session s_today via topbar button -> both pinned, s_today sorted before s_yesterday
-            page.click("#topbar-pin-btn")
+            # 3. Pin active session s_today via its sidebar tab pin button -> both pinned, s_today sorted before s_yesterday
+            page.locator('.history-item[data-id="s_today"]').hover()
+            page.locator('.history-item[data-id="s_today"] .history-action-btn.is-pin').click()
             page.wait_for_function(
-                "() => document.getElementById('topbar-pin-btn')?.getAttribute('aria-pressed') === 'true'"
+                "() => document.querySelector('.ch-group-header.is-pinned .ch-group-badge')?.textContent?.trim() === '2'"
             )
-            assert "is-pinned" in (page.get_attribute("#topbar-pin-btn", "class") or "")
-            assert page.text_content(".ch-group-header.is-pinned .ch-group-badge").strip() == "2"
+            assert page.get_attribute('.history-item[data-id="s_today"]', "data-pinned") == "1"
             ordered_ids = page.evaluate(
                 "() => Array.from(document.querySelectorAll('.history-item')).map(el => el.getAttribute('data-id'))"
             )
@@ -427,12 +423,12 @@ def test_playwright_pinned_conversations_ui():
             )
             assert ordered_after_unpin == ["s_today", "s_incognito", "s_yesterday"]
 
-            # 6. Switch to archive view hides #topbar-pin-btn and hides pinned header
+            # 6. Switch to archive view hides pinned header
             page.click("#toggle-archive-btn")
             page.wait_for_function(
                 "() => window.chatHistoryState.showArchived === true"
             )
-            assert page.is_hidden("#topbar-pin-btn")
+            assert page.locator(".ch-group-header.is-pinned").count() == 0
             assert errors == []
         finally:
             browser.close()

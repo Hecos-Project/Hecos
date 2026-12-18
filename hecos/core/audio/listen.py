@@ -176,17 +176,19 @@ def listen(state=None):
                 return ""
 
             try:
-                from hecos.core.audio.stt_language import resolve_stt_language
-                stt_lang, stt_src = resolve_stt_language(audio_cfg=conf if conf else None)
-                logger.info("VOICE", f"[STT] Recognizing desktop audio (lang={stt_lang}, src={stt_src})")
-                text = _recognizer.recognize_google(audio, language=stt_lang, show_all=False)
-                logger.info("VOICE", f"[PTT] Transcribed: '{text}'")
-                import re
-                clean_text = text.strip()
-                clean_text = re.sub(r'^(slash\s*|barra\s*|/\s*)', '/', clean_text, flags=re.IGNORECASE)
+                from hecos.core.audio.stt import transcribe_audio_data
+                clean_text, stt_lang, stt_engine = transcribe_audio_data(
+                    audio,
+                    audio_cfg=conf if conf else None,
+                    recognizer=_recognizer,
+                )
+                if not clean_text:
+                    logger.info("VOICE", f"[STT] No speech detected (engine={stt_engine}, lang={stt_lang}).")
+                    return ""
+                logger.info("VOICE", f"[STT] Transcribed ({stt_engine}, {stt_lang}): '{clean_text}'")
                 return clean_text
             except sr.UnknownValueError:
-                logger.info("VOICE", "[PTT] Google STT: speech not understood.")
+                logger.info("VOICE", "[PTT] STT: speech not understood.")
                 return ""
                 
         except Exception as inner_e:

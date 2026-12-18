@@ -66,6 +66,24 @@ def register_turn(session_id: Optional[str]) -> Tuple[str, threading.Event]:
     return turn_id, ev
 
 
+def cancel_turn(turn_id: Optional[str], *, by_user: bool = True) -> bool:
+    """Cancel a single specific turn without affecting newer turns on the same session."""
+    tid = str(turn_id or "").strip()
+    if not tid:
+        return False
+    rec: Optional[_TurnRecord] = None
+    with _LOCK:
+        rec = _ACTIVE_TURNS.get(tid)
+        if rec is not None:
+            if by_user:
+                rec.cancelled_by_user = True
+            rec.cancel_event.set()
+    if rec is None:
+        return False
+    _fire_abort_hooks(rec)
+    return True
+
+
 def cancel_session_turns(session_id: Optional[str], *, by_user: bool = True) -> int:
     """Cancel all active turns associated with `session_id` and fire their abort hooks."""
     sid = str(session_id or "").strip()

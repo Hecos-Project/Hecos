@@ -243,6 +243,12 @@
                     }
                 }
 
+                // ── PRIORITY 10.5: Stop active voice recording / STT transcription ──
+                if (typeof window.abortWebAudioTranscription === 'function' && window.abortWebAudioTranscription('user_esc')) {
+                    if (window.showToast) window.showToast('⛔ Voice transcription cancelled', 'info');
+                    return;
+                }
+
                 // ── PRIORITY 11: Stop LLM Generation (if active) ─────────────
                 if (typeof window.stopGeneration === 'function') {
                     if (window.stopGeneration()) {

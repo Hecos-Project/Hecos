@@ -36,6 +36,82 @@ SEVERITY_RANK = {
     "critical": 2,
 }
 
+_NIGHT_OVERRIDE_LOCK = threading.RLock()
+_NIGHT_OVERRIDE_MODE: Optional[bool] = None       # None=follow config, False=temp OFF, True=temp ON
+_NIGHT_OVERRIDE_EXPIRES_TS: Optional[float] = None
+
+
+def set_night_mode_override(
+    enabled: Optional[bool],
+    duration_minutes: Optional[float] = None,
+) -> Dict[str, Any]:
+    """
+    Temporarily override Night Mode (Quiet Hours) in RAM without altering companion.yaml.
+      - enabled=False: force Night Mode OFF temporarily (voice allowed 24h)
+      - enabled=True:  force Night Mode ON temporarily (quiet mode active immediately)
+      - enabled=None:  clear override and follow permanent companion.yaml schedule
+    """
+    global _NIGHT_OVERRIDE_MODE, _NIGHT_OVERRIDE_EXPIRES_TS
+    with _NIGHT_OVERRIDE_LOCK:
+        _NIGHT_OVERRIDE_MODE = None if enabled is None else bool(enabled)
+        if _NIGHT_OVERRIDE_MODE is not None and duration_minutes is not None:
+            mins = max(1.0, float(duration_minutes))
+            _NIGHT_OVERRIDE_EXPIRES_TS = time.time() + (mins * 60.0)
+        else:
+            _NIGHT_OVERRIDE_EXPIRES_TS = None
+    return get_night_mode_override()
+
+
+def get_night_mode_override() -> Dict[str, Any]:
+    """Return active temporary Night Mode override state, clearing if expired."""
+    global _NIGHT_OVERRIDE_MODE, _NIGHT_OVERRIDE_EXPIRES_TS
+    with _NIGHT_OVERRIDE_LOCK:
+        if _NIGHT_OVERRIDE_MODE is not None and _NIGHT_OVERRIDE_EXPIRES_TS is not None:
+            if time.time() >= _NIGHT_OVERRIDE_EXPIRES_TS:
+                _NIGHT_OVERRIDE_MODE = None
+                _NIGHT_OVERRIDE_EXPIRES_TS = None
+        mode_str: Optional[str] = None
+        if _NIGHT_OVERRIDE_MODE is False:
+            mode_str = "off"
+        elif _NIGHT_OVERRIDE_MODE is True:
+            mode_str = "on"
+        return {
+            "mode": mode_str,
+            "enabled": _NIGHT_OVERRIDE_MODE,
+            "expires_at": int(_NIGHT_OVERRIDE_EXPIRES_TS) if _NIGHT_OVERRIDE_EXPIRES_TS else None,
+        }
+
+
+def resolve_quiet_hours_state(guards: Any, now_dt: Optional[datetime] = None) -> Dict[str, Any]:
+    """Combine permanent companion.yaml quiet_hours config with any temporary RAM override."""
+    cfg_enabled = bool(getattr(guards, "quiet_hours_enabled", False))
+    start_str = str(getattr(guards, "quiet_hours_start", "23:30") or "23:30")
+    end_str = str(getattr(guards, "quiet_hours_end", "08:00") or "08:00")
+    ov = get_night_mode_override()
+    ov_val = ov["enabled"]
+
+    if ov_val is False:
+        eff_enabled = False
+        in_quiet = False
+        quiet_window = f"{start_str}–{end_str}" if cfg_enabled else ""
+    elif ov_val is True:
+        eff_enabled = True
+        in_quiet = True
+        quiet_window = f"{start_str}–{end_str}" if cfg_enabled else "Manual"
+    else:
+        eff_enabled = cfg_enabled
+        quiet_window = f"{start_str}–{end_str}" if cfg_enabled else ""
+        in_quiet = bool(cfg_enabled and is_within_quiet_hours(start_str, end_str, now_dt=now_dt))
+
+    return {
+        "configured_enabled": cfg_enabled,
+        "enabled": eff_enabled,
+        "active": in_quiet,
+        "window": quiet_window,
+        "override": ov["mode"],
+        "expires_at": ov["expires_at"],
+    }
+
 
 @dataclass
 class PolicyDecision:
@@ -318,10 +394,9 @@ class PolicyEvaluator:
             # ── Step 7: Quiet Hours & Voice Cooldown Channel Filtering ───────
             eff_channels = list(rule_channels)
             guards = eff_cfg.context_guards
-            quiet_window = f"{guards.quiet_hours_start}–{guards.quiet_hours_end}" if guards.quiet_hours_enabled else ""
-            in_quiet = guards.quiet_hours_enabled and is_within_quiet_hours(
-                guards.quiet_hours_start, guards.quiet_hours_end, now_dt=now_dt
-            )
+            q_state = resolve_quiet_hours_state(guards, now_dt=now_dt)
+            quiet_window = q_state["window"]
+            in_quiet = q_state["active"]
             voice_muted_by_quiet = False
             if in_quiet and not ignore_quiet_hours:
                 if rule_sev != "critical" or not guards.allow_critical_during_quiet_hours:

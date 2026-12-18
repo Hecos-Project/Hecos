@@ -5,7 +5,6 @@
 {% set _wui_new_first = _wui_cfg.get('dcc_new_first', True) %}
 {% set _wui_hours = (_wui_cfg.get('dcc_new_highlight_hours') or 72) | int %}
 {% set _wui_save_btn = _wui_cfg.get('chatui_show_msg_save_btn', True) %}
-{% set _wui_exp_btn = _wui_cfg.get('chatui_show_topbar_export_btn', True) %}
 {% set _wui_exp_fmt = (_wui_cfg.get('chatui_export_default_format') or 'md') %}
 {% set _wui_exp_quick = _wui_cfg.get('chatui_export_quick_save', False) %}
 {% set _wui_exp_meta = _wui_cfg.get('chatui_export_include_meta', True) %}
@@ -156,17 +155,6 @@
       </div>
       <label class="switch">
         <input type="checkbox" id="wui-show-msg-save-btn" {% if _wui_save_btn %}checked{% endif %}>
-        <span class="slider"></span>
-      </label>
-    </div>
-
-    <div class="toggle-row">
-      <div class="toggle-info">
-        {{ t('chatui_show_topbar_export_label', default='Show Export Button in Chat Topbar') }}
-        <div class="toggle-sub">{{ t('chatui_show_topbar_export_desc', default='Displays a quick Export button in the chat top bar for the active conversation.') }}</div>
-      </div>
-      <label class="switch">
-        <input type="checkbox" id="wui-show-topbar-export-btn" {% if _wui_exp_btn %}checked{% endif %}>
         <span class="slider"></span>
       </label>
     </div>

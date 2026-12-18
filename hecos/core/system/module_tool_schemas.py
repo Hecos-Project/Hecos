@@ -229,6 +229,40 @@ def _build_builtin_system_tool():
     }
 
 
+def _build_builtin_night_mode_tool():
+    """Return the OpenAI/LiteLLM schema for built-in `SYSTEM__night_mode`."""
+    return {
+        "type": "function",
+        "function": {
+            "name": "SYSTEM__night_mode",
+            "description": (
+                "Temporarily disable, enable, reset, or check Proactive Companion Night Mode (Quiet Hours) "
+                "in runtime memory without modifying saved configuration files. "
+                "Use this when the user asks to temporarily turn off Night Mode, mute/unmute night voice, "
+                "enable quiet mode for a duration, or restore the normal schedule."
+            ),
+            "parameters": {
+                "type": "object",
+                "required": ["action"],
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["off", "on", "reset", "status"],
+                        "description": (
+                            "'off' to temporarily disable Night Mode, 'on' to temporarily force Night Mode active, "
+                            "'reset' to clear temporary override and return to saved schedule, 'status' to inspect."
+                        ),
+                    },
+                    "duration_minutes": {
+                        "type": "integer",
+                        "description": "Optional duration in minutes before the temporary override automatically expires.",
+                    },
+                },
+            },
+        },
+    }
+
+
 def _build_builtin_core_author_tool():
     """Return the OpenAI/LiteLLM schema for built-in `CORE__get_author`."""
     return {

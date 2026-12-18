@@ -292,6 +292,14 @@ if __name__ == "__main__":
     except Exception as _pe:
         logger.debug(f"[WEB] TTS preload skipped: {_pe}")
 
+    # Pre-download & pre-load local Whisper STT in background when whisper_local + autostart is active
+    try:
+        from hecos.core.audio.stt import preload_configured_stt
+        preload_configured_stt(delay=3.0)
+        logger.info("[WEB] Local Whisper STT bootstrap scheduled (3s delay).")
+    except Exception as _se:
+        logger.debug(f"[WEB] STT preload skipped: {_se}")
+
     # ── Ollama Lifecycle — Auto-start server & Model Warm-Up ──────────────────
     try:
         from hecos.core.llm.ollama_lifecycle import run_ollama_startup_sequence

@@ -186,17 +186,6 @@ window.pinChatSession = async function (e, sessionId, pinnedState) {
     const payload = typeof pinnedState === 'boolean' ? { pinned: pinnedState } : {};
     await window._historyPost(`/api/chat/sessions/${sessionId}/pin`, payload);
     await window.loadChatSessions();
-    if (typeof window.updateTopbarPinButton === 'function') {
-        window.updateTopbarPinButton();
-    }
-};
-
-window.togglePinActiveSession = async function () {
-    const activeId = window.chatHistoryState.activeSessionId;
-    if (!activeId) return;
-    const active = (window.chatHistoryState.sessions || []).find(s => s.id === activeId);
-    const nextPinned = !Boolean(Number(active?.is_pinned));
-    await window.pinChatSession(null, activeId, nextPinned);
 };
 
 window.archiveChatSession = async function (e, sessionId, archiveState = true) {

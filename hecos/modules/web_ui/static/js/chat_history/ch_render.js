@@ -37,7 +37,6 @@ window.loadChatSessions = async function () {
         : false;
 
     renderSessionList();
-    if (typeof window.updateTopbarPinButton === 'function') window.updateTopbarPinButton();
     if (window.updateModeUI) window.updateModeUI();
     if (window.AgentResume && typeof window.AgentResume.refreshBanner === 'function') {
         window.AgentResume.refreshBanner(window.chatHistoryState.activeSessionId);
@@ -164,27 +163,6 @@ function _renderSessionItemHtml(s, activeId) {
           </div>
         </div>`;
 }
-
-window.updateTopbarPinButton = function () {
-    const btn = document.getElementById('topbar-pin-btn');
-    if (!btn) return;
-    const activeId = window.chatHistoryState.activeSessionId;
-    const sessions = window.chatHistoryState.sessions || [];
-    const active = activeId ? sessions.find(s => s.id === activeId) : null;
-    if (!active || window.chatHistoryState.showArchived) {
-        btn.style.display = 'none';
-        btn.classList.remove('is-pinned');
-        btn.setAttribute('aria-pressed', 'false');
-        return;
-    }
-    const isPinned = Boolean(Number(active.is_pinned));
-    btn.style.display = '';
-    btn.classList.toggle('is-pinned', isPinned);
-    btn.setAttribute('aria-pressed', isPinned ? 'true' : 'false');
-    btn.title = isPinned
-        ? (window.I18N?.webui_chat_unpin || 'Unpin conversation')
-        : (window.I18N?.webui_chat_pin || 'Pin conversation');
-};
 
 const _CH_GROUP_STATE_KEY = 'hecos_ch_group_state_v1';
 
@@ -366,7 +344,6 @@ function renderSessionList() {
 
     if (!sessions.length) {
         container.innerHTML = `<div class="history-empty">${window.I18N?.webui_chat_history_empty || 'No conversations saved'}</div>`;
-        window.updateTopbarPinButton();
         return;
     }
 
@@ -442,7 +419,6 @@ function renderSessionList() {
     });
 
     container.innerHTML = html;
-    window.updateTopbarPinButton();
     if (typeof window.updateChatSessionLeds === 'function') {
         window.updateChatSessionLeds();
     }

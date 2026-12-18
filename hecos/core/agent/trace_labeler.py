@@ -184,6 +184,7 @@ _METHOD_LABELS: Dict[str, Dict[str, str]] = {
     "execute_python": {"it": "Esecuzione script Python", "en": "Running Python script"},
     "open_media_file": {"it": "Apertura file multimediale", "en": "Opening media file"},
     "describe_module": {"it": "Ispezione scheda modulo", "en": "Inspecting module card"},
+    "night_mode": {"it": "Gestione Night Mode", "en": "Updating Night Mode"},
     "get_author": {"it": "Verifica identità autore", "en": "Checking author identity"},
     # Webcam
     "take_snapshot": {"it": "Acquisizione foto da webcam", "en": "Capturing webcam photo"},

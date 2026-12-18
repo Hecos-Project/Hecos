@@ -67,6 +67,20 @@ def execute_system_tool(
             logger.error(f"[SYSTEM__describe_module] Error: {e}")
             return f"Error retrieving capability card for '{module_id}': {e}"
 
+    if method_name == "night_mode":
+        action = args.get("action", "status") if isinstance(args, dict) else (str(args).strip() or "status")
+        duration = args.get("duration_minutes") if isinstance(args, dict) else None
+        try:
+            dur_int = int(duration) if duration not in (None, "", 0, "0") else None
+        except Exception:
+            dur_int = None
+        try:
+            from hecos.core.proactive.engine import apply_night_mode_action
+            return apply_night_mode_action(action, duration_minutes=dur_int)
+        except Exception as e:
+            logger.error(f"[SYSTEM__night_mode] Error: {e}")
+            return f"Error managing Night Mode: {e}"
+
     logger.warning(f"[PROCESSOR] Unknown SYSTEM built-in tool: '{method_name}'")
     return None
 

@@ -43,11 +43,12 @@
             const qEnabled = status.quiet_hours_enabled !== false;
             const qActive = Boolean(status.quiet_hours_active);
             const qWin = status.quiet_hours_window ? ` (${status.quiet_hours_window})` : '';
+            const qOv = status.quiet_hours_override;
             if (!qEnabled) {
-                quietEl.innerHTML = '<i class="fas fa-bell"></i> OFF';
+                quietEl.innerHTML = qOv === 'off' ? '<i class="fas fa-bell"></i> TEMP OFF' : '<i class="fas fa-bell"></i> OFF';
                 quietEl.className = 'cmp-stat-val';
             } else if (qActive) {
-                quietEl.innerHTML = `<i class="fas fa-moon"></i> NIGHT${qWin}`;
+                quietEl.innerHTML = `<i class="fas fa-moon"></i> ${qOv === 'on' ? 'MANUAL NIGHT' : 'NIGHT'}${qWin}`;
                 quietEl.className = 'cmp-stat-val is-night';
             } else {
                 quietEl.innerHTML = `<i class="fas fa-sun"></i> DAYTIME`;

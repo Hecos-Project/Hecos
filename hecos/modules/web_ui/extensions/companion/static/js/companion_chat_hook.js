@@ -12,7 +12,7 @@
     const NS = (window.HecosCompanionChat = window.HecosCompanionChat || {});
     const MAX_DEDUP_IDS = 80;
 
-    let _pillState = { enabled: true, session_paused: false, preset_override: null, quiet_hours_active: false, quiet_hours_window: '' };
+    let _pillState = { enabled: true, session_paused: false, preset_override: null, quiet_hours_active: false, quiet_hours_window: '', quiet_hours_override: null };
     const _seenRenderIds = [];
     const _playedAudioIds = [];
 
@@ -58,9 +58,14 @@
                     ? 'Companion: ON <i class="fas fa-moon cmp-pill-moon" aria-hidden="true"></i>'
                     : 'Companion: ON';
             }
-            pill.title = _pillState.quiet_hours_active
-                ? `Proactive Companion active · Night / Quiet Mode${winTxt} is muting non-critical voice`
-                : 'Proactive Companion active — open Preset Manager to configure';
+            if (_pillState.quiet_hours_active) {
+                const ovTag = _pillState.quiet_hours_override === 'on' ? ' (Manual Override)' : '';
+                pill.title = `Proactive Companion active · Night / Quiet Mode${winTxt}${ovTag} is muting non-critical voice`;
+            } else if (_pillState.quiet_hours_override === 'off') {
+                pill.title = 'Proactive Companion active · Night Mode temporarily OFF for this session';
+            } else {
+                pill.title = 'Proactive Companion active — open Preset Manager to configure';
+            }
         }
     }
 
@@ -70,6 +75,7 @@
         if (typeof patch.session_paused === 'boolean') _pillState.session_paused = patch.session_paused;
         if (typeof patch.quiet_hours_active === 'boolean') _pillState.quiet_hours_active = patch.quiet_hours_active;
         if (typeof patch.quiet_hours_window === 'string') _pillState.quiet_hours_window = patch.quiet_hours_window;
+        if ('quiet_hours_override' in patch) _pillState.quiet_hours_override = patch.quiet_hours_override;
         if ('preset_override' in patch) _pillState.preset_override = patch.preset_override;
         updatePillUI();
     };
@@ -100,6 +106,7 @@
                 _pillState.session_paused = Boolean(data.status.session_paused);
                 _pillState.quiet_hours_active = Boolean(data.status.quiet_hours_active);
                 _pillState.quiet_hours_window = String(data.status.quiet_hours_window || '');
+                _pillState.quiet_hours_override = data.status.quiet_hours_override || null;
                 updatePillUI();
             }
         } catch (_) {}
@@ -149,6 +156,7 @@
             if (typeof d.session_paused === 'boolean') _pillState.session_paused = d.session_paused;
             if (typeof d.quiet_hours_active === 'boolean') _pillState.quiet_hours_active = d.quiet_hours_active;
             if (typeof d.quiet_hours_window === 'string') _pillState.quiet_hours_window = d.quiet_hours_window;
+            if ('quiet_hours_override' in d) _pillState.quiet_hours_override = d.quiet_hours_override;
             updatePillUI();
         };
 

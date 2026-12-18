@@ -22,6 +22,7 @@ from .module_tool_schemas import (
     _annotation_to_json_type,
     _apply_docs_overrides,
     _build_builtin_core_author_tool,
+    _build_builtin_night_mode_tool,
     _build_builtin_system_tool,
     _ensure_registry_populated,
     _extract_module_tools,
@@ -368,9 +369,11 @@ def get_tools_schema(payload_control=None, config=None):
                 if _is_tool_selected(fname, tag, mode, selected_set, wildcard_tags):
                     tools_list.append(tool)
 
-    # 3. Built-in SYSTEM inspection tool
+    # 3. Built-in SYSTEM inspection & runtime control tools
     if _is_tool_selected("SYSTEM__describe_module", "SYSTEM", mode, selected_set, wildcard_tags):
         tools_list.append(_build_builtin_system_tool())
+    if _is_tool_selected("SYSTEM__night_mode", "SYSTEM", mode, selected_set, wildcard_tags):
+        tools_list.append(_build_builtin_night_mode_tool())
 
     if mode == "custom" and not tools_list and not (is_plan_only_turn or is_execute_or_fast_code):
         return None

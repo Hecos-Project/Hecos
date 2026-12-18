@@ -28,6 +28,8 @@ def register_audio_settings_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                 cfg = get_audio_config()
                 prev_active = cfg.get("active_engine", "piper")
                 prev_piper_auto = bool(cfg.get("piper_autostart", True))
+                prev_stt_engine = cfg.get("stt_engine", "whisper_local")
+                prev_whisper = dict(cfg.get("stt_whisper") or {})
                 allow_empty_presets = bool(data.get("_allow_empty_presets"))
                 preset_dict_keys = {
                     "kokoro_presets", "kokoro_inference_presets",
@@ -39,7 +41,7 @@ def register_audio_settings_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                     "active_engine", "kokoro", "kokoro_presets", "kokoro_inference_presets",
                     "xtts", "xtts_presets", "xtts_inference_presets", "fish_speech",
                     "fish_speech_presets", "fish_speech_inference_presets", "voice_status",
-                    "listening_status", "stt_language", "piper_autostart", "piper_path", "onnx_model", "speed", "noise_scale",
+                    "listening_status", "stt_engine", "stt_allow_cloud", "stt_language", "stt_whisper", "piper_autostart", "piper_path", "onnx_model", "speed", "noise_scale",
                     "noise_w", "sentence_silence", "volume", "piper_timeout", "energy_threshold",
                     "silence_timeout", "phrase_limit", "tts_history_max_files", "push_to_talk",
                     "ptt_hotkey", "ptt_sources", "custom_ptt_key",
@@ -49,11 +51,28 @@ def register_audio_settings_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                         if k == "stt_language":
                             cfg[k] = str(data[k] or "auto").strip() or "auto"
                             continue
+                        if k == "stt_engine":
+                            eng = str(data[k] or "whisper_local").strip().lower()
+                            cfg[k] = eng if eng in ("whisper_local", "google") else "whisper_local"
+                            continue
+                        if k == "stt_allow_cloud":
+                            cfg[k] = bool(data[k])
+                            continue
+                        if k == "stt_whisper" and isinstance(data[k], dict):
+                            merged = dict(cfg.get("stt_whisper") or {})
+                            merged.update(data[k])
+                            cfg[k] = merged
+                            continue
                         if (k in preset_dict_keys and isinstance(data[k], dict) and
                                 len(data[k]) == 0 and len(cfg.get(k) or {}) > 0 and not allow_empty_presets):
                             logger.warning(f"[WebUI] Prevented accidental empty overwrite of '{k}' in audio.yaml.")
                             continue
                         cfg[k] = data[k]
+
+                # Auto-disable PTT when System Listening (F4) is turned OFF
+                if "listening_status" in data and not bool(cfg.get("listening_status", True)):
+                    if cfg.get("push_to_talk", False):
+                        cfg["push_to_talk"] = False
 
                 _save_audio_config(cfg)
 
@@ -68,17 +87,41 @@ def register_audio_settings_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                 except Exception as _tle:
                     logger.warning(f"[WebUI] TTS lifecycle sync on config save notice: {_tle}")
 
+                # Coordinate STT runtime lifecycle on engine/model change
+                try:
+                    new_stt_engine = cfg.get("stt_engine", "whisper_local")
+                    new_whisper = dict(cfg.get("stt_whisper") or {})
+                    if prev_stt_engine == "whisper_local" and new_stt_engine != "whisper_local":
+                        from hecos.core.audio.stt import unload_local_stt
+                        unload_local_stt()
+                    elif new_stt_engine == "whisper_local" and bool(new_whisper.get("autostart", True)):
+                        model_changed = new_whisper.get("model_size") != prev_whisper.get("model_size")
+                        backend_changed = new_whisper.get("backend") != prev_whisper.get("backend")
+                        auto_enabled = (not prev_whisper.get("autostart", True)) and bool(new_whisper.get("autostart", True))
+                        if prev_stt_engine != "whisper_local" or model_changed or backend_changed or auto_enabled:
+                            from hecos.core.audio.stt import preload_configured_stt
+                            preload_configured_stt(delay=0.2, force=True)
+                except Exception as _sle:
+                    logger.warning(f"[WebUI] STT lifecycle sync on config save notice: {_sle}")
+
                 # Sync with running StateManager
                 sm = _sm()
                 if sm:
                     if "listening_status" in data:
-                        sm.listening_status = data["listening_status"]
+                        sm.listening_status = bool(cfg.get("listening_status", False))
+                        if not sm.listening_status:
+                            sm.push_to_talk = False
                     if "voice_status" in data:
-                        sm.voice_status = data["voice_status"]
-                    if "push_to_talk" in data:
-                        sm.push_to_talk = data["push_to_talk"]
+                        sm.voice_status = bool(cfg.get("voice_status", False))
+                    if "push_to_talk" in data and sm.listening_status:
+                        sm.push_to_talk = bool(data["push_to_talk"])
 
                 if data.get("voice_status") is False:
+                    try:
+                        from hecos.core.audio.tts_manager import TTSManager
+                        TTSManager.stop()
+                    except Exception:
+                        pass
                     try:
                         from hecos.core.proactive.voice_dispatcher import ProactiveVoiceDispatcher
                         ProactiveVoiceDispatcher.stop_active_playback()
@@ -159,5 +202,68 @@ def register_audio_settings_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
             return jsonify({"ok": True, "deleted_count": deleted})
         except Exception as exc:
             logger.error(f"[WebUI] tts_cache_clear error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/audio/stt-status", methods=["GET"])
+    def stt_engine_status():
+        """Returns Speech-to-Text engines availability, CUDA info, and loaded Whisper model state."""
+        try:
+            from hecos.core.audio.device_manager import get_audio_config
+            from hecos.core.audio.stt import get_stt_status
+            return jsonify(get_stt_status(get_audio_config()))
+        except Exception as exc:
+            logger.error(f"[WebUI] stt_engine_status error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/audio/stt/runtime", methods=["POST"])
+    def stt_engine_runtime():
+        """Preload, restart, or unload the local Whisper STT model from RAM/VRAM."""
+        try:
+            data = request.get_json(force=True) or {}
+            action = str(data.get("action") or "unload").strip().lower()
+            if action in ("start", "load"):
+                action = "preload"
+            elif action == "stop":
+                action = "unload"
+
+            from hecos.core.audio.device_manager import get_audio_config
+            from hecos.core.audio.stt import get_stt_status, preload_local_stt, unload_local_stt
+
+            if action in ("preload", "restart"):
+                wcfg = data.get("stt_whisper") if isinstance(data.get("stt_whisper"), dict) else None
+                if action == "restart":
+                    unload_local_stt()
+                if data.get("async"):
+                    import threading
+                    threading.Thread(
+                        target=preload_local_stt,
+                        args=(wcfg,),
+                        daemon=True,
+                        name="hecos-stt-preload",
+                    ).start()
+                    verb = "restart" if action == "restart" else "load"
+                    return jsonify({
+                        "ok": True,
+                        "status": get_stt_status(get_audio_config()),
+                        "started": True,
+                        "message": f"Whisper STT {verb} started in background.",
+                    })
+                res = preload_local_stt(wcfg)
+                return jsonify({
+                    "ok": True,
+                    "runtime": res,
+                    "status": get_stt_status(get_audio_config()),
+                    "message": f"Whisper STT '{res.get('model_size', '')}' loaded on {res.get('device', 'cpu')}.",
+                })
+            if action == "unload":
+                unload_local_stt()
+                return jsonify({
+                    "ok": True,
+                    "status": get_stt_status(get_audio_config()),
+                    "message": "Whisper STT model unloaded and RAM/VRAM freed.",
+                })
+            return jsonify({"ok": False, "error": f"Unknown STT runtime action: {action}"}), 400
+        except Exception as exc:
+            logger.error(f"[WebUI] stt_engine_runtime error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
 

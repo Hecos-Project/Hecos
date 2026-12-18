@@ -142,6 +142,23 @@ function _extractModelTelemetry(jsonStr) {
         voiceVal = `${p.tts_engine}${vStr ? ' / ' + vStr : ''}`;
     }
 
+    const fbAud = window.HecosAudioStatus || window.sfSystemFallbacks || {};
+    const audioBackendMeta = (window.HecosTooltip && typeof window.HecosTooltip.formatAudioBackendMeta === 'function')
+        ? window.HecosTooltip.formatAudioBackendMeta({
+            ttsEngine: p.tts_engine || fbAud.tts_engine || '',
+            ttsVoice: p.tts_voice || fbAud.tts_voice || '',
+            ttsMode: p.tts_mode || '',
+            ttsModel: p.tts_model || '',
+            ttsLabel: p.tts_label || '',
+            sttEngine: p.stt_engine || fbAud.stt_engine || '',
+            sttModel: p.stt_model || fbAud.stt_model || '',
+            sttMode: p.stt_mode || '',
+            sttLabel: p.stt_label || '',
+            audioBackendMode: p.audio_backend_mode || '',
+            audioBackendLabel: p.audio_backend_label || '',
+        })
+        : { label: p.audio_backend_label || '', iconClass: 'fas fa-wave-square', mode: p.audio_backend_mode || '' };
+
     let traceVal = '';
     if (trace) {
         const parts = [];
@@ -163,6 +180,7 @@ function _extractModelTelemetry(jsonStr) {
         presetVal,
         cleanSoul: p.persona ? String(p.persona).replace(/\.yaml$/i, '') : '',
         voiceVal,
+        audioBackendMeta,
         traceVal,
     };
 }
@@ -171,7 +189,7 @@ window.buildRichModelTooltip = function(jsonStr) {
     try {
         const t = _extractModelTelemetry(jsonStr);
         if (!t) return null;
-        const { p, modelName, backendMeta, backendLabel, presetVal, cleanSoul, voiceVal, traceVal } = t;
+        const { p, modelName, backendMeta, backendLabel, presetVal, cleanSoul, voiceVal, audioBackendMeta, traceVal } = t;
 
         const isProactive = Boolean(p.proactive);
         const isTemplate = String(p.backend || '').toLowerCase() === 'template';
@@ -226,6 +244,13 @@ window.buildRichModelTooltip = function(jsonStr) {
         if (voiceVal) {
             metaRows.push({ icon: 'fas fa-microphone-lines', label: 'Voice', value: voiceVal });
         }
+        if (audioBackendMeta && audioBackendMeta.label) {
+            metaRows.push({
+                icon: audioBackendMeta.iconClass || 'fas fa-wave-square',
+                label: 'Audio Backend',
+                value: audioBackendMeta.label,
+            });
+        }
         if (p.prompt_tokens || p.completion_tokens) {
             metaRows.push({
                 icon: 'fas fa-chart-line',
@@ -256,7 +281,7 @@ window.formatModelTooltip = function(jsonStr) {
     try {
         const t = _extractModelTelemetry(jsonStr);
         if (!t) return typeof jsonStr === 'string' ? jsonStr : JSON.stringify(jsonStr);
-        const { p, modelName, backendLabel, presetVal, cleanSoul, voiceVal, traceVal } = t;
+        const { p, modelName, backendLabel, presetVal, cleanSoul, voiceVal, audioBackendMeta, traceVal } = t;
 
         const lines = [];
         if (modelName) lines.push(`Model: ${modelName}`);
@@ -272,6 +297,7 @@ window.formatModelTooltip = function(jsonStr) {
             lines.push(`Ctx: ${p.num_ctx ?? '?'} | Predict: ${p.num_predict ?? '?'} | GPU: ${p.num_gpu ?? 0}`);
         }
         if (voiceVal) lines.push(`Voice: ${voiceVal}`);
+        if (audioBackendMeta && audioBackendMeta.label) lines.push(`Audio Backend: ${audioBackendMeta.label}`);
         if (p.prompt_tokens || p.completion_tokens) {
             lines.push(`Tokens: ${p.prompt_tokens || 0} in -> ${p.completion_tokens || 0} out`);
         }

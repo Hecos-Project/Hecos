@@ -117,11 +117,12 @@ def init_chat_api_routes(app, cfg_mgr, logger):
             return jsonify({"ok": True, "session_id": pb_sid})
 
         sid = data.get("session_id") or privacy_manager.get_session_id() or str(uuid.uuid4())
-        turn_id, cancel_event = register_turn(sid)
 
         sm = get_state_manager()
         if sm:
             sm.webui_stop_requested = False
+
+        turn_id, cancel_event = register_turn(sid)
 
         maybe_autostart_playbook_keyword(sid, user_msg)
 
@@ -223,14 +224,32 @@ def init_chat_api_routes(app, cfg_mgr, logger):
 
         def generate():
             from hecos.modules.web_ui.server import get_state_manager
-            from hecos.core.agent.turn_control import cancel_session_turns
+            from hecos.core.agent.turn_control import (
+                cancel_session_turns,
+                cancel_turn,
+                is_turn_superseded,
+            )
             sm = get_state_manager()
             ev_cancel = sess.get("cancel_event")
+            turn_id = sess.get("turn_id")
             while True:
-                if (ev_cancel is not None and ev_cancel.is_set()) or (sm and getattr(sm, "webui_stop_requested", False)):
+                if turn_id and is_turn_superseded(session_id, turn_id):
+                    # A newer turn already took over this session_id; close this stale SSE
+                    # cleanly without cancelling the active turn.
+                    yield "data: " + json.dumps({"type": "superseded"}) + "\n\n"
+                    break
+                stop_req = bool(sm and getattr(sm, "webui_stop_requested", False))
+                ev_set = bool(ev_cancel is not None and ev_cancel.is_set())
+                if ev_set or stop_req:
+                    if turn_id and is_turn_superseded(session_id, turn_id):
+                        yield "data: " + json.dumps({"type": "superseded"}) + "\n\n"
+                        break
                     if ev_cancel is not None:
                         ev_cancel.set()
-                    cancel_session_turns(session_id, by_user=True)
+                    if stop_req:
+                        cancel_session_turns(session_id, by_user=True)
+                    elif turn_id:
+                        cancel_turn(turn_id, by_user=True)
                     yield "data: " + json.dumps({"type": "error", "text": "⛔ Generation aborted."}) + "\n\n"
                     break
                 try:

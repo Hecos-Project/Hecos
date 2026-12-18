@@ -343,6 +343,28 @@
             }
         };
         _triggerBriefingSequence(notifyFn, 'Presenter core reloaded.');
+
+        // Re-display any still-running background progress tasks after Presenter reset
+        try {
+            fetch('/api/progress/active')
+                .then(r => r.ok ? r.json() : null)
+                .then(d => {
+                    if (!d || !d.ok || !Array.isArray(d.active)) return;
+                    d.active.forEach(t => {
+                        const pct = Math.max(0, Math.min(100, Math.round(t.percent || 0)));
+                        const filled = Math.round((pct / 100) * 16);
+                        const bar = `[${'█'.repeat(filled)}${'░'.repeat(16 - filled)}]`;
+                        const detail = t.message ? ` - ${t.message}` : '';
+                        notifyFn({
+                            type: 'progress_milestone',
+                            text: `⚙️ [${t.source || 'SYSTEM'}] ${t.title || t.id} ${bar} ${pct}%${detail}`,
+                            title: 'System Operation',
+                            persist: false,
+                        });
+                    });
+                })
+                .catch(() => {});
+        } catch (_err) {}
     }
 
     function toggleFilter(type, btn) {

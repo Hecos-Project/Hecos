@@ -28,7 +28,13 @@ from hecos.core.proactive.events_catalog import (
 from hecos.core.proactive.failover import is_network_offline, set_network_offline
 from hecos.core.proactive.journal import ProactiveJournal
 from hecos.core.proactive.outbox import ProactiveOutbox
-from hecos.core.proactive.policy import PolicyEvaluator, resolve_effective_companion_config
+from hecos.core.proactive.policy import (
+    PolicyEvaluator,
+    get_night_mode_override,
+    resolve_effective_companion_config,
+    resolve_quiet_hours_state,
+    set_night_mode_override,
+)
 from hecos.core.proactive.sensors import SensorSupervisor
 from hecos.core.proactive.test_fixtures import build_test_payload
 
@@ -160,15 +166,21 @@ class ProactiveEngine:
         self._broadcast_status(cfg)
         return cfg
 
+    def set_night_mode_temporary(
+        self,
+        enabled: Optional[bool],
+        duration_minutes: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Temporarily enable/disable/reset Night Mode (Quiet Hours) in RAM only."""
+        set_night_mode_override(enabled, duration_minutes=duration_minutes)
+        cfg = load_companion_config()
+        self._broadcast_status(cfg)
+        return self.get_status()
+
     def _broadcast_status(self, cfg: Optional[CompanionConfig] = None) -> None:
-        from hecos.core.proactive.policy import is_within_quiet_hours
         active_cfg = cfg or load_companion_config()
         guards = active_cfg.context_guards
-        quiet_active = bool(
-            guards.quiet_hours_enabled
-            and is_within_quiet_hours(guards.quiet_hours_start, guards.quiet_hours_end)
-        )
-        quiet_window = f"{guards.quiet_hours_start}–{guards.quiet_hours_end}"
+        q_state = resolve_quiet_hours_state(guards)
         try:
             from hecos.modules.web_ui.server import get_state_manager
             sm = get_state_manager()
@@ -178,9 +190,11 @@ class ProactiveEngine:
                     {
                         "enabled": active_cfg.enabled,
                         "session_paused": active_cfg.session_paused,
-                        "quiet_hours_enabled": bool(guards.quiet_hours_enabled),
-                        "quiet_hours_active": quiet_active,
-                        "quiet_hours_window": quiet_window,
+                        "quiet_hours_enabled": q_state["enabled"],
+                        "quiet_hours_active": q_state["active"],
+                        "quiet_hours_window": q_state["window"],
+                        "quiet_hours_override": q_state["override"],
+                        "quiet_hours_override_until": q_state["expires_at"],
                         "autonomy_profile": active_cfg.autonomy_profile,
                         "dedicated_preset_id": active_cfg.dedicated_preset_id,
                         "network_offline": is_network_offline(),
@@ -375,14 +389,9 @@ class ProactiveEngine:
 
     def get_status(self) -> Dict[str, Any]:
         """Return live telemetry snapshot for Central Hub & Topbar pill."""
-        from hecos.core.proactive.policy import is_within_quiet_hours
         cfg = load_companion_config()
         guards = cfg.context_guards
-        quiet_active = bool(
-            guards.quiet_hours_enabled
-            and is_within_quiet_hours(guards.quiet_hours_start, guards.quiet_hours_end)
-        )
-        quiet_window = f"{guards.quiet_hours_start}–{guards.quiet_hours_end}"
+        q_state = resolve_quiet_hours_state(guards)
         with self._lock:
             stats_copy = dict(self._stats)
             started = self._started
@@ -390,9 +399,12 @@ class ProactiveEngine:
             "engine_running": started,
             "enabled": cfg.enabled,
             "session_paused": cfg.session_paused,
-            "quiet_hours_enabled": bool(guards.quiet_hours_enabled),
-            "quiet_hours_active": quiet_active,
-            "quiet_hours_window": quiet_window,
+            "quiet_hours_enabled": q_state["enabled"],
+            "quiet_hours_active": q_state["active"],
+            "quiet_hours_window": q_state["window"],
+            "quiet_hours_configured_enabled": q_state["configured_enabled"],
+            "quiet_hours_override": q_state["override"],
+            "quiet_hours_override_until": q_state["expires_at"],
             "active_companion_preset": cfg.active_companion_preset,
             "autonomy_profile": cfg.autonomy_profile,
             "dedicated_preset_id": cfg.dedicated_preset_id,
@@ -432,3 +444,56 @@ def stop_proactive() -> None:
     with _singleton_lock:
         if _engine_singleton is not None:
             _engine_singleton.stop()
+
+
+def apply_night_mode_action(action: str = "status", duration_minutes: Optional[int] = None) -> str:
+    """Shared handler for temporary Night Mode (Quiet Hours) controls via command or LLM tool."""
+    act = str(action or "status").strip().lower()
+    alias_map = {
+        "off": "off",
+        "disable": "off",
+        "disabled": "off",
+        "false": "off",
+        "0": "off",
+        "disattiva": "off",
+        "spegni": "off",
+        "on": "on",
+        "enable": "on",
+        "enabled": "on",
+        "true": "on",
+        "1": "on",
+        "attiva": "on",
+        "accendi": "on",
+        "reset": "reset",
+        "auto": "reset",
+        "default": "reset",
+        "restore": "reset",
+        "ripristina": "reset",
+        "status": "status",
+        "stato": "status",
+    }
+    norm = alias_map.get(act, act)
+    eng = get_proactive_engine()
+
+    if norm == "off":
+        status = eng.set_night_mode_temporary(False, duration_minutes=duration_minutes)
+        dur_txt = f" for {int(duration_minutes)}m" if duration_minutes else " for this session"
+        return f"🌞 Night Mode temporarily **OFF**{dur_txt} (config untouched; non-critical voice alerts allowed)."
+    if norm == "on":
+        status = eng.set_night_mode_temporary(True, duration_minutes=duration_minutes)
+        dur_txt = f" for {int(duration_minutes)}m" if duration_minutes else " for this session"
+        return f"🌙 Night Mode temporarily **ON**{dur_txt} (config untouched; non-critical proactive TTS muted)."
+    if norm == "reset":
+        status = eng.set_night_mode_temporary(None)
+        state_lbl = "ACTIVE" if status.get("quiet_hours_active") else "INACTIVE"
+        win = status.get("quiet_hours_window") or "disabled"
+        return f"🔄 Night Mode temporary override cleared — following config ({win}, currently **{state_lbl}**)."
+    if norm == "status":
+        status = eng.get_status()
+        ov = status.get("quiet_hours_override")
+        win = status.get("quiet_hours_window") or "not configured"
+        active_lbl = "ACTIVE (voice muted)" if status.get("quiet_hours_active") else "INACTIVE (voice active)"
+        ov_txt = f" | Temporary override: **{ov.upper()}**" if ov else " | Mode: Schedule (config)"
+        return f"🌙 Night Mode status: **{active_lbl}** · Window: `{win}`{ov_txt}."
+
+    return "❌ Unknown Night Mode action. Use: `off [minutes]`, `on [minutes]`, `reset`, or `status`."

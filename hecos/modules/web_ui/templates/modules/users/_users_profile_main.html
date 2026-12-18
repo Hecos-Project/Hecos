@@ -38,8 +38,8 @@
         </div>
         <div>
           <label class="profile-label">
-            {{ t('webui_conf_sys_lang') or 'System Language' }}
-            <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help; margin-left:4px;" title="{{ t('webui_conf_sys_lang_tt') or 'Sets the language of Hecos UI texts and interface. Speech synthesis (TTS) and voice recognition (STT) can be configured separately in Voice & Audio settings.' }}"></i>
+            {{ t('webui_conf_sys_lang', default='System Language') }}
+            <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help; margin-left:4px;" title="{{ t('webui_conf_sys_lang_tt', default='Sets the language of Hecos interface and text labels. Speech synthesis (TTS) and voice listening (STT) are managed separately in Voice & Audio settings.') }}"></i>
           </label>
           <select id="my_language" class="config-input" style="width:100%;" onchange="saveMyProfile(true)">
             <option value="en">🇺🇸 EN — English</option>

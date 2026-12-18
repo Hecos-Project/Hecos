@@ -396,10 +396,15 @@ package.json
 scripts/*Wiki*.ps1
 scripts/*wiki*.py
 
-# GGUF Local LLM Models
+# GGUF & Local Downloaded Models (Whisper, HuggingFace, GGUF)
 *.gguf
+*.safetensors
+*.incomplete
+/models/
 hecos/models/gguf/*
+hecos/models/whisper/*
 models/gguf/*
+models/whisper/*
 
 # Voice Clones (Privacy - User cloned voices, companion transcripts, metadata)
 hecos/assets/voice_clones/*

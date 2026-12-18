@@ -98,6 +98,9 @@ window.sfUpdateFallbackLabels = async function() {
 
         let tEngine = 'unknown';
         let tVoice = 'unknown';
+        let sttEngine = 'whisper_local';
+        let sttModel = 'small';
+        let fishApiUrl = '';
         if (audRes.ok) {
             const audRaw = await audRes.json();
             const aud = audRaw.config || {};
@@ -111,6 +114,11 @@ window.sfUpdateFallbackLabels = async function() {
             } else if (tEngine === 'fish_speech') {
                 tVoice = aud.fish_speech?.reference_audio || 'default';
             }
+            sttEngine = aud.stt_engine || 'whisper_local';
+            sttModel = (sttEngine === 'google')
+                ? 'Web Speech'
+                : (aud.stt_whisper?.model_size || 'small');
+            fishApiUrl = aud.fish_speech?.api_url || '';
         }
 
         window.sfSystemFallbacks = {
@@ -118,9 +126,15 @@ window.sfUpdateFallbackLabels = async function() {
             backend: bType,
             model: bModel,
             tts_engine: tEngine,
-            tts_voice: tVoice
+            tts_voice: tVoice,
+            stt_engine: sttEngine,
+            stt_model: sttModel,
+            fish_api_url: fishApiUrl,
         };
         window.soSystemFallbacks = window.sfSystemFallbacks;
+        if (window.updateSidebarAudioTooltips) {
+            window.updateSidebarAudioTooltips(window.HecosAudioStatus || window.sfSystemFallbacks);
+        }
     } catch (e) {
         console.error('Failed to fetch system fallbacks for Soul Forge UI', e);
     }
@@ -515,11 +529,46 @@ window.sfUpdateTooltip = function(soul, explicitSoulId) {
             { icon: 'fas fa-gauge-high', label: 'Inference', value: `Temp ${temp} · Top P ${topP} · Rep ${repPen}` },
         ];
 
-        if (soul.voice?.tts_engine) {
+        const liveAud = window.HecosAudioStatus || {};
+        const fbAud = window.sfSystemFallbacks || {};
+        const rawTtsEngine = soul.voice?.tts_engine || '';
+        const effTtsEngine = rawTtsEngine || (fbAud.tts_engine && fbAud.tts_engine !== 'unknown' ? fbAud.tts_engine : '') || liveAud.tts_engine || '';
+        const effTtsVoice = rawTtsEngine
+            ? (soul.voice?.tts_voice || '')
+            : ((fbAud.tts_voice && fbAud.tts_voice !== 'unknown' ? fbAud.tts_voice : '') || liveAud.tts_voice || '');
+        const effSttEngine = liveAud.stt_engine || fbAud.stt_engine || '';
+        const effSttModel = liveAud.stt_model || fbAud.stt_model || '';
+        const fishApiUrl = fbAud.fish_api_url || '';
+
+        if (effTtsEngine) {
+            let vDisp = String(effTtsVoice || 'Default');
+            if (vDisp.includes('/') || vDisp.includes('\\')) {
+                vDisp = vDisp.split(/[/\\]/).pop().replace(/\.(wav|onnx)$/i, '');
+            }
             metaRows.push({
                 icon: 'fas fa-microphone-lines',
                 label: 'Voice',
-                value: `${soul.voice.tts_engine} / ${soul.voice.tts_voice || 'Default'}`
+                value: `${effTtsEngine} / ${vDisp}`
+            });
+        }
+
+        const audioMeta = (window.HecosTooltip && typeof window.HecosTooltip.formatAudioBackendMeta === 'function')
+            ? window.HecosTooltip.formatAudioBackendMeta({
+                ttsEngine: effTtsEngine,
+                ttsVoice: effTtsVoice,
+                ttsMode: !rawTtsEngine ? (liveAud.tts_mode || '') : '',
+                ttsModel: !rawTtsEngine ? (liveAud.tts_model || '') : '',
+                sttEngine: effSttEngine,
+                sttModel: effSttModel,
+                sttMode: liveAud.stt_mode || '',
+                fishApiUrl,
+            })
+            : null;
+        if (audioMeta && audioMeta.label) {
+            metaRows.push({
+                icon: audioMeta.iconClass || 'fas fa-wave-square',
+                label: 'Audio Backend',
+                value: audioMeta.label,
             });
         }
 

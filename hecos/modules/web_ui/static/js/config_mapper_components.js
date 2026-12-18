@@ -22,7 +22,6 @@ function populateWebUIConfig() {
     setCheck('wui-dcc-new-first',    w.dcc_new_first           ?? true);
     setVal('wui-dcc-highlight-hours', w.dcc_new_highlight_hours || 72);
     setCheck('wui-show-msg-save-btn',      w.chatui_show_msg_save_btn      ?? true);
-    setCheck('wui-show-topbar-export-btn', w.chatui_show_topbar_export_btn ?? true);
     setVal('wui-export-default-format',    w.chatui_export_default_format  || 'md');
     setCheck('wui-export-quick-save',      w.chatui_export_quick_save      ?? false);
     setCheck('wui-export-include-meta',    w.chatui_export_include_meta    ?? true);
@@ -55,7 +54,6 @@ function buildWebUIPayload() {
                 dcc_new_first:                 getC('wui-dcc-new-first',          w.dcc_new_first           ?? true),
                 dcc_new_highlight_hours:       parseInt(getV('wui-dcc-highlight-hours', w.dcc_new_highlight_hours || 72), 10) || 72,
                 chatui_show_msg_save_btn:      getC('wui-show-msg-save-btn',      w.chatui_show_msg_save_btn      ?? true),
-                chatui_show_topbar_export_btn: getC('wui-show-topbar-export-btn', w.chatui_show_topbar_export_btn ?? true),
                 chatui_export_default_format:  getV('wui-export-default-format',  w.chatui_export_default_format  || 'md'),
                 chatui_export_quick_save:      getC('wui-export-quick-save',      w.chatui_export_quick_save      ?? false),
                 chatui_export_include_meta:    getC('wui-export-include-meta',    w.chatui_export_include_meta    ?? true),

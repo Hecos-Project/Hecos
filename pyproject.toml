@@ -30,6 +30,9 @@ dependencies = [
     "GPUtil>=1.4,<2.0",
     "numpy>=1.26,<3.0",
     "soundfile>=0.12,<1.0",
+    "torch>=2.2,<3.0",
+    "transformers>=4.40,<6.0",
+    "huggingface_hub>=0.23.0,<2.0",
     "kokoro>=0.9,<1.0",
     "misaki[en]>=0.9,<1.0",
     "pynput>=1.7,<2.0",
@@ -90,6 +93,12 @@ fish_speech = [
     "opencc-python-reimplemented>=0.1.7,<1.0",
     "descript-audio-codec>=1.0.0,<2.0",
     "huggingface_hub>=0.23.0,<2.0",
+]
+
+# Install with: pip install ".[stt_whisper]"
+# Optional accelerated CTranslate2 Whisper runtime (built-in transformers Whisper works out of the box)
+stt_whisper = [
+    "faster-whisper>=1.0.0,<2.0",
 ]
 
 

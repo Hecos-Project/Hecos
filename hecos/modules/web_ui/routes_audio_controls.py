@@ -138,7 +138,7 @@ def register_audio_controls_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
 
     @app.route("/api/audio/toggle/tts", methods=["POST"])
     def toggle_tts():
-        """Toggle voice_status - mirrors F5 on the console."""
+        """Toggle voice_status - mirrors F6 on the console and WebUI."""
         try:
             from hecos.core.audio.device_manager import get_audio_config, _save_audio_config
             acfg = get_audio_config()
@@ -154,6 +154,11 @@ def register_audio_controls_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
             else:
                 logger.error("[WebUI] Failed to save TTS toggle.")
             if not new_val:
+                try:
+                    from hecos.core.audio.tts_manager import TTSManager
+                    TTSManager.stop()
+                except Exception:
+                    pass
                 try:
                     from hecos.core.proactive.voice_dispatcher import ProactiveVoiceDispatcher
                     ProactiveVoiceDispatcher.stop_active_playback()

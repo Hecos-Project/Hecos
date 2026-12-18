@@ -165,6 +165,14 @@ function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
           }
         }
       }, 60000);
+    } else if (ev.type === 'superseded') {
+      cursor.remove();
+      const existingBadge = aiBubble.querySelector('.audio-badge');
+      _renderBubbleWithHSearch(aiBubble, aiText, null, true, null);
+      if (existingBadge && !aiBubble.contains(existingBadge)) {
+        aiBubble.appendChild(existingBadge);
+      }
+      evtSrc.close();
     } else if (ev.type === 'done' || ev.type === 'error') {
       if (window.AgentUI && isCurrentView()) window.AgentUI.finalize();
       cursor.remove();

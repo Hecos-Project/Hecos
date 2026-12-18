@@ -35,7 +35,12 @@ window.areVoicePhrasesSimilar = function(phrase1, phrase2, threshold = 0.65) {
 };
 
 window.initEvents = function() {
+  const chatDock = document.getElementById('chat-active-progress-dock');
+  if (chatDock && window.HecosProgress && typeof window.HecosProgress.mountActiveDock === 'function') {
+    window.HecosProgress.mountActiveDock(chatDock, { variant: 'inline', lingerMs: 3500 });
+  }
   const evtSrc = new EventSource('/api/events');
+  window._hecosMainSSE = evtSrc;
   evtSrc.onmessage = (e) => {
     const ev = JSON.parse(e.data);
     

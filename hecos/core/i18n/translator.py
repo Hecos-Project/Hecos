@@ -20,6 +20,8 @@ class Translator:
         self.translations = {}
         self.base_translations = {}  # Fallback (en)
         self._package_locale_dirs = []
+        self._loaded_mtimes = {}
+        self._last_mtime_check = 0.0
         self.locales_path = os.path.join(os.path.dirname(__file__), "locales")
         self._load_translations()
         self._initialized = True
@@ -33,6 +35,7 @@ class Translator:
         """
         self.base_translations = {}
         self.translations = {}
+        self._loaded_mtimes = {}
         
         # Subdirectories that belong to HPM packages — skip them here.
         _PACKAGE_DIRS = {"extensions", "plugins"}
@@ -45,9 +48,11 @@ class Translator:
                 dirs[:] = [d for d in dirs if d not in _PACKAGE_DIRS]
                 for file in files:
                     if file.endswith(".json"):
+                        fpath = os.path.join(root, file)
                         try:
-                            with open(os.path.join(root, file), 'r', encoding='utf-8') as f:
+                            with open(fpath, 'r', encoding='utf-8') as f:
                                 self.base_translations.update(json.load(f))
+                            self._loaded_mtimes[fpath] = os.path.getmtime(fpath)
                         except Exception as e:
                             logger.error(f"I18N: Error loading {file} for en: {e}")
 
@@ -58,9 +63,11 @@ class Translator:
                 dirs[:] = [d for d in dirs if d not in _PACKAGE_DIRS]
                 for file in files:
                     if file.endswith(".json"):
+                        fpath = os.path.join(root, file)
                         try:
-                            with open(os.path.join(root, file), 'r', encoding='utf-8') as f:
+                            with open(fpath, 'r', encoding='utf-8') as f:
                                 self.translations.update(json.load(f))
+                            self._loaded_mtimes[fpath] = os.path.getmtime(fpath)
                         except Exception as e:
                             logger.error(f"I18N: Error loading {file} for {self.language}: {e}")
         else:
@@ -124,8 +131,24 @@ class Translator:
             self.language = language
             self._load_translations()
 
+    def reload_if_stale(self):
+        """Hot-reloads locale JSON files if modified on disk (throttled every 2s)."""
+        import time
+        now = time.monotonic()
+        if now - getattr(self, "_last_mtime_check", 0.0) < 2.0:
+            return
+        self._last_mtime_check = now
+        for fpath, old_mtime in list(getattr(self, "_loaded_mtimes", {}).items()):
+            try:
+                if os.path.getmtime(fpath) != old_mtime:
+                    self._load_translations()
+                    return
+            except OSError:
+                continue
+
     def get_translations(self):
         """Returns the full dictionary for the current language."""
+        self.reload_if_stale()
         return self.translations
 
     def t(self, key, **kwargs):
@@ -133,6 +156,7 @@ class Translator:
         Retrieves the translated string and interpolates variables.
         Supports `default='...'` fallback when a key is not yet registered.
         """
+        self.reload_if_stale()
         default_val = kwargs.pop("default", None)
         text = self.translations.get(key)
         if text is None:
