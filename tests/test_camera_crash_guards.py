@@ -61,3 +61,43 @@ def test_monitor_classifies_native_crash_for_auto_restart():
          patch("hecos.monitor.monitor_log"):
         assert mon.start_and_monitor("hecos.modules.web_ui.server") == "clean_exit"
 
+
+def test_mjpeg_route_and_recorder_capture_without_explicit_user_action_error():
+    from flask import Flask
+    from types import SimpleNamespace
+    from hecos.core.vision_core.camera.frame_broker import EphemeralFrame
+    from hecos.modules.web_ui.extensions.vision_core.routes_recording import init_vision_recording_routes
+
+    app = Flask(__name__)
+    app.config["LOGIN_DISABLED"] = True
+    init_vision_recording_routes(app)
+
+    fake_cfg = SimpleNamespace(
+        enabled=True,
+        jpeg_quality=85,
+        optical_privacy=SimpleNamespace(shutter_open=True, pause_in_incognito=False),
+        camera_hub=VisionCameraHubConfig(),
+    )
+    fake_svc = SimpleNamespace(get_config=lambda: fake_cfg)
+    fake_frame = EphemeralFrame(
+        bgr=None,
+        jpeg_bytes=b"\xff\xd8\xff\xd9",
+        width=640,
+        height=480,
+        source_id="usb_0",
+        source_kind="usb",
+        captured_at=1.0,
+    )
+
+    with patch("hecos.modules.web_ui.extensions.vision_core.main.get_vision_core", return_value=fake_svc), \
+         patch("hecos.modules.web_ui.extensions.vision_core.routes_recording.capture_ephemeral_frame", return_value=fake_frame) as mock_cap:
+        client = app.test_client()
+        resp = client.get("/api/ext/vision_core/cameras/usb_0/mjpeg", buffered=False)
+        assert resp.status_code == 200
+        first_chunk = next(resp.response)
+        assert b"Content-Type: image/jpeg" in first_chunk
+        assert b"\xff\xd8\xff\xd9" in first_chunk
+        mock_cap.assert_called()
+        resp.close()
+
+

@@ -269,9 +269,10 @@ class _CameraRecordingSession:
                         break
 
                 frame = capture_ephemeral_frame(
+                    cfg.camera_hub,
                     camera_id=self.camera_id,
-                    hub_cfg=cfg.camera_hub,
-                    explicit_user_action=True,
+                    jpeg_quality=int(getattr(cfg, "jpeg_quality", 85) or 85),
+                    allow_backoff=False,
                 )
                 if frame is not None and frame.bgr is not None:
                     try:
