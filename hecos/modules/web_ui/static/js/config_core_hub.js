@@ -298,6 +298,9 @@ function renderConfigHub(mode = 'tabs') {
     if (typeof window.initHubModuleTooltips === 'function') {
         window.initHubModuleTooltips();
     }
+    if (window.HubPanelNav && typeof window.HubPanelNav.refresh === 'function') {
+        window.HubPanelNav.refresh();
+    }
 }
 
 window.renderConfigHub  = renderConfigHub;

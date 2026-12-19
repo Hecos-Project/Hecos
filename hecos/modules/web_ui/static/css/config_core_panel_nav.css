@@ -1,0 +1,258 @@
+/* config_core_panel_nav.css — Standalone Sidebar Panel History & Magazine Navigator */
+
+/* Align ALL Hub panels (core + HPM packages) exactly with the sticky sidebar rail top (76px) */
+#panel-container .panel {
+  scroll-margin-top: 76px;
+}
+
+/* Hybrid Focus Mode (active when flipping pages via HubPanelNav):
+   mirrors .hub-standalone-manager so the panel title sits flush with the sidebar rail top. */
+.hub-control-center.hub-panel-focus #hecos-search-bar,
+.hub-control-center.hub-panel-focus #tabs-bar-container,
+.hub-control-center.hub-panel-focus #config-main-ui-wrapper,
+.hub-control-center.hub-panel-focus #config-welcome-container {
+  display: none !important;
+}
+
+.hub-rail-panel-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+}
+
+.hub-rail-pnav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.hub-rail-pnav-title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.hub-rail-pnav-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hub-rail-pnav-pos {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--accent, #6c8cff);
+  background: rgba(var(--accent-rgb, 108, 140, 255), 0.12);
+  border: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.28);
+  padding: 1px 6px;
+  border-radius: 999px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.hub-rail-pnav-loop {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  cursor: pointer;
+  padding: 0;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.hub-rail-pnav-loop:hover {
+  border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.5);
+  color: var(--text);
+}
+
+.hub-rail-pnav-loop.is-on {
+  border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.55);
+  background: rgba(var(--accent-rgb, 108, 140, 255), 0.14);
+  color: var(--accent, #6c8cff);
+}
+
+.hub-rail-pnav-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+}
+
+.hub-rail-pnav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  min-width: 0;
+  transition: border-color 0.15s, background 0.15s, color 0.15s, opacity 0.15s;
+}
+
+.hub-rail-pnav-btn:hover:not(:disabled) {
+  border-color: var(--accent, #6c8cff);
+  background: rgba(var(--accent-rgb, 108, 140, 255), 0.14);
+  color: var(--accent, #6c8cff);
+}
+
+.hub-rail-pnav-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.hub-rail-pnav-btn i {
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.hub-rail-pnav-btn-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hub-rail-pnav-scope {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 2px;
+}
+
+.hub-rail-pnav-scope strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.hub-rail-pnav-focus-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.hub-rail-pnav-focus-btn:hover {
+  border-style: solid;
+  border-color: var(--accent, #6c8cff);
+  color: var(--accent, #6c8cff);
+  background: rgba(var(--accent-rgb, 108, 140, 255), 0.1);
+}
+
+.hub-rail-pnav-focus-btn.is-active {
+  border-style: solid;
+  border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.55);
+  background: rgba(var(--accent-rgb, 108, 140, 255), 0.14);
+  color: var(--accent, #6c8cff);
+}
+
+/* Compact divider between History and Catalog inside collapsed rail */
+.hub-rail-pnav-mini-pos {
+  display: none;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent, #6c8cff);
+  text-align: center;
+  line-height: 1.2;
+  padding: 2px 0;
+}
+
+/* ── Collapsed Icon-Only Sidebar Rail Mode (Desktop) ─────────────────────── */
+@media (min-width: 961px) {
+  .hub-control-center.rail-collapsed #hub-rail-panel-nav {
+    align-items: center;
+    gap: 5px;
+  }
+
+  .hub-control-center.rail-collapsed .hub-rail-pnav-head,
+  .hub-control-center.rail-collapsed .hub-rail-pnav-scope,
+  .hub-control-center.rail-collapsed .hub-rail-pnav-btn-label {
+    display: none !important;
+  }
+
+  .hub-control-center.rail-collapsed .hub-rail-pnav-mini-pos {
+    display: block;
+    width: 42px;
+  }
+
+  .hub-control-center.rail-collapsed .hub-rail-pnav-row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .hub-control-center.rail-collapsed .hub-rail-pnav-btn {
+    width: 42px;
+    height: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .hub-control-center.rail-collapsed .hub-rail-pnav-focus-btn {
+    width: 42px;
+    height: 28px;
+    padding: 0;
+  }
+}
+
+/* ── Mobile / Narrow Viewports ───────────────────────────────────────────── */
+@media (max-width: 960px) {
+  .hub-rail-panel-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .hub-rail-pnav-head {
+    width: auto;
+    margin-right: auto;
+  }
+
+  .hub-rail-pnav-row {
+    display: inline-flex;
+    width: auto;
+    gap: 5px;
+  }
+
+  .hub-rail-pnav-btn {
+    height: 30px;
+    padding: 0 9px;
+  }
+
+  .hub-rail-pnav-scope {
+    display: none;
+  }
+}
