@@ -191,6 +191,12 @@ async function showTab(name, skipScroll = false) {
   if ((name === 'companion' || targetId === 'companion') && typeof window.companionLoadPanel === 'function') {
       window.companionLoadPanel();
   }
+  if ((name === 'automation' || targetId === 'automation') && typeof window.reloadAutomationPanel === 'function') {
+      window.reloadAutomationPanel();
+  }
+  if ((name === 'hdcs' || targetId === 'hdcs') && window.HDCS_Panel && typeof window.HDCS_Panel.init === 'function') {
+      window.HDCS_Panel.init();
+  }
   if (name === 'voice' || targetId === 'voice' || name === 'audio' || targetId === 'audio') {
       if (typeof window.refreshTTSEnginesRuntime === 'function') window.refreshTTSEnginesRuntime(false);
   }

@@ -123,6 +123,15 @@ class CommandExecutor:
             result["save_to_memory"] = False
             return result
 
+        if cmd.get("disabled"):
+            result["error"] = f"Command '{cmd['id']}' is disabled."
+            result["output"] = (
+                f"⏸️ The command `{cmd['aliases'][0]}` is currently **disabled**.\n\n"
+                f"You can re-enable it in **Central Hub → Direct Commands (HDCS)**."
+            )
+            result["save_to_memory"] = False
+            return result
+
         # ── RBAC check ────────────────────────────────────────────────────────
         required_role = cmd.get("requires_auth", "any")
         if required_role == "admin" and current_user_role != "admin":
@@ -173,7 +182,9 @@ class CommandExecutor:
             _ACTIVE_CMD_PAGE_CONTEXT.reset(ctx_token)
 
         # ── Save to memory ────────────────────────────────────────────────────
-        if result["ok"] and result.get("save_to_memory", True) and page_context == "chat":
+        from .registry import get_hdcs_config
+        hdcs_save_default = get_hdcs_config(cfg).get("save_to_memory", True)
+        if result["ok"] and hdcs_save_default and result.get("save_to_memory", True) and page_context == "chat":
             try:
                 from hecos.memory import brain_interface
                 brain_interface.save_message(

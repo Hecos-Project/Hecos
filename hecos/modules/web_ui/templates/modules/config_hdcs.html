@@ -1,0 +1,137 @@
+<!-- Direct Commands (HDCS) Config Panel -->
+<div id="tab-hdcs" class="panel">
+  <link rel="stylesheet" href="/static/css/hdcs_panel.css?v=20261219_hdcs1">
+
+  <!-- Header Card -->
+  <div class="card hdcs-header-card">
+    <div class="hdcs-header-row">
+      <div class="hdcs-brand">
+        <div class="hdcs-icon-box">
+          <i class="fas fa-hashtag"></i>
+        </div>
+        <div>
+          <div style="font-weight:700; color:var(--text); font-size:1em; letter-spacing:0.2px;">
+            Direct Commands (HDCS)
+          </div>
+          <div style="font-size:0.74em; color:var(--muted); margin-top:2px;">
+            Zero-latency native slash commands (<code>/</code>) bypassing the AI · Search, alias, toggle &amp; test
+          </div>
+        </div>
+      </div>
+      <div class="hdcs-header-actions">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="window.HDCS_Panel && HDCS_Panel.openShortcuts()" title="Customize the palette hotkey (default Ctrl+Space)">
+          <i class="fas fa-keyboard"></i> Palette Hotkey: <span id="hdcs-hotkey-label">Ctrl+Space</span>
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="hdcs-reload-btn" onclick="window.HDCS_Panel && HDCS_Panel.reloadRegistry()" title="Rescan built-in and plugin slash commands">
+          <i class="fas fa-sync-alt"></i> Reload Registry
+        </button>
+      </div>
+    </div>
+    <div class="hdcs-stats-row" id="hdcs-stats-row">
+      <span class="hdcs-pill"><i class="fas fa-spinner fa-spin"></i> Loading commands...</span>
+    </div>
+  </div>
+
+  <!-- Global Settings Card -->
+  <div class="card" style="margin-bottom:14px;">
+    <div class="hdcs-card-head">
+      <div class="hdcs-card-title">
+        <i class="fas fa-sliders-h"></i>
+        <span>Global Behavior</span>
+      </div>
+      <span id="hdcs-save-status" style="font-size:11.5px; color:var(--muted);"></span>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <strong>Save Direct Command Executions to Chat Memory</strong>
+        <div class="toggle-sub" style="font-size:12px; color:var(--muted); margin-top:2px;">
+          When enabled, slash commands issued from chat and their outputs are saved to conversation history.
+          Commands that explicitly opt out still bypass memory.
+        </div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="hdcs-save-to-memory" checked onchange="window.HDCS_Panel && HDCS_Panel.saveSettings()">
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- Custom Aliases Card -->
+  <div class="card" style="margin-bottom:14px;">
+    <div class="hdcs-card-head">
+      <div class="hdcs-card-title">
+        <i class="fas fa-link"></i>
+        <span>Custom Aliases</span>
+      </div>
+      <span style="font-size:11.5px; color:var(--muted);">Map short aliases like <code>/g</code> to any registered command</span>
+    </div>
+
+    <div class="hdcs-alias-form">
+      <input type="text" id="hdcs-alias-input" class="config-input" placeholder="/alias (no spaces)" onkeydown="if(event.key==='Enter') HDCS_Panel.addAlias()">
+      <input type="text" id="hdcs-alias-target" class="config-input" list="hdcs-cmd-datalist" placeholder="Target command id or alias (e.g. help, /img)" onkeydown="if(event.key==='Enter') HDCS_Panel.addAlias()">
+      <button type="button" class="btn btn-primary btn-sm" onclick="window.HDCS_Panel && HDCS_Panel.addAlias()">
+        <i class="fas fa-plus"></i> Add Alias
+      </button>
+    </div>
+    <datalist id="hdcs-cmd-datalist"></datalist>
+
+    <div id="hdcs-alias-list" class="hdcs-alias-list"></div>
+  </div>
+
+  <!-- Command Catalog Card -->
+  <div class="card">
+    <div class="hdcs-card-head">
+      <div class="hdcs-card-title">
+        <i class="fas fa-terminal"></i>
+        <span>Command Catalog</span>
+      </div>
+      <span id="hdcs-filtered-count" style="font-size:11.5px; color:var(--muted);"></span>
+    </div>
+
+    <!-- Inline Test Runner -->
+    <div id="hdcs-test-box" class="hdcs-test-box" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <span style="font-size:12px; font-weight:700; color:var(--text);">
+          <i class="fas fa-play" style="color:var(--accent); margin-right:5px;"></i> Quick Command Tester
+        </span>
+        <button type="button" class="hdcs-mini-btn" onclick="HDCS_Panel.closeTester()">
+          <i class="fas fa-times"></i> Close
+        </button>
+      </div>
+      <div class="hdcs-test-row">
+        <input type="text" id="hdcs-test-input" class="config-input" style="flex:1; min-width:200px; font-family:'JetBrains Mono',monospace; font-size:12.5px;" placeholder="/help" onkeydown="if(event.key==='Enter') HDCS_Panel.runTestCommand()">
+        <button type="button" class="btn btn-primary btn-sm" id="hdcs-test-run-btn" onclick="HDCS_Panel.runTestCommand()">
+          <i class="fas fa-bolt"></i> Run
+        </button>
+      </div>
+      <div id="hdcs-test-output" class="hdcs-test-output" style="display:none;"></div>
+    </div>
+
+    <div class="hdcs-toolbar">
+      <div class="hdcs-search-wrap">
+        <i class="fas fa-search"></i>
+        <input type="text" id="hdcs-search-input" class="config-input hdcs-search-input" placeholder="Search by command, alias, description, or plugin..." oninput="HDCS_Panel.onSearch(this.value)">
+      </div>
+      <label class="hdcs-pill" style="cursor:pointer; user-select:none;">
+        <input type="checkbox" id="hdcs-only-disabled" onchange="HDCS_Panel.onToggleDisabledOnly(this.checked)" style="margin:0;">
+        <span>Disabled only</span>
+      </label>
+      <button type="button" class="hdcs-mini-btn" onclick="HDCS_Panel.openTester('/help')">
+        <i class="fas fa-play"></i> Tester
+      </button>
+    </div>
+
+    <div id="hdcs-cat-bar" class="hdcs-cat-bar"></div>
+    <div id="hdcs-cmd-list" class="hdcs-cmd-list">
+      <div class="hdcs-empty"><i class="fas fa-spinner fa-spin"></i> Loading commands...</div>
+    </div>
+    <div id="hdcs-more-wrap" class="hdcs-more-wrap" style="display:none;">
+      <button type="button" class="btn btn-secondary btn-sm" id="hdcs-more-btn" onclick="HDCS_Panel.showMore()">
+        Show more
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/hdcs_panel.js?v=20261219_hdcs1"></script>

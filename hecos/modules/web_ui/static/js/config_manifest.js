@@ -241,7 +241,7 @@ window.CONFIG_HUB.tagMap = {
 window.LAZY_PANEL_IDS = new Set([
     'backend', 'keymanager', 'agent', 'ia', 'filters', 'bridge',
     'memory', 'voice', 'document_reader',
-    'webcam', 'executor', 'automation',
+    'webcam', 'executor', 'automation', 'hdcs',
     'browser', 'netsearch', 'system', 'sysnet', 'users', 'payload', 'plugins',
     'contacts', 'remote-triggers',
     'logs', 'privacy', 'packages', 'hpm-settings', 'help', 'flows', 'backup', 'shortcuts', 'presenter', 'companion'
