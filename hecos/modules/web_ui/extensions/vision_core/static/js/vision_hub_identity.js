@@ -17,20 +17,28 @@
             ? VC.tip
             : ((text, title) => `<span class="tooltip-icon vc-help-tip"${title ? ` data-hecos-tip-title="${String(title).replace(/"/g, '&quot;')}"` : ''} data-hecos-tip="${String(text || '').replace(/"/g, '&quot;')}">?</span>`);
         return `
-        <div class="card" id="vc-identity-card">
-            <div class="card-header">
-                <div class="card-title-group">
-                    <div class="card-title">
-                        <i class="fas fa-user-check"></i> Local Face Identity Vault, Chat Awareness &amp; Face Login
-                        ${tip('100% local CPU biometric identity engine (OpenCV YuNet + SFace ONNX, 0 MB VRAM). Stores only 128-D normalized float vectors in SQLite—no raw photos are ever saved.', 'Local Face Identity Vault')}
+        <div class="card vc-card-collapsible" id="vc-identity-card">
+            <details class="vc-collapsible-card" id="vc-identity-details">
+                <summary class="vc-collapsible-summary" onclick="if(event.target.closest('.vc-help-tip')){event.preventDefault();}">
+                    <div class="card-title-group">
+                        <div class="card-title" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <i class="fas fa-user-check"></i>
+                            <span>Local Face Identity Vault, Chat Awareness &amp; Face Login</span>
+                            ${tip('100% local CPU biometric identity engine (OpenCV YuNet + SFace ONNX, 0 MB VRAM). Stores only 128-D normalized float vectors in SQLite—no raw photos are ever saved.', 'Local Face Identity Vault')}
+                        </div>
+                        <div class="card-desc">
+                            Recognize who is physically sitting in front of the screen (Owner, Family, Friends, or Unknown Visitor)
+                            and optionally unlock Hecos via Face Login. Runs 100% locally on CPU (0 MB VRAM, vector-only SQLite vault — zero photos saved).
+                        </div>
                     </div>
-                    <div class="card-desc">
-                        Recognize who is physically sitting in front of the screen (Owner, Family, Friends, or Unknown Visitor)
-                        and optionally unlock Hecos via Face Login. Runs 100% locally on CPU (0 MB VRAM, vector-only SQLite vault — zero photos saved).
-                    </div>
-                </div>
-            </div>
+                    <span class="vc-collapse-pill" aria-hidden="true">
+                        <span class="vc-collapse-label-closed">Configure</span>
+                        <span class="vc-collapse-label-open">Collapse</span>
+                        <i class="fas fa-chevron-down vc-collapse-chevron"></i>
+                    </span>
+                </summary>
 
+                <div class="vc-collapsible-body">
             <!-- 1. Local ONNX Models Banner -->
             <div class="vc-model-banner" id="vc-model-banner">
                 <div>
@@ -234,6 +242,8 @@
                     </div>
                 </details>
             </div>
+                </div>
+            </details>
         </div>
 
         <!-- Card 2: Enrolled Face Profiles (Separate Section matching Live Vision & Snap) -->

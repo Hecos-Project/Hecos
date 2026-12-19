@@ -147,10 +147,11 @@
     window.vcSelectProfileCard = function (personKey) {
         const card = document.querySelector(`.vc-profile-card[data-person-key="${CSS.escape(personKey)}"]`);
         if (!card) return;
-        const alreadyOpen = document.getElementById(`vc-edit-${personKey}`)?.style.display === 'block';
-        document.querySelectorAll('.vc-inline-edit').forEach((ed) => { ed.style.display = 'none'; });
-        if (!alreadyOpen) {
-            window.vcToggleProfileEdit(personKey, true);
+        const isExpanded = typeof VC.isProfileExpanded === 'function'
+            ? VC.isProfileExpanded(personKey)
+            : card.classList.contains('is-expanded');
+        if (typeof window.vcToggleProfileExpand === 'function') {
+            window.vcToggleProfileExpand(personKey, !isExpanded);
         }
         document.querySelectorAll('.vc-profile-card').forEach((c) => c.classList.toggle('is-selected', c === card));
     };
@@ -269,6 +270,9 @@
         const el = document.getElementById(`vc-edit-${personKey}`);
         if (!el) return;
         const open = typeof forceState === 'boolean' ? forceState : (el.style.display === 'none' || !el.style.display);
+        if (open && typeof window.vcToggleProfileExpand === 'function') {
+            window.vcToggleProfileExpand(personKey, true);
+        }
         el.style.display = open ? 'block' : 'none';
     };
 
