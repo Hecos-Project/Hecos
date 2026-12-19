@@ -6,6 +6,7 @@
  *  - Full support for expanded & collapsed sidebar rail states
  *  - Keyboard shortcuts:
  *      Alt + Left / Right           → Visited History Back / Forward
+ *      Alt + Up / Down              → Catalog Prev / Next (filtered, compact keyboards)
  *      Alt + PageUp / PageDown      → Catalog Prev / Next (filtered)
  *      Alt + [ / ] (non-AltGr)      → Catalog Prev / Next (filtered)
  *      Alt + Home / End             → First / Last module (filtered)
@@ -161,10 +162,87 @@
             .replace(/"/g, '&quot;');
     }
 
-    function _showMiniToast(msg) {
-        if (typeof window.setSaveMsg === 'function') {
-            window.setSaveMsg(msg, 'muted');
+    function _renderBreadcrumb(navInfo) {
+        const bc = document.getElementById('hub-footer-breadcrumb');
+        if (!bc) return;
+
+        const hub = window.CONFIG_HUB;
+        const activeId = state.currentId || (typeof window.activeTab === 'string' ? window.activeTab : '');
+        const info = navInfo || _getCatalogNav();
+        const scope = _getScopeLabel();
+        const hubHomeLabel = _t('hub_bc_home', 'Hub');
+
+        if (!activeId || activeId === 'welcome') {
+            bc.innerHTML = `
+                <button type="button" class="hub-footer-bc-link" onclick="window.HubPanelNav.goHome()" title="${_esc(_t('hub_nav_show_cards_tip', 'Show Hub search bar and module cards'))}">
+                    <i class="fas fa-house"></i>
+                    <span>${_esc(hubHomeLabel)}</span>
+                </button>
+                <span class="hub-footer-bc-sep" aria-hidden="true">›</span>
+                <span class="hub-footer-bc-current">${_esc(scope)}</span>
+            `;
+            return;
         }
+
+        const mod = (hub && Array.isArray(hub.modules)) ? hub.modules.find((m) => m.id === activeId) : null;
+        const modLabel = _moduleLabel(activeId);
+        const modIconHtml = (mod && mod.icon && String(mod.icon).includes('<'))
+            ? String(mod.icon)
+            : (activeId === 'packages' ? '<i class="fas fa-cube"></i>' : '<i class="fas fa-sliders"></i>');
+
+        const rawCat = (mod && mod.cat) ? mod.cat : '';
+        const normCat = rawCat
+            ? ((typeof window.normalizeHubCategory === 'function') ? window.normalizeHubCategory(rawCat, activeId, mod && mod.moduleType) : rawCat)
+            : '';
+        const catMeta = (hub && hub.categories && normCat) ? hub.categories[normCat] : null;
+        const catLabel = catMeta ? _t(catMeta.label, catMeta.fallback || normCat) : '';
+        const catIconHtml = (catMeta && catMeta.icon && String(catMeta.icon).includes('<')) ? String(catMeta.icon) : '';
+
+        const catPart = (normCat && catLabel) ? `
+            <span class="hub-footer-bc-sep" aria-hidden="true">›</span>
+            <button type="button" class="hub-footer-bc-link" onclick="window.HubPanelNav.openCategory('${_esc(normCat)}')" title="${_esc(_t('hub_bc_open_cat', 'Open category'))}: ${_esc(catLabel)}">
+                ${catIconHtml}
+                <span>${_esc(catLabel)}</span>
+            </button>
+        ` : '';
+
+        const posPart = info.idx >= 0
+            ? `<span class="hub-footer-bc-pos" title="${_esc(scope)}">${info.idx + 1}/${info.list.length}</span>`
+            : '';
+
+        const backName = state.histIndex > 0 ? _moduleLabel(state.history[state.histIndex - 1]) : '';
+        const curTip = backName ? `${modLabel} · ${_t('hub_nav_back', 'Back')}: ${backName}` : modLabel;
+
+        bc.innerHTML = `
+            <button type="button" class="hub-footer-bc-link" onclick="window.HubPanelNav.goHome()" title="${_esc(_t('hub_bc_all_tip', 'Return to Hub cards (All Categories)'))}">
+                <i class="fas fa-house"></i>
+                <span>${_esc(hubHomeLabel)}</span>
+            </button>
+            ${catPart}
+            <span class="hub-footer-bc-sep" aria-hidden="true">›</span>
+            <span class="hub-footer-bc-current" title="${_esc(curTip)}">
+                ${modIconHtml}
+                <span>${_esc(modLabel)}</span>
+            </span>
+            ${posPart}
+        `;
+    }
+
+    function goHome() {
+        setFocusMode(false, true);
+        if (typeof window.setCategoryFilter === 'function') {
+            window.setCategoryFilter('ALL');
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openCategory(catId) {
+        if (!catId) return;
+        setFocusMode(false, true);
+        if (typeof window.setCategoryFilter === 'function') {
+            window.setCategoryFilter(catId);
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function _isFocusMode() {
@@ -247,7 +325,6 @@
             }
         }
         const res = window.showTab(id);
-        if (opts && opts.toast) _showMiniToast(opts.toast);
         if (res && typeof res.finally === 'function') {
             res.finally(() => {
                 state.fromHistory = false;
@@ -350,8 +427,8 @@
 
         const tBack = canBack ? `${_t('hub_nav_back', 'Back')}: ${backLbl} (Alt+←)` : `${_t('hub_nav_no_back', 'No previous visited panel')} (Alt+←)`;
         const tFwd = canFwd ? `${_t('hub_nav_forward', 'Forward')}: ${fwdLbl} (Alt+→)` : `${_t('hub_nav_no_forward', 'No next visited panel')} (Alt+→)`;
-        const tPrev = prev ? `${_t('hub_nav_prev', 'Previous')}: ${prevLbl} (Alt+PgUp)` : `${_t('hub_nav_start', 'Start of list')} (Alt+PgUp)`;
-        const tNext = next ? `${_t('hub_nav_next', 'Next')}: ${nextLbl} (Alt+PgDn)` : `${_t('hub_nav_end', 'End of list')} (Alt+PgDn)`;
+        const tPrev = prev ? `${_t('hub_nav_prev', 'Previous')}: ${prevLbl} (Alt+↑ / PgUp)` : `${_t('hub_nav_start', 'Start of list')} (Alt+↑ / PgUp)`;
+        const tNext = next ? `${_t('hub_nav_next', 'Next')}: ${nextLbl} (Alt+↓ / PgDn)` : `${_t('hub_nav_end', 'End of list')} (Alt+↓ / PgDn)`;
         const tLoop = state.wrap
             ? _t('hub_nav_loop_on', 'Loop ON: wrap last → first')
             : _t('hub_nav_loop_off', 'Loop OFF: stop at first/last');
@@ -406,6 +483,7 @@
                 ${_esc(_t('hub_nav_scope', 'Filter'))}: <strong>${_esc(scope)}</strong>
             </div>
         `;
+        _renderBreadcrumb({ list, idx, prev, next });
     }
 
     function _isTypingTarget(el) {
@@ -430,10 +508,10 @@
         } else if (e.key === 'ArrowRight') {
             e.preventDefault();
             goForward();
-        } else if (e.key === 'PageUp' || e.key === '[') {
+        } else if (e.key === 'ArrowUp' || e.key === 'PageUp' || e.code === 'PageUp' || e.key === '[') {
             e.preventDefault();
             goPrev();
-        } else if (e.key === 'PageDown' || e.key === ']') {
+        } else if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.code === 'PageDown' || e.key === ']') {
             e.preventDefault();
             goNext();
         } else if (e.key === 'Home') {
@@ -455,6 +533,8 @@
         next: goNext,
         first: goFirst,
         last: goLast,
+        goHome,
+        openCategory,
         toggleWrap,
         setFocusMode,
         syncFocusState,

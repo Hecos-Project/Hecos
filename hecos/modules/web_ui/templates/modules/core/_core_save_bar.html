@@ -37,7 +37,8 @@
   #save-msg {
     font-size: 12px;
     color: var(--muted);
-    margin-right: auto;
+    margin-left: auto;
+    white-space: nowrap;
   }
 
   /* ── Reboot button: default state ─────────────────────────────────────────── */
@@ -89,6 +90,9 @@
       flex-wrap: nowrap !important;
       box-sizing: border-box !important;
     }
+    #hub-footer-breadcrumb {
+      display: none !important;
+    }
     #save-msg {
       flex: 1 1 auto !important;
       width: auto !important;
@@ -121,6 +125,7 @@
 </style>
 
 <div class="save-bar">
+    <nav id="hub-footer-breadcrumb" class="hub-footer-bc" aria-label="Active module path"></nav>
     <div id="save-msg"></div>
     <button type="button" id="btn-reboot-system" class="btn btn-danger" onclick="rebootSystem()" title="{{ t('label_reboot_system') }}">
         <span class="reboot-btn-label"><i class="fas fa-power-off"></i> {{ t("label_reboot_system") }}</span>
