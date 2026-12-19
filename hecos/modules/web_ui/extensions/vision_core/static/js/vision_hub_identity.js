@@ -234,57 +234,101 @@
                     </div>
                 </details>
             </div>
+        </div>
 
-            <!-- 3. Enrollment Studio (Live Camera + Photo Multi-Upload) -->
-            <div class="vc-enroll-box" id="vc-enroll-box">
-                <div class="vc-enroll-head">
-                    <div class="vc-enroll-title">
-                        <i class="fas fa-id-badge"></i> Enroll Face Profile (Vectors Only &middot; 3&ndash;5 Angles Recommended)
-                        ${tip('Create or enrich a biometric profile using live camera captures or 1–5 uploaded photos. Only mathematical 128-D face vectors are kept; photos are discarded immediately from RAM.', 'Enroll Face Profile')}
+        <!-- Card 2: Enrolled Face Profiles (Separate Section matching Live Vision & Snap) -->
+        <div class="card" id="vc-enrolled-profiles-card">
+            <div class="card-header">
+                <div class="card-title-group">
+                    <div class="card-title" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <i class="fas fa-face-smile"></i>
+                        <span>Enrolled Face Profiles (<span id="vc-profiles-count">0</span>)</span>
+                        ${tip('Local SQLite vault storing enrolled identities, angle coverage, face crop thumbnails (optional), linked Hecos accounts, and individual biometric samples. Click any person card to select/edit their details, or click + Angles / Add Photos to train more angles.', 'Enrolled Face Profiles')}
                     </div>
-                    <button type="button" class="vc-btn-mini vc-btn-primary" onclick="window.vcIdentifyNow()" title="Run an immediate one-shot live recognition test on the active camera and display confidence score">
+                    <div class="card-desc">
+                        Select a person to edit details, account link, and Face Login, or capture extra angles.
+                    </div>
+                    <div id="vc-vault-summary-pills" class="vc-vault-summary-pills" style="margin-top:8px;"></div>
+                </div>
+                <div class="vc-vault-head-actions">
+                    <button type="button" class="vc-btn-mini vc-btn-primary" id="vc-add-profile-btn" onclick="window.vcOpenNewProfileStudio()" title="Create a new Face Identity profile via live camera or photo upload">
+                        <i class="fas fa-user-plus"></i> Add Profile
+                    </button>
+                    <button type="button" class="vc-btn-mini" onclick="window.vcIdentifyNow()" title="Run an immediate one-shot live recognition test on the active camera and display confidence score">
                         <i class="fas fa-user-secret"></i> Who Is Here Now? (Test)
                     </button>
                 </div>
+            </div>
+            <div id="vc-profiles-list" class="vc-profiles-list" style="margin-top:0;"></div>
+        </div>
 
-                <div class="vc-grid-3">
-                    <div class="field">
-                        <label for="vc-enr-name">Display Name (e.g. Tony, Bob) ${tip('Name shown in Live Viewer, Chat awareness context, and Proactive Companion greetings.', 'Display Name')}</label>
-                        <input type="text" id="vc-enr-name" class="config-input" placeholder="Tony">
+        <!-- Card 3: Enrollment Studio (Separate Section, shown when + Add Profile or + Angles is clicked) -->
+        <div class="card vc-enroll-card" id="vc-enroll-box" style="display:none;">
+            <div class="card-header">
+                <div class="card-title-group">
+                    <div class="card-title" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <i class="fas fa-id-badge"></i>
+                        <span id="vc-enroll-title-text">New Face Profile (Vectors Only &middot; 3&ndash;5 Angles Recommended)</span>
+                        ${tip('Create a new biometric profile or capture extra angles for an existing person using live camera captures or 1–5 uploaded photos. Only mathematical 128-D face vectors are kept.', 'Face Enrollment Studio')}
                     </div>
-                    <div class="field">
-                        <label for="vc-enr-user">Link to Hecos Account (Optional) ${tip('Associates this face profile with a local Hecos user account (required for Face Login and for owner-mismatch warnings).', 'Link to Hecos Account')}</label>
-                        <select id="vc-enr-user" class="config-input">
-                            <option value="">None (Named Guest / Friend)</option>
-                        </select>
+                    <div class="card-desc">
+                        Capture 3&ndash;5 angles from your live webcam or upload portrait photos. Photos are processed locally in RAM and stored as 128-D vectors.
                     </div>
-                    <div class="field">
-                        <label for="vc-enr-rel">Relationship ${tip('Relationship role injected into chat and proactive events so Hecos addresses owners, family, friends, or guests appropriately.', 'Relationship')}</label>
-                        <select id="vc-enr-rel" class="config-input">
-                            <option value="owner">Owner</option>
-                            <option value="family">Family</option>
-                            <option value="friend">Friend</option>
-                            <option value="colleague">Colleague</option>
-                            <option value="guest" selected>Guest</option>
-                        </select>
+                </div>
+                <div class="vc-enroll-head-actions">
+                    <select id="vc-enr-target-select" class="config-input vc-enr-target-select" onchange="window.vcOnEnrollTargetChange(this.value)" title="Choose whether to create a new profile or add angles to an existing person">
+                        <option value="__new__">+ New Profile</option>
+                    </select>
+                    <button type="button" class="vc-btn-mini" id="vc-enroll-close-btn" onclick="window.vcCloseEnrollStudio()" title="Close enrollment studio">
+                        <i class="fas fa-times"></i> Close
+                    </button>
+                </div>
+            </div>
+
+            <div class="field-group">
+                <!-- Banner shown when enrolling extra angles for an existing profile -->
+                <div id="vc-enr-target-banner" class="vc-enr-target-banner" style="display:none;"></div>
+
+                <!-- Metadata fields shown ONLY when creating a new profile -->
+                <div id="vc-enr-meta-fields">
+                    <div class="vc-grid-3">
+                        <div class="field">
+                            <label for="vc-enr-name">Display Name (e.g. Tony, Rowena) ${tip('Name shown in Live Viewer, Chat awareness context, and Proactive Companion greetings.', 'Display Name')}</label>
+                            <input type="text" id="vc-enr-name" class="config-input" placeholder="e.g. Tony or Rowena">
+                        </div>
+                        <div class="field">
+                            <label for="vc-enr-user">Link to Hecos Account (Optional) ${tip('Associates this new profile with a local Hecos user account (required for Face Login and for owner-mismatch warnings).', 'Link to Hecos Account')}</label>
+                            <select id="vc-enr-user" class="config-input">
+                                <option value="">None (Named Guest / Friend)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="vc-enr-rel">Relationship ${tip('Relationship role injected into chat and proactive events so Hecos addresses owners, family, friends, or guests appropriately.', 'Relationship')}</label>
+                            <select id="vc-enr-rel" class="config-input">
+                                <option value="owner">Owner</option>
+                                <option value="family">Family</option>
+                                <option value="friend">Friend</option>
+                                <option value="colleague">Colleague</option>
+                                <option value="guest" selected>Guest</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="field" style="margin-top:10px; margin-bottom:0;">
+                        <label for="vc-enr-notes">Optional Context Note (e.g. "My partner Rowena") ${tip('Short optional hint given to the AI when this person is recognized on camera.', 'Optional Context Note')}</label>
+                        <input type="text" id="vc-enr-notes" class="config-input" placeholder="Optional note for Chat awareness">
                     </div>
                 </div>
 
-                <div class="vc-grid-2">
-                    <div class="field" style="margin-bottom:0;">
-                        <label for="vc-enr-notes">Optional Context Note (e.g. "My friend Bob") ${tip('Short optional hint given to the AI when this person is recognized on camera.', 'Optional Context Note')}</label>
-                        <input type="text" id="vc-enr-notes" class="config-input" placeholder="Optional note for Chat awareness">
+                <div class="toggle-row">
+                    <div class="toggle-info">
+                        Save Face Crop Previews in Vault
+                        ${tip('Saves compact 192px face crop thumbnails inside local face_identities.db so uploaded/captured photos appear under Enrolled Face Profiles. Turn OFF for vectors-only mode; you can also strip photos anytime.', 'Save Face Crop Previews')}
                     </div>
-                    <div class="toggle-row" style="align-self:end;">
-                        <div class="toggle-info">
-                            Save Face Crop Previews in Vault
-                            ${tip('Saves compact 192px face crop thumbnails inside local face_identities.db so uploaded/captured photos appear under Enrolled Face Profiles. Turn OFF for vectors-only mode; you can also strip photos anytime.', 'Save Face Crop Previews')}
-                        </div>
-                        <label class="switch">
-                            <input type="checkbox" id="vc-enr-save-thumb" checked>
-                            <span class="slider"></span>
-                        </label>
-                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="vc-enr-save-thumb" checked>
+                        <span class="slider"></span>
+                    </label>
                 </div>
 
                 <div class="vc-enroll-studio-grid">
@@ -305,7 +349,7 @@
                             <button type="button" class="vc-btn-mini" id="vc-enr-cam-btn" onclick="window.vcToggleEnrollPreview()" title="Open local browser camera preview for framing before capturing samples">
                                 <i class="fas fa-video"></i> Start Live Preview
                             </button>
-                            <button type="button" class="vc-btn-mini vc-btn-primary" id="vc-enr-capture-btn" onclick="window.vcEnrollSample()" title="Capture one frame in RAM, extract 128-D SFace vector, and add it to the profile above">
+                            <button type="button" class="vc-btn-mini vc-btn-primary" id="vc-enr-capture-btn" onclick="window.vcEnrollSample()" title="Capture one frame in RAM, extract 128-D SFace vector, and add it to the selected profile">
                                 <i class="fas fa-camera-retro"></i> Capture &amp; Enroll Vector Sample
                             </button>
                         </div>
@@ -331,7 +375,7 @@
                         </div>
                         <div id="vc-enr-thumbs" class="vc-enr-thumbs" style="display:none;"></div>
                         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                            <button type="button" class="vc-btn-mini vc-btn-primary" id="vc-enr-upload-btn" onclick="window.vcEnrollUploadedPhotos()" disabled title="Extract 128-D face vectors from queued photos and save to the profile above">
+                            <button type="button" class="vc-btn-mini vc-btn-primary" id="vc-enr-upload-btn" onclick="window.vcEnrollUploadedPhotos()" disabled title="Extract 128-D face vectors from queued photos and save to the selected profile">
                                 <i class="fas fa-file-import"></i> Enroll Selected Photos (0)
                             </button>
                             <button type="button" class="vc-btn-mini" id="vc-enr-clear-files-btn" onclick="window.vcClearEnrollPhotos()" style="display:none;" title="Clear queued photos without enrolling">
@@ -342,18 +386,6 @@
                 </div>
 
                 <div id="vc-identity-result" class="vc-result-box" style="display:none;"></div>
-            </div>
-
-            <!-- 4. Enrolled Profiles Vault -->
-            <div class="vc-vault-wrap" style="margin-top:18px;">
-                <div class="vc-vault-head">
-                    <div class="vc-section-label">
-                        Enrolled Face Profiles (<span id="vc-profiles-count">0</span>)
-                        ${tip('Local SQLite vault storing enrolled identities, angle coverage, face crop thumbnails (optional), linked Hecos accounts, and individual biometric samples. Click any photo to enlarge or × to remove an angle.', 'Enrolled Face Profiles Vault')}
-                    </div>
-                    <div id="vc-vault-summary-pills" class="vc-vault-summary-pills"></div>
-                </div>
-                <div id="vc-profiles-list" class="vc-profiles-list"></div>
             </div>
         </div>`;
     };

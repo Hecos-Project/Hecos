@@ -10,22 +10,165 @@
     function showIdentityResult(html, isErr) { if (_b().showResult) _b().showResult(html, isErr); }
     function showEnrollError(d) { if (_b().showEnrollError) _b().showEnrollError(d); }
 
+    let _enrollTargetKey = '__new__'; // '__new__' | existing person_key
+    let _studioExplicitlyClosed = false;
+
+    VC.getSelectedEnrollTarget = () => _enrollTargetKey;
+
+    function _syncTargetDropdown(profiles) {
+        const sel = document.getElementById('vc-enr-target-select');
+        if (!sel) return;
+        const esc = VC.escHtml;
+        const items = Array.isArray(profiles) ? profiles : (VC.getProfiles() || []);
+        sel.innerHTML = '<option value="__new__">+ New Profile</option>' + items.map((p) =>
+            `<option value="${esc(p.person_key)}">Add angles: ${esc(p.display_name)} (${Number(p.sample_count || 0)}/5)</option>`
+        ).join('');
+        const valid = _enrollTargetKey === '__new__' || items.some((p) => p.person_key === _enrollTargetKey);
+        sel.value = valid ? _enrollTargetKey : '__new__';
+    }
+
+    function _renderEnrollTargetMode() {
+        const box = document.getElementById('vc-enroll-box');
+        const metaFields = document.getElementById('vc-enr-meta-fields');
+        const banner = document.getElementById('vc-enr-target-banner');
+        const titleEl = document.getElementById('vc-enroll-title-text');
+        const closeBtn = document.getElementById('vc-enroll-close-btn');
+        const profiles = VC.getProfiles() || [];
+        const prof = (_enrollTargetKey && _enrollTargetKey !== '__new__')
+            ? profiles.find((p) => p.person_key === _enrollTargetKey)
+            : null;
+
+        _syncTargetDropdown(profiles);
+        if (closeBtn) closeBtn.style.display = profiles.length > 0 ? 'inline-flex' : 'none';
+
+        if (prof) {
+            if (metaFields) metaFields.style.display = 'none';
+            if (titleEl) titleEl.textContent = `Add Angles for ${prof.display_name} (${Number(prof.sample_count || 0)}/5 Stored)`;
+            if (banner) {
+                const esc = VC.escHtml;
+                const latestThumbId = prof.latest_thumb_sample_id || ((prof.samples || []).slice().reverse().find((s) => s.has_thumb)?.id);
+                const thumbHtml = latestThumbId
+                    ? `<img src="/api/ext/vision_core/identities/samples/${latestThumbId}/thumb?v=${encodeURIComponent(prof.updated_at || '')}" alt="${esc(prof.display_name)}" class="vc-enr-target-avatar">`
+                    : `<span class="vc-enr-target-mono">${esc(String(prof.display_name || 'P').slice(0, 2).toUpperCase())}</span>`;
+                banner.style.display = 'flex';
+                banner.innerHTML = `
+                    <div class="vc-enr-target-left">
+                        ${thumbHtml}
+                        <div>
+                            <div class="vc-enr-target-name">Enrolling samples into: <strong>${esc(prof.display_name)}</strong></div>
+                            <div class="vc-enr-target-sub">
+                                Role: <strong>${esc(prof.relation || 'guest')}</strong>
+                                ${prof.linked_username ? ` &middot; Account: <strong>@${esc(prof.linked_username)}</strong>` : ''}
+                                &middot; Profile metadata is edited inside ${esc(prof.display_name)}'s card above.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="vc-enr-target-actions">
+                        <button type="button" class="vc-btn-mini" onclick="window.vcToggleProfileEdit('${esc(prof.person_key)}', true); document.querySelector('.vc-profile-card[data-person-key=&quot;${esc(prof.person_key)}&quot;]')?.scrollIntoView({behavior:'smooth', block:'center'})">
+                            <i class="fas fa-pen"></i> Edit Details
+                        </button>
+                        <button type="button" class="vc-btn-mini" onclick="window.vcOpenNewProfileStudio()">
+                            <i class="fas fa-user-plus"></i> Switch to + New Profile
+                        </button>
+                    </div>`;
+            }
+        } else {
+            _enrollTargetKey = '__new__';
+            if (metaFields) metaFields.style.display = 'block';
+            if (banner) { banner.style.display = 'none'; banner.innerHTML = ''; }
+            if (titleEl) titleEl.textContent = 'New Face Profile (Vectors Only · 3–5 Angles Recommended)';
+        }
+
+        document.querySelectorAll('.vc-profile-card').forEach((card) => {
+            card.classList.toggle('is-selected', Boolean(prof && card.dataset.personKey === prof.person_key));
+        });
+        if (box && profiles.length === 0) {
+            box.style.display = 'flex';
+        }
+    }
+
+    function _resetNewProfileFields() {
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+        setVal('vc-enr-name', '');
+        setVal('vc-enr-user', '');
+        setVal('vc-enr-rel', 'guest');
+        setVal('vc-enr-notes', '');
+        const resBox = document.getElementById('vc-identity-result');
+        if (resBox) { resBox.style.display = 'none'; resBox.innerHTML = ''; }
+    }
+
+    window.vcSyncEnrollStudioState = function (profiles) {
+        const box = document.getElementById('vc-enroll-box');
+        const items = Array.isArray(profiles) ? profiles : (VC.getProfiles() || []);
+        if (_enrollTargetKey !== '__new__' && !items.some((p) => p.person_key === _enrollTargetKey)) {
+            _enrollTargetKey = '__new__';
+            _resetNewProfileFields();
+        }
+        _renderEnrollTargetMode();
+        if (box) {
+            if (items.length === 0) {
+                _studioExplicitlyClosed = false;
+                box.style.display = 'flex';
+            } else if (_studioExplicitlyClosed || (box.style.display !== 'flex' && _enrollTargetKey === '__new__')) {
+                box.style.display = 'none';
+            }
+        }
+    };
+
+    window.vcOpenNewProfileStudio = function () {
+        _enrollTargetKey = '__new__';
+        _studioExplicitlyClosed = false;
+        _resetNewProfileFields();
+        if (typeof window.vcClearEnrollPhotos === 'function') window.vcClearEnrollPhotos();
+        const box = document.getElementById('vc-enroll-box');
+        if (box) box.style.display = 'flex';
+        _renderEnrollTargetMode();
+        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => document.getElementById('vc-enr-name')?.focus(), 120);
+    };
+
+    window.vcCloseEnrollStudio = function () {
+        const box = document.getElementById('vc-enroll-box');
+        _studioExplicitlyClosed = true;
+        _enrollTargetKey = '__new__';
+        _resetNewProfileFields();
+        if (box) box.style.display = 'none';
+        document.querySelectorAll('.vc-profile-card.is-selected').forEach((c) => c.classList.remove('is-selected'));
+    };
+
+    window.vcOnEnrollTargetChange = function (val) {
+        if (!val || val === '__new__') {
+            window.vcOpenNewProfileStudio();
+            return;
+        }
+        window.vcPrefillProfile(val);
+    };
+
+    window.vcSelectProfileCard = function (personKey) {
+        const card = document.querySelector(`.vc-profile-card[data-person-key="${CSS.escape(personKey)}"]`);
+        if (!card) return;
+        const alreadyOpen = document.getElementById(`vc-edit-${personKey}`)?.style.display === 'block';
+        document.querySelectorAll('.vc-inline-edit').forEach((ed) => { ed.style.display = 'none'; });
+        if (!alreadyOpen) {
+            window.vcToggleProfileEdit(personKey, true);
+        }
+        document.querySelectorAll('.vc-profile-card').forEach((c) => c.classList.toggle('is-selected', c === card));
+    };
+
     window.vcPrefillProfile = function (personKey) {
         const prof = (VC.getProfiles() || []).find((p) => p.person_key === personKey);
         if (!prof) return;
-        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
-        setVal('vc-enr-name', prof.display_name);
-        setVal('vc-enr-user', prof.linked_username || '');
-        setVal('vc-enr-rel', prof.relation || 'guest');
-        setVal('vc-enr-notes', prof.notes || '');
+        _enrollTargetKey = prof.person_key;
+        _studioExplicitlyClosed = false;
+        const box = document.getElementById('vc-enroll-box');
+        if (box) box.style.display = 'flex';
+        _renderEnrollTargetMode();
         showIdentityResult(
-            `Ready to add another angle for <strong>${VC.escHtml(prof.display_name)}</strong> ` +
-            `(${prof.sample_count} sample(s) stored). Capture a live frame or upload photos below.`,
+            `Ready to capture or upload additional angles for <strong>${VC.escHtml(prof.display_name)}</strong> ` +
+            `(${prof.sample_count} sample(s) currently stored).`,
             false
         );
-        const box = document.getElementById('vc-enroll-box');
         if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        document.getElementById('vc-enr-name')?.focus();
     };
 
     function _findExistingProfileByName(name) {
@@ -36,9 +179,26 @@
     }
 
     function collectEnrollMeta() {
+        const profiles = VC.getProfiles() || [];
+        const existingTarget = (_enrollTargetKey && _enrollTargetKey !== '__new__')
+            ? profiles.find((p) => p.person_key === _enrollTargetKey)
+            : null;
+        if (existingTarget) {
+            return {
+                person_key: existingTarget.person_key,
+                display_name: existingTarget.display_name,
+                linked_username: existingTarget.linked_username || '',
+                relation: existingTarget.relation || 'guest',
+                notes: existingTarget.notes || '',
+                can_face_login: Boolean(existingTarget.can_face_login),
+                save_thumbnail: Boolean(document.getElementById('vc-enr-save-thumb')?.checked ?? true),
+                camera_id: document.getElementById('vc-active-camera')?.value || 'usb_0',
+            };
+        }
         const displayName = (document.getElementById('vc-enr-name')?.value || '').trim();
         const existing = _findExistingProfileByName(displayName);
         return {
+            person_key: existing ? existing.person_key : displayName,
             display_name: displayName,
             linked_username: document.getElementById('vc-enr-user')?.value || (existing?.linked_username || ''),
             relation: document.getElementById('vc-enr-rel')?.value || 'guest',
@@ -244,16 +404,18 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     ...meta,
-                    person_key: meta.display_name,
+                    person_key: meta.person_key || meta.display_name,
                     sample_label: 'camera_live',
                     image_b64: browserB64,
                 }),
             });
             const data = await res.json();
             if (res.ok && data.ok) {
+                const p = data.profile || {};
+                if (p.person_key) _enrollTargetKey = p.person_key;
+                _resetNewProfileFields();
                 VC.setProfiles(data.profiles || []);
                 VC.renderProfiles(data.profiles || []);
-                const p = data.profile || {};
                 showIdentityResult(
                     `✓ Enrolled live vector sample for <strong>${VC.escHtml(p.display_name)}</strong> ` +
                     `(total samples: <strong>${p.sample_count}</strong>, det_score: ${Number(data.det_score || 0).toFixed(2)}, RAM-only frame wiped).`,
@@ -303,7 +465,7 @@
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
                             ...meta,
-                            person_key: meta.display_name,
+                            person_key: meta.person_key || meta.display_name,
                             sample_label: `upload_${i + 1}`,
                             image_b64: imgB64,
                         }),
@@ -312,6 +474,9 @@
                     if (res.ok && data.ok) {
                         okCount++;
                         lastProfile = data.profile || lastProfile;
+                        if (lastProfile && lastProfile.person_key) {
+                            _enrollTargetKey = lastProfile.person_key;
+                        }
                         VC.setProfiles(data.profiles || []);
                         VC.renderProfiles(data.profiles || []);
                         details.push(`✓ ${VC.escHtml(fname)} (det ${Number(data.det_score || 0).toFixed(2)})`);
@@ -331,6 +496,7 @@
                 const summary = okCount > 0 && lastProfile
                     ? `Enrolled <strong>${okCount}/${total}</strong> photo sample(s) for <strong>${VC.escHtml(lastProfile.display_name)}</strong> (total vectors: <strong>${lastProfile.sample_count}</strong> · RAM-only photos wiped).`
                     : `No face vectors enrolled (${okCount}/${total}). Check details below.`;
+                if (okCount > 0) _resetNewProfileFields();
                 showIdentityResult(`${summary}<div style="margin-top:6px; font-size:11.5px; color:var(--muted);">${details.join('<br>')}</div>`, okCount === 0);
                 if (okCount > 0 && typeof window.vcClearEnrollPhotos === 'function') window.vcClearEnrollPhotos();
             }

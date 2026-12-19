@@ -51,14 +51,20 @@
                     <div>
                         <strong>No face profiles enrolled yet.</strong>
                         <div style="font-size:12px; color:var(--muted); margin-top:2px;">
-                            Enter a name in the studio above and capture live angles or drop 1–5 portrait photos to get started.
+                            Use the studio below to enter a name and capture live angles or drop 1–5 portrait photos to get started.
                         </div>
                     </div>
                 </div>`;
+            if (typeof window.vcSyncEnrollStudioState === 'function') {
+                window.vcSyncEnrollStudioState(items);
+            }
             return;
         }
 
+        const selectedKey = (typeof VC.getSelectedEnrollTarget === 'function') ? VC.getSelectedEnrollTarget() : '';
+
         list.innerHTML = items.map((p) => {
+            const isSelected = Boolean(selectedKey && selectedKey === p.person_key);
             const samples = Array.isArray(p.samples) ? p.samples : [];
             const sampleCount = Number(p.sample_count || samples.length || 0);
             const avgDet = Number(p.avg_det_score || 0);
@@ -117,7 +123,7 @@
             ).join('');
 
             return `
-            <div class="vc-profile-card" data-person-key="${esc(p.person_key)}">
+            <div class="vc-profile-card${isSelected ? ' is-selected' : ''}" data-person-key="${esc(p.person_key)}" onclick="if(!event.target.closest('button,input,select,label,a,.vc-inline-edit,.vc-samples-strip')) window.vcSelectProfileCard('${esc(p.person_key)}')">
                 <div class="vc-profile-top">
                     <div class="vc-profile-left">
                         ${avatarHtml}
@@ -212,5 +218,8 @@
                 </div>
             </div>`;
         }).join('');
+        if (typeof window.vcSyncEnrollStudioState === 'function') {
+            window.vcSyncEnrollStudioState(items);
+        }
     };
 })();
