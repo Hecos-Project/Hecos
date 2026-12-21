@@ -63,9 +63,9 @@
         // Batch C: Aesthetic picker (lazy, only needed for aesthetics tab)
         [
             `/static/js/aesthetic_picker/core.js${VER}`,
-            `/static/js/aesthetic_picker/palettes.js${VER}`,
+            `/static/js/aesthetic_picker/palettes.js${VER}&pal=2`,
             `/static/js/aesthetic_picker/color_ui.js${VER}`,
-            `/static/js/aesthetic_picker/image_ui.js${VER}`,
+            `/static/js/aesthetic_picker/image_ui.js${VER}&img=2`,
             `/static/js/aesthetic_picker/style_ui.js${VER}`,
         ],
         // Batch D: Chat history engine (used by config panel history section)

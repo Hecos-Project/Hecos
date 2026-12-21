@@ -56,10 +56,12 @@ Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 $form = New-Object System.Windows.Forms.Form
 $form.TopMost = $true
-$form.StartPosition = [System.Windows.Forms.FormStartPosition]::Manual
-$form.Location = New-Object System.Drawing.Point(-32000, -32000)
+$form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
 $form.Size = New-Object System.Drawing.Size(1, 1)
-$form.ShowInTaskbar = $false
+$form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::None
+$form.Opacity = 0.0
+$form.ShowInTaskbar = $true
+$form.Text = 'Hecos File Picker'
 $form.Show()
 $form.Activate()
 $form.BringToFront()

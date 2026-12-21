@@ -9,12 +9,12 @@ window.HECOS_PALETTES = {
         { label: "Dark Mocha", hex: "#3f2c25" }
     ],
     "light": [
-        { label: "Soft Pearl", hex: "#f8fafc" },
-        { label: "Sky Blue", hex: "#f0f9ff" },
-        { label: "Mint Glass", hex: "#ecfdf5" },
-        { label: "Blush Rose", hex: "#fff1f2" },
-        { label: "Lavender Dream", hex: "#f5f3ff" },
-        { label: "Warm Sand", hex: "#fafaf9" }
+        { label: "Soft Pearl", hex: "#cbd5e1" },
+        { label: "Sky Blue", hex: "#7dd3fc" },
+        { label: "Mint Glass", hex: "#6ee7b7" },
+        { label: "Blush Rose", hex: "#fda4af" },
+        { label: "Lavender Dream", hex: "#c4b5fd" },
+        { label: "Warm Sand", hex: "#fde68a" }
     ],
     "vibrant": [
         { label: "Electric Blue", hex: "#3b82f6" },
