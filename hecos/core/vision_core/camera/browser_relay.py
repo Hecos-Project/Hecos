@@ -21,6 +21,7 @@ class BrowserFrameRelay:
         self._source_label: str = "Browser Camera"
         self._width: int = 0
         self._height: int = 0
+        self._seq: int = 0
         self._default_ttl = float(default_ttl_sec)
         self._claim_until: float = 0.0
 
@@ -65,6 +66,7 @@ class BrowserFrameRelay:
             self._source_label = str(source_label or "Browser Camera")[:80]
             self._width = int(w or 0)
             self._height = int(h or 0)
+            self._seq += 1
             self._claim_until = 0.0
         try:
             from hecos.core.vision_core.camera.live_stream import get_live_stream_hub
@@ -100,10 +102,19 @@ class BrowserFrameRelay:
                 return None
             return self._jpeg_bytes, self._source_label, age
 
+    def get_seq(self) -> int:
+        with self._lock:
+            return int(self._seq)
+
+    def get_updated_at(self) -> float:
+        with self._lock:
+            return float(self._updated_at)
+
     def clear(self) -> None:
         with self._lock:
             self._jpeg_bytes = None
             self._updated_at = 0.0
+            self._seq = 0
             self._claim_until = 0.0
 
     def get_status(self) -> Dict[str, Any]:

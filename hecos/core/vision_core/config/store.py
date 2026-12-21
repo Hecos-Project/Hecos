@@ -72,12 +72,18 @@ def update_vision_core_sections(patch: Dict[str, Any]) -> VisionConfig:
         for key in ("camera_hub", "optical_privacy", "face_identity", "live_vision", "optical_hud", "instant_read", "bridge", "net_search"):
             if key in patch and isinstance(patch[key], dict):
                 merged_sub = dict(current.get(key) or {})
-                if key == "live_vision" and isinstance(patch[key].get("category_cooldowns"), dict):
-                    merged_sub["category_cooldowns"] = {
-                        **dict(merged_sub.get("category_cooldowns") or {}),
-                        **patch[key]["category_cooldowns"],
-                    }
-                    rest = {k: v for k, v in patch[key].items() if k != "category_cooldowns"}
+                if key == "live_vision":
+                    if isinstance(patch[key].get("category_cooldowns"), dict):
+                        if "category_rules" in patch[key]:
+                            merged_sub["category_cooldowns"] = dict(patch[key]["category_cooldowns"])
+                        else:
+                            merged_sub["category_cooldowns"] = {
+                                **dict(merged_sub.get("category_cooldowns") or {}),
+                                **patch[key]["category_cooldowns"],
+                            }
+                    if isinstance(patch[key].get("category_rules"), dict):
+                        merged_sub["category_rules"] = dict(patch[key]["category_rules"])
+                    rest = {k: v for k, v in patch[key].items() if k not in ("category_cooldowns", "category_rules")}
                     merged_sub.update(rest)
                 else:
                     merged_sub.update(patch[key])

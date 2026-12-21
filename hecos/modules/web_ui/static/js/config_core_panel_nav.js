@@ -257,7 +257,19 @@
         const mainWrapper = document.getElementById('config-main-ui-wrapper');
         const wall = document.getElementById('config-wall');
         const welcome = document.getElementById('config-welcome-container');
-        const mode = (typeof window.viewMode === 'string') ? window.viewMode : 'tabs';
+        const mode = (() => {
+            if (typeof window.viewMode === 'string' && (window.viewMode === 'tabs' || window.viewMode === 'wall')) {
+                return window.viewMode;
+            }
+            if (typeof viewMode === 'string' && (viewMode === 'tabs' || viewMode === 'wall')) {
+                return viewMode;
+            }
+            try {
+                const saved = localStorage.getItem('hecos-config-view');
+                if (saved === 'tabs' || saved === 'wall') return saved;
+            } catch (_) {}
+            return 'wall';
+        })();
 
         if (focusOn) {
             if (welcome) welcome.style.display = 'none';
@@ -306,7 +318,7 @@
         const next = !_isFocusMode();
         setFocusMode(next, true);
         if (!next && typeof window.renderConfigHub === 'function') {
-            window.renderConfigHub(window.viewMode || 'tabs');
+            window.renderConfigHub(window.viewMode || 'wall');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
     }

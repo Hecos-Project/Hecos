@@ -39,8 +39,23 @@ window.initEvents = function() {
   if (chatDock && window.HecosProgress && typeof window.HecosProgress.mountActiveDock === 'function') {
     window.HecosProgress.mountActiveDock(chatDock, { variant: 'inline', lingerMs: 3500 });
   }
+  if (window._hecosMainSSE) {
+    try { window._hecosMainSSE.close(); } catch (_) {}
+    window._hecosMainSSE = null;
+  }
   const evtSrc = new EventSource('/api/events');
   window._hecosMainSSE = evtSrc;
+  if (!window._hecosMainSSEUnloadBound) {
+    window._hecosMainSSEUnloadBound = true;
+    const _closeSSE = () => {
+      if (window._hecosMainSSE) {
+        try { window._hecosMainSSE.close(); } catch (_) {}
+        window._hecosMainSSE = null;
+      }
+    };
+    window.addEventListener('pagehide', _closeSSE);
+    window.addEventListener('beforeunload', _closeSSE);
+  }
   evtSrc.onmessage = (e) => {
     const ev = JSON.parse(e.data);
     

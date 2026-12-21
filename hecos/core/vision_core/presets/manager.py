@@ -118,6 +118,12 @@ def apply_vision_preset_to_config(
                 patch.pop("face_login_enabled", None)
             elif section_key == "live_vision":
                 patch.pop("watched_camera_ids", None)
+        if section_key == "instant_read":
+            # Backward-compat alias for legacy preset packs using max_resolution_px/jpeg_quality
+            if "max_resolution_px" in patch and "vlm_max_resolution_px" not in patch:
+                patch["vlm_max_resolution_px"] = patch.pop("max_resolution_px")
+            if "jpeg_quality" in patch and "vlm_jpeg_quality" not in patch:
+                patch["vlm_jpeg_quality"] = patch.pop("jpeg_quality")
         merged = dict(data.get(section_key) or {})
         merged.update(patch)
         data[section_key] = merged

@@ -584,9 +584,14 @@
         else if (mode === 'cloud') iconClass = 'fas fa-cloud';
         else if (mode === 'hybrid') iconClass = 'fas fa-circle-half-stroke';
 
+        const ttsIconClass = ttsMode === 'cloud' ? 'fas fa-cloud' : 'fas fa-desktop';
+        const sttIconClass = 'fas fa-microphone';
+
         return {
             mode,
             iconClass,
+            ttsIconClass,
+            sttIconClass,
             label,
             ttsEngine: rawTts,
             ttsMode,
@@ -600,6 +605,33 @@
         };
     }
 
+    function buildAudioMetaRows(audioMeta) {
+        if (!audioMeta) return [];
+        const rows = [];
+        if (audioMeta.ttsLabel) {
+            rows.push({
+                icon: audioMeta.ttsIconClass || (audioMeta.ttsMode === 'cloud' ? 'fas fa-cloud' : 'fas fa-desktop'),
+                label: 'Audio Backend',
+                value: audioMeta.ttsLabel,
+            });
+        }
+        if (audioMeta.sttLabel) {
+            rows.push({
+                icon: audioMeta.sttIconClass || 'fas fa-microphone',
+                label: 'STT',
+                value: audioMeta.sttLabel,
+            });
+        }
+        if (!rows.length && audioMeta.label) {
+            rows.push({
+                icon: audioMeta.iconClass || 'fas fa-wave-square',
+                label: 'Audio Backend',
+                value: audioMeta.label,
+            });
+        }
+        return rows;
+    }
+
     _bindGlobalListeners();
 
     window.HecosTooltip = {
@@ -611,6 +643,7 @@
         schedule,
         formatBackendMeta,
         formatAudioBackendMeta,
+        buildAudioMetaRows,
         _buildHtmlFromText,
     };
 })();

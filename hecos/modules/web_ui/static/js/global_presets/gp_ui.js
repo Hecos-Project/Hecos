@@ -564,12 +564,11 @@ window.sfUpdateTooltip = function(soul, explicitSoulId) {
                 fishApiUrl,
             })
             : null;
-        if (audioMeta && audioMeta.label) {
-            metaRows.push({
-                icon: audioMeta.iconClass || 'fas fa-wave-square',
-                label: 'Audio Backend',
-                value: audioMeta.label,
-            });
+        if (audioMeta) {
+            const audioRows = (window.HecosTooltip && typeof window.HecosTooltip.buildAudioMetaRows === 'function')
+                ? window.HecosTooltip.buildAudioMetaRows(audioMeta)
+                : (audioMeta.label ? [{ icon: audioMeta.iconClass || 'fas fa-wave-square', label: 'Audio Backend', value: audioMeta.label }] : []);
+            audioRows.forEach((r) => metaRows.push(r));
         }
 
         let shortcutKey = 'F3';

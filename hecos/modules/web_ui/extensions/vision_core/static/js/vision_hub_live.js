@@ -117,22 +117,111 @@
                             <label for="vc-live-cat-scale">Live Profile Cooldown Scale ${tip('Multiplier applied to per-category cooldowns when Reactivity Profile is Live (0.25 = 4x faster, 1.0 = unscaled).', 'Live Cooldown Scale')}</label>
                             <input type="number" id="vc-live-cat-scale" min="0.05" max="1" step="0.05" value="0.25" class="config-input" onchange="window.vcSaveConfig()">
                         </div>
-                    </div>
-
-                    <div class="field" style="margin-top:12px;">
-                        <label style="font-size:12px; color:var(--muted);">Per-Category Anti-Spam Cooldowns (base seconds)</label>
-                        <div class="vc-grid-3" id="vc-live-cat-cooldowns" style="margin-top:6px;">
-                            <div class="field"><label for="vc-lv-cd-object_shown" style="font-size:11px;">Object Shown</label><input type="number" min="4" max="7200" id="vc-lv-cd-object_shown" class="config-input" value="60" onchange="window.vcSaveConfig()"></div>
-                            <div class="field"><label for="vc-lv-cd-gesture" style="font-size:11px;">Gesture</label><input type="number" min="4" max="7200" id="vc-lv-cd-gesture" class="config-input" value="60" onchange="window.vcSaveConfig()"></div>
-                            <div class="field"><label for="vc-lv-cd-pet" style="font-size:11px;">Pet</label><input type="number" min="4" max="7200" id="vc-lv-cd-pet" class="config-input" value="600" onchange="window.vcSaveConfig()"></div>
-                            <div class="field"><label for="vc-lv-cd-person_entered" style="font-size:11px;">Person Entered</label><input type="number" min="4" max="7200" id="vc-lv-cd-person_entered" class="config-input" value="300" onchange="window.vcSaveConfig()"></div>
-                            <div class="field"><label for="vc-lv-cd-activity_change" style="font-size:11px;">Activity Change</label><input type="number" min="4" max="7200" id="vc-lv-cd-activity_change" class="config-input" value="420" onchange="window.vcSaveConfig()"></div>
-                            <div class="field"><label for="vc-lv-cd-eating" style="font-size:11px;">Eating</label><input type="number" min="4" max="7200" id="vc-lv-cd-eating" class="config-input" value="2700" onchange="window.vcSaveConfig()"></div>
-                            <div class="field"><label for="vc-lv-cd-drinking" style="font-size:11px;">Drinking</label><input type="number" min="4" max="7200" id="vc-lv-cd-drinking" class="config-input" value="1800" onchange="window.vcSaveConfig()"></div>
-                            <div class="field"><label for="vc-lv-cd-environment" style="font-size:11px;">Environment</label><input type="number" min="4" max="7200" id="vc-lv-cd-environment" class="config-input" value="900" onchange="window.vcSaveConfig()"></div>
-                            <div class="field"><label for="vc-lv-cd-alert" style="font-size:11px;">Safety Alert</label><input type="number" min="4" max="7200" id="vc-lv-cd-alert" class="config-input" value="30" onchange="window.vcSaveConfig()"></div>
+                        <div class="field">
+                            <label for="vc-live-num-ctx">VLM Context Window (num_ctx) ${tip('Dedicated Ollama context size for Live Vision checks. 0 inherits Chat num_ctx (often 40960, slower & heavy VRAM). 2048–4096 is ideal for fast live frame checks.', 'VLM Context Window')}</label>
+                            <select id="vc-live-num-ctx" class="config-input" onchange="window.vcSaveConfig()">
+                                <option value="0" selected>0 — Inherit System Chat num_ctx</option>
+                                <option value="2048">2048 (Ultra-Fast / Low VRAM)</option>
+                                <option value="4096">4096 (Recommended Fast)</option>
+                                <option value="8192">8192 (Balanced)</option>
+                                <option value="16384">16384 (Large)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="vc-live-commentary-mode">Commentary Mode ${tip('Selective = comment only genuinely fresh notable moments. Continuous = comment every observed change/state. Silent = only update Chat live scene context without proactive popups.', 'Commentary Mode')}</label>
+                            <select id="vc-live-commentary-mode" class="config-input" onchange="if (window.HecosVisionCoreHub && window.HecosVisionCoreHub.syncModeDirectivePreview) window.HecosVisionCoreHub.syncModeDirectivePreview(); window.vcSaveConfig()">
+                                <option value="selective" selected>Selective (Notable Fresh Changes)</option>
+                                <option value="continuous">Continuous (Narrate Every Change)</option>
+                                <option value="silent_context">Silent Context Only (Chat Prompt)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="vc-live-dup-window">Duplicate Suppression (sec, 0=Off) ${tip('Minimum window preventing repeated identical category+subject+action comments (default 60s; 0 disables duplicate suppression).', 'Duplicate Suppression')}</label>
+                            <input type="number" id="vc-live-dup-window" min="0" max="600" step="5" value="60" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-live-emit-severity">Event Bus Severity ${tip('Auto promotes interaction events to important while honoring VLM urgency. Override to critical if you want alerts to bypass Companion Quiet Hours.', 'Event Bus Severity')}</label>
+                            <select id="vc-live-emit-severity" class="config-input" onchange="window.vcSaveConfig()">
+                                <option value="auto" selected>Auto (Urgency / Event Type)</option>
+                                <option value="info">Info</option>
+                                <option value="important">Important</option>
+                                <option value="critical">Critical (Bypasses Quiet Hours)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="vc-live-temp">VLM Temperature ${tip('Sampling creativity for Live Vision calls. 0.15 = strict robotic JSON; 0.45–0.65 = observant, natural human commentary.', 'VLM Temperature')}</label>
+                            <input type="number" id="vc-live-temp" min="0" max="1.2" step="0.05" value="0.15" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-live-history-win">History Context Window (0–5) ${tip('How many previous scene summaries are fed back into the VLM. Lower values (0–1) eliminate repetition lock so clothing, body, objects, and pose are re-inspected fresh every frame.', 'History Window')}</label>
+                            <input type="number" id="vc-live-history-win" min="0" max="5" step="1" value="4" class="config-input" onchange="window.vcSaveConfig()">
                         </div>
                     </div>
+
+                    <div class="vc-grid-3" style="margin-top:10px;">
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                Enforce Category Cooldowns
+                                ${tip('OFF lets categories label & route events without ever blocking repeated observations (ideal for true continuous human commentary).', 'Enforce Category Cooldowns')}
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-live-enforce-cat-cd" checked onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                Global Preset Persona in 1-Pass
+                                ${tip('Injects the active Global Preset persona name and tone hint into single-pass VLM commentary so replies sound like your character instead of a CCTV log.', 'Persona in Single-Pass')}
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-live-single-pass-persona" checked onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                Skip Frozen Relay Frames
+                                ${tip('Ignores duplicate unchanged BrowserFrameRelay frames when a background browser tab stops refreshing the webcam.', 'Skip Frozen Relay Frames')}
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-live-ignore-stale-relay" checked onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="vc-grid-2" style="margin-top:10px;">
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                Single-Pass VLM Commentary
+                                ${tip('Asks the VLM to generate both the structured JSON observation and the spoken reaction sentence in ONE call instead of two sequential Ollama calls (~35–50% faster).', 'Single-Pass VLM Commentary')}
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-live-single-pass" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                Pause While Commentary Generating
+                                ${tip('Avoids queueing the next VLM frame check while a previous Live Vision commentary is still running on the GPU.', 'Pause While Commentary Active')}
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-live-pause-commentary" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="field" style="margin-top:10px;">
+                        <label for="vc-live-custom-focus">Custom Focus Instruction (Optional)</label>
+                        <textarea id="vc-live-custom-focus" rows="2" maxlength="1200" class="config-input" placeholder="e.g. Mention posture, clothing changes, or items placed on the desk." onchange="window.vcSaveConfig()"></textarea>
+                    </div>
+
+                    ${(typeof VC.renderSpokenMemorySection === 'function') ? VC.renderSpokenMemorySection() : ''}
+                    ${(typeof VC.renderLiveTagsSection === 'function') ? VC.renderLiveTagsSection() : ''}
+                    ${(typeof VC.renderCategoryRulesSection === 'function') ? VC.renderCategoryRulesSection() : ''}
                 </details>
 
                 <div class="vc-grid-3" style="margin-top:10px;">
@@ -331,7 +420,7 @@
 
     const LIVE_COOLDOWN_KEYS = [
         'object_shown', 'gesture', 'pet', 'person_entered',
-        'activity_change', 'eating', 'drinking', 'environment', 'alert'
+        'activity_change', 'eating', 'drinking', 'environment', 'appearance', 'alert'
     ];
 
     VC.collectLiveVisionPayload = function () {
@@ -344,15 +433,13 @@
         const bypassVoice = rapidSel === 'always' ? true : (rapidSel === 'respect' ? false : null);
         const maxResRaw = getVal('vc-live-max-res', '640');
         const maxResVal = Number.isFinite(Number(maxResRaw)) ? Math.max(0, Math.min(4096, Number(maxResRaw))) : 640;
+        const dupRaw = getVal('vc-live-dup-window', '60');
+        const dupVal = dupRaw !== '' && Number.isFinite(Number(dupRaw)) ? Math.max(0, Math.min(600, Math.round(Number(dupRaw)))) : 60;
 
-        const categoryCooldowns = {};
-        LIVE_COOLDOWN_KEYS.forEach((cat) => {
-            const raw = getVal(`vc-lv-cd-${cat}`, '');
-            if (raw !== '') {
-                const n = Number(raw);
-                if (Number.isFinite(n) && n >= 4) categoryCooldowns[cat] = Math.round(n);
-            }
-        });
+        const tempRaw = getVal('vc-live-temp', '0.15');
+        const tempVal = tempRaw !== '' && Number.isFinite(Number(tempRaw)) ? Math.max(0, Math.min(1.2, Number(tempRaw))) : 0.15;
+        const histRaw = getVal('vc-live-history-win', '4');
+        const histVal = histRaw !== '' && Number.isFinite(Number(histRaw)) ? Math.max(0, Math.min(5, Math.round(Number(histRaw)))) : 4;
 
         const payload = {
             enabled: getChk('vc-live-enabled', false),
@@ -366,6 +453,19 @@
             vlm_jpeg_quality: Math.max(30, Math.min(100, Number(getVal('vc-live-jpeg-q', '82')) || 82)),
             vlm_num_predict: Math.max(64, Math.min(1024, Number(getVal('vc-live-num-predict', '240')) || 240)),
             vlm_timeout_sec: Math.max(5, Math.min(120, Number(getVal('vc-live-timeout', '25')) || 25)),
+            vlm_num_ctx: Math.max(0, Math.min(131072, Math.round(Number(getVal('vc-live-num-ctx', '0')) || 0))),
+            vlm_temperature: tempVal,
+            history_window: histVal,
+            enforce_category_cooldowns: getChk('vc-live-enforce-cat-cd', true),
+            use_persona_in_single_pass: getChk('vc-live-single-pass-persona', true),
+            ignore_stale_relay_frames: getChk('vc-live-ignore-stale-relay', true),
+            commentary_mode: getVal('vc-live-commentary-mode', 'selective') || 'selective',
+            single_pass_commentary: getChk('vc-live-single-pass', false),
+            observation_focus: [],
+            custom_focus_prompt: String(getVal('vc-live-custom-focus', '') || '').slice(0, 1200),
+            duplicate_window_sec: dupVal,
+            pause_when_commentary_active: getChk('vc-live-pause-commentary', true),
+            emit_severity: getVal('vc-live-emit-severity', 'auto') || 'auto',
             live_category_cooldown_scale: Math.max(0.05, Math.min(1.0, Number(getVal('vc-live-cat-scale', '0.25')) || 0.25)),
             bypass_global_voice_cooldown: bypassVoice,
             inject_scene_in_chat: getChk('vc-live-chat-inject', true),
@@ -373,8 +473,18 @@
             emit_bus_events: getChk('vc-live-bus', true),
             watched_camera_ids: watched,
         };
-        if (Object.keys(categoryCooldowns).length) {
-            payload.category_cooldowns = categoryCooldowns;
+        const memPayload = (typeof VC.collectSpokenMemoryPayload === 'function')
+            ? VC.collectSpokenMemoryPayload()
+            : null;
+        if (memPayload) Object.assign(payload, memPayload);
+        const catPayload = (typeof VC.collectCategoryRulesPayload === 'function')
+            ? VC.collectCategoryRulesPayload()
+            : null;
+        if (catPayload) {
+            payload.category_rules = catPayload.category_rules;
+            payload.category_cooldowns = catPayload.category_cooldowns;
+            payload.custom_categories = catPayload.custom_categories;
+            payload.category_tags = catPayload.category_tags;
         }
         return payload;
     };
@@ -394,19 +504,33 @@
         setVal('vc-live-jpeg-q', lv.vlm_jpeg_quality ?? 82);
         setVal('vc-live-num-predict', lv.vlm_num_predict ?? 240);
         setVal('vc-live-timeout', lv.vlm_timeout_sec ?? 25);
+        setVal('vc-live-num-ctx', String(lv.vlm_num_ctx ?? 0));
+        setVal('vc-live-temp', lv.vlm_temperature ?? 0.15);
+        setVal('vc-live-history-win', lv.history_window ?? 4);
+        setChk('vc-live-enforce-cat-cd', lv.enforce_category_cooldowns !== false);
+        setChk('vc-live-single-pass-persona', lv.use_persona_in_single_pass !== false);
+        setChk('vc-live-ignore-stale-relay', lv.ignore_stale_relay_frames !== false);
+        setVal('vc-live-commentary-mode', lv.commentary_mode || 'selective');
+        setVal('vc-live-dup-window', lv.duplicate_window_sec ?? 60);
+        setVal('vc-live-emit-severity', lv.emit_severity || 'auto');
+        setChk('vc-live-single-pass', lv.single_pass_commentary);
+        setChk('vc-live-pause-commentary', lv.pause_when_commentary_active !== false);
+        setVal('vc-live-custom-focus', lv.custom_focus_prompt || '');
         setVal('vc-live-cat-scale', lv.live_category_cooldown_scale ?? 0.25);
         const bypassVal = lv.bypass_global_voice_cooldown === true
             ? 'always'
             : (lv.bypass_global_voice_cooldown === false ? 'respect' : 'auto');
         setVal('vc-live-rapid-voice', bypassVal);
-        const cds = lv.category_cooldowns || {};
-        LIVE_COOLDOWN_KEYS.forEach((cat) => {
-            if (cds[cat] !== undefined) setVal(`vc-lv-cd-${cat}`, cds[cat]);
-        });
         setChk('vc-live-chat-inject', lv.inject_scene_in_chat !== false);
         setChk('vc-live-pause-busy', lv.pause_when_llm_busy !== false);
         setChk('vc-live-bus', lv.emit_bus_events !== false);
 
+        if (typeof VC.applySpokenMemoryToUI === 'function') {
+            VC.applySpokenMemoryToUI(lv, status && status.live_vision);
+        }
+        if (typeof VC.applyCategoryRulesToUI === 'function') {
+            VC.applyCategoryRulesToUI(lv, status && status.live_vision);
+        }
         VC.renderWatchedCamerasCheckboxes((status && status.cameras) || [], lv.watched_camera_ids || []);
         VC.renderLiveTelemetry(status && status.live_vision);
     };

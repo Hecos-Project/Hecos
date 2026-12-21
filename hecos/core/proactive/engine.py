@@ -297,17 +297,43 @@ class ProactiveEngine:
                     self._last_result = res
                 return res
 
-            composed = compose_announcement(
-                event,
-                decision,
-                cfg,
-                force_offline=force_offline,
-                dry_run=dry_run,
-                is_interactive_test=is_interactive_test,
-                llm_generate_fn=llm_generate_fn,
-                ollama_probe_fn=ollama_probe_fn,
-                search_fn=search_fn,
-            )
+            from contextlib import nullcontext
+            guard_cm = nullcontext()
+            if event_type.startswith("vision.live.") and not dry_run:
+                try:
+                    from hecos.core.vision_core.scene.live_runtime_guard import track_live_commentary
+                    guard_cm = track_live_commentary()
+                except Exception:
+                    pass
+            with guard_cm:
+                composed = compose_announcement(
+                    event,
+                    decision,
+                    cfg,
+                    force_offline=force_offline,
+                    dry_run=dry_run,
+                    is_interactive_test=is_interactive_test,
+                    llm_generate_fn=llm_generate_fn,
+                    ollama_probe_fn=ollama_probe_fn,
+                    search_fn=search_fn,
+                )
+            if (
+                event_type.startswith("vision.live.")
+                and not dry_run
+                and not composed.suppress_delivery
+                and composed.style_used != "single_pass_vlm"
+                and (composed.spoken_text or composed.text)
+            ):
+                try:
+                    from hecos.core.vision_core import get_vision_core
+                    pl = event.get("payload") or {}
+                    get_vision_core().live_watcher.record_spoken_line(
+                        str(pl.get("camera_id") or "default"),
+                        str(composed.spoken_text or composed.text),
+                        category=str(pl.get("category") or ""),
+                    )
+                except Exception:
+                    pass
 
             if composed.suppress_delivery:
                 with self._lock:

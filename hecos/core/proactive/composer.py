@@ -218,6 +218,26 @@ def compose_announcement(
             merged_config=merged_cfg,
         )
 
+    # 1b. Optional single-pass precomposed commentary (avoids redundant second LLM call)
+    precomposed_raw = clean_proactive_text(str(base_payload.get("precomposed_text") or "").strip())
+    if precomposed_raw and llm_generate_fn is None:
+        full_txt, spoken_txt = _finalize_texts(precomposed_raw)
+        logger.info(f"[PROACTIVE:COMPOSER] Using single-pass precomposed commentary ({lang_code}): '{spoken_txt}'")
+        return ComposedAnnouncement(
+            text=full_txt,
+            spoken_text=spoken_txt,
+            language=lang_code,
+            preset_id=preset_id,
+            preset_name=preset_name,
+            persona_name=persona_name,
+            avatar_url=avatar_url,
+            avatar_type=avatar_type,
+            backend_used="single_pass_vlm",
+            failover_mode="none",
+            style_used="single_pass_vlm",
+            merged_config=merged_cfg,
+        )
+
     # 2. Enforce Privacy-Locked Failover BEFORE contacting any LLM
     fo = resolve_execution_backend(
         merged_cfg,

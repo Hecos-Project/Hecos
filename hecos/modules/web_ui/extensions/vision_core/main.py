@@ -284,6 +284,17 @@ def init_routes(app):
         except Exception as exc:
             return jsonify({"ok": False, "error": str(exc)}), 400
 
+    @app.route("/api/ext/vision_core/live/clear-memory", methods=["POST"])
+    @login_required
+    def api_vision_core_live_clear_memory():
+        """Wipe Live Vision short-term RAM visual & conversational spoken memory on demand."""
+        try:
+            svc = get_vision_core()
+            svc.live_watcher.clear_memory()
+            return jsonify({"ok": True, "live_vision": svc.live_watcher.get_status()})
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
     # ── Instant Optical Read (Preemptive Snap + Voice Readout) ───────────────
 
     @app.route("/api/ext/vision_core/instant-read", methods=["POST"])

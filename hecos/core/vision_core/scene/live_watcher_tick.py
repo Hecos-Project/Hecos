@@ -16,6 +16,16 @@ from hecos.core.vision_core.scene.motion_detector import (
     compute_frame_motion_score,
     compute_motion_regions,
 )
+from hecos.core.vision_core.scene.live_category_rules import (
+    format_category_rules_prompt_block,
+    get_allowed_category_slugs,
+    get_effective_category_map,
+)
+from hecos.core.vision_core.scene.live_prompt_builder import (
+    build_live_vlm_prompt,
+)
+from hecos.core.vision_core.scene.live_spoken_memory import format_spoken_memory_block
+from hecos.core.vision_core.scene.live_runtime_guard import is_live_commentary_active
 from hecos.core.vision_core.scene.scene_analyzer import analyze_ephemeral_scene
 
 
@@ -29,56 +39,45 @@ class _LiveWatcherTickMixin:
     def _build_vlm_prompt(self, camera_id: str, camera_name: str, now_ts: float) -> str:
         with self._lock:
             history = list(self._rolling_memory.get(camera_id) or [])
+            recent_spoken = list(self._spoken_memory.get(camera_id) or [])
 
         viewer = self._get_viewer_fn() or {}
         viewer_name = ""
         if viewer.get("present") and isinstance(viewer.get("primary_person"), dict):
             viewer_name = str(viewer["primary_person"].get("display_name") or "").strip()
 
-        hist_lines: List[str] = []
-        for item in history[-4:]:
-            age = max(1, int(now_ts - float(item.get("ts") or now_ts)))
-            hist_lines.append(
-                f"- ({age}s ago) [{item.get('category', 'scene')}] {item.get('scene_summary', '')}"
-            )
-        hist_block = "\n".join(hist_lines) if hist_lines else "- (First observation since Live Vision started)"
-        viewer_line = f"Recognized person at desk: {viewer_name}\n" if viewer_name else ""
-
-        guard_line = ""
-        try:
-            from hecos.modules.web_ui.vision.config import get_vision_anti_hallucination_directive
-            vcfg_obj = self._get_cfg() if callable(self._get_cfg) else None
-            vcfg_dict = vcfg_obj.model_dump(mode="json") if hasattr(vcfg_obj, "model_dump") else (vcfg_obj if isinstance(vcfg_obj, dict) else None)
-            guard = get_vision_anti_hallucination_directive(vcfg_dict)
-            if guard:
-                guard_line = f"\n{guard}\n"
-        except Exception:
-            guard_line = ""
-
-        return (
-            "You are Hecos's real-time optical perception module watching a live camera feed.\n"
-            f"Camera: '{camera_name}' (id={camera_id}) | Time of day: {_lw_mod()._time_of_day_label()}\n"
-            f"{viewer_line}"
-            f"Recent visual observations on this camera:\n{hist_block}\n\n"
-            "Inspect the CURRENT frame carefully and compare it with recent observations.\n"
-            "Pay special attention to: objects picked up or held toward the camera (e.g. mug, TV remote, phone, book, box), "
-            "hand gestures (waving, thumbs up, peace sign, pointing, funny/rude gestures), pets entering or moving, "
-            "someone entering/leaving the room, eating/drinking, or potential safety issues.\n"
-            "Be truthful and strictly grounded in what is actually visible — NEVER invent unseen details.\n"
-            "Set `should_comment` to true whenever there is something genuinely fresh, interesting, social, or actionable a real friend/companion in the room would naturally comment on now (e.g. holding up or using a new item like a mug/remote -> object_shown, waving/gesturing -> gesture, starting a meal/snack -> eating, pet appearing/doing something cute -> pet, new person arriving -> person_entered, clear new activity, or safety alert).\n"
-            "Set `should_comment` to false if the scene is essentially a continuation of what was just observed.\n"
-            f"{guard_line}\n"
-            "Return ONLY one compact JSON object with these exact keys:\n"
-            "{\n"
-            '  "scene_summary": "concise factual description in <= 25 words",\n'
-            '  "notable_change": "what changed compared to recent observations, or none",\n'
-            '  "category": "eating|drinking|pet|object_shown|gesture|activity_change|person_entered|environment|alert|none",\n'
-            '  "subject": "main subject e.g. user, cat, coffee mug, package, none",\n'
-            '  "action": "short present action e.g. eating pasta, holding a book, sleeping on desk, waving",\n'
-            '  "should_comment": true,\n'
-            '  "urgency": "info|important|critical",\n'
-            '  "suggested_reaction": "bon_appetit|react_pet|inspect_object|greet_wave|casual_comment|safety_alert|none"\n'
-            "}"
+        vcfg_obj = self._get_cfg() if callable(self._get_cfg) else None
+        live_cfg = getattr(vcfg_obj, "live_vision", None)
+        spoken_win = int(getattr(live_cfg, "spoken_memory_window", 5) if getattr(live_cfg, "spoken_memory_window", None) is not None else 5)
+        spoken_block = format_spoken_memory_block(
+            recent_spoken,
+            now_ts=now_ts,
+            window=spoken_win,
+            prompt_enabled=bool(getattr(live_cfg, "spoken_memory_prompt_enabled", True)),
+            custom_prompt=str(getattr(live_cfg, "spoken_memory_prompt", "") or ""),
+        )
+        return build_live_vlm_prompt(
+            camera_id=camera_id,
+            camera_name=camera_name,
+            time_of_day=_lw_mod()._time_of_day_label(),
+            history=history,
+            now_ts=now_ts,
+            viewer_name=viewer_name,
+            cfg_obj=vcfg_obj,
+            commentary_mode=str(getattr(live_cfg, "commentary_mode", "selective") or "selective"),
+            observation_focus=(
+                [] if (live_cfg is not None and getattr(live_cfg, "category_rules", None))
+                else list(getattr(live_cfg, "observation_focus", None) or [])
+            ),
+            custom_focus_prompt=str(getattr(live_cfg, "custom_focus_prompt", "") or ""),
+            single_pass_commentary=bool(getattr(live_cfg, "single_pass_commentary", False)),
+            history_window=int(getattr(live_cfg, "history_window", 4) if getattr(live_cfg, "history_window", None) is not None else 4),
+            custom_categories=list(getattr(live_cfg, "custom_categories", None) or []),
+            use_persona_in_single_pass=bool(getattr(live_cfg, "use_persona_in_single_pass", True)),
+            allowed_categories=get_allowed_category_slugs(live_cfg) if live_cfg is not None else None,
+            category_rules_block=format_category_rules_prompt_block(live_cfg) if live_cfg is not None else "",
+            spoken_memory_block=spoken_block,
+            commentary_rule_prompt=str(getattr(live_cfg, "commentary_rule_prompt", "") or ""),
         )
 
     def _evaluate_comment_gate(
@@ -91,8 +90,9 @@ class _LiveWatcherTickMixin:
         now_mono: float,
     ) -> Tuple[bool, str, str, str]:
         """Return (should_emit, norm_category, norm_urgency, suppress_reason)."""
+        cat_map = get_effective_category_map(live_cfg)
         cat = str(parsed.get("category") or "none").strip().lower()
-        if cat not in _lw_mod().VALID_CATEGORIES:
+        if cat != "none" and cat not in cat_map:
             cat = "environment"
         urgency = str(parsed.get("urgency") or "info").strip().lower()
         if urgency not in ("info", "important", "critical"):
@@ -101,33 +101,49 @@ class _LiveWatcherTickMixin:
             urgency = "important"
 
         wants_comment = bool(parsed.get("should_comment", False))
-        if not wants_comment or cat == "none":
+        comment_mode = str(getattr(live_cfg, "commentary_mode", "selective") or "selective").strip().lower()
+        if comment_mode == "silent_context" and urgency != "critical" and cat != "alert":
+            return False, cat, urgency, "silent_context_mode"
+        if not wants_comment:
             return False, cat, urgency, "not_notable"
+        # Fix: if the VLM explicitly asked to comment (`should_comment=true`) but forgot a category, promote instead of dropping.
+        if cat == "none":
+            cat = "environment"
 
+        cat_rule = cat_map.get(cat) or {}
+        if urgency != "critical" and cat_rule and not bool(cat_rule.get("enabled", True)):
+            return False, cat, urgency, f"category_disabled:{cat}"
+
+        bypass_global = bool(cat_rule.get("bypass_global_cooldown", False))
         if urgency != "critical":
             min_global = float(tuning.get("min_comment_sec", 35.0))
-            if self._last_global_comment_ts > 0 and (now_mono - self._last_global_comment_ts) < min_global:
+            if not bypass_global and self._last_global_comment_ts > 0 and (now_mono - self._last_global_comment_ts) < min_global:
                 return False, cat, urgency, "global_cooldown"
 
-            cooldowns = getattr(live_cfg, "category_cooldowns", None) or {}
-            base_cd = float(cooldowns.get(cat, 180))
-            profile = str(getattr(live_cfg, "reactivity_profile", "balanced") or "balanced").lower()
-            if profile == "live":
-                scale = float(getattr(live_cfg, "live_category_cooldown_scale", 0.25) or 0.25)
-                scale = max(0.05, min(1.0, scale))
-                cat_cd = max(4.0, base_cd * scale)
+            if bool(getattr(live_cfg, "enforce_category_cooldowns", True)):
+                cooldowns = getattr(live_cfg, "category_cooldowns", None) or {}
+                base_cd = float(cat_rule.get("cooldown_sec", cooldowns.get(cat, 180)))
+                profile = str(getattr(live_cfg, "reactivity_profile", "balanced") or "balanced").lower()
+                if profile == "live":
+                    scale = float(getattr(live_cfg, "live_category_cooldown_scale", 0.25) or 0.25)
+                    scale = max(0.05, min(1.0, scale))
+                    cat_cd = max(4.0, base_cd * scale) if base_cd > 0 else 0.0
+                else:
+                    cat_cd = base_cd
+                last_cat_ts = self._last_category_ts.get(f"{camera_id}:{cat}", 0.0)
+                if cat_cd > 0 and last_cat_ts > 0 and (now_mono - last_cat_ts) < cat_cd:
+                    return False, cat, urgency, f"category_cooldown:{cat}"
             else:
-                cat_cd = base_cd
-            last_cat_ts = self._last_category_ts.get(f"{camera_id}:{cat}", 0.0)
-            if last_cat_ts > 0 and (now_mono - last_cat_ts) < cat_cd:
-                return False, cat, urgency, f"category_cooldown:{cat}"
+                cat_cd = 0.0
 
-            subj = str(parsed.get("subject") or "").strip().lower()
-            act = str(parsed.get("action") or "").strip().lower()
-            fp = f"{camera_id}|{cat}|{subj}|{act}"
-            last_fp = self._last_fingerprint_ts.get(fp, 0.0)
-            if last_fp > 0 and (now_mono - last_fp) < min(max(cat_cd, 60.0), 300.0):
-                return False, cat, urgency, "duplicate_subject_action"
+            dup_floor = int(getattr(live_cfg, "duplicate_window_sec", 60) if getattr(live_cfg, "duplicate_window_sec", None) is not None else 60)
+            if dup_floor > 0:
+                subj = str(parsed.get("subject") or "").strip().lower()
+                act = str(parsed.get("action") or "").strip().lower()
+                fp = f"{camera_id}|{cat}|{subj}|{act}"
+                last_fp = self._last_fingerprint_ts.get(fp, 0.0)
+                if last_fp > 0 and (now_mono - last_fp) < min(max(cat_cd, float(dup_floor)), 300.0):
+                    return False, cat, urgency, "duplicate_subject_action"
 
         return True, cat, urgency, "ok"
 
@@ -157,6 +173,9 @@ class _LiveWatcherTickMixin:
         if live_cfg.pause_when_llm_busy and self._is_busy_fn():
             get_vision_monitor().record_pause_reason("system_busy")
             return {"ok": False, "skipped": True, "reason": "system_busy"}
+        if bool(getattr(live_cfg, "pause_when_commentary_active", True)) and is_live_commentary_active():
+            get_vision_monitor().record_pause_reason("commentary_busy")
+            return {"ok": False, "skipped": True, "reason": "commentary_busy"}
 
         cams = self.resolve_watched_cameras(cfg)
         if not camera_id:
@@ -183,6 +202,26 @@ class _LiveWatcherTickMixin:
             return {"ok": False, "skipped": True, "reason": "frame_unavailable", "camera_id": cam_id}
 
         try:
+            # Skip frozen/stale BrowserFrameRelay frames so Live Vision never re-inspects an unchanged cached photo
+            if (
+                not force_vlm
+                and bool(getattr(live_cfg, "ignore_stale_relay_frames", True))
+                and getattr(frame, "source_kind", "") == "browser_relay"
+                and getattr(frame, "seq", None) is not None
+            ):
+                cur_seq = int(frame.seq)
+                with self._lock:
+                    prev_seq = self._last_relay_seq.get(cam_id)
+                    if prev_seq is not None and cur_seq == prev_seq:
+                        return {
+                            "ok": True,
+                            "skipped": True,
+                            "camera_id": cam_id,
+                            "vlm_called": False,
+                            "reason": "stale_relay_frame",
+                        }
+                    self._last_relay_seq[cam_id] = cur_seq
+
             with self._lock:
                 prev_gray = self._prev_gray.get(cam_id)
                 last_vlm = self._last_vlm_ts.get(cam_id, 0.0)
@@ -285,6 +324,9 @@ class _LiveWatcherTickMixin:
                 self._total_vlm_calls += 1
 
             if self._analyze_fn is analyze_ephemeral_scene:
+                vlm_ctx = int(getattr(live_cfg, "vlm_num_ctx", 0) or 0)
+                vlm_temp = getattr(live_cfg, "vlm_temperature", 0.15)
+                vlm_rp = getattr(live_cfg, "vlm_repeat_penalty", 1.0)
                 vlm_res = self._analyze_fn(
                     frame,
                     cfg,
@@ -293,6 +335,9 @@ class _LiveWatcherTickMixin:
                     jpeg_quality=int(getattr(live_cfg, "vlm_jpeg_quality", 82) or 82),
                     num_predict=int(getattr(live_cfg, "vlm_num_predict", 240) or 240),
                     timeout_sec=int(getattr(live_cfg, "vlm_timeout_sec", 25) or 25),
+                    num_ctx=vlm_ctx if vlm_ctx > 0 else None,
+                    temperature=float(vlm_temp) if vlm_temp is not None else None,
+                    repeat_penalty=float(vlm_rp) if vlm_rp is not None else None,
                 ) or {}
             else:
                 vlm_res = self._analyze_fn(frame, cfg, custom_prompt=prompt) or {}
@@ -354,6 +399,14 @@ class _LiveWatcherTickMixin:
                 self._total_events_emitted += 1
                 self._last_comment_at = datetime.now().astimezone().isoformat(timespec="seconds")
                 self._last_comment_summary = summary
+                spoken_txt = str(parsed.get("comment_text") or "").strip()
+                if spoken_txt:
+                    dq_sp = self._spoken_memory.setdefault(cam_id, deque(maxlen=12))
+                    dq_sp.append({
+                        "ts": now_w,
+                        "category": cat,
+                        "text": spoken_txt[:360],
+                    })
 
         logger.info(
             f"[VISION:LIVE] cam={cam_id} motion={motion_score:.4f} cat={cat} "
@@ -379,10 +432,32 @@ class _LiveWatcherTickMixin:
             bypass_cfg = getattr(live_cfg, "bypass_global_voice_cooldown", None)
             rapid_voice = bool(bypass_cfg) if bypass_cfg is not None else (profile == "live")
 
+            emit_sev_cfg = str(getattr(live_cfg, "emit_severity", "auto") or "auto").strip().lower()
+            if emit_sev_cfg in ("info", "important", "critical"):
+                emit_severity = emit_sev_cfg
+            elif event_type == lw.EVT_VISION_LIVE_ALERT:
+                emit_severity = "critical"
+            elif event_type == lw.EVT_VISION_LIVE_INTERACTION and urgency == "info":
+                emit_severity = "important"
+            else:
+                emit_severity = urgency
+
+            precomposed = ""
+            if bool(getattr(live_cfg, "single_pass_commentary", False)):
+                precomposed = str(parsed.get("comment_text") or "").strip()
+
+            cat_rule_emit = get_effective_category_map(live_cfg).get(cat) or {}
+            cat_priority = int(cat_rule_emit.get("priority", 5))
+            cat_label = str(cat_rule_emit.get("label") or cat)
+            if cat_rule_emit.get("bypass_global_cooldown"):
+                rapid_voice = True
+
             payload = {
                 "camera_id": cam_id,
                 "camera_name": cam_label,
                 "category": cat,
+                "category_label": cat_label,
+                "category_priority": cat_priority,
                 "subject": subject,
                 "action": action,
                 "scene_summary": summary,
@@ -393,13 +468,15 @@ class _LiveWatcherTickMixin:
                 "rapid_voice": rapid_voice,
                 "observed_at": datetime.now().astimezone().strftime("%H:%M:%S"),
             }
+            if precomposed:
+                payload["precomposed_text"] = precomposed
             cloud_used = bool(vlm_res.get("cloud_allowed"))
             try:
                 self._emit_fn(
                     event_type,
                     payload,
                     source="VISION_LIVE",
-                    severity=urgency,
+                    severity=emit_severity,
                     offline_safe=not cloud_used,
                 )
             except Exception as exc:

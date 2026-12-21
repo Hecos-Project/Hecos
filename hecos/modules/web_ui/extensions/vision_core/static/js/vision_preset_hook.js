@@ -37,6 +37,11 @@
                     opt.value = p.id;
                     const resLbl = Number(p.max_resolution_px) === 0 ? 'Native' : `${p.max_resolution_px}px`;
                     opt.textContent = `${p.name} [${resLbl}${p.live_enabled ? ' · Live' : ''}]`;
+                    if (window.HecosVisionPresetTip) {
+                        opt.title = window.HecosVisionPresetTip.buildPlainTooltip(p);
+                    } else if (p.description) {
+                        opt.title = `${p.name}\n${p.description}`;
+                    }
                     grp.appendChild(opt);
                 });
                 sel.appendChild(grp);
@@ -44,6 +49,14 @@
             appendGroup('👤 Custom Vision Presets', customs);
             appendGroup('⚡ Built-in Vision Presets', builtins);
             if (curVal) sel.value = curVal;
+            if (window.HecosVisionPresetTip) {
+                const chosen = (_cachedVisionPresets || []).find((p) => p.id === sel.value);
+                if (chosen) {
+                    window.HecosVisionPresetTip.attachRichTip(sel, chosen);
+                } else if (window.HecosTooltip) {
+                    window.HecosTooltip.setRichTip(sel, null);
+                }
+            }
         }
         window.sfUpdateVisionSummary();
     }
@@ -174,6 +187,17 @@
                 .filter(Boolean).join(' · ');
         } else {
             pill.textContent = 'Inherit Hub';
+        }
+
+        const sel = document.getElementById('sf-vis-preset-select');
+        if (window.HecosVisionPresetTip) {
+            if (pObj) {
+                if (sel) window.HecosVisionPresetTip.attachRichTip(sel, pObj);
+                window.HecosVisionPresetTip.attachRichTip(pill, pObj);
+            } else if (window.HecosTooltip && typeof window.HecosTooltip.setRichTip === 'function') {
+                if (sel) window.HecosTooltip.setRichTip(sel, null);
+                window.HecosTooltip.setRichTip(pill, null);
+            }
         }
     };
 

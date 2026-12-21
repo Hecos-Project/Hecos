@@ -244,12 +244,11 @@ window.buildRichModelTooltip = function(jsonStr) {
         if (voiceVal) {
             metaRows.push({ icon: 'fas fa-microphone-lines', label: 'Voice', value: voiceVal });
         }
-        if (audioBackendMeta && audioBackendMeta.label) {
-            metaRows.push({
-                icon: audioBackendMeta.iconClass || 'fas fa-wave-square',
-                label: 'Audio Backend',
-                value: audioBackendMeta.label,
-            });
+        if (audioBackendMeta) {
+            const audioRows = (window.HecosTooltip && typeof window.HecosTooltip.buildAudioMetaRows === 'function')
+                ? window.HecosTooltip.buildAudioMetaRows(audioBackendMeta)
+                : (audioBackendMeta.label ? [{ icon: audioBackendMeta.iconClass || 'fas fa-wave-square', label: 'Audio Backend', value: audioBackendMeta.label }] : []);
+            audioRows.forEach((r) => metaRows.push(r));
         }
         if (p.prompt_tokens || p.completion_tokens) {
             metaRows.push({
@@ -297,7 +296,13 @@ window.formatModelTooltip = function(jsonStr) {
             lines.push(`Ctx: ${p.num_ctx ?? '?'} | Predict: ${p.num_predict ?? '?'} | GPU: ${p.num_gpu ?? 0}`);
         }
         if (voiceVal) lines.push(`Voice: ${voiceVal}`);
-        if (audioBackendMeta && audioBackendMeta.label) lines.push(`Audio Backend: ${audioBackendMeta.label}`);
+        if (audioBackendMeta) {
+            if (audioBackendMeta.ttsLabel) lines.push(`Audio Backend: ${audioBackendMeta.ttsLabel}`);
+            if (audioBackendMeta.sttLabel) lines.push(`STT: ${audioBackendMeta.sttLabel}`);
+            if (!audioBackendMeta.ttsLabel && !audioBackendMeta.sttLabel && audioBackendMeta.label) {
+                lines.push(`Audio Backend: ${audioBackendMeta.label}`);
+            }
+        }
         if (p.prompt_tokens || p.completion_tokens) {
             lines.push(`Tokens: ${p.prompt_tokens || 0} in -> ${p.completion_tokens || 0} out`);
         }

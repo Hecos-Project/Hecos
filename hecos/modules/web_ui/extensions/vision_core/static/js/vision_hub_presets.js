@@ -41,6 +41,7 @@
             bridge: {
                 enabled: br.enabled !== false,
                 mode: String(br.mode || 'auto'),
+                local_num_ctx: Number(br.local_num_ctx ?? 0),
                 inspection_prompt_preset: String(br.inspection_prompt_preset || 'standard'),
                 inspection_prompt: String(br.inspection_prompt || ''),
             },
@@ -67,6 +68,27 @@
                 vlm_max_resolution_px: Number(lv.vlm_max_resolution_px ?? 640),
                 vlm_jpeg_quality: Number(lv.vlm_jpeg_quality ?? 82),
                 vlm_num_predict: Number(lv.vlm_num_predict ?? 240),
+                vlm_num_ctx: Number(lv.vlm_num_ctx ?? 0),
+                vlm_temperature: Number(lv.vlm_temperature ?? 0.15),
+                vlm_repeat_penalty: Number(lv.vlm_repeat_penalty ?? 1.0),
+                history_window: Number(lv.history_window ?? 4),
+                spoken_memory_window: Number(lv.spoken_memory_window ?? 5),
+                spoken_memory_prompt_enabled: lv.spoken_memory_prompt_enabled !== false,
+                spoken_memory_prompt: String(lv.spoken_memory_prompt || ''),
+                commentary_rule_prompt: String(lv.commentary_rule_prompt || ''),
+                enforce_category_cooldowns: lv.enforce_category_cooldowns !== false,
+                use_persona_in_single_pass: lv.use_persona_in_single_pass !== false,
+                ignore_stale_relay_frames: lv.ignore_stale_relay_frames !== false,
+                custom_categories: Array.isArray(lv.custom_categories) ? lv.custom_categories : [],
+                category_tags: Array.isArray(lv.category_tags) ? lv.category_tags : [],
+                category_rules: (lv.category_rules && typeof lv.category_rules === 'object') ? lv.category_rules : {},
+                commentary_mode: String(lv.commentary_mode || 'selective'),
+                single_pass_commentary: Boolean(lv.single_pass_commentary),
+                observation_focus: Array.isArray(lv.observation_focus) ? lv.observation_focus : [],
+                custom_focus_prompt: String(lv.custom_focus_prompt || ''),
+                duplicate_window_sec: Number(lv.duplicate_window_sec ?? 60),
+                pause_when_commentary_active: lv.pause_when_commentary_active !== false,
+                emit_severity: String(lv.emit_severity || 'auto'),
                 inject_scene_in_chat: lv.inject_scene_in_chat !== false,
                 pause_when_llm_busy: lv.pause_when_llm_busy !== false,
             },
@@ -84,8 +106,8 @@
                 enabled: ir.enabled !== false,
                 delivery_mode: String(ir.delivery_mode || 'chat_message'),
                 focus_mode: String(ir.focus_mode || 'auto'),
-                max_resolution_px: Number(ir.max_resolution_px ?? 0),
-                jpeg_quality: Number(ir.jpeg_quality ?? 90),
+                vlm_max_resolution_px: Number(ir.vlm_max_resolution_px ?? 0),
+                vlm_jpeg_quality: Number(ir.vlm_jpeg_quality ?? 90),
             },
         });
     }
@@ -185,6 +207,11 @@
             const resLbl = Number(p.max_resolution_px) === 0 ? 'Native' : `${p.max_resolution_px}px`;
             const liveLbl = p.live_enabled ? `Live:${String(p.reactivity_profile || 'bal').toUpperCase()}` : 'Live:OFF';
             opt.textContent = `${p.name} [${resLbl} · ${liveLbl}]${starTag}`;
+            if (window.HecosVisionPresetTip) {
+                opt.title = window.HecosVisionPresetTip.buildPlainTooltip(p, { isDefault: isDef });
+            } else if (p.description) {
+                opt.title = `${p.name}\n${p.description}`;
+            }
             if (p.is_builtin) {
                 builtinCount++;
                 builtinGroup.appendChild(opt);
@@ -221,6 +248,20 @@
             descEl.textContent = (activeObj && activeObj.description)
                 ? activeObj.description
                 : 'Select a Visual Perception Preset or save your own configuration with New / Duplicate / Update.';
+        }
+        if (window.HecosVisionPresetTip && activeObj) {
+            const tipOpts = { isDefault: isDefActive };
+            window.HecosVisionPresetTip.attachRichTip(sel, activeObj, tipOpts);
+            window.HecosVisionPresetTip.attachRichTip(document.getElementById('vc-preset-active-tip'), activeObj, tipOpts);
+            window.HecosVisionPresetTip.attachRichTip(descEl, activeObj, tipOpts);
+            window.HecosVisionPresetTip.renderActiveChips(document.getElementById('vc-preset-chips'), activeObj);
+            window.HecosVisionPresetTip.renderOverviewGrid(
+                document.getElementById('vc-preset-overview-grid'),
+                _visionPresets,
+                sel.value,
+                _defaultPresetId,
+                (pid) => window.visionApplyPreset && window.visionApplyPreset(pid)
+            );
         }
         if (renameBtn) {
             renameBtn.classList.toggle('vc-btn-muted', isBuiltin || !activeObj);

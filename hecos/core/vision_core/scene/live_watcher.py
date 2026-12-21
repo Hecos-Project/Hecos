@@ -28,6 +28,10 @@ from hecos.core.vision_core.scene.motion_detector import (
     compute_motion_regions,
 )
 from hecos.core.vision_core.scene.scene_analyzer import analyze_ephemeral_scene
+from hecos.core.vision_core.scene.live_category_rules import (
+    collect_effective_tags,
+    resolve_effective_category_rules,
+)
 from hecos.core.vision_core.scene.live_watcher_tick import _LiveWatcherTickMixin
 
 EVT_VISION_LIVE_COMMENTARY = "vision.live.commentary"
@@ -40,6 +44,7 @@ VALID_CATEGORIES = {
     "pet",
     "object_shown",
     "gesture",
+    "appearance",
     "activity_change",
     "person_entered",
     "environment",
@@ -163,10 +168,12 @@ class LiveVisionWatcher(_LiveWatcherTickMixin):
         self._thread: Optional[threading.Thread] = None
         self._cam_cursor: int = 0
 
-        # Per-camera short-term RAM state (wiped when stopped or in Incognito)
+        # Per-category short-term RAM state (wiped when stopped or in Incognito)
         self._prev_gray: Dict[str, Any] = {}
+        self._last_relay_seq: Dict[str, int] = {}
         self._last_vlm_ts: Dict[str, float] = {}
         self._rolling_memory: Dict[str, Deque[Dict[str, Any]]] = {}
+        self._spoken_memory: Dict[str, Deque[Dict[str, Any]]] = {}
         self._latest_scene: Dict[str, Dict[str, Any]] = {}
 
         # Anti-spam tracking (monotonic seconds)
@@ -186,13 +193,28 @@ class LiveVisionWatcher(_LiveWatcherTickMixin):
             return self._thread is not None and self._thread.is_alive()
 
     def clear_memory(self) -> None:
-        """Wipe all short-term RAM visual frames/observations (used on stop & Incognito)."""
+        """Wipe all short-term RAM visual frames/observations/spoken lines (used on stop, reset, & Incognito)."""
         with self._lock:
             self._prev_gray.clear()
+            self._last_relay_seq.clear()
             self._last_vlm_ts.clear()
             self._rolling_memory.clear()
+            self._spoken_memory.clear()
             self._latest_scene.clear()
             self._last_status_error = ""
+
+    def record_spoken_line(self, camera_id: str, text: str, *, category: str = "", ts: Optional[float] = None) -> None:
+        """Record an actually emitted spoken/chat commentary line into conversational RAM memory."""
+        clean = str(text or "").strip()
+        if not clean:
+            return
+        with self._lock:
+            dq = self._spoken_memory.setdefault(str(camera_id or "default"), deque(maxlen=12))
+            dq.append({
+                "ts": float(time.time() if ts is None else ts),
+                "category": str(category or "").strip(),
+                "text": clean[:360],
+            })
 
     def start(self) -> None:
         with self._lock:
@@ -333,6 +355,22 @@ class LiveVisionWatcher(_LiveWatcherTickMixin):
                 "shutter_open": bool(cfg.optical_privacy.shutter_open),
                 "incognito_active": bool(is_incognito()),
                 "reactivity_profile": str(live_cfg.reactivity_profile or "balanced"),
+                "commentary_mode": str(getattr(live_cfg, "commentary_mode", "selective") or "selective"),
+                "single_pass_commentary": bool(getattr(live_cfg, "single_pass_commentary", False)),
+                "vlm_num_ctx": int(getattr(live_cfg, "vlm_num_ctx", 0) or 0),
+                "vlm_temperature": float(getattr(live_cfg, "vlm_temperature", 0.15) if getattr(live_cfg, "vlm_temperature", None) is not None else 0.15),
+                "history_window": int(getattr(live_cfg, "history_window", 4) if getattr(live_cfg, "history_window", None) is not None else 4),
+                "spoken_memory_window": int(getattr(live_cfg, "spoken_memory_window", 5) if getattr(live_cfg, "spoken_memory_window", None) is not None else 5),
+                "spoken_memory_prompt_enabled": bool(getattr(live_cfg, "spoken_memory_prompt_enabled", True)),
+                "vlm_repeat_penalty": float(getattr(live_cfg, "vlm_repeat_penalty", 1.0) if getattr(live_cfg, "vlm_repeat_penalty", None) is not None else 1.0),
+                "recent_spoken_count": sum(len(dq) for dq in self._spoken_memory.values()),
+                "enforce_category_cooldowns": bool(getattr(live_cfg, "enforce_category_cooldowns", True)),
+                "custom_categories": list(getattr(live_cfg, "custom_categories", None) or []),
+                "category_tags": collect_effective_tags(live_cfg),
+                "category_rules": resolve_effective_category_rules(live_cfg),
+                "use_persona_in_single_pass": bool(getattr(live_cfg, "use_persona_in_single_pass", True)),
+                "ignore_stale_relay_frames": bool(getattr(live_cfg, "ignore_stale_relay_frames", True)),
+                "observation_focus": list(getattr(live_cfg, "observation_focus", None) or []),
                 "vlm_max_resolution_px": int(getattr(live_cfg, "vlm_max_resolution_px", 640) or 0),
                 "watched_cameras": watched,
                 "watched_camera_ids": list(live_cfg.watched_camera_ids or []),

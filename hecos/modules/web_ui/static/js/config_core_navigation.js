@@ -338,8 +338,12 @@ async function _loadPanel(panelId) {
 
 /** Switches between tabs/wall view and persists the choice. */
 function setViewMode(mode, silent = false) {
-    viewMode = mode;
-    localStorage.setItem('hecos-config-view', mode);
+    const normMode = (mode === 'tabs' || mode === 'wall')
+        ? mode
+        : ((localStorage.getItem('hecos-config-view') === 'tabs') ? 'tabs' : 'wall');
+    viewMode = normMode;
+    window.viewMode = normMode;
+    localStorage.setItem('hecos-config-view', normMode);
 
     const centerWrap    = document.getElementById('hub-control-center');
     const tabsContainer = document.getElementById('tabs-bar-container');
@@ -355,7 +359,7 @@ function setViewMode(mode, silent = false) {
 
     const inStandalone = silent && (activeTab === 'packages' || activeTab === 'hpm-settings' || !!(centerWrap && centerWrap.classList.contains('hub-standalone-manager')) || inFocus);
 
-    if (mode === 'wall') {
+    if (normMode === 'wall') {
         if (!inStandalone) {
             if (tabsContainer) tabsContainer.style.display = 'none';
             if (wallContainer) wallContainer.style.display = 'flex';

@@ -249,6 +249,111 @@
     color: var(--muted, #94a3b8);
     line-height: 1.48;
     padding: 0 2px;
+    cursor: help;
+}
+#tab-vision .vc-preset-active-tip {
+    flex-shrink: 0;
+    cursor: help;
+}
+#tab-vision .vc-preset-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+#tab-vision .vc-preset-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--muted, #94a3b8);
+    cursor: help;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+#tab-vision .vc-preset-chip.is-on {
+    color: #d1fae5;
+    border-color: rgba(52, 211, 153, 0.34);
+    background: rgba(16, 185, 129, 0.12);
+}
+#tab-vision .vc-preset-chip.is-off {
+    opacity: 0.62;
+}
+#tab-vision .vc-preset-chip .vc-chip-val {
+    font-size: 10px;
+    font-weight: 700;
+    padding-left: 4px;
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    letter-spacing: 0.02em;
+}
+#tab-vision .vc-preset-overview {
+    margin-top: 2px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    padding-top: 8px;
+}
+#tab-vision .vc-preset-overview > summary {
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--accent, #6c8cff);
+    user-select: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+#tab-vision .vc-preset-overview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+}
+#tab-vision .vc-preset-tile {
+    display: grid;
+    grid-template-columns: 16px 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 8px;
+    row-gap: 2px;
+    align-items: center;
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    background: rgba(0, 0, 0, 0.18);
+    color: var(--text, #eef2ff);
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+#tab-vision .vc-preset-tile:hover {
+    border-color: var(--accent, #6c8cff);
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.1);
+}
+#tab-vision .vc-preset-tile.is-active {
+    border-color: rgba(52, 211, 153, 0.55);
+    background: rgba(16, 185, 129, 0.11);
+}
+#tab-vision .vc-preset-tile > i {
+    grid-row: 1 / span 2;
+    font-size: 13px;
+    text-align: center;
+}
+#tab-vision .vc-tile-name {
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#tab-vision .vc-tile-meta {
+    font-size: 10.5px;
+    color: var(--muted, #94a3b8);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 #tab-vision .vc-btn-star.is-active {
     color: #fbbf24 !important;

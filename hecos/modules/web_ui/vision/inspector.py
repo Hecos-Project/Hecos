@@ -240,11 +240,15 @@ def _inspect_via_cloud(image_dict: dict, prompt: str, bridge_cfg: dict) -> Optio
             timeout_sec = max(5, int(bridge_cfg.get("timeout_sec") or 35))
         except (TypeError, ValueError):
             timeout_sec = 35
+        try:
+            cloud_temp = max(0.0, min(1.5, float(bridge_cfg.get("temperature")))) if bridge_cfg.get("temperature") is not None else 0.2
+        except (TypeError, ValueError):
+            cloud_temp = 0.2
         completion_kwargs: Dict[str, Any] = {
             "model": model_name,
             "messages": messages,
             "api_key": api_key,
-            "temperature": 0.2,
+            "temperature": cloud_temp,
             "timeout": timeout_sec,
         }
         if bridge_cfg.get("num_predict"):
@@ -338,13 +342,35 @@ def _inspect_via_ollama(image_dict: dict, prompt: str, bridge_cfg: dict) -> Opti
         except (TypeError, ValueError):
             timeout_sec = 60
 
-        options: Dict[str, Any] = {"temperature": 0.15, "num_predict": num_predict}
-        if ollama_cfg.get("num_ctx") is not None:
+        try:
+            temp_val = max(0.0, min(1.5, float(bridge_cfg.get("temperature")))) if bridge_cfg.get("temperature") is not None else 0.15
+        except (TypeError, ValueError):
+            temp_val = 0.15
+        options: Dict[str, Any] = {"temperature": temp_val, "num_predict": num_predict}
+        if bridge_cfg.get("repeat_penalty") is not None:
             try:
-                if int(ollama_cfg["num_ctx"]) > 0:
-                    options["num_ctx"] = int(ollama_cfg["num_ctx"])
+                rp_val = max(0.8, min(1.6, float(bridge_cfg["repeat_penalty"])))
+                if abs(rp_val - 1.0) > 1e-4:
+                    options["repeat_penalty"] = rp_val
             except (TypeError, ValueError):
                 pass
+        # Optional dedicated num_ctx for fast low-VRAM vision calls (0 = inherit system.yaml num_ctx)
+        override_ctx = bridge_cfg.get("num_ctx") or bridge_cfg.get("local_num_ctx")
+        ctx_val = None
+        if override_ctx not in (None, "", 0, "0"):
+            try:
+                if int(override_ctx) > 0:
+                    ctx_val = int(override_ctx)
+            except (TypeError, ValueError):
+                ctx_val = None
+        if ctx_val is None and ollama_cfg.get("num_ctx") is not None:
+            try:
+                if int(ollama_cfg["num_ctx"]) > 0:
+                    ctx_val = int(ollama_cfg["num_ctx"])
+            except (TypeError, ValueError):
+                pass
+        if ctx_val is not None:
+            options["num_ctx"] = ctx_val
         if ollama_cfg.get("num_gpu") is not None:
             try:
                 options["num_gpu"] = int(ollama_cfg["num_gpu"])

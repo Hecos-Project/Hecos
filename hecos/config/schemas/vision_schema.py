@@ -45,6 +45,16 @@ DEFAULT_VISION_INSPECTION_PROMPTS = {
     ),
 }
 
+DEFAULT_LIVE_SPOKEN_MEMORY_PROMPT = (
+    "These are the exact lines you ALREADY said out loud to the user.\n"
+    "1. NEVER repeat, echo, or paraphrase any of them.\n"
+    "2. If the scene is similar to before, advance the conversation naturally like a real person: "
+    "add a fresh angle, a follow-up question, a reaction to a micro-detail you have not mentioned yet, "
+    "or a playful/relevant new thought.\n"
+    "3. If you genuinely have nothing new or interesting to add right now, set `should_comment` to false "
+    "and `comment_text` to an empty string."
+)
+
 
 class VisionBridgeConfig(BaseModel):
     """Configuration for the Vision Bridge / Sidecar (gives vision to text-only models)."""
@@ -56,6 +66,10 @@ class VisionBridgeConfig(BaseModel):
     )
     cloud_model: str = Field(default="gemini/gemini-2.5-flash", description="Cloud vision model for rapid image inspection")
     local_model: str = Field(default="default", description="Ollama vision model (or 'default' to use active chat model)")
+    local_num_ctx: int = Field(
+        default=0, ge=0, le=131072,
+        description="Optional dedicated Ollama num_ctx for Vision Bridge inspections (0 = inherit system.yaml num_ctx; 2048-4096 recommended for fast VRAM-friendly calls)",
+    )
     inspection_prompt_preset: str = Field(
         default="standard",
         description="Selected preset key for the Objective Inspection Prompt (standard, full_scene_background, person_clothing, held_object, ocr_screen, security_anomaly, custom)",
@@ -156,6 +170,10 @@ class VisionCameraHubConfig(BaseModel):
     capture_width: int = Field(default=1920, ge=320, le=3840)
     capture_height: int = Field(default=1080, ge=240, le=2160)
     warmup_frames: int = Field(default=3, ge=0, le=15)
+    max_relay_age_sec: float = Field(
+        default=15.0, ge=2.0, le=120.0,
+        description="Maximum age in seconds for cached BrowserFrameRelay frames before they are treated as stale",
+    )
     omnistage_relay_url: str = Field(
         default="",
         description="Optional OmniStage / go2rtc HTTP frame snapshot URL for zero-conflict shared streaming"
@@ -279,6 +297,17 @@ class VisionFaceIdentityConfig(BaseModel):
     )
 
 
+class VisionLiveCategoryRule(BaseModel):
+    """Per-category rule, tags, & VLM directive for Continuous Live Vision."""
+    label: str = Field(default="", max_length=60)
+    enabled: bool = Field(default=True)
+    priority: int = Field(default=5, ge=1, le=10, description="Priority rank 1..10 (10 = highest; wins when multiple categories appear in the same frame)")
+    cooldown_sec: int = Field(default=120, ge=0, le=7200, description="Base anti-spam cooldown in seconds (used when enforce_category_cooldowns=True)")
+    directive: str = Field(default="", max_length=600, description="Custom instruction sent directly to the VLM explaining what to look for and how strongly to prioritize/react")
+    bypass_global_cooldown: bool = Field(default=False, description="Allow this category to bypass the global min_comment_interval_sec cooldown")
+    tags: List[str] = Field(default_factory=list, description="Reusable user-defined tag/group slugs organizing this category (e.g. people, objects, safety, driving, outdoor)")
+
+
 class VisionLiveVisionConfig(BaseModel):
     """
     Continuous Live Vision Watcher ("Eyes Always Open"):
@@ -340,9 +369,26 @@ class VisionLiveVisionConfig(BaseModel):
             "activity_change": 420,
             "person_entered": 300,
             "environment": 900,
+            "appearance": 180,
             "alert": 30,
         },
         description="Per-category anti-spam cooldown in seconds so ongoing states (e.g. a meal) are commented once",
+    )
+    enforce_category_cooldowns: bool = Field(
+        default=True,
+        description="When False, categories only label and route events without blocking repeated observations",
+    )
+    custom_categories: List[str] = Field(
+        default_factory=list,
+        description="Optional user-defined Live Vision categories merged with built-in categories",
+    )
+    category_tags: List[str] = Field(
+        default_factory=list,
+        description="User-defined reusable tag/group slugs used to organize, filter, and bulk-toggle Live Vision category rules",
+    )
+    category_rules: Dict[str, VisionLiveCategoryRule] = Field(
+        default_factory=dict,
+        description="Per-category custom directives, priorities (1..10), cooldowns, enabled flags, and global-cooldown bypass (overrides built-in defaults & legacy lists)",
     )
     vlm_max_resolution_px: int = Field(
         default=640, ge=0, le=4096,
@@ -359,6 +405,77 @@ class VisionLiveVisionConfig(BaseModel):
     vlm_timeout_sec: int = Field(
         default=25, ge=5, le=120,
         description="HTTP timeout in seconds per Live Vision VLM call",
+    )
+    vlm_num_ctx: int = Field(
+        default=0, ge=0, le=131072,
+        description="Dedicated Ollama num_ctx override for Live Vision checks (0 = inherit system.yaml num_ctx; 2048-4096 recommended for fast low-VRAM inference)",
+    )
+    vlm_temperature: float = Field(
+        default=0.15, ge=0.0, le=1.2,
+        description="Sampling temperature for Live Vision VLM calls (0.15 = strict JSON, 0.45-0.65 = natural human commentary)",
+    )
+    history_window: int = Field(
+        default=4, ge=0, le=5,
+        description="Number of previous scene summaries passed back to the VLM (0-1 prevents repetition lock so clothing/body/objects are re-inspected fresh)",
+    )
+    spoken_memory_window: int = Field(
+        default=5, ge=0, le=12,
+        description="Number of recent spoken/emitted lines (`comment_text`) passed to the VLM separately from `scene_summary` so it remembers what it already said and adds something new",
+    )
+    spoken_memory_prompt_enabled: bool = Field(
+        default=True,
+        description="Inject the visible, editable Spoken Memory anti-repetition directive alongside recent spoken lines",
+    )
+    spoken_memory_prompt: str = Field(
+        default=DEFAULT_LIVE_SPOKEN_MEMORY_PROMPT,
+        max_length=1500,
+        description="Editable directive explaining how Live Vision should avoid repeating recent spoken lines and progress the conversation naturally",
+    )
+    commentary_rule_prompt: str = Field(
+        default="",
+        max_length=1500,
+        description="Optional custom override replacing the built-in selective/continuous/silent_context commentary rule directive (empty = mode default)",
+    )
+    vlm_repeat_penalty: float = Field(
+        default=1.0, ge=0.8, le=1.6,
+        description="Optional Ollama repeat_penalty applied to Live Vision calls (1.0 = neutral/off, 1.1-1.25 reduces repeated phrasing)",
+    )
+    use_persona_in_single_pass: bool = Field(
+        default=True,
+        description="Inject active Global Preset persona name and tone hint into single-pass VLM commentary",
+    )
+    ignore_stale_relay_frames: bool = Field(
+        default=True,
+        description="Skip Live Vision ticks when BrowserFrameRelay returns the exact same frozen frame sequence",
+    )
+    commentary_mode: Literal["selective", "continuous", "silent_context"] = Field(
+        default="selective",
+        description="selective (comment only notable fresh changes) | continuous (comment every observed change/state) | silent_context (update Chat live scene context without proactive popups)",
+    )
+    single_pass_commentary: bool = Field(
+        default=False,
+        description="Generate the spoken/chat commentary directly inside the same VLM call (avoids a second Ollama call for faster live reactions)",
+    )
+    observation_focus: List[str] = Field(
+        default_factory=list,
+        description="Legacy focus tag list (superseded by unified Category Rules & Tags when category_rules is configured)",
+    )
+    custom_focus_prompt: str = Field(
+        default="",
+        max_length=1200,
+        description="Optional custom user instruction appended to the Live Vision VLM prompt",
+    )
+    duplicate_window_sec: int = Field(
+        default=60, ge=0, le=600,
+        description="Minimum deduplication window in seconds suppressing identical category+subject+action repeats (0 disables duplicate suppression)",
+    )
+    pause_when_commentary_active: bool = Field(
+        default=True,
+        description="Skip starting the next VLM check while a previous Live Vision proactive commentary LLM call is still running on the GPU",
+    )
+    emit_severity: Literal["auto", "info", "important", "critical"] = Field(
+        default="auto",
+        description="Event Bus severity override for vision.live.* commentary/interaction events (auto = match urgency and event type)",
     )
     live_category_cooldown_scale: float = Field(
         default=0.25, ge=0.05, le=1.0,

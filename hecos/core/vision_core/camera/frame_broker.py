@@ -47,39 +47,18 @@ class EphemeralFrame:
         max_px: int = 0,
         jpeg_quality: int = 85,
     ) -> dict:
-        """Encode frame in RAM as base64 JPEG, optionally downscaling max dimension to max_px (0 = native)."""
-        raw_bytes = self.jpeg_bytes
-        try:
-            px_limit = int(max_px or 0)
-        except (TypeError, ValueError):
-            px_limit = 0
-        try:
-            q_val = max(30, min(100, int(jpeg_quality or 85)))
-        except (TypeError, ValueError):
-            q_val = 85
+        """Encode frame in RAM as base64 JPEG (fast BGR OpenCV resize when available)."""
+        from hecos.core.vision_core.camera.frame_encoder import encode_frame_to_b64_dict
 
-        if px_limit > 0 and raw_bytes:
-            try:
-                import io
-                from PIL import Image
-
-                with Image.open(io.BytesIO(raw_bytes)) as img:
-                    w, h = img.size
-                    if max(w, h) > px_limit:
-                        rgb = img.convert("RGB")
-                        resampling = getattr(Image, "Resampling", Image).LANCZOS
-                        rgb.thumbnail((px_limit, px_limit), resampling)
-                        buf = io.BytesIO()
-                        rgb.save(buf, format="JPEG", quality=q_val, optimize=True)
-                        raw_bytes = buf.getvalue()
-            except Exception as exc:
-                logger.debug(f"[VISION:FRAME] RAM downscale skipped ({exc}); using native frame.")
-
-        return {
-            "data_b64": base64.b64encode(raw_bytes).decode("utf-8"),
-            "mime_type": "image/jpeg",
-            "name": name,
-        }
+        return encode_frame_to_b64_dict(
+            bgr=self.bgr,
+            jpeg_bytes=self.jpeg_bytes,
+            width=self.width,
+            height=self.height,
+            name=name,
+            max_px=max_px,
+            jpeg_quality=jpeg_quality,
+        )
 
     def wipe(self) -> None:
         """Best-effort reference drop for strict RAM hygiene."""
@@ -287,13 +266,18 @@ def capture_ephemeral_frame(
     relay = get_browser_relay()
 
     # 1. Explicit Browser Relay or zero-conflict fallback when browser owns USB cam
+    max_relay_age = float(getattr(cfg, "max_relay_age_sec", 15.0) or 15.0)
     if target_id == "browser" or (cfg.prefer_browser_relay and target_id.startswith("usb_")):
-        relay_max_age = 35.0 if allow_backoff else None
+        relay_max_age = max_relay_age if allow_backoff else None
         fresh = relay.get_fresh_frame(max_age_sec=relay_max_age)
         if fresh:
-            raw_jpg, label, _age = fresh
+            raw_jpg, label, age = fresh
             frame = decode_jpeg_bytes(raw_jpg, source_id="browser", source_kind="browser_relay")
             if frame is not None:
+                frame.seq = relay.get_seq()
+                upd = relay.get_updated_at()
+                if upd > 0:
+                    frame.captured_at = upd
                 return frame
         if target_id == "browser":
             return None
@@ -413,11 +397,15 @@ def capture_ephemeral_frame(
             )
     # Last-resort fallback for throttled background browser tabs still holding hardware USB lock
     if frame is None and cfg.prefer_browser_relay and target_id.startswith("usb_"):
-        recent = get_browser_relay().get_fresh_frame(max_age_sec=60.0)
+        recent = get_browser_relay().get_fresh_frame(max_age_sec=max_relay_age)
         if recent:
             raw_jpg, _, age = recent
             fallback_fr = decode_jpeg_bytes(raw_jpg, source_id="browser", source_kind="browser_relay")
             if fallback_fr is not None:
+                fallback_fr.seq = relay.get_seq()
+                upd = relay.get_updated_at()
+                if upd > 0:
+                    fallback_fr.captured_at = upd
                 logger.debug(
                     f"[VISION:BROKER] Hardware '{target_id}' busy; served recent Browser Relay frame (age={age:.1f}s)."
                 )

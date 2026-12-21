@@ -33,6 +33,9 @@ def analyze_ephemeral_scene(
     jpeg_quality: Optional[int] = None,
     num_predict: Optional[int] = None,
     timeout_sec: Optional[int] = None,
+    num_ctx: Optional[int] = None,
+    temperature: Optional[float] = None,
+    repeat_penalty: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Run privacy-gated visual inspection on a RAM-only EphemeralFrame."""
     if frame is None or not frame.jpeg_bytes:
@@ -49,6 +52,12 @@ def analyze_ephemeral_scene(
         bridge["num_predict"] = int(num_predict)
     if timeout_sec is not None:
         bridge["timeout_sec"] = int(timeout_sec)
+    if num_ctx is not None and int(num_ctx) > 0:
+        bridge["num_ctx"] = int(num_ctx)
+    if temperature is not None:
+        bridge["temperature"] = max(0.0, min(1.5, float(temperature)))
+    if repeat_penalty is not None:
+        bridge["repeat_penalty"] = max(0.8, min(1.6, float(repeat_penalty)))
 
     allow_cloud = (
         bool(cfg.optical_privacy.cloud_vision_unlocked)

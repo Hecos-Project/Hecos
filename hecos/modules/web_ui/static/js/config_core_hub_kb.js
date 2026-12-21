@@ -485,7 +485,7 @@ if (!window._hubKeyNavAttached) {
                     if (delta > 0 && curPage < totalPages) {
                         window.HUB_CAT_PAGES[st.catId] = curPage + 1;
                         st.moduleId = null;
-                        window.renderConfigHub(typeof viewMode !== 'undefined' ? viewMode : 'tabs');
+                        window.renderConfigHub(typeof window.viewMode === 'string' ? window.viewMode : (typeof viewMode !== 'undefined' ? viewMode : 'wall'));
                         const newHub = _getActiveHubContainer();
                         const newGrp = newHub ? newHub.querySelector(`.category-group[data-cat-id="${st.catId}"]`) : null;
                         const newItems = _getHubGroupItems(newGrp);
@@ -494,7 +494,7 @@ if (!window._hubKeyNavAttached) {
                     } else if (delta < 0 && curPage > 1) {
                         window.HUB_CAT_PAGES[st.catId] = curPage - 1;
                         st.moduleId = null;
-                        window.renderConfigHub(typeof viewMode !== 'undefined' ? viewMode : 'tabs');
+                        window.renderConfigHub(typeof window.viewMode === 'string' ? window.viewMode : (typeof viewMode !== 'undefined' ? viewMode : 'wall'));
                         const newHub = _getActiveHubContainer();
                         const newGrp = newHub ? newHub.querySelector(`.category-group[data-cat-id="${st.catId}"]`) : null;
                         const newItems = _getHubGroupItems(newGrp);

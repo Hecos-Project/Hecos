@@ -29,8 +29,12 @@ let uiState = {
     collapsedCategories: []
 };
 
-// View / navigation state
-let viewMode = localStorage.getItem('hecos-config-view') || 'tabs';
+// View / navigation state (default: Wall View)
+const _savedHubView = (() => {
+    try { return localStorage.getItem('hecos-config-view'); } catch (_) { return null; }
+})();
+let viewMode = (_savedHubView === 'tabs' || _savedHubView === 'wall') ? _savedHubView : 'wall';
+window.viewMode = viewMode;
 const navType   = window.performance?.getEntriesByType("navigation")[0]?.type;
 const isRefresh = navType === 'reload';
 let rawHash = window.location.hash.substring(1);
@@ -60,6 +64,7 @@ window._panelFetching = _panelFetching;
 window.initAll            = initAll;
 window.showTab            = showTab;
 window.setViewMode        = setViewMode;
+window.getViewMode        = () => window.viewMode || viewMode || 'wall';
 window.renderConfigHub    = renderConfigHub;
 window.renderFilterTabs   = renderFilterTabs;
 window.setCategoryFilter  = setCategoryFilter;

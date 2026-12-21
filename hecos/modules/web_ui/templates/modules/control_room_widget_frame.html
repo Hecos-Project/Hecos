@@ -202,7 +202,7 @@ window.HECOS_WIDGET_CAM_CODE = {{ (widget_cam_code or '') | tojson }};
 <!-- Load widget-specific JS -->
 {% if ext_manifest and ext_manifest.scripts %}
   {% for script in ext_manifest.scripts %}
-  <script src="/ext/{{ tpl_id }}/{{ script }}?v={{ version }}"></script>
+  <script src="/ext/{{ tpl_id }}/{{ script }}?v={{ version }}&t=20261221_crhub1"></script>
   {% endfor %}
 {% endif %}
 
