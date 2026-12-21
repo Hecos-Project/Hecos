@@ -204,35 +204,6 @@
         "category": "PLUGINS",
         "slash_commands": []
     },
-    "CODER": {
-        "description": "Software Development, AI Coding & Workspace Runner Suite. Provides Aider multi-file coding, AST Repo Map, Git checkpoints, Project Test Runner, Workspace process manager, and CLI bridge.",
-        "commands": {
-            "check_syntax": "Checks syntax of a Python (.py), JSON (.json), YAML (.yaml/.yml), JS/TS, CSS, or HTML file on disk.",
-            "get_app_logs": "Reads live status and log output of a managed workspace application.",
-            "git_checkpoint": "Saves a non-destructive Git checkpoint snapshot (tracked + untracked files) without mutating HEAD.",
-            "git_diff": "Shows unified Git diff (size-capped) for the repository or a specific file.",
-            "git_restore": "Restores a file (or the full tree when confirm_all=True) from HEAD or a saved checkpoint.",
-            "git_status": "Inspects Git branch and modified/untracked files inside a project repository.",
-            "list_running_apps": "Lists all active and recent workspace runs, including orphaned OS processes.",
-            "open_coding_cli": "Opens a native Windows coding CLI window for a workspace project ('aider', 'shell', or 'trace').",
-            "probe_url": "Tests a local running web server URL and referenced static CSS/JS assets.",
-            "project_tree": "Generates a compact project folder tree.",
-            "repo_map": "Generates a compact multi-language AST map (files, classes, functions, line numbers) for a codebase.",
-            "run_aider_task": "Delegates a multi-file refactor/generation task to isolated Aider CLI (if installed).",
-            "run_project_test": "Runs a real Python script, unittest, or pytest suite inside an authorized workspace/project.",
-            "search_code": "Searches text/code recursively inside a project or module directory.",
-            "start_app": "Starts a persistent workspace script, local web server, or desktop GUI app.",
-            "stop_app": "Stops a running workspace application by run_id, OS PID, project folder/name, or 'all'.",
-            "stop_project_processes": "Stops all managed and orphaned OS processes locking a workspace project or file."
-        },
-        "status": "ONLINE (Coder Suite Active)",
-        "example": "",
-        "routing_instructions": "",
-        "is_class_based": true,
-        "icon": "",
-        "category": "PLUGINS",
-        "slash_commands": []
-    },
     "DASHBOARD": {
         "description": "plugin_dashboard_desc",
         "commands": {
@@ -1660,7 +1631,7 @@
         "commands": {
             "status": "Returns the current status of the Remote Triggers module and PTT bus."
         },
-        "status": "[REMOTE_TRIGGERS] PTT idle. Last source: keyboard_hotkey.",
+        "status": "[REMOTE_TRIGGERS] PTT idle. Last source: .",
         "example": "",
         "routing_instructions": "",
         "is_class_based": true,
