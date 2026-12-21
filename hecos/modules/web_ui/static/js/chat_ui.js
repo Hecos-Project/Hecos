@@ -1,185 +1,4 @@
-/**
- * chat_ui.js
- * Handles general DOM interactions, keyboard shortcuts, plugins sidebar, and UI state polling.
- */
-
-window.I18N = window.I18N || {};
-
-const chatArea   = document.getElementById('chat-area');
-const userInput  = document.getElementById('user-input');
-const sendBtn    = document.getElementById('send-btn');
-
-window.chatArea = chatArea;
-window.userInput = userInput;
-window.sendBtn = sendBtn;
-
-window.isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-
-// --- Input History Logic ---
-window._ihIndex = -1;
-window._ihDraft = "";
-
-window.saveInputHistory = function(text) {
-    const cfg = (window.cfg && window.cfg.input_history) ? window.cfg.input_history : { enabled: true, persist: true, deduplicate: true, max_entries: 5 };
-    console.log('[InputHistory:Web] saveInputHistory called. enabled=', cfg.enabled, 'text=', text);
-    if (!cfg.enabled) { console.log('[InputHistory:Web] Disabled, skipping.'); return; }
-    
-    let hist = [];
-    const storage = cfg.persist ? localStorage : sessionStorage;
-    try { hist = JSON.parse(storage.getItem('hecos_ih') || '[]'); } catch(e){ console.warn('[InputHistory:Web] Parse error:', e); }
-    
-    if (cfg.deduplicate && hist.length > 0 && hist[hist.length - 1] === text) {
-        console.log('[InputHistory:Web] Deduplicate: same as last entry, skipping.');
-        window._ihIndex = -1;
-        return;
-    }
-    
-    hist.push(text);
-    if (hist.length > (cfg.max_entries || 5)) hist = hist.slice(-(cfg.max_entries || 5));
-    
-    storage.setItem('hecos_ih', JSON.stringify(hist));
-    window._ihIndex = -1;
-    window._ihDraft = "";
-    console.log('[InputHistory:Web] Saved. Total entries:', hist.length, '| Storage:', cfg.persist ? 'localStorage' : 'sessionStorage');
-};
-
-window.clearInputHistory = function() {
-    localStorage.removeItem('hecos_ih');
-    sessionStorage.removeItem('hecos_ih');
-    window._ihIndex = -1;
-    console.log('[InputHistory:Web] History cleared.');
-};
-
-function _initInputHistoryListener() {
-    const inp = document.getElementById('user-input');
-    if (!inp) {
-        console.warn('[InputHistory:Web] user-input element not found, will retry...');
-        setTimeout(_initInputHistoryListener, 500);
-        return;
-    }
-    console.log('[InputHistory:Web] Listener registered on #user-input');
-    inp.addEventListener('keydown', function(e) {
-        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-        
-        const cfg = (window.cfg && window.cfg.input_history) ? window.cfg.input_history : { enabled: true, persist: true };
-        if (!cfg.enabled) { console.log('[InputHistory:Web] Disabled.'); return; }
-        
-        const storage = cfg.persist ? localStorage : sessionStorage;
-        let hist = [];
-        try { hist = JSON.parse(storage.getItem('hecos_ih') || '[]'); } catch(err){}
-        
-        console.log('[InputHistory:Web] ArrowKey pressed. History size:', hist.length, '| idx:', window._ihIndex);
-        
-        if (hist.length === 0) {
-            console.log('[InputHistory:Web] No history in storage.');
-            // Show a brief hint below the input box
-            let hint = document.getElementById('_ih_empty_hint');
-            if (!hint) {
-                hint = document.createElement('div');
-                hint.id = '_ih_empty_hint';
-                hint.style.cssText = [
-                    'position:absolute', 'bottom:calc(100% + 6px)', 'left:50%',
-                    'transform:translateX(-50%)', 'background:rgba(30,30,40,0.92)',
-                    'color:#aaa', 'font-size:12px', 'padding:5px 14px',
-                    'border-radius:8px', 'pointer-events:none',
-                    'border:1px solid rgba(255,255,255,0.08)',
-                    'white-space:nowrap', 'opacity:0',
-                    'transition:opacity 0.2s ease', 'z-index:9999'
-                ].join(';');
-                hint.textContent = '⏱ No input history yet — type a message and press Enter';
-                (inp.parentElement || document.body).style.position = 'relative';
-                (inp.parentElement || document.body).appendChild(hint);
-            }
-            hint.style.opacity = '1';
-            clearTimeout(hint._hideTimer);
-            hint._hideTimer = setTimeout(() => { hint.style.opacity = '0'; }, 2000);
-            e.preventDefault();
-            return;
-        }
-
-        if (window._ihIndex === -1) {
-            window._ihDraft = inp.value;
-            window._ihIndex = hist.length;
-        }
-
-        if (e.key === 'ArrowUp') {
-            if (window._ihIndex > 0) window._ihIndex--;
-        } else {
-            if (window._ihIndex < hist.length) window._ihIndex++;
-        }
-
-        if (window._ihIndex >= hist.length) {
-            inp.value = window._ihDraft;
-            window._ihIndex = -1;
-        } else {
-            inp.value = hist[window._ihIndex];
-        }
-        if (typeof window.autoResize === 'function') window.autoResize(inp);
-        console.log('[InputHistory:Web] Set input to:', inp.value, '| idx:', window._ihIndex);
-        e.preventDefault();
-    });
-}
-
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', _initInputHistoryListener);
-} else {
-    _initInputHistoryListener();
-}
-// ---------------------------
-
-window.hideWelcome = function() {
-  if (window.HecosWelcome) window.HecosWelcome.hide();
-};
-
-window.autoResize = function(ta) {
-  ta.style.height = 'auto';
-  ta.style.height = Math.min(ta.scrollHeight, 160) + 'px';
-};
-
-window.handleKey = function(e) {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault();
-    if (window.sendMessage) window.sendMessage();
-  }
-};
-
-window.startPrompt = function(text) {
-  if (window.HecosWelcome) {
-    window.HecosWelcome.startPrompt(text);
-  } else if (userInput) {
-    userInput.value = text;
-    window.autoResize(userInput);
-    if (window.sendMessage) window.sendMessage();
-  }
-};
-
-window.clearChat = async function() {
-  // If chat history manager is available, create a new session (handles auto-wipe internally)
-  if (window.newChatSession) {
-    await window.newChatSession();
-    return;  // newChatSession already calls clearChat UI-side
-  }
-  // Fallback: just clear the DOM
-  window.chatHistory = [];
-  if (chatArea) chatArea.innerHTML = '';
-  if (window.HecosWelcome) window.HecosWelcome.show();
-};
-
-window._clearChatDOM = function() {
-  window.chatHistory = [];
-  if (chatArea) chatArea.innerHTML = '';
-  if (window.HecosWelcome) window.HecosWelcome.show();
-};
-
-window.clearInput = function() {
-  if (window.userInput) {
-    window.userInput.value = '';
-    window.autoResize(window.userInput);
-    if (!window.isMobile && window.innerWidth > 768) {
-      window.userInput.focus();
-    }
-  }
-};
+// chat_ui.js — Audio/Stream Stop Controls, Status Polling & UI Toggles (input helpers in chat_ui_input.js)
 
 window.stopAudioPlayback = function() {
   if (window._hecosAckAudio) {
@@ -187,12 +6,18 @@ window.stopAudioPlayback = function() {
     window._hecosAckAudio = null;
   }
   if (window.currentAudio) {
-    window.currentAudio.pause();
-    // Only clear src for the global singleton player. Historical players must retain their src to be re-playable.
-    if (window.currentAudio === window.HecosTTSPlayer) {
-        window.currentAudio.src = '';
+    try { window.currentAudio.pause(); } catch (_) {}
+    // Keep blob-backed player src intact so the inline Play button and Spacebar can still replay/toggle
+    const src = String(window.currentAudio.src || '');
+    if (window.currentAudio === window.HecosTTSPlayer && src.startsWith('data:')) {
+      window.currentAudio.src = '';
+      window.currentAudio = null;
+    } else if (Number.isFinite(window.currentAudio.duration)) {
+      try { window.currentAudio.currentTime = 0; } catch (_) {}
     }
-    window.currentAudio = null;
+  }
+  if (typeof window.companionStopAudio === 'function') {
+    try { window.companionStopAudio({ fromStopAll: true }); } catch (_) {}
   }
   try { fetch('/api/audio/stop', {method: 'POST'}).catch(()=>{}); } catch(e) {}
 };
@@ -204,7 +29,9 @@ window.stopAudioPlayback = function() {
  * Returns true if there was audio to stop, false otherwise.
  */
 window.stopTTS = function() {
-  let hadAudio = !!(window.currentAudio && !window.currentAudio.paused);
+  const hasMainAudio = !!(window.currentAudio && !window.currentAudio.paused);
+  const hasCompanionAudio = !!(typeof window.companionIsAudioPlaying === 'function' && window.companionIsAudioPlaying());
+  let hadAudio = hasMainAudio || hasCompanionAudio;
   console.log("[Audio] stopTTS triggered, hadAudio:", hadAudio);
   window.stopAudioPlayback();
   if (window.HecosAudioBus) window.HecosAudioBus.stopAll('main_chat');
@@ -219,23 +46,37 @@ window.stopTTS = function() {
   return hadAudio;
 };
 
+function _hasActiveGenerationState() {
+  const hasLocalStream = typeof window.hasActiveChatStreams === 'function' && window.hasActiveChatStreams();
+  const hasTrackerStream = Boolean(window.HecosChatStatus && typeof window.HecosChatStatus.hasActiveStream === 'function' && window.HecosChatStatus.hasActiveStream());
+  return Boolean(window.isStreaming || window._liveBackendAiBubble || hasLocalStream || hasTrackerStream);
+}
+
 /**
  * Stop ONLY LLM generation + reset chat state so new commands can be sent.
  * Returns true if there was an active generation, false otherwise.
  */
 window.stopGeneration = function() {
-  const wasStreaming = !!window.isStreaming;
-  console.log("[Chat] stopGeneration triggered, wasStreaming:", wasStreaming);
-  if (!wasStreaming) return false;
+  const wasActive = _hasActiveGenerationState();
+  console.log("[Chat] stopGeneration triggered, wasActive:", wasActive);
+  if (!wasActive) return false;
 
   try { fetch('/api/system/stop', {method: 'POST'}).catch(()=>{}); } catch(e) {}
-  
-  if (window.HecosChatStatus && window.chatHistoryState?.activeSessionId) {
-    window.HecosChatStatus.markStreamEnd(window.chatHistoryState.activeSessionId, 'stopped');
+  if (typeof window.abortActiveChatStreams === 'function') {
+    window.abortActiveChatStreams('stopped');
+  }
+
+  if (window.HecosChatStatus) {
+    const activeSids = typeof window.HecosChatStatus.getActiveStreamingSessionIds === 'function'
+      ? window.HecosChatStatus.getActiveStreamingSessionIds()
+      : [];
+    const curSid = window.chatHistoryState?.activeSessionId;
+    if (curSid && !activeSids.includes(curSid)) activeSids.push(curSid);
+    activeSids.forEach(sid => window.HecosChatStatus.markStreamEnd(sid, 'stopped'));
   }
   if (window.AgentUI) window.AgentUI.finalize();
   window.isStreaming = false;
-  if (sendBtn) sendBtn.disabled = false;
+  if (window.sendBtn) window.sendBtn.disabled = false;
   if (window._liveBackendAiBubble) {
     window._liveBackendAiBubble.innerHTML = `<em style="color:var(--muted)"><i class="fas fa-ban"></i> ${window.I18N?.webui_chat_interrupted || 'Stopped'}</em>`;
     window._liveBackendAiBubble = null;
@@ -251,25 +92,34 @@ window.stopGeneration = function() {
 window.stopAll = function() {
   console.log("[System] stopAll triggered — stopping TTS + LLM");
 
-  // Stop audio
+  // Stop audio & voice transcription
+  if (typeof window.abortWebAudioTranscription === 'function') {
+    window.abortWebAudioTranscription('stop_all');
+  }
   window.stopAudioPlayback();
   if (window.HecosAudioBus) window.HecosAudioBus.stopAll('main_chat');
   if (window.showStopVoiceBtn) window.showStopVoiceBtn(false);
 
-  // Stop backend generation
+  // Stop backend generation and close any active SSE/fetch stream
   try { fetch('/api/audio/stop', {method: 'POST'}).catch(()=>{}); } catch(e) {}
   try { fetch('/api/system/stop', {method: 'POST'}).catch(()=>{}); } catch(e) {}
+  if (typeof window.abortActiveChatStreams === 'function') {
+    window.abortActiveChatStreams('stopped');
+  }
 
   // Reset chat state unconditionally to recover from any stuck state
   if (window.HecosChatStatus) {
-    if (window.chatHistoryState?.activeSessionId) {
-      window.HecosChatStatus.markStreamEnd(window.chatHistoryState.activeSessionId, 'stopped');
-    }
+    const activeSids = typeof window.HecosChatStatus.getActiveStreamingSessionIds === 'function'
+      ? window.HecosChatStatus.getActiveStreamingSessionIds()
+      : [];
+    const curSid = window.chatHistoryState?.activeSessionId;
+    if (curSid && !activeSids.includes(curSid)) activeSids.push(curSid);
+    activeSids.forEach(sid => window.HecosChatStatus.markStreamEnd(sid, 'stopped'));
     window.HecosChatStatus.clearSpeakingLocal();
   }
   if (window.AgentUI) window.AgentUI.finalize();
   window.isStreaming = false;
-  if (sendBtn) sendBtn.disabled = false;
+  if (window.sendBtn) window.sendBtn.disabled = false;
   if (window._liveBackendAiBubble) {
     window._liveBackendAiBubble.innerHTML = `<em style="color:var(--muted)"><i class="fas fa-ban"></i> ${window.I18N?.webui_chat_interrupted || 'Stopped'}</em>`;
     window._liveBackendAiBubble = null;
@@ -293,9 +143,11 @@ window.stopVoice = async function() {
 window.updateStopAllBtn = function() {
   const btn = document.getElementById('stop-all-btn');
   if (!btn) return;
-  const isTTSActive = !!(window.currentAudio && !window.currentAudio.paused);
-  const isLLMActive = !!window.isStreaming;
-  const isActive = isTTSActive || isLLMActive;
+  const isCompanionActive = !!(typeof window.companionIsAudioPlaying === 'function' && window.companionIsAudioPlaying());
+  const isTTSActive = !!(window.currentAudio && !window.currentAudio.paused) || isCompanionActive;
+  const isLLMActive = _hasActiveGenerationState();
+  const isVoiceSttActive = !!(window.isWebAudioRecording || window._webptt_transcribeAbortController);
+  const isActive = isTTSActive || isLLMActive || isVoiceSttActive;
   btn.disabled = !isActive;
   btn.classList.toggle('active', isActive);
 };
@@ -306,13 +158,20 @@ document.addEventListener('keydown', function(e) {
   // Toggle audio with Spacebar, but not if user is typing in an input
   if (e.key === ' ' || e.code === 'Space') {
     const active = document.activeElement;
-    if (!active || (active.tagName !== 'INPUT' && active.tagName !== 'TEXTAREA' && !active.isContentEditable)) {
-      if (window.currentAudio) {
+    if (!active || (active.tagName !== 'INPUT' && active.tagName !== 'TEXTAREA' && active.tagName !== 'SELECT' && !active.isContentEditable)) {
+      const targetAudio = (window.currentAudio && window.currentAudio.src)
+        ? window.currentAudio
+        : document.querySelector('#chat-area .msg.ai:last-of-type .audio-badge audio');
+      if (targetAudio) {
         e.preventDefault();
-        if (window.currentAudio.paused) {
-          window.currentAudio.play().catch(err => console.warn('[Audio] Spacebar play blocked:', err));
+        window.currentAudio = targetAudio;
+        if (targetAudio.paused || targetAudio.ended) {
+          if (targetAudio.ended) {
+            try { targetAudio.currentTime = 0; } catch (_) {}
+          }
+          targetAudio.play().catch(err => console.warn('[Audio] Spacebar play blocked:', err));
         } else {
-          window.currentAudio.pause();
+          targetAudio.pause();
         }
       }
     }
@@ -325,6 +184,10 @@ document.addEventListener('keydown', function(e) {
     window.open('/hecos/config/ui', '_blank'); 
   }
   if (e.key === 'F8') { e.preventDefault(); if(window.togglePTT) window.togglePTT(); }
+  if (!window.HKS && e.altKey && (e.key === 'v' || e.key === 'V')) {
+    e.preventDefault();
+    if (window.toggleLiveVision) window.toggleLiveVision();
+  }
 });
 
 window.updateGlobalVolume = function(val) {
@@ -332,6 +195,7 @@ window.updateGlobalVolume = function(val) {
   window.globalTTSVolume = vol;
   localStorage.setItem('hecos_global_volume', val);
   if (window.HecosTTSPlayer) window.HecosTTSPlayer.volume = vol;
+  if (typeof window.companionSetVolume === 'function') window.companionSetVolume(vol);
   
   // Update all other historical players currently in the DOM
   document.querySelectorAll('.audio-badge audio').forEach(player => {
@@ -458,6 +322,21 @@ window.refreshStatus = async function() {
     if (window._applyTTSState) window._applyTTSState(d.tts === 'ON');
     // PTT can only be ON if MIC is also ON — enforce this dependency client-side
     if (window._applyPTTState) window._applyPTTState(micIsOn && pttIsOn);
+    if (d.audio_backend && typeof d.audio_backend === 'object') {
+        window.HecosAudioStatus = d.audio_backend;
+    }
+    if (typeof window.updateSidebarAudioTooltips === 'function') {
+        window.updateSidebarAudioTooltips(window.HecosAudioStatus);
+    }
+    if (!sessionOverrideActive && window.sfUpdateTooltip && window.sfState?.globalDefaultSoul) {
+        window.sfUpdateTooltip(window.sfState.globalDefaultSoul, window.sfState.globalDefaultSoulId);
+    }
+    if (window.HecosChatStatus && typeof window.HecosChatStatus.syncBackendSpeaking === 'function') {
+        window.HecosChatStatus.syncBackendSpeaking(Boolean(d.system_speaking), {
+            sessionId: d.speaking_session_id || null,
+            personaName: d.speaking_persona || '',
+        });
+    }
     
 
 

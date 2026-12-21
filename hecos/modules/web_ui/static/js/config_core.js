@@ -29,8 +29,12 @@ let uiState = {
     collapsedCategories: []
 };
 
-// View / navigation state
-let viewMode = localStorage.getItem('hecos-config-view') || 'tabs';
+// View / navigation state (default: Wall View)
+const _savedHubView = (() => {
+    try { return localStorage.getItem('hecos-config-view'); } catch (_) { return null; }
+})();
+let viewMode = (_savedHubView === 'tabs' || _savedHubView === 'wall') ? _savedHubView : 'wall';
+window.viewMode = viewMode;
 const navType   = window.performance?.getEntriesByType("navigation")[0]?.type;
 const isRefresh = navType === 'reload';
 let rawHash = window.location.hash.substring(1);
@@ -60,6 +64,7 @@ window._panelFetching = _panelFetching;
 window.initAll            = initAll;
 window.showTab            = showTab;
 window.setViewMode        = setViewMode;
+window.getViewMode        = () => window.viewMode || viewMode || 'wall';
 window.renderConfigHub    = renderConfigHub;
 window.renderFilterTabs   = renderFilterTabs;
 window.setCategoryFilter  = setCategoryFilter;
@@ -78,20 +83,45 @@ function _updateWelcomeModeDesc(mode) {
     if (val === 'classic') {
         descEl.innerHTML = '<strong>Classic Mode:</strong> Always shows the System Logo and the "Capability Chips" carousel without switching to the 3D Avatar card.';
     } else if (val === 'avatar') {
-        descEl.innerHTML = '<strong>Avatar Mode:</strong> Skips the capability chips and displays only the 3D flipping Avatar card for the active persona.';
+        descEl.innerHTML = '<strong>Avatar Mode:</strong> Skips the capability chips and displays only the 3D flipping Avatar card for the active Soul.';
     } else {
         descEl.innerHTML = '<strong>Hybrid Mode:</strong> Shows the "Capability Chips" on startup. When you click the chat area or text input, they fade out to reveal the 3D Avatar card.';
     }
 }
 window._updateWelcomeModeDesc = _updateWelcomeModeDesc;
 
+function _updateCursorStylePreview(style) {
+    const s = ['console', 'cli_squares', 'dots'].includes(style) ? style : 'console';
+    for (const id of ['chatui-cursor-preview', 'agent-cursor-preview']) {
+        const prevEl = document.getElementById(id);
+        if (prevEl) prevEl.className = `hecos-cursor-prev prev-${s}`;
+    }
+}
+window._updateCursorStylePreview = _updateCursorStylePreview;
+
+function broadcastAgentConfig(agentCfg) {
+    if (!agentCfg || typeof agentCfg !== 'object') return;
+    const payload = { type: 'agent_config_updated', agent: agentCfg, ts: Date.now() };
+    try {
+        if (typeof BroadcastChannel !== 'undefined') {
+            const ch = new BroadcastChannel('hecos_chat_ui');
+            ch.postMessage(payload);
+            ch.close();
+        }
+    } catch (_) {}
+    try {
+        localStorage.setItem('hecos_chat_ui_sync', JSON.stringify(payload));
+    } catch (_) {}
+}
+window.broadcastAgentConfig = broadcastAgentConfig;
+
 function broadcastChatUiConfig(opts = {}) {
     const wui = (window.cfg && window.cfg.plugins && window.cfg.plugins.WEB_UI) ? window.cfg.plugins.WEB_UI : {};
     const modeEl = document.getElementById('chatui-welcome-mode');
+    const cursorEl = document.getElementById('chatui-cursor-style') || document.getElementById('agent-cursor-style');
     const newFirstEl = document.getElementById('wui-dcc-new-first');
     const hoursEl = document.getElementById('wui-dcc-highlight-hours');
     const msgSaveEl = document.getElementById('wui-show-msg-save-btn');
-    const topExpEl = document.getElementById('wui-show-topbar-export-btn');
     const expFmtEl = document.getElementById('wui-export-default-format');
     const expQuickEl = document.getElementById('wui-export-quick-save');
     const expMetaEl = document.getElementById('wui-export-include-meta');
@@ -100,10 +130,10 @@ function broadcastChatUiConfig(opts = {}) {
     const expDirEl = document.getElementById('wui-export-default-dir');
 
     const welcomeMode = opts.chatui_welcome_mode ?? (modeEl ? modeEl.value : (wui.chatui_welcome_mode || 'hybrid'));
+    const cursorStyle = opts.chatui_cursor_style ?? (cursorEl ? cursorEl.value : (wui.chatui_cursor_style || 'console'));
     const dccNewFirst = opts.dcc_new_first ?? (newFirstEl ? newFirstEl.checked : (wui.dcc_new_first ?? true));
     const dccHours = opts.dcc_new_highlight_hours ?? (hoursEl ? (parseInt(hoursEl.value, 10) || 72) : (parseInt(wui.dcc_new_highlight_hours, 10) || 72));
     const showMsgSaveBtn = opts.chatui_show_msg_save_btn ?? (msgSaveEl ? msgSaveEl.checked : (wui.chatui_show_msg_save_btn ?? true));
-    const showTopbarExportBtn = opts.chatui_show_topbar_export_btn ?? (topExpEl ? topExpEl.checked : (wui.chatui_show_topbar_export_btn ?? true));
     const exportDefaultFormat = opts.chatui_export_default_format ?? (expFmtEl ? expFmtEl.value : (wui.chatui_export_default_format || 'md'));
     const exportQuickSave = opts.chatui_export_quick_save ?? (expQuickEl ? expQuickEl.checked : (wui.chatui_export_quick_save ?? false));
     const exportIncludeMeta = opts.chatui_export_include_meta ?? (expMetaEl ? expMetaEl.checked : (wui.chatui_export_include_meta ?? true));
@@ -116,10 +146,10 @@ function broadcastChatUiConfig(opts = {}) {
     window.cfg.plugins = window.cfg.plugins || {};
     window.cfg.plugins.WEB_UI = Object.assign(window.cfg.plugins.WEB_UI || {}, {
         chatui_welcome_mode: welcomeMode,
+        chatui_cursor_style: cursorStyle,
         dcc_new_first: dccNewFirst,
         dcc_new_highlight_hours: dccHours,
         chatui_show_msg_save_btn: showMsgSaveBtn,
-        chatui_show_topbar_export_btn: showTopbarExportBtn,
         chatui_export_default_format: exportDefaultFormat,
         chatui_export_quick_save: exportQuickSave,
         chatui_export_include_meta: exportIncludeMeta,
@@ -131,10 +161,10 @@ function broadcastChatUiConfig(opts = {}) {
     const payload = {
         type: 'chat_ui_config_updated',
         chatui_welcome_mode: welcomeMode,
+        chatui_cursor_style: cursorStyle,
         dcc_new_first: dccNewFirst,
         dcc_new_highlight_hours: dccHours,
         chatui_show_msg_save_btn: showMsgSaveBtn,
-        chatui_show_topbar_export_btn: showTopbarExportBtn,
         chatui_export_default_format: exportDefaultFormat,
         chatui_export_quick_save: exportQuickSave,
         chatui_export_include_meta: exportIncludeMeta,
@@ -193,10 +223,11 @@ document.addEventListener('change', (e) => {
     // Instant live sync for Chat Interface settings (Welcome Mode, DCC & Export defaults)
     const chatUiControlIds = new Set([
         'chatui-welcome-mode',
+        'chatui-cursor-style',
+        'agent-cursor-style',
         'wui-dcc-new-first',
         'wui-dcc-highlight-hours',
         'wui-show-msg-save-btn',
-        'wui-show-topbar-export-btn',
         'wui-export-default-format',
         'wui-export-quick-save',
         'wui-export-include-meta',
@@ -207,6 +238,12 @@ document.addEventListener('change', (e) => {
     if (chatUiControlIds.has(e.target.id)) {
         if (e.target.id === 'chatui-welcome-mode') {
             _updateWelcomeModeDesc(e.target.value);
+        } else if (e.target.id === 'chatui-cursor-style' || e.target.id === 'agent-cursor-style') {
+            const val = e.target.value;
+            const otherId = e.target.id === 'chatui-cursor-style' ? 'agent-cursor-style' : 'chatui-cursor-style';
+            const otherEl = document.getElementById(otherId);
+            if (otherEl) otherEl.value = val;
+            _updateCursorStylePreview(val);
         }
         const snap = broadcastChatUiConfig({ persisted: false });
         // If Phase 2 mappers aren't loaded yet, persist directly so the edit is never silently dropped
@@ -218,10 +255,10 @@ document.addEventListener('change', (e) => {
                     plugins: {
                         WEB_UI: {
                             chatui_welcome_mode: snap.chatui_welcome_mode,
+                            chatui_cursor_style: snap.chatui_cursor_style,
                             dcc_new_first: snap.dcc_new_first,
                             dcc_new_highlight_hours: snap.dcc_new_highlight_hours,
                             chatui_show_msg_save_btn: snap.chatui_show_msg_save_btn,
-                            chatui_show_topbar_export_btn: snap.chatui_show_topbar_export_btn,
                             chatui_export_default_format: snap.chatui_export_default_format,
                             chatui_export_quick_save: snap.chatui_export_quick_save,
                             chatui_export_include_meta: snap.chatui_export_include_meta,

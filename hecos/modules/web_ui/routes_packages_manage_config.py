@@ -164,31 +164,15 @@ def register_manage_config_routes(app, _hecos_src: str, cfg_mgr, log):
             log.error(f"[HPM] POST /api/hpm/settings/reset_cache error: {e}")
             return jsonify({"ok": False, "error": str(e)}), 500
 
-    def _get_hpm_auth_file():
-        return os.path.join(_hecos_src, "data", "hpm_auth.json")
-
-    def _get_hpm_token():
-        auth_file = _get_hpm_auth_file()
-        if os.path.isfile(auth_file):
-            try:
-                import json
-                with open(auth_file, "r", encoding="utf-8") as f:
-                    tok = json.load(f).get("github_token", "").strip()
-                    if tok:
-                        return tok
-            except Exception:
-                pass
-        env_tok = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-        if env_tok and env_tok.strip():
-            return env_tok.strip()
-        return ""
-
-    def _save_hpm_token(token: str):
-        auth_file = _get_hpm_auth_file()
-        os.makedirs(os.path.dirname(auth_file), exist_ok=True)
-        import json
-        with open(auth_file, "w", encoding="utf-8") as f:
-            json.dump({"github_token": token.strip()}, f, indent=2)
+    from hecos.core.package_manager.repo_auth import (
+        load_repo_tokens as _load_repo_tokens,
+        save_repo_tokens as _save_repo_tokens,
+        get_token_for_repo_entry as _get_token_for_repo,
+        strip_repo_secrets as _strip_repo_secrets,
+        normalize_repo_url as _norm_repo_url,
+        is_local_repo_url as _is_local_repo_url,
+        extract_repo_scope as _extract_repo_scope,
+    )
 
     def _auto_repo_name(url: str, index: int = 1) -> str:
         url_clean = (url or "").strip().rstrip("/")
@@ -263,11 +247,10 @@ def register_manage_config_routes(app, _hecos_src: str, cfg_mgr, log):
     @app.route("/api/hpm/settings/repositories", methods=["GET"])
     @login_required
     def api_hpm_get_repositories():
-        """Returns the list of configured package repositories and the active one."""
+        """Returns the list of configured package repositories (with per-repo tokens) and the active one."""
         default_repo_url = "https://hecos-project.github.io/store/index.json"
         raw_repos = []
         active = default_repo_url
-        github_token = _get_hpm_token()
         try:
             if cfg_mgr:
                 hpm_cfg = cfg_mgr.get("hpm") or {}
@@ -298,35 +281,48 @@ def register_manage_config_routes(app, _hecos_src: str, cfg_mgr, log):
             if not active or active not in valid_urls:
                 active = valid_urls[0]
 
+            repo_tokens = _load_repo_tokens(repositories=normalized, hecos_src=_hecos_src, auto_migrate=True)
+            enriched = []
+            for r in normalized:
+                tok = _get_token_for_repo(r["url"], repo_tokens=repo_tokens, hecos_src=_hecos_src)
+                enriched.append({
+                    "name": r["name"],
+                    "url": r["url"],
+                    "token": tok,
+                    "has_token": bool(tok),
+                    "is_local": _is_local_repo_url(r["url"]),
+                })
+
             return jsonify({
                 "ok": True,
-                "repositories": normalized,
+                "repositories": enriched,
                 "active_repository": active,
-                "github_token": github_token,
+                "repo_tokens": repo_tokens,
                 "restart_mode": _get_hpm_restart_mode(),
             })
         except Exception as e:
             log.error(f"[HPM] GET /api/hpm/settings/repositories error: {e}")
-            fallback = [{"name": "Hecos Official", "url": default_repo_url}]
+            fallback = [{"name": "Hecos Official", "url": default_repo_url, "token": "", "has_token": False, "is_local": False}]
             return jsonify({
                 "ok": False,
                 "error": str(e),
                 "repositories": fallback,
                 "active_repository": default_repo_url,
-                "github_token": "",
+                "repo_tokens": {},
                 "restart_mode": _get_hpm_restart_mode(),
             }), 500
 
     @app.route("/api/hpm/settings/repositories", methods=["POST"])
     @login_required
     def api_hpm_set_repositories():
-        """Updates the list of configured repositories and optionally the active repository."""
+        """Updates configured repositories, their per-repository tokens (in hpm_auth.json), and active repository."""
         default_repo_url = "https://hecos-project.github.io/store/index.json"
         try:
             data = request.get_json(silent=True) or {}
             raw_repos = data.get("repositories", [])
             active_repo = (data.get("active_repository") or "").strip()
-            github_token = data.get("github_token")
+            explicit_repo_tokens = data.get("repo_tokens") if isinstance(data.get("repo_tokens"), dict) else None
+            legacy_github_token = data.get("github_token")
 
             if isinstance(raw_repos, str):
                 lines = [l.strip() for l in raw_repos.replace(",", "\n").splitlines()]
@@ -335,27 +331,56 @@ def register_manage_config_routes(app, _hecos_src: str, cfg_mgr, log):
             else:
                 lines = []
 
+            existing_tokens = _load_repo_tokens(hecos_src=_hecos_src, auto_migrate=False)
             cleaned = []
+            new_repo_tokens = {}
             seen_urls = set()
+            has_per_repo_token_field = False
+
             for idx, l in enumerate(lines, 1):
                 if isinstance(l, str) and l.strip().startswith("#"):
                     continue
                 item = _normalize_repo_entry(l, idx)
                 if item and item["url"] not in seen_urls:
-                    cleaned.append(item)
+                    cleaned.append({"name": item["name"], "url": item["url"]})
                     seen_urls.add(item["url"])
+
+                    # Extract per-repo token if supplied on the item object
+                    if isinstance(l, dict) and "token" in l:
+                        has_per_repo_token_field = True
+                        tok = str(l.get("token") or "").strip()
+                        if tok and not _is_local_repo_url(item["url"]):
+                            new_repo_tokens[_norm_repo_url(item["url"])] = tok
+                    elif explicit_repo_tokens is not None:
+                        has_per_repo_token_field = True
+                        tok = str(explicit_repo_tokens.get(item["url"]) or explicit_repo_tokens.get(_norm_repo_url(item["url"])) or "").strip()
+                        if tok and not _is_local_repo_url(item["url"]):
+                            new_repo_tokens[_norm_repo_url(item["url"])] = tok
+                    else:
+                        # Preserve any previously saved token for this repo when caller didn't send token fields
+                        prev_tok = _get_token_for_repo(item["url"], repo_tokens=existing_tokens, hecos_src=_hecos_src)
+                        if prev_tok:
+                            new_repo_tokens[_norm_repo_url(item["url"])] = prev_tok
 
             if not cleaned:
                 cleaned = [{"name": "Hecos Official", "url": default_repo_url}]
                 seen_urls.add(default_repo_url)
 
+            # Backward-compatibility: legacy clients sending only global `github_token`
+            if not has_per_repo_token_field and isinstance(legacy_github_token, str):
+                lt = legacy_github_token.strip()
+                if lt:
+                    for r in cleaned:
+                        scope = _extract_repo_scope(r["url"])
+                        if scope.startswith("github:") and scope != "github:hecos-project/hecos-packages":
+                            new_repo_tokens[_norm_repo_url(r["url"])] = lt
+
             valid_urls = [r["url"] for r in cleaned]
             if not active_repo or active_repo not in valid_urls:
                 active_repo = valid_urls[0]
 
-            # Store the token safely in local untracked hpm_auth.json
-            if github_token is not None:
-                _save_hpm_token(github_token)
+            # Persist per-repo tokens strictly in untracked local hpm_auth.json
+            saved_tokens = _save_repo_tokens(new_repo_tokens, hecos_src=_hecos_src)
 
             if cfg_mgr:
                 if "hpm" not in cfg_mgr.config or not isinstance(cfg_mgr.config["hpm"], dict):
@@ -365,16 +390,26 @@ def register_manage_config_routes(app, _hecos_src: str, cfg_mgr, log):
                 if data.get("restart_mode") in ("manual", "auto_batch"):
                     cfg_mgr.config["hpm"]["restart_mode"] = data["restart_mode"]
                 # CRITICAL SECURITY: Never write private tokens into system.yaml (which is tracked by git)
-                cfg_mgr.config["hpm"].pop("github_token", None)
+                _strip_repo_secrets(cfg_mgr.config["hpm"])
                 cfg_mgr.save()
 
-            saved_token = _get_hpm_token()
-            log.info(f"[HPM] Repositories updated ({len(cleaned)} repos, active: {active_repo})")
+            enriched = []
+            for r in cleaned:
+                tok = _get_token_for_repo(r["url"], repo_tokens=saved_tokens, hecos_src=_hecos_src)
+                enriched.append({
+                    "name": r["name"],
+                    "url": r["url"],
+                    "token": tok,
+                    "has_token": bool(tok),
+                    "is_local": _is_local_repo_url(r["url"]),
+                })
+
+            log.info(f"[HPM] Repositories updated ({len(cleaned)} repos, {len(saved_tokens)} with token, active: {active_repo})")
             return jsonify({
                 "ok": True,
-                "repositories": cleaned,
+                "repositories": enriched,
                 "active_repository": active_repo,
-                "github_token": saved_token,
+                "repo_tokens": saved_tokens,
                 "restart_mode": _get_hpm_restart_mode(),
             })
         except Exception as e:

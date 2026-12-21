@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "format": "hecos-emergency-pack",
+  "code": "KR",
+  "flag": "KR",
+  "languages": [],
+  "label": "Korea",
+  "contacts": [
+    {
+      "first_name": "Police",
+      "display_name": "Police",
+      "company": "",
+      "role": "",
+      "relationship": "Emergency",
+      "phone": "112",
+      "notes": "",
+      "tags": "emergency, public",
+      "label_color": "#ef4444",
+      "emergency_priority": 1
+    }
+  ]
+}

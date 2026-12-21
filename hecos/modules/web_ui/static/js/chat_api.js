@@ -1,202 +1,72 @@
 /**
- * chat_api.js
- * Handles sending messages to the backend and processing the SSE stream for the chat response.
+ * chat_api.js — Streaming & Message Dispatch (telemetry helpers in chat_api_telemetry.js)
  */
 
-window.chatHistory = [];
-window.isStreaming = false;
-window.hecosTabId = Math.random().toString(36).substring(2, 15);
+const _activeChatStreams = new Set();
 
-function _syncPdfPreviewClasses(bubble) {
-    if (!bubble) return;
-    if (bubble.querySelector('.chat-pdf-preview, .chat-html-preview')) {
-        bubble.classList.add('has-pdf');
-        const msg = bubble.closest('.msg');
-        if (msg) msg.classList.add('has-pdf');
+function _finalizeAbortedStreamHandle(handle, reason) {
+  if (!handle) return;
+  handle.aborted = true;
+  if (handle.fetchCtrl) {
+    try { handle.fetchCtrl.abort(reason || 'stopped'); } catch (_) {}
+    handle.fetchCtrl = null;
+  }
+  if (handle.evtSrc) {
+    try { handle.evtSrc.close(); } catch (_) {}
+    handle.evtSrc = null;
+  }
+  if (handle.cursor && handle.cursor.parentNode) {
+    try { handle.cursor.remove(); } catch (_) {}
+  }
+  if (handle.aiBubble && handle.aiBubble.isConnected) {
+    const partial = (typeof handle.getText === 'function') ? String(handle.getText() || '') : '';
+    const stoppedLabel = window.I18N?.webui_chat_interrupted || 'Stopped';
+    const stoppedHtml = `<em style="color:var(--muted)"><i class="fas fa-ban"></i> ${stoppedLabel}</em>`;
+    const existingBadge = handle.aiBubble.querySelector('.audio-badge');
+    if (partial.trim()) {
+      const rendered = (typeof window.renderMarkdown === 'function') ? window.renderMarkdown(partial) : partial;
+      handle.aiBubble.innerHTML = `${rendered}<div style="margin-top:6px;">${stoppedHtml}</div>`;
+    } else {
+      handle.aiBubble.innerHTML = stoppedHtml;
     }
-}
-
-function _extractHSearchTokens(rawText) {
-    const found = [];
-    const seen = new Set();
-    const re = /\[\[H(SEARCH|MEDIA):([a-zA-Z0-9_-]+)\]\]/g;
-    let m;
-    while ((m = re.exec(rawText || '')) !== null) {
-        const sid = m[2];
-        if (sid && !seen.has(sid)) {
-            seen.add(sid);
-            found.push({ sid, isMedia: m[1] === 'MEDIA' });
-        }
+    if (existingBadge && !handle.aiBubble.contains(existingBadge)) {
+      handle.aiBubble.appendChild(existingBadge);
     }
-    return found;
-}
-
-function _renderBubbleWithHSearch(aiBubble, aiText, cursor, isFinal, fallbackErrorText) {
-    const sourceText = aiText || (fallbackErrorText ? ('❌ ' + fallbackErrorText) : '');
     if (typeof window.syncBubbleVisualState === 'function') {
-        window.syncBubbleVisualState(aiBubble, sourceText, {
-            streaming: !isFinal,
-            isError: Boolean(fallbackErrorText)
-        });
+      window.syncBubbleVisualState(handle.aiBubble, partial || stoppedLabel, { streaming: false });
     }
-    const tokens = _extractHSearchTokens(sourceText);
-    const existingCards = aiBubble.querySelectorAll('.hsearch-chat-card');
-
-    if (tokens.length === 0 && existingCards.length === 0) {
-        if (!isFinal || fallbackErrorText || aiBubble.dataset.renderedText !== sourceText) {
-            aiBubble.innerHTML = window.renderMarkdown(sourceText);
-            aiBubble.dataset.renderedText = sourceText;
-        }
-        if (window.HecosMermaid && typeof window.HecosMermaid.renderInContainer === 'function') {
-            window.HecosMermaid.renderInContainer(aiBubble, { streaming: !isFinal });
-        }
-        _syncPdfPreviewClasses(aiBubble);
-        if (!isFinal && cursor) aiBubble.appendChild(cursor);
-        return;
-    }
-
-    const textPart = sourceText.replace(/\[\[H(?:SEARCH|MEDIA):[a-zA-Z0-9_-]+\]\]/g, '');
-    let textEl = aiBubble.querySelector('.hsearch-pre-text');
-    if (!textEl && existingCards.length === 0) {
-        aiBubble.innerHTML = '';
-    }
-    if (!textEl) {
-        textEl = document.createElement('div');
-        textEl.className = 'hsearch-pre-text';
-        if (aiBubble.firstChild) {
-            aiBubble.insertBefore(textEl, aiBubble.firstChild);
-        } else {
-            aiBubble.appendChild(textEl);
-        }
-    }
-    textEl.innerHTML = window.renderMarkdown(textPart);
-    if (window.HecosMermaid && typeof window.HecosMermaid.renderInContainer === 'function') {
-        window.HecosMermaid.renderInContainer(textEl, { streaming: !isFinal });
-    }
-
-    tokens.forEach(({ sid, isMedia }) => {
-        if (aiBubble.querySelector(`.hsearch-chat-card[data-session-id="${sid}"]`)) return;
-        const cardHtml = (typeof window.renderHSearchCard === 'function')
-            ? window.renderHSearchCard(sid, isMedia)
-            : '';
-        if (cardHtml) {
-            const tmp = document.createElement('div');
-            tmp.innerHTML = cardHtml;
-            while (tmp.firstChild) aiBubble.appendChild(tmp.firstChild);
-        }
-    });
-
-    aiBubble.dataset.renderedText = sourceText;
-    _syncPdfPreviewClasses(aiBubble);
-    if (isFinal && typeof window.linkifyHSearchCitations === 'function') {
-        window.linkifyHSearchCitations(aiBubble);
-    }
-    if (!isFinal && cursor) {
-        aiBubble.appendChild(cursor);
-    }
+  }
+  _activeChatStreams.delete(handle);
 }
 
-window.formatModelTooltip = function(jsonStr) {
-    try {
-        const p = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
-        if (!p || typeof p !== 'object') return String(jsonStr || '');
-
-        let modelName = p.model || '';
-        let backendName = p.backend || '';
-        const trace = (p.agent_trace && typeof p.agent_trace === 'object') ? p.agent_trace : null;
-
-        // Recover model/backend from trace LLM step for legacy messages without top-level metadata
-        if (!modelName && trace && Array.isArray(trace.steps)) {
-            const llmStep = trace.steps.find((s) => s && s.kind === 'llm' && s.detail);
-            if (llmStep && llmStep.detail) {
-                const m = String(llmStep.detail).match(/^(.+?)\s+\(([^)]+)\)\s*$/);
-                if (m) {
-                    modelName = m[1].trim();
-                    backendName = backendName || m[2].trim();
-                } else {
-                    modelName = String(llmStep.detail).trim();
-                }
-            }
-        }
-
-        if (!modelName && !backendName && !trace) {
-            return typeof jsonStr === 'string' ? jsonStr : JSON.stringify(jsonStr);
-        }
-
-        const lines = [];
-        const backendMeta = (window.HecosTooltip && typeof window.HecosTooltip.formatBackendMeta === 'function')
-            ? window.HecosTooltip.formatBackendMeta(backendName, modelName, p.backend_mode, p.provider)
-            : { label: p.backend_label || backendName || 'Unknown', emoji: '🔌' };
-        const backendLabel = p.backend_label || backendMeta.label;
-
-        // Line 1: Model
-        if (modelName) {
-            lines.push(`🤖 Model: ${modelName}`);
-        }
-        // Line 2: Dedicated Backend classification (Local / Cloud + provider/engine)
-        if (modelName || backendName || p.backend_mode || p.backend_label) {
-            lines.push(`${backendMeta.emoji || '🔌'} Backend: ${backendLabel}`);
-        }
-
-        // Line 2: Presets (matching sidebar tooltip format)
-        if (p.global_preset || p.session_preset) {
-            let presetLine = '🎭 Preset: ';
-            if (p.session_preset && p.session_preset !== p.global_preset) {
-                presetLine += `${p.session_preset} (override)`;
-            } else {
-                presetLine += (p.global_preset || p.session_preset);
-            }
-            lines.push(presetLine);
-        }
-
-        // Line 3: Soul / Persona
-        if (p.persona) {
-            const cleanSoul = String(p.persona).replace(/\.yaml$/i, '');
-            lines.push(`👤 Soul: ${cleanSoul}`);
-        }
-
-        // Line 4: Inference Params (nullish coalescing so 0 values display cleanly)
-        if (p.temperature !== undefined || p.top_p !== undefined || p.repeat_penalty !== undefined) {
-            lines.push(`⚙ Temp: ${p.temperature ?? '?'} | Top P: ${p.top_p ?? '?'} | Rep Pen: ${p.repeat_penalty ?? '?'}`);
-        }
-        if (p.num_ctx !== undefined || p.num_predict !== undefined || p.num_gpu !== undefined) {
-            lines.push(`📊 Ctx: ${p.num_ctx ?? '?'} | Predict: ${p.num_predict ?? '?'} | GPU: ${p.num_gpu ?? 0}`);
-        }
-
-        // Line 5: TTS
-        if (p.tts_engine) {
-            let vStr = p.tts_voice || '';
-            if (vStr && (vStr.includes('/') || vStr.includes('\\'))) {
-                vStr = vStr.split(/[/\\]/).pop().replace(/\.wav$/i, '');
-            }
-            lines.push(`🔊 TTS: ${p.tts_engine}${vStr ? ' / ' + vStr : ''}`);
-        }
-
-        // Line 6: Token Usage
-        if (p.prompt_tokens || p.completion_tokens) {
-            lines.push(`📈 Tokens: ${p.prompt_tokens || 0} in → ${p.completion_tokens || 0} out`);
-        }
-
-        // Line 7: Agent Trace summary (compact summary instead of dumping raw JSON)
-        if (trace) {
-            const parts = [];
-            if (trace.total_steps !== undefined) parts.push(`${trace.total_steps} step(s)`);
-            if (typeof trace.duration_ms === 'number') parts.push(`${(trace.duration_ms / 1000).toFixed(1)}s`);
-            if (trace.status) parts.push(trace.status);
-            const tools = (Array.isArray(trace.tools_used) && trace.tools_used.length)
-                ? ` | Tools: ${trace.tools_used.join(', ')}`
-                : '';
-            lines.push(`🔍 Trace: ${parts.join(' · ') || 'active'}${tools}`);
-        }
-
-        return lines.join('\n');
-    } catch (e) {
-        return typeof jsonStr === 'string' ? jsonStr : JSON.stringify(jsonStr);
-    }
+window.hasActiveChatStreams = function() {
+  return _activeChatStreams.size > 0;
 };
 
-function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
+window.abortActiveChatStreams = function(reason = 'stopped') {
+  if (_activeChatStreams.size === 0) return false;
+  const snapshot = Array.from(_activeChatStreams);
+  for (const handle of snapshot) {
+    _finalizeAbortedStreamHandle(handle, reason);
+  }
+  return true;
+};
+
+function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor, streamHandle }) {
   let aiText = '';
+  if (streamHandle) {
+    streamHandle.evtSrc = evtSrc;
+    streamHandle.sessionId = sessionId || streamHandle.sessionId;
+    streamHandle.getText = () => aiText;
+    _activeChatStreams.add(streamHandle);
+  }
+  const _cleanupStreamHandle = () => {
+    if (streamHandle) {
+      streamHandle.evtSrc = null;
+      streamHandle.fetchCtrl = null;
+      _activeChatStreams.delete(streamHandle);
+    }
+  };
   const resolveMeta = () => ({
     sessionId,
     sessionTitle: window.HecosChatStatus?.resolveSessionTitle?.(sessionId) || '',
@@ -358,6 +228,15 @@ function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
           }
         }
       }, 60000);
+    } else if (ev.type === 'superseded') {
+      cursor.remove();
+      const existingBadge = aiBubble.querySelector('.audio-badge');
+      _renderBubbleWithHSearch(aiBubble, aiText, null, true, null);
+      if (existingBadge && !aiBubble.contains(existingBadge)) {
+        aiBubble.appendChild(existingBadge);
+      }
+      evtSrc.close();
+      _cleanupStreamHandle();
     } else if (ev.type === 'done' || ev.type === 'error') {
       if (window.AgentUI && isCurrentView()) window.AgentUI.finalize();
       cursor.remove();
@@ -371,6 +250,7 @@ function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
         aiBubble.appendChild(existingBadge);
       }
       evtSrc.close();
+      _cleanupStreamHandle();
 
       if (window.HecosChatStatus && sessionId) {
         window.HecosChatStatus.markStreamEnd(sessionId, ev.type === 'error' ? 'error' : 'done', resolveMeta());
@@ -390,6 +270,10 @@ function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
   };
 
   evtSrc.onerror = () => {
+    if (streamHandle && streamHandle.aborted) {
+      _cleanupStreamHandle();
+      return;
+    }
     const wasStreaming = window.HecosChatStatus && sessionId
       ? window.HecosChatStatus.isSessionStreaming(sessionId)
       : !!window.isStreaming;
@@ -397,10 +281,12 @@ function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
     cursor.remove();
     if (!wasStreaming && aiText) {
       evtSrc.close();
+      _cleanupStreamHandle();
       if (window.HecosChatStatus && sessionId) window.HecosChatStatus.markStreamEnd(sessionId, 'done');
       return;
     }
     evtSrc.close();
+    _cleanupStreamHandle();
     if (window.HecosChatStatus && sessionId) {
       window.HecosChatStatus.markStreamEnd(sessionId, 'error');
     } else {
@@ -451,7 +337,7 @@ function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor }) {
 
 window._attachChatStreamListeners = _attachChatStreamListeners;
 
-window.sendMessage = async function() {
+window.sendMessage = async function(opts = {}) {
   if (typeof window.unlockAudioContext === 'function') {
       window.unlockAudioContext();
   }
@@ -465,7 +351,7 @@ window.sendMessage = async function() {
     window._lastVoiceCmdTime = Date.now();
   }
 
-  const isDepositOnly = !text && hasAttachments;
+  const isDepositOnly = Boolean(opts && opts.depositOnly === true) && hasAttachments;
 
   // Intercept voice dictation triggers for slash commands
   const triggers = ["comando ", "command ", "slash "];
@@ -568,10 +454,23 @@ window.sendMessage = async function() {
   window.chatHistory.push({role:'assistant', content:''});
   const pendingSid = window.chatHistoryState?.activeSessionId || null;
   const { bubble: aiBubble } = window.addBubble('ai', '', 'ai-'+Date.now(), { persona_name: window.HecosPersonaName || null, streaming: true });
-  const cursor = document.createElement('span');
-  cursor.className = 'cursor';
+  const cursor = (typeof window.createTypingCursor === 'function')
+    ? window.createTypingCursor()
+    : Object.assign(document.createElement('span'), { className: 'cursor' });
   aiBubble.appendChild(cursor);
   
+  const fetchCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const streamHandle = {
+    sessionId: pendingSid,
+    fetchCtrl,
+    evtSrc: null,
+    aiBubble,
+    cursor,
+    aborted: false,
+    getText: () => ''
+  };
+  _activeChatStreams.add(streamHandle);
+
   if (window.HecosChatStatus && pendingSid) {
     window.HecosChatStatus.markStreamStart(pendingSid, { personaName: window.HecosPersonaName || null });
   } else {
@@ -591,12 +490,15 @@ window.sendMessage = async function() {
     };
     const res = await fetch('/api/chat', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: fetchCtrl ? fetchCtrl.signal : undefined
     });
     const data = await res.json();
     if(!data.ok) throw new Error(data.error||'Server error');
+    if (streamHandle.aborted) return;
 
     const streamSessionId = data.session_id || pendingSid;
+    streamHandle.sessionId = streamSessionId;
     if (pendingSid && streamSessionId && streamSessionId !== pendingSid && window.HecosChatStatus) {
       window.HecosChatStatus.markStreamEnd(pendingSid, 'done');
     }
@@ -607,6 +509,7 @@ window.sendMessage = async function() {
     }
 
     if (data.intercepted) {
+      _activeChatStreams.delete(streamHandle);
       cursor.remove();
       const msg = window.I18N?.flows_input_sent || "Response sent to flow.";
       const flowAck = `✅ *${msg}*`;
@@ -630,8 +533,12 @@ window.sendMessage = async function() {
     }
 
     const evtSrc = new EventSource(`/api/stream/${data.session_id}`);
-    _attachChatStreamListeners({ evtSrc, sessionId: streamSessionId, aiBubble, cursor });
+    _attachChatStreamListeners({ evtSrc, sessionId: streamSessionId, aiBubble, cursor, streamHandle });
   } catch(err) {
+    _activeChatStreams.delete(streamHandle);
+    if (streamHandle.aborted || err?.name === 'AbortError') {
+      return;
+    }
     cursor.remove();
     const errMsg = '❌ ' + (window.I18N?.err_general || 'Error') + ': ' + err.message;
     aiBubble.textContent = errMsg;
@@ -647,7 +554,7 @@ window.sendMessage = async function() {
 };
 
 window.sendInternalMessage = async function(text, opts = {}) {
-  if(!text || window.isStreaming) return;
+  if(!text || (window.isStreaming && !(opts && opts.force))) return;
 
   window._lastVoiceCmdText = text;
   window._lastVoiceCmdTime = Date.now();
@@ -664,13 +571,27 @@ window.sendInternalMessage = async function(text, opts = {}) {
   if (window.showStopVoiceBtn) window.showStopVoiceBtn(false);
   if (window.hideWelcome) window.hideWelcome();
 
+  const passedImgs = (opts && Array.isArray(opts.images)) ? opts.images : [];
   if (opts && opts.visibleUserBubble && typeof window.addBubble === 'function') {
     window.chatHistory.push({role:'user', content:text});
-    const { bubble: uBubble, msg: uMsg } = window.addBubble('user', '');
-    if (uMsg) uMsg.dataset.rawContent = text;
-    uBubble.innerHTML = typeof window.renderMarkdown === 'function'
+    const { bubble: uBubble, msg: userMsg } = window.addBubble('user', '');
+    if (userMsg) userMsg.dataset.rawContent = text;
+    let imgHtml = '';
+    if (passedImgs.length > 0) {
+      imgHtml = '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">';
+      passedImgs.forEach(img => {
+        if (img && img.data_b64) {
+          const mime = img.mime_type || 'image/jpeg';
+          const src = `data:${mime};base64,${img.data_b64}`;
+          imgHtml += `<img src="${src}" style="max-height:100px; border-radius:6px; background:#0d0e14; border:1px solid rgba(255,255,255,0.1); cursor:pointer;" onclick="if(window.openLightbox) window.openLightbox(this.src)" title="${img.name || 'snap'}">`;
+        }
+      });
+      imgHtml += '</div>';
+    }
+    const renderedVis = typeof window.renderMarkdown === 'function'
       ? window.renderMarkdown(opts.visibleUserBubble)
       : opts.visibleUserBubble;
+    uBubble.innerHTML = (imgHtml || '') + renderedVis;
     if (window.HecosMermaid && typeof window.HecosMermaid.renderInContainer === 'function') {
         window.HecosMermaid.renderInContainer(uBubble, { streaming: false });
     }
@@ -680,10 +601,23 @@ window.sendInternalMessage = async function(text, opts = {}) {
   window.chatHistory.push({role:'assistant', content:''});
   const pendingSid = window.chatHistoryState?.activeSessionId || null;
   const { bubble: aiBubble } = window.addBubble('ai', '', 'ai-'+Date.now(), { persona_name: window.HecosPersonaName || null, streaming: true });
-  const cursor = document.createElement('span');
-  cursor.className = 'cursor';
+  const cursor = (typeof window.createTypingCursor === 'function')
+    ? window.createTypingCursor()
+    : Object.assign(document.createElement('span'), { className: 'cursor' });
   aiBubble.appendChild(cursor);
   
+  const fetchCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const streamHandle = {
+    sessionId: pendingSid,
+    fetchCtrl,
+    evtSrc: null,
+    aiBubble,
+    cursor,
+    aborted: false,
+    getText: () => ''
+  };
+  _activeChatStreams.add(streamHandle);
+
   if (window.HecosChatStatus && pendingSid) {
     window.HecosChatStatus.markStreamStart(pendingSid, { personaName: window.HecosPersonaName || null });
   } else {
@@ -700,7 +634,7 @@ window.sendInternalMessage = async function(text, opts = {}) {
     const payload = {
       message: text, 
       history: window.chatHistory, 
-      images: [],
+      images: passedImgs,
       session_id: pendingSid,
       tab_id: window.hecosTabId,
       plan_only: effectivePlanOnly,
@@ -712,12 +646,15 @@ window.sendInternalMessage = async function(text, opts = {}) {
     };
     const res = await fetch('/api/chat', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: fetchCtrl ? fetchCtrl.signal : undefined
     });
     const data = await res.json();
     if(!data.ok) throw new Error(data.error||'Server error');
+    if (streamHandle.aborted) return;
 
     const streamSessionId = data.session_id || pendingSid;
+    streamHandle.sessionId = streamSessionId;
     if (pendingSid && streamSessionId && streamSessionId !== pendingSid && window.HecosChatStatus) {
       window.HecosChatStatus.markStreamEnd(pendingSid, 'done');
     }
@@ -728,6 +665,7 @@ window.sendInternalMessage = async function(text, opts = {}) {
     }
 
     if (data.intercepted) {
+      _activeChatStreams.delete(streamHandle);
       cursor.remove();
       const msg = window.I18N?.flows_input_sent || "Response sent to flow.";
       const flowAck = `✅ *${msg}*`;
@@ -750,8 +688,12 @@ window.sendInternalMessage = async function(text, opts = {}) {
     }
 
     const evtSrc = new EventSource(`/api/stream/${data.session_id}`);
-    _attachChatStreamListeners({ evtSrc, sessionId: streamSessionId, aiBubble, cursor });
+    _attachChatStreamListeners({ evtSrc, sessionId: streamSessionId, aiBubble, cursor, streamHandle });
   } catch(err) {
+    _activeChatStreams.delete(streamHandle);
+    if (streamHandle.aborted || err?.name === 'AbortError') {
+      return;
+    }
     cursor.remove();
     const errMsg = '❌ ' + (window.I18N?.err_general || 'Error') + ': ' + err.message;
     aiBubble.textContent = errMsg;

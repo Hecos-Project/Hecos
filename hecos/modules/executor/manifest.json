@@ -183,7 +183,7 @@
             "type": "function",
             "function": {
                 "name": "EXECUTOR__read_file",
-                "description": "Reads the contents of a local file. Use start_line and end_line to limit output for large files.",
+                "description": "Reads the contents of a local text file (with start_line/end_line) OR loads a local image file (.jpg, .png, .webp, .gif) for Vision inspection.",
                 "parameters": {
                     "type": "object",
                     "properties": {

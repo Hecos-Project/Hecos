@@ -1,0 +1,40 @@
+/* Key Manager Panel Styles (extracted from key_manager.html) */
+
+.km-provider-block { margin-bottom: 0; }
+.km-key-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 0; border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.km-key-row:last-child { border-bottom: none; }
+.km-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 20px;
+  white-space: nowrap;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  line-height: 1;
+  min-height: 20px;
+  box-sizing: border-box;
+}
+.km-badge-valid     { background: rgba(var(--green-rgb), 0.15); border-color: rgba(var(--green-rgb), 0.3); color: var(--green); }
+.km-badge-unknown   { background: var(--glass-b); border-color: var(--border); color: var(--muted); }
+.km-badge-rate      { background: rgba(var(--yellow-rgb), 0.15); border-color: rgba(var(--yellow-rgb), 0.3); color: var(--yellow); }
+.km-badge-invalid   { background: rgba(var(--red-rgb), 0.15); border-color: rgba(var(--red-rgb), 0.3); color: var(--red); }
+.km-key-info { flex: 1; min-width: 0; }
+.km-key-masked { font-family: monospace; font-size: 12px; color: var(--muted); }
+.km-key-desc  { font-size: 11px; color: var(--muted); opacity: 0.7; }
+.km-key-source { font-size: 10px; color: var(--muted); opacity: 0.5; }
+.km-cooldown { font-size: 11px; color: var(--yellow); }
+.km-actions { display:flex; gap:4px; }
+.km-count-bar {
+  display: flex; gap:6px; font-size: 11px; margin-bottom: 8px; flex-wrap: wrap;
+}
+.km-count-item { padding: 2px 8px; border-radius: 8px; background: var(--bg3); border: 1px solid var(--border); }
+.btn-km-sm { padding: 4px 10px !important; font-size: 11px !important; border-radius: 6px !important; }

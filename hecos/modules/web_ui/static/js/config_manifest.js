@@ -31,6 +31,7 @@ window.HUB_CANONICAL_PKG_CAT = {
     'memory':             'INTELLIGENCE',
     'agent':              'INTELLIGENCE',
     'awareness':          'INTELLIGENCE',
+    'companion':          'INTELLIGENCE',
     'vision':             'INTELLIGENCE',
     'payload':            'INTELLIGENCE',
 
@@ -141,12 +142,13 @@ window.CONFIG_HUB = {
         { id: 'memory',       label: 'hub_mod_memory',         descKey: 'hub_desc_memory',       icon: '<i class="fas fa-database"></i>',         cat: 'INTELLIGENCE', pluginTag: 'MEMORY', isCore: true },
         { id: 'agent',        label: 'hub_mod_agent',          descKey: 'hub_desc_agent',        icon: '<i class="fas fa-robot"></i>',            cat: 'INTELLIGENCE', isCore: true },
         { id: 'awareness',    label: 'hub_mod_awareness',      descKey: 'hub_desc_awareness',    icon: '<i class="fas fa-compass"></i>',          cat: 'INTELLIGENCE', pluginTag: 'AWARENESS', isCore: true },
+        { id: 'companion',    label: 'hub_mod_companion',      descKey: 'hub_desc_companion',    icon: '<i class="hecos-brand-glyph" aria-hidden="true"></i>', cat: 'INTELLIGENCE', pluginTag: 'COMPANION', isCore: true },
         { id: 'vision',       label: 'hub_mod_vision',         descKey: 'hub_desc_vision',       icon: '<i class="fas fa-eye"></i>',              cat: 'INTELLIGENCE', isCore: true },
         { id: 'payload',      label: 'hub_mod_payload',        descKey: 'hub_desc_payload',      icon: '<i class="fas fa-sliders"></i>',          cat: 'INTELLIGENCE', isCore: true },
 
         // 2. MULTIMEDIA
         { id: 'voice',        label: 'hub_mod_voice',          descKey: 'hub_desc_voice',        icon: '<i class="fas fa-microphone-lines"></i>', cat: 'MULTIMEDIA', isCore: true },
-        { id: 'presenter',    label: 'hub_mod_presenter',      descKey: 'hub_desc_presenter',    icon: '<i class="fas fa-chalkboard-user"></i>',  cat: 'MULTIMEDIA', isCore: true },
+        { id: 'presenter',    label: 'hub_mod_presenter',      descKey: 'hub_desc_presenter',    icon: '<i class="fas fa-chalkboard-user"></i>',  cat: 'MULTIMEDIA', pluginTag: 'PRESENTER', isCore: true },
 
         // 3. CONNECTIVITY
         { id: 'sysnet',       label: 'hub_mod_web_server',     descKey: 'hub_desc_sysnet',       icon: '<i class="fas fa-server"></i>',           cat: 'CONNECTIVITY', isCore: true },
@@ -196,21 +198,12 @@ window.CONFIG_HUB = {
 };
 
 window.getIconForModule = function(id, name, metaIcon) {
-    if (metaIcon && metaIcon.includes('<i ') && !metaIcon.includes('fa-puzzle-piece')) return metaIcon;
-
-    const extIcons = {
-        'netsearch':           '<i class="fas fa-satellite-dish"></i>',
-        'net_search':          '<i class="fas fa-satellite-dish"></i>',
-        'media_player_widget': '<i class="fas fa-music"></i>',
-        'quick_links':         '<i class="fas fa-bolt"></i>',
-        'calendar':            '<i class="fas fa-calendar-days"></i>',
-        'emoticons':           '<i class="fas fa-face-smile"></i>',
-        'weather_widget':      '<i class="fas fa-cloud-sun"></i>',
-        'telemetry_widget':    '<i class="fas fa-gauge-high"></i>',
-        'weather':             '<i class="fas fa-cloud-sun"></i>',
-        'dashboard':           '<i class="fas fa-gauge-high"></i>'
-    };
-    if (extIcons[id]) return extIcons[id];
+    if (metaIcon && typeof metaIcon === 'string') {
+        const cleaned = metaIcon.trim();
+        if (cleaned.includes('<i ') && !cleaned.includes('fa-puzzle-piece')) return cleaned;
+        if (/^fa[srbl]?\s+fa-[a-z0-9-]+$/i.test(cleaned)) return `<i class="${cleaned}"></i>`;
+        if (/^fa-[a-z0-9-]+$/i.test(cleaned)) return `<i class="fas ${cleaned}"></i>`;
+    }
 
     const item = window.CONFIG_HUB.modules.find(m => m.id === id);
     if (item) return item.icon;
@@ -236,7 +229,8 @@ window.CONFIG_HUB.tagMap = {
     'USERS':           'users',
     'FLOWS':           'flows',
     'DOCUMENT_READER': 'document_reader',
-    'NETSEARCH':       'netsearch'
+    'NETSEARCH':       'netsearch',
+    'COMPANION':       'companion'
 };
 
 /**
@@ -247,10 +241,10 @@ window.CONFIG_HUB.tagMap = {
 window.LAZY_PANEL_IDS = new Set([
     'backend', 'keymanager', 'agent', 'ia', 'filters', 'bridge',
     'memory', 'voice', 'document_reader',
-    'webcam', 'executor', 'automation',
+    'webcam', 'executor', 'automation', 'hdcs',
     'browser', 'netsearch', 'system', 'sysnet', 'users', 'payload', 'plugins',
     'contacts', 'remote-triggers',
-    'logs', 'privacy', 'packages', 'hpm-settings', 'help', 'flows', 'backup', 'shortcuts', 'presenter'
+    'logs', 'privacy', 'packages', 'hpm-settings', 'help', 'flows', 'backup', 'shortcuts', 'presenter', 'companion'
 ]);
 
 window.SYSTEM_PANELS = [

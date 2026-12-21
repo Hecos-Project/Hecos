@@ -67,9 +67,13 @@ class SoulVoice(BaseModel):
     xtts_speed: Optional[float] = None
     xtts_length_penalty: Optional[float] = None
     xtts_speaker_wav: Optional[str] = None
+    piper_preset: Optional[str] = None
+    piper_inference_preset: Optional[str] = None
     piper_speed: Optional[float] = None
     piper_noise_scale: Optional[float] = None
     piper_noise_w: Optional[float] = None
+    piper_sentence_silence: Optional[float] = None
+    piper_volume: Optional[float] = None
     kokoro_preset: Optional[str] = None
     kokoro_inference_preset: Optional[str] = None
     kokoro_speed: Optional[float] = None
@@ -115,6 +119,45 @@ class SoulAwareness(BaseModel):
     acquisition_mode: Optional[str] = None  # "suggest_only" | "ask_approval" | "auto_trusted_signed"
     auto_enable_disabled_packages: Optional[str] = None  # "never" | "ask_approval" | "auto"
 
+class SoulCompanionRuleOverride(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+    enabled: Optional[bool] = None
+    channels: Optional[List[str]] = None
+    style_mode: Optional[str] = None  # "template_fast" | "persona_llm"
+
+class SoulCompanion(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+    # None = inherit Central Hub Master Switch; True/False = force ON or OFF while this preset is active
+    proactive_enabled: Optional[bool] = None
+    # None or "" = inherit Central Hub active Companion Preset; "<id>" = switch rules/events pack with this Global Preset
+    companion_preset_id: Optional[str] = None
+    # None = inherit Hub severity threshold; or "info" | "important" | "critical"
+    min_severity: Optional[str] = None
+    # Legacy field kept for backwards compatibility ("hecos" | "silent" | "teletraan" | ...)
+    autonomy_profile: Optional[str] = None
+    # None or "" = use this preset itself; "<preset_id>" = delegate proactive voice/model to another Global Preset
+    dedicated_preset_id: Optional[str] = None
+    # Custom proactive style instructions for this personality
+    proactive_instructions: Optional[str] = None
+    # Custom user address name (e.g. "Admin", "Commander", "Tony")
+    address_user_as: Optional[str] = None
+    # Optional per-topic overrides
+    rule_overrides: Dict[str, SoulCompanionRuleOverride] = Field(default_factory=dict)
+
+class SoulVision(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+    # None or "" = inherit Central Hub active Visual Perception preset; "<id>" = switch preset with this Global Preset
+    vision_preset_id: Optional[str] = None
+    # None = inherit Hub switch; True/False = force Vision ON/OFF
+    vision_enabled: Optional[bool] = None
+    # Optional per-preset bridge / grounding / live overrides
+    bridge_mode: Optional[str] = None  # "active_model" | "local_ollama" | "auto" | "disabled"
+    inspection_prompt_preset: Optional[str] = None
+    anti_hallucination_guard_enabled: Optional[bool] = None
+    live_vision_enabled: Optional[bool] = None
+    live_reactivity_profile: Optional[str] = None
+
+
 class SoulProfile(BaseModel):
     model_config = ConfigDict(extra='ignore')
     
@@ -122,9 +165,11 @@ class SoulProfile(BaseModel):
     persona: SoulPersona = Field(default_factory=SoulPersona)
     inference: SoulInference = Field(default_factory=SoulInference)
     voice: SoulVoice = Field(default_factory=SoulVoice)
+    vision: SoulVision = Field(default_factory=SoulVision)
     model: SoulModel = Field(default_factory=SoulModel)
     payload: SoulPayload = Field(default_factory=SoulPayload)
     awareness: SoulAwareness = Field(default_factory=SoulAwareness)
+    companion: SoulCompanion = Field(default_factory=SoulCompanion)
 
 
 # Canonical Preset Manager aliases (leaving Soul* free for Persona/Soul modules)
@@ -132,7 +177,9 @@ GlobalPresetMeta = SoulMeta
 GlobalPresetPersona = SoulPersona
 GlobalPresetInference = SoulInference
 GlobalPresetVoice = SoulVoice
+GlobalPresetVision = SoulVision
 GlobalPresetModel = SoulModel
 GlobalPresetPayload = SoulPayload
 GlobalPresetAwareness = SoulAwareness
+GlobalPresetCompanion = SoulCompanion
 GlobalPresetProfile = SoulProfile

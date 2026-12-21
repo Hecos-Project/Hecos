@@ -5,9 +5,9 @@ Manages Global Presets containing personality (Soul), inference, voice, model, a
 """
 
 from .schema import (
-    SoulProfile, SoulMeta, SoulPersona, SoulInference, SoulVoice, SoulModel, SoulPayload, SoulAwareness,
+    SoulProfile, SoulMeta, SoulPersona, SoulInference, SoulVoice, SoulVision, SoulModel, SoulPayload, SoulAwareness,
     GlobalPresetProfile, GlobalPresetMeta, GlobalPresetPersona,
-    GlobalPresetInference, GlobalPresetVoice, GlobalPresetModel, GlobalPresetPayload, GlobalPresetAwareness,
+    GlobalPresetInference, GlobalPresetVoice, GlobalPresetVision, GlobalPresetModel, GlobalPresetPayload, GlobalPresetAwareness,
     InferencePreset,
 )
 from .manager import (

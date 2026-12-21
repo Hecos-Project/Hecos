@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ zconfig.language or 'en' }}">
+<html lang="{{ zconfig.language or 'en' }}" class="hecos-control-room">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -153,16 +153,30 @@ button:hover {
     width: 100% !important;
     min-height: 100% !important;
     border-radius: 0 !important;
-    padding: 14px !important; /* MATCH SIDEBAR LOOK */
+    padding: 10px 14px 14px 14px !important;
 }
+
 </style>
 
+{% set tpl_id = base_ext_id or ext_id %}
 <!-- Load widget-specific CSS -->
 {% if ext_manifest and ext_manifest.styles %}
   {% for style in ext_manifest.styles %}
-  <link rel="stylesheet" href="/ext/{{ ext_id }}/{{ style }}?v={{ version }}">
+  <link rel="stylesheet" href="/ext/{{ tpl_id }}/{{ style }}?v={{ version }}">
   {% endfor %}
 {% endif %}
+
+<script>
+window.HECOS_WIDGET_FRAME = true;
+window.HECOS_WIDGET_INSTANCE = {{ ext_id | tojson }};
+window.HECOS_WIDGET_BASE = {{ tpl_id | tojson }};
+window.HECOS_WIDGET_ICON = {{ (widget_icon or (ext_manifest.icon if ext_manifest else '') or 'fas fa-cube') | tojson }};
+window.HECOS_PRESELECT_CAMERA = {{ (preselect_camera or '') | tojson }};
+window.HECOS_WIDGET_DISPLAY_NAME = {{ (widget_display_name or '') | tojson }};
+window.HECOS_WIDGET_CAM_NAME = {{ (widget_cam_name or '') | tojson }};
+window.HECOS_WIDGET_CAM_NUMBER = {{ (widget_cam_number or 0) | tojson }};
+window.HECOS_WIDGET_CAM_CODE = {{ (widget_cam_code or '') | tojson }};
+</script>
 
 <!-- Shared Core Resources for Widgets -->
 <link rel="stylesheet" href="/static/css/hecos_wheel_picker.css?v={{ version }}">
@@ -178,7 +192,7 @@ button:hover {
 <body class="wt-{{ widget_theme or 'default' }}">
 
 <div id="main-wrapper">
-  {% include ext_id ~ '_widget.html' %}
+  {% include tpl_id ~ '_widget.html' %}
 </div>
 
 <!-- Core Shared JS for Widgets -->
@@ -188,9 +202,121 @@ button:hover {
 <!-- Load widget-specific JS -->
 {% if ext_manifest and ext_manifest.scripts %}
   {% for script in ext_manifest.scripts %}
-  <script src="/ext/{{ ext_id }}/{{ script }}?v={{ version }}"></script>
+  <script src="/ext/{{ tpl_id }}/{{ script }}?v={{ version }}&t=20261221_crhub1"></script>
   {% endfor %}
 {% endif %}
+
+<script>
+(function () {
+  var EXT_ID = {{ ext_id | tojson }};
+  var DEFAULT_ICON = 'fas fa-cube';
+
+  function _normalizeIconClass(raw) {
+    var s = String(raw || '').trim();
+    if (/^fa[srbl]?\s+fa-[a-z0-9-]+$/i.test(s)) return s;
+    if (/^fa-[a-z0-9-]+$/i.test(s)) return 'fas ' + s;
+    return DEFAULT_ICON;
+  }
+
+  function _extractMeta() {
+    return {
+      iconClass: _normalizeIconClass(window.HECOS_WIDGET_ICON),
+      title: String(window.HECOS_WIDGET_DISPLAY_NAME || '').trim(),
+      camNumber: window.HECOS_WIDGET_CAM_NUMBER || 0,
+      camCode: window.HECOS_WIDGET_CAM_CODE || ''
+    };
+  }
+
+  function _syncMetaToParent() {
+    try {
+      if (!window.parent || window.parent === window) return;
+      var meta = _extractMeta();
+      window.parent.postMessage({
+        type: 'hecos_widget_meta',
+        extId: EXT_ID,
+        iconClass: meta.iconClass,
+        title: meta.title,
+        camNumber: meta.camNumber,
+        camCode: meta.camCode
+      }, '*');
+    } catch (e) {}
+  }
+
+  window.addEventListener('message', function (ev) {
+    var d = ev && ev.data;
+    if (d && d.type === 'hecos_widget_renamed') {
+      if (d.display_name) window.HECOS_WIDGET_CAM_NAME = String(d.display_name);
+      if (d.camCode) window.HECOS_WIDGET_CAM_CODE = String(d.camCode);
+      try {
+        window.dispatchEvent(new CustomEvent('hecos:widget-renamed', { detail: d }));
+      } catch (e) {}
+      if (typeof window.hecosOnWidgetRename === 'function') {
+        try { window.hecosOnWidgetRename(d); } catch (e) {}
+      }
+    }
+  });
+
+  function _init() {
+    _syncMetaToParent();
+    setTimeout(_syncMetaToParent, 250);
+  }
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'hecos_widget_escape', extId: EXT_ID }, '*');
+        }
+      } catch (e) {}
+      return;
+    }
+    var combo = '';
+    if (ev.key === 'F2' || ev.key === 'F4' || ev.key === 'F6' || ev.key === 'F8') {
+      combo = ev.key.toLowerCase();
+    } else if (ev.altKey && (ev.key === 'v' || ev.key === 'V')) {
+      combo = 'alt+v';
+    }
+    if (combo) {
+      ev.preventDefault();
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'hecos_widget_shortcut', combo: combo, extId: EXT_ID }, '*');
+        }
+      } catch (e) {}
+    }
+  }, true);
+
+  window.addEventListener('message', function (ev) {
+    var d = ev && ev.data;
+    if (!d || d.type !== 'hecos_capture_frame_req' || !d.reqId) return;
+    try {
+      var vids = document.querySelectorAll('video');
+      for (var i = 0; i < vids.length; i++) {
+        var v = vids[i];
+        if (v && v.srcObject && v.readyState >= 2) {
+          var vw = v.videoWidth || 1280;
+          var vh = v.videoHeight || 720;
+          var limit = (typeof d.maxPx === 'number' && d.maxPx > 0) ? d.maxPx : 1280;
+          var scale = Math.min(1, limit / Math.max(vw, vh));
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.max(160, Math.round(vw * scale));
+          canvas.height = Math.max(120, Math.round(vh * scale));
+          canvas.getContext('2d').drawImage(v, 0, 0, canvas.width, canvas.height);
+          var url = canvas.toDataURL('image/jpeg', 0.90);
+          window.parent.postMessage({ type: 'hecos_capture_frame_resp', reqId: d.reqId, dataUrl: url, extId: EXT_ID }, '*');
+          return;
+        }
+      }
+    } catch (e) {}
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _init);
+  } else {
+    _init();
+  }
+})();
+</script>
 
 </body>
 </html>

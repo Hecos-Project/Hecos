@@ -18,7 +18,7 @@ def create_flask_app(config_manager, root_dir, logger, get_state_manager):
     Create, configure, and return the Flask application object.
     """
     from hecos.core.i18n.translator import t
-    from hecos.core.system.version import VERSION
+    from hecos.core.system.version import PROJECT_CODENAME, VERSION
     from hecos.core.auth.auth_manager import auth_mgr
 
     base_dir = os.path.dirname(__file__)
@@ -71,7 +71,13 @@ def create_flask_app(config_manager, root_dir, logger, get_state_manager):
 
     # Inject translation system, version (with start timestamp to bust browser cache on updates), and HPM helper into Jinja2 templates
     import time
-    app.jinja_env.globals.update(t=t, version=f"{VERSION}_{int(time.time())}", core_version=VERSION, is_hpm_installed=_is_hpm_installed)
+    app.jinja_env.globals.update(
+        t=t,
+        version=f"{VERSION}_{int(time.time())}",
+        core_version=VERSION,
+        core_codename=PROJECT_CODENAME,
+        is_hpm_installed=_is_hpm_installed,
+    )
 
     # ── Extend Jinja loader to include WEB_UI extension template dirs ──
     try:
@@ -112,6 +118,7 @@ def create_flask_app(config_manager, root_dir, logger, get_state_manager):
                 pass
         exempt_paths = [
             '/login', '/logout', '/static', '/assets', '/favicon.ico', '/ext', '/hpm_plugin',
+            '/api/ext/vision_core/face-login/',
             '/api/open_media_folder', '/hecos/api/media/open-folder', '/api/media/open-folder',
             '/api/system/explorer/open-folder', '/api/hsearch/media_proxy'
         ]
@@ -157,8 +164,8 @@ def create_flask_app(config_manager, root_dir, logger, get_state_manager):
             response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
             response.headers['Pragma'] = 'no-cache'
             response.headers['Expires'] = '0'
-        # Cache versioned static assets aggressively (JS, CSS, images, fonts)
-        elif path.startswith('/static/') or path.startswith('/assets/'):
+        # Cache versioned static assets (core, assets, and WebUI extensions) aggressively
+        elif path.startswith('/static/') or path.startswith('/assets/') or path.startswith('/ext/'):
             # If the URL contains a version/cache-bust query param, cache 1 year
             if request.args.get('v') or request.args.get('t'):
                 response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'

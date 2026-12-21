@@ -1,0 +1,309 @@
+/* ── Control Room Pages Bar (Home Assistant-style Views — Shared A & B) ────── */
+.cr-pages-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(var(--bg2-rgb, 18, 22, 34), 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  flex-shrink: 0;
+  min-width: 0;
+  position: relative;
+  z-index: 8;
+}
+
+.cr-pages-arrow {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  color: var(--muted);
+  font-size: 10px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.cr-pages-bar.has-overflow .cr-pages-arrow {
+  display: inline-flex;
+}
+.cr-pages-arrow:hover:not(:disabled) {
+  background: var(--glass-b);
+  color: var(--accent);
+  border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.45);
+}
+.cr-pages-arrow:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.cr-pages-track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scroll-behavior: smooth;
+  padding: 1px 0;
+}
+.cr-pages-track::-webkit-scrollbar {
+  display: none;
+}
+
+.cr-page-tab {
+  position: relative;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  user-select: none;
+}
+.cr-page-tab:hover {
+  background: var(--glass);
+  border-color: var(--border);
+  color: var(--text);
+}
+.cr-page-tab.active {
+  background: rgba(var(--accent-rgb, 108, 140, 255), 0.12);
+  border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.38);
+  color: var(--text);
+  font-weight: 600;
+}
+.cr-page-tab.active::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.85;
+}
+.cr-page-icon {
+  font-size: 11px;
+  opacity: 0.78;
+  flex-shrink: 0;
+}
+.cr-page-tab.active .cr-page-icon {
+  color: var(--accent);
+  opacity: 1;
+}
+.cr-page-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 150px;
+}
+.cr-page-count {
+  font-size: 10px;
+  font-family: var(--font-mono, monospace);
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted);
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+.cr-page-tab.active .cr-page-count {
+  background: rgba(var(--accent-rgb, 108, 140, 255), 0.16);
+  color: var(--accent);
+}
+.cr-page-edit-trigger,
+.cr-page-delete-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 1px;
+  margin-right: -3px;
+  border-radius: 5px;
+  font-size: 9px;
+  color: var(--muted);
+  opacity: 0.5;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+.cr-page-delete-trigger {
+  opacity: 0;
+  font-size: 10px;
+}
+.cr-page-tab.active .cr-page-delete-trigger,
+.cr-page-tab:hover .cr-page-delete-trigger,
+.cr-pages-bar.cr-pages-editing .cr-page-delete-trigger {
+  opacity: 0.7;
+}
+.cr-page-tab:hover .cr-page-edit-trigger,
+.cr-pages-bar.cr-pages-editing .cr-page-edit-trigger {
+  opacity: 0.9;
+}
+.cr-page-edit-trigger:hover {
+  background: rgba(var(--accent-rgb, 108, 140, 255), 0.2);
+  color: var(--accent);
+  opacity: 1 !important;
+}
+.cr-page-delete-trigger:hover {
+  background: rgba(239, 68, 68, 0.22);
+  color: #f87171;
+  opacity: 1 !important;
+}
+
+.cr-pages-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding-left: 7px;
+  border-left: 1px solid var(--border);
+}
+.cr-pages-action-btn {
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+.cr-pages-add-widget-btn,
+.cr-pages-ctrl-btn {
+  padding: 0 9px;
+}
+.cr-pages-actions-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+.cr-pages-add-btn {
+  width: 28px;
+  padding: 0;
+}
+.cr-pages-action-btn:hover {
+  background: var(--glass-b);
+  color: var(--accent);
+  border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.45);
+}
+.cr-pages-action-btn.active {
+  background: rgba(var(--green-rgb, 52, 211, 153), 0.16);
+  color: var(--green, #34d399);
+  border-color: rgba(var(--green-rgb, 52, 211, 153), 0.55);
+}
+.cr-pages-bar.cr-pages-editing .cr-pages-add-widget-btn {
+  border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.42);
+  background: rgba(var(--accent-rgb, 108, 140, 255), 0.1);
+  color: var(--accent);
+}
+
+/* ── 1-Column Mode Compact Adaptation (#control-room-panel.mode-1col) ──────── */
+#control-room-panel.mode-1col .cr-pages-bar {
+  padding: 5px 8px;
+  gap: 4px;
+}
+#control-room-panel.mode-1col .cr-pages-arrow {
+  width: 22px;
+  height: 26px;
+  font-size: 9.5px;
+}
+#control-room-panel.mode-1col .cr-page-tab {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11px;
+  gap: 5px;
+  max-width: 152px;
+}
+#control-room-panel.mode-1col .cr-page-edit-trigger,
+#control-room-panel.mode-1col .cr-page-delete-trigger {
+  width: 16px;
+  height: 16px;
+  font-size: 8.5px;
+}
+#control-room-panel.mode-1col .cr-page-name {
+  max-width: 78px;
+}
+#control-room-panel.mode-1col .cr-page-count {
+  display: none;
+}
+#control-room-panel.mode-1col .cr-pages-actions {
+  padding-left: 5px;
+  gap: 4px;
+}
+#control-room-panel.mode-1col .cr-pages-action-btn {
+  height: 26px;
+}
+#control-room-panel.mode-1col .cr-pages-add-widget-btn {
+  width: 26px;
+  padding: 0;
+}
+#control-room-panel.mode-1col .cr-pages-add-widget-btn .cr-btn-lbl {
+  display: none;
+}
+#control-room-panel.mode-1col .cr-pages-add-btn {
+  width: 26px;
+}
+
+@media (max-width: 600px) {
+  .cr-pages-bar { padding: 5px 10px; gap: 4px; }
+  .cr-pages-add-widget-btn .cr-btn-lbl { display: none; }
+  .cr-pages-add-widget-btn { width: 28px; padding: 0; }
+  .cr-page-count { display: none; }
+  .cr-page-name { max-width: 100px; }
+}
+
+/* ── Empty Page CTA Button ─────────────────────────────────────────────────── */
+.room-empty-state {
+  opacity: 0.92;
+}
+.cr-empty-add-btn {
+  margin-top: 4px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.42);
+  background: rgba(var(--accent-rgb, 108, 140, 255), 0.12);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: all 0.18s ease;
+}
+.cr-empty-add-btn:hover {
+  background: rgba(var(--accent-rgb, 108, 140, 255), 0.22);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}

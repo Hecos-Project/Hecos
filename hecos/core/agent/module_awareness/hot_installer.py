@@ -134,10 +134,11 @@ def _download_hpkg_to_temp(download_url: str, dest_dir: str, pkg_id: str) -> str
     except Exception:
         ctx = ssl._create_unverified_context()
 
+    from hecos.core.package_manager.repo_auth import build_auth_header
     headers = {"User-Agent": "Hecos-Awareness-Installer/2.0"}
-    gh_tok = read_local_github_token()
-    if gh_tok and ("github.com" in raw_url or "githubusercontent.com" in raw_url):
-        headers["Authorization"] = f"token {gh_tok}"
+    gh_tok = read_local_github_token(raw_url)
+    if gh_tok:
+        headers.update(build_auth_header(raw_url, gh_tok))
 
     req = urllib.request.Request(raw_url, headers=headers)
     with urllib.request.urlopen(req, timeout=90, context=ctx) as resp:

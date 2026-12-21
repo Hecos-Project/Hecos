@@ -1,0 +1,265 @@
+/* action_plans_hub.css — Action Plans & Checkpoints grouped Month -> Day history (matches Companion Live Journal) */
+
+.ap-section-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.ap-section-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.ap-ret-select {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+    background: var(--bg3, rgba(10, 14, 26, 0.72));
+    color: var(--text, #eef2ff);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ap-grouped-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 460px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.ap-month-group {
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+    border-radius: 10px;
+    padding: 4px 6px 8px 6px;
+    background: rgba(255, 255, 255, 0.015);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ap-cat-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ap-cat-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 14px;
+    background: var(--bg2, rgba(255, 255, 255, 0.04));
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+    border-radius: 10px;
+    cursor: pointer;
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.ap-cat-header:hover {
+    background: var(--glass-b, rgba(255, 255, 255, 0.07));
+    border-color: rgba(var(--accent-rgb, 0, 229, 255), 0.35);
+    transform: translateX(2px);
+}
+
+.ap-cat-header::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 20%;
+    bottom: 20%;
+    width: 3px;
+    background: var(--accent, #00e5ff);
+    border-radius: 0 4px 4px 0;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.ap-cat-header:hover::before {
+    opacity: 1;
+}
+
+.ap-cat-toggle-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px !important;
+    background: var(--glass-b, rgba(255, 255, 255, 0.05)) !important;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.12)) !important;
+    color: var(--muted, #94a3b8);
+    font-size: 0.92rem !important;
+    flex-shrink: 0;
+}
+
+.ap-cat-header:hover .ap-cat-toggle-btn,
+.ap-cat-toggle-btn:hover {
+    color: var(--accent, #00e5ff);
+    border-color: rgba(var(--accent-rgb, 0, 229, 255), 0.45) !important;
+}
+
+.ap-month-head {
+    padding: 8px 10px;
+}
+
+.ap-day-head {
+    padding: 7px 12px;
+}
+
+.ap-cat-label {
+    font-size: 0.8rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+}
+
+.ap-month-label {
+    color: var(--text, #f8fafc);
+    font-size: 0.84rem;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.ap-day-label {
+    color: var(--accent, #6c8cff);
+    font-size: 0.76rem;
+    letter-spacing: 0.8px;
+}
+
+.ap-cat-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 9px;
+    border-radius: 20px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    background: var(--bg3, rgba(255, 255, 255, 0.06));
+    color: var(--accent, #00e5ff);
+    white-space: nowrap;
+}
+
+.ap-cat-badge.is-zero {
+    color: var(--muted, #94a3b8);
+    opacity: 0.78;
+}
+
+.ap-month-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-left: 14px;
+    padding-left: 10px;
+    border-left: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.22);
+}
+
+.ap-month-group.is-collapsed .ap-month-body {
+    display: none;
+}
+
+.ap-day-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-left: 8px;
+    border-left: 2px solid rgba(255, 255, 255, 0.07);
+    margin-left: 12px;
+}
+
+.ap-cat-group.is-collapsed .ap-day-body {
+    display: none;
+}
+
+.ap-entry-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: rgba(0, 0, 0, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: 0.82rem;
+}
+
+/* Native Hecos Confirm Dialog (matches Module Manager / Companion aesthetic) */
+.ap-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 999999;
+}
+
+.ap-dialog-card {
+    background: var(--bg-secondary, var(--bg2, #141726));
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    border-radius: 12px;
+    width: 400px;
+    max-width: 94vw;
+    text-align: center;
+    padding: 26px 25px;
+    box-shadow: 0 12px 38px rgba(0, 0, 0, 0.58);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ap-dialog-hero-icon {
+    font-size: 2.85em;
+    line-height: 1;
+    margin-bottom: 4px;
+}
+
+.ap-dialog-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text, #f8fafc);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.ap-dialog-message {
+    margin: 0 0 8px 0;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    color: var(--muted, #cbd5e1);
+    white-space: pre-line;
+}
+
+.ap-dialog-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+}

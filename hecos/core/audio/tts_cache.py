@@ -178,6 +178,8 @@ class TTSCache:
         elif engine_clean == "piper":
             raw_voice = overrides.get("onnx_model") or overrides.get("piper_model") or overrides.get("tts_voice") or ""
             voice = os.path.basename(str(raw_voice)).lower() if raw_voice else ""
+            if voice.endswith(".onnx"):
+                voice = voice[:-5]
 
             def _get_val(*keys):
                 for k in keys:
@@ -190,14 +192,16 @@ class TTSCache:
 
             speed_val = _get_val("speed", "piper_speed")
             if speed_val is not None: params["speed"] = speed_val
-            noise_val = _get_val("noise_scale", "noise", "piper_noise")
+            noise_val = _get_val("noise_scale", "noise", "piper_noise_scale", "piper_noise")
             if noise_val is not None: params["noise_scale"] = noise_val
-            noisew_val = _get_val("noise_w", "noisew", "piper_noisew")
+            noisew_val = _get_val("noise_w", "noisew", "piper_noise_w", "piper_noisew")
             if noisew_val is not None: params["noise_w"] = noisew_val
-            silence_val = _get_val("sentence_silence", "silence", "piper_silence")
+            silence_val = _get_val("sentence_silence", "silence", "piper_sentence_silence", "piper_silence")
             if silence_val is not None: params["sentence_silence"] = silence_val
             volume_val = _get_val("volume", "piper_volume")
             if volume_val is not None: params["volume"] = volume_val
+            if overrides.get("piper_preset"):
+                params["piper_preset"] = str(overrides["piper_preset"])
         else:
             voice = overrides.get("tts_voice") or ""
 

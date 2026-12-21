@@ -84,6 +84,13 @@ window.bindWebPTT = function(buttonId) {
     e.preventDefault();
     if (typeof window.unlockAudioContext === 'function') window.unlockAudioContext();
 
+    if (window._webptt_transcribeAbortController) {
+      if (typeof window.abortWebAudioTranscription === 'function') {
+        window.abortWebAudioTranscription('user_mic_click');
+      }
+      return;
+    }
+
     if (window.isWebAudioRecording) {
       if (window.isLockedMode) {
         window.isLockedMode = false;

@@ -1,0 +1,295 @@
+/**
+ * Hecos Control Room — Module A Stylesheet
+ * Scope: #control-room-panel, #room-grid, .room-widget-card
+ * Do NOT import from chat.css — this file is self-contained.
+ * Loaded via <link> in chat.html alongside chat.css.
+ */
+
+/* ── Panel Container ───────────────────────────────────────────────────────── */
+#control-room-panel {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  width: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  z-index: 9;
+  flex-shrink: 0;
+  transition:
+    width 0.38s cubic-bezier(0.4, 0, 0.2, 1),
+    min-width 0.38s cubic-bezier(0.4, 0, 0.2, 1);
+}
+#control-room-panel.open {
+  width: 50vw; /* Default, overridden by JS inline styles */
+  min-width: 280px;
+}
+#control-room-panel.dragging {
+  transition: none !important;
+}
+
+/* ── Resizer Handle ────────────────────────────────────────────────────────── */
+#room-resizer {
+  position: absolute;
+  right: -2px; /* Hang slightly over the edge to make grabbing easier */
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+  z-index: 100;
+  background: transparent;
+  transition: background 0.2s;
+}
+#room-resizer:hover,
+#control-room-panel.dragging #room-resizer {
+  background: var(--accent);
+  opacity: 0.6;
+}
+
+/* ── Room Header Bar ───────────────────────────────────────────────────────── */
+#room-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-blur);
+  backdrop-filter: blur(12px);
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+}
+#room-header .room-header-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  color: var(--muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  text-decoration: none;
+  transition: all 0.2s;
+}
+#room-header .room-header-btn:hover,
+#room-header .room-header-btn.active {
+  background: var(--glass-b);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+#room-header-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* ── Widget Grid (GridStack) ───────────────────────────────────────────────── */
+#room-grid.grid-stack,
+#home-grid.grid-stack {
+  position: relative !important;
+  min-height: 200px;
+  min-width: 100% !important; /* Force fill container */
+  padding: 14px;
+  overflow-y: auto;
+  flex: 1;
+  display: block !important;
+  background: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+#room-grid::-webkit-scrollbar { width: 4px; }
+#room-grid::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+/* Add button sits below the grid, not inside the gs-container */
+.room-add-btn {
+  margin: 0 14px 14px;
+}
+
+/* Single-column for narrow/tall panels */
+@media (max-width: 900px) {
+  #control-room-panel.open { min-width: 300px; }
+  #room-grid { grid-template-columns: 1fr; }
+}
+
+/* ── Widget Card (GridStack item content) ───────────────────────────────────── */
+/* GridStack item wrapper reset */
+.grid-stack-item {
+  border-radius: var(--radius);
+  visibility: visible !important;
+  min-height: 40px !important;
+}
+/* Force width and position if GridStack fails to calculate (CSS Fallback) */
+.grid-stack[gs-column="2"] > .grid-stack-item { width: 50% !important; left: 0 !important; }
+.grid-stack[gs-column="2"] > .grid-stack-item[gs-x="1"] { left: 50% !important; }
+.grid-stack[gs-column="2"] > .grid-stack-item[gs-w="2"] { width: 100% !important; left: 0 !important; }
+
+/* Single-column mode — every widget is full width */
+.grid-stack[gs-column="1"] > .grid-stack-item { width: 100% !important; left: 0 !important; }
+.grid-stack[gs-column="1"] > .grid-stack-item[gs-w="1"] { width: 100% !important; left: 0 !important; }
+.grid-stack[gs-column="1"] > .grid-stack-item[gs-w="2"] { width: 100% !important; left: 0 !important; }
+
+/* mode-1col fallback: CSS-only single-column that works regardless of gs-column attr */
+#control-room-panel.mode-1col .grid-stack > .grid-stack-item { width: 100% !important; left: 0 !important; }
+
+/* 3-column mode (Standalone medium viewports 901–1200px) */
+.grid-stack[gs-column="3"] > .grid-stack-item:not(.ui-draggable-dragging) { width: 33.3333% !important; left: 0 !important; }
+.grid-stack[gs-column="3"] > .grid-stack-item[gs-x="1"]:not(.ui-draggable-dragging) { left: 33.3333% !important; }
+.grid-stack[gs-column="3"] > .grid-stack-item[gs-x="2"]:not(.ui-draggable-dragging) { left: 66.6667% !important; }
+.grid-stack[gs-column="3"] > .grid-stack-item[gs-w="2"]:not(.ui-draggable-dragging) { width: 66.6667% !important; }
+.grid-stack[gs-column="3"] > .grid-stack-item[gs-w="3"]:not(.ui-draggable-dragging) { width: 100% !important; left: 0 !important; }
+
+/* 4-column mode (Standalone desktop — 25vw per column, identical to Chat 50vw/2) */
+.grid-stack[gs-column="4"] > .grid-stack-item:not(.ui-draggable-dragging) { width: 25% !important; left: 0 !important; }
+.grid-stack[gs-column="4"] > .grid-stack-item[gs-x="1"]:not(.ui-draggable-dragging) { left: 25% !important; }
+.grid-stack[gs-column="4"] > .grid-stack-item[gs-x="2"]:not(.ui-draggable-dragging) { left: 50% !important; }
+.grid-stack[gs-column="4"] > .grid-stack-item[gs-x="3"]:not(.ui-draggable-dragging) { left: 75% !important; }
+.grid-stack[gs-column="4"] > .grid-stack-item[gs-w="2"]:not(.ui-draggable-dragging) { width: 50% !important; }
+.grid-stack[gs-column="4"] > .grid-stack-item[gs-w="3"]:not(.ui-draggable-dragging) { width: 75% !important; }
+.grid-stack[gs-column="4"] > .grid-stack-item[gs-w="4"]:not(.ui-draggable-dragging) { width: 100% !important; left: 0 !important; }
+
+.grid-stack[gs-column="6"] > .grid-stack-item { width: 16.66% !important; }
+.grid-stack[gs-column="6"] > .grid-stack-item[gs-x="1"] { left: 16.66% !important; }
+.grid-stack[gs-column="6"] > .grid-stack-item[gs-x="2"] { left: 33.33% !important; }
+.grid-stack[gs-column="6"] > .grid-stack-item[gs-x="3"] { left: 50% !important; }
+.grid-stack[gs-column="6"] > .grid-stack-item[gs-x="4"] { left: 66.66% !important; }
+.grid-stack[gs-column="6"] > .grid-stack-item[gs-x="5"] { left: 83.33% !important; }
+
+/* Ensure resize handles are on top */
+.ui-resizable-handle {
+  z-index: 20 !important;
+  opacity: 0.5;
+}
+.room-grid-editing .ui-resizable-handle {
+  opacity: 1;
+}
+.grid-stack[gs-column="6"] > .grid-stack-item[gs-w="2"] { width: 33.33% !important; }
+.grid-stack[gs-column="6"] > .grid-stack-item[gs-w="3"] { width: 50% !important; }
+.grid-stack[gs-column="6"] > .grid-stack-item[gs-w="6"] { width: 100% !important; }
+
+.grid-stack-item-content {
+  position: absolute !important;
+  inset: 4px !important;
+  overflow: hidden !important;
+  display: block !important;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0;
+  transition: border-color 0.2s, transform 0.15s;
+  box-sizing: border-box !important;
+}
+.grid-stack-item-content:hover {
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+/* Allow popover to overflow when active */
+.grid-stack-item-content.aes-active {
+  overflow: visible !important;
+  z-index: 100;
+}
+/* Empty state inside room grid */
+.room-empty-state {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 40px 20px;
+  color: var(--muted);
+  text-align: center;
+  opacity: 0.7;
+}
+.room-empty-state i { font-size: 28px; margin-bottom: 4px; }
+.room-empty-state p { font-size: 13px; line-height: 1.5; }
+
+/* Loading skeleton */
+.room-loading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ── Room Footer ───────────────────────────────────────────────────────────── */
+#room-footer {
+  height: var(--panel-footer-height, 58px);
+  min-height: var(--panel-footer-height, 58px);
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+  background: var(--bg2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Sidebar Expand Button ─────────────────────────────────────────────────── */
+#sidebar-expand-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  padding: 9px 14px;
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.2s, background 0.2s;
+  flex-shrink: 0;
+}
+#sidebar-expand-btn:hover {
+  background: rgba(var(--accent-rgb), 0.06);
+  color: var(--accent);
+}
+#sidebar-expand-btn.active {
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+#sidebar-expand-chevron {
+  margin-left: auto;
+  opacity: 0.5;
+  transition: transform 0.35s ease;
+}
+#sidebar-expand-btn.active #sidebar-expand-chevron {
+  transform: rotate(180deg);
+}
+
+/* ── Mobile: Fullscreen Off-Canvas Panel ──────────────────────────────────── */
+@media (max-width: 768px) {
+  #control-room-panel {
+    position: fixed !important;
+    top: 0;
+    right: -110%; /* Hidden off-screen by default */
+    height: 100%;
+    z-index: 2000;
+    transition: right 0.3s ease;
+    border-left: 1px solid var(--border);
+  }
+  #control-room-panel.open {
+    right: 0;
+    width: 100vw !important;
+    min-width: 100vw !important;
+  }
+  /* Ensure the toggle button is visible */
+  #sidebar-expand-btn {
+    display: flex !important;
+  }
+}

@@ -55,8 +55,9 @@
     const { bubble: aiBubble } = window.addBubble('ai', '', 'ai-' + Date.now(), {
       persona_name: window.HecosPersonaName || null,
     });
-    const cursor = document.createElement('span');
-    cursor.className = 'cursor';
+    const cursor = (typeof window.createTypingCursor === 'function')
+      ? window.createTypingCursor()
+      : Object.assign(document.createElement('span'), { className: 'cursor' });
     aiBubble.appendChild(cursor);
 
     if (window.HecosChatStatus) {

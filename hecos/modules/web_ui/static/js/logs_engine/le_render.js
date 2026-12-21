@@ -20,6 +20,9 @@ window.appendDataLine = function(win, data) {
 
     // Linkify URLs
     textOut = textOut.replace(/(https?:\/\/[^\s<"']+)/gi, '<a href="$1" target="_blank" style="color:var(--accent); text-decoration:underline;">$1</a>');
+    if (window.HecosProgress && typeof window.HecosProgress.formatTextBars === 'function') {
+        textOut = window.HecosProgress.formatTextBars(textOut);
+    }
 
     line.innerHTML = `<span class="log-time">${data.time}</span><span class="log-lvl ${colorClass}">${data.level}</span><span class="log-text">${textOut}</span>`;
     
@@ -54,6 +57,9 @@ window.appendRawLine = function(win, text) {
     
     // Linkify URLs
     textOut = textOut.replace(/(https?:\/\/[^\s<"']+)/gi, '<a href="$1" target="_blank" style="color:var(--accent); text-decoration:underline;">$1</a>');
+    if (window.HecosProgress && typeof window.HecosProgress.formatTextBars === 'function') {
+        textOut = window.HecosProgress.formatTextBars(textOut);
+    }
 
     line.innerHTML = `<span class="log-text">${textOut}</span>`;
     window.appendToBody(win, line);

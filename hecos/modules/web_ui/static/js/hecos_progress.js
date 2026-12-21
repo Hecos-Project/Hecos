@@ -269,8 +269,110 @@
       if (widget) {
         widget.update(eventData);
       }
-      // Also broadcast DOM event for arbitrary page listeners
+      // Also broadcast DOM event for arbitrary page listeners & docks
       document.dispatchEvent(new CustomEvent('hecos:progress', { detail: eventData }));
+    },
+
+    formatTextBars(escapedText) {
+      if (!escapedText || typeof escapedText !== 'string') return escapedText;
+      return escapedText.replace(/\[([█░]{6,})\]\s*(\d+(?:\.\d+)?)%/g, function(_m, _bar, pctStr) {
+        const pct = Math.max(0, Math.min(100, parseFloat(pctStr) || 0));
+        return `<span class="hp-inline-log-bar">` +
+          `<span class="hp-inline-log-track"><span class="hp-inline-log-fill" style="width:${pct}%;"></span></span>` +
+          `<span class="hp-inline-log-pct">${pctStr}%</span>` +
+          `</span>`;
+      });
+    },
+
+    mountActiveDock(container, options = {}) {
+      const host = typeof container === 'string' ? document.getElementById(container) : container;
+      if (!host) return null;
+      if (host._hpDockHandle) return host._hpDockHandle;
+
+      const dockMap = new Map();
+      const lingerMs = typeof options.lingerMs === 'number' ? options.lingerMs : 4500;
+
+      const syncHostVisibility = () => {
+        host.style.display = dockMap.size > 0 ? 'flex' : 'none';
+      };
+
+      const upsertTask = (payload) => {
+        if (!payload || !payload.id) return;
+        const id = String(payload.id);
+        const state = payload.state || 'running';
+        const isTerminal = state === 'done' || state === 'error' || state === 'cancelled';
+
+        let entry = dockMap.get(id);
+        if (!entry) {
+          if (isTerminal && !options.showInitialDone) return;
+          const wrap = document.createElement('div');
+          wrap.className = 'hp-dock-item';
+          host.appendChild(wrap);
+          const widget = new ProgressWidget(wrap, {
+            variant: options.variant || 'card',
+            taskId: id,
+            title: payload.title || id,
+            source: payload.source || 'SYSTEM',
+            showCancel: options.showCancel !== false,
+            showLog: options.showLog !== false,
+          });
+          entry = { wrap, widget, removeTimer: null };
+          dockMap.set(id, entry);
+        }
+
+        if (entry.removeTimer) {
+          clearTimeout(entry.removeTimer);
+          entry.removeTimer = null;
+        }
+
+        entry.widget.update(payload);
+        syncHostVisibility();
+
+        if (isTerminal) {
+          entry.removeTimer = setTimeout(() => {
+            if (entry.wrap && entry.wrap.parentNode) entry.wrap.parentNode.removeChild(entry.wrap);
+            dockMap.delete(id);
+            syncHostVisibility();
+          }, lingerMs);
+        }
+      };
+
+      const onProgress = (e) => {
+        if (e && e.detail) upsertTask(e.detail);
+      };
+      document.addEventListener('hecos:progress', onProgress);
+
+      const refreshActive = async () => {
+        try {
+          const res = await fetch('/api/progress/active');
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data && data.ok && Array.isArray(data.active)) {
+            data.active.forEach(upsertTask);
+          }
+        } catch (_err) {}
+      };
+      refreshActive();
+
+      if (options.ensureSSE && !window._hecosMainSSE && !window._hecosDockSSE) {
+        try {
+          const sse = new EventSource('/api/events');
+          window._hecosDockSSE = sse;
+          sse.onmessage = (evt) => {
+            if (!evt || !evt.data || evt.data === ': keep-alive') return;
+            try {
+              const ev = JSON.parse(evt.data);
+              if (ev && (ev.type === 'progress' || ev.type === 'hpm:progress')) {
+                window.HecosProgress.handleSSE(ev.data || ev);
+              }
+            } catch (_e) {}
+          };
+        } catch (_e) {}
+      }
+
+      const handle = { refresh: refreshActive, upsert: upsertTask };
+      host._hpDockHandle = handle;
+      return handle;
     }
   };
 

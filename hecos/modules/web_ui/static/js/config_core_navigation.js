@@ -26,6 +26,8 @@ async function showTab(name, skipScroll = false) {
   const tBar                = document.getElementById('tabs-bar-container');
   const wall                = document.getElementById('config-wall');
   const isStandaloneManager = (name === 'packages' || name === 'hpm-settings');
+  const isFocusMode         = !isStandaloneManager && name !== 'welcome' && !!(centerWrap && centerWrap.classList.contains('hub-panel-focus'));
+  const searchBar           = document.getElementById('hecos-search-bar');
 
   if (centerWrap) {
       centerWrap.classList.toggle('hub-standalone-manager', isStandaloneManager);
@@ -34,24 +36,39 @@ async function showTab(name, skipScroll = false) {
   if (name === 'welcome') {
       if (welcomeContainer) welcomeContainer.style.display = 'block';
       if (mainWrapper)      mainWrapper.style.setProperty('display', 'none', 'important');
+      if (searchBar)        searchBar.style.display = '';
   } else if (isStandaloneManager) {
       if (welcomeContainer) welcomeContainer.style.display = 'none';
-      if (tBar)             tBar.style.display = 'none';
-      if (wall)             wall.style.display = 'none';
+      if (searchBar)        searchBar.style.setProperty('display', 'none', 'important');
+      if (tBar)             tBar.style.setProperty('display', 'none', 'important');
+      if (wall)             wall.style.setProperty('display', 'none', 'important');
       if (mainWrapper)      mainWrapper.style.setProperty('display', 'none', 'important');
       try {
           if (window.location.hash !== '#' + name) {
               history.replaceState(null, '', '#' + name);
           }
       } catch (_) {}
+  } else if (isFocusMode) {
+      if (welcomeContainer) welcomeContainer.style.display = 'none';
+      if (searchBar)        searchBar.style.setProperty('display', 'none', 'important');
+      if (tBar)             tBar.style.setProperty('display', 'none', 'important');
+      if (wall)             wall.style.setProperty('display', 'none', 'important');
+      if (mainWrapper)      mainWrapper.style.setProperty('display', 'none', 'important');
   } else {
       if (welcomeContainer) welcomeContainer.style.display = 'none';
+      if (searchBar)        searchBar.style.removeProperty('display');
       if (mainWrapper) {
           mainWrapper.style.removeProperty('display');
-          mainWrapper.style.setProperty('display', 'block', 'important');
+          mainWrapper.style.display = 'block';
       }
-      if (tBar) tBar.style.display = (viewMode === 'tabs') ? 'block' : 'none';
-      if (wall) wall.style.display = (viewMode === 'wall') ? 'flex'  : 'none';
+      if (tBar) {
+          tBar.style.removeProperty('display');
+          tBar.style.display = (viewMode === 'tabs') ? 'block' : 'none';
+      }
+      if (wall) {
+          wall.style.removeProperty('display');
+          wall.style.display = (viewMode === 'wall') ? 'flex' : 'none';
+      }
   }
 
   // Resolve target ID via tagMap or MCP category
@@ -69,6 +86,9 @@ async function showTab(name, skipScroll = false) {
 
   activeTab = name;
   sessionStorage.setItem('hecos-config-tab', name);
+  if (window.HubPanelNav && typeof window.HubPanelNav.onTabShown === 'function') {
+      window.HubPanelNav.onTabShown(name);
+  }
 
   if (name !== 'welcome' && activeTab === 'welcome') {
     sessionStorage.setItem('hecos-config-welcome-seen', 'true');
@@ -139,14 +159,19 @@ async function showTab(name, skipScroll = false) {
   const card = document.querySelector(`.module-card[onclick*="'${name}'"]`);
   if (card) card.classList.add('active');
 
-  // Sync Left Sidebar Rail state between Categories vs standalone Module Manager
+  // Sync Left Sidebar Rail state between Categories vs standalone Module Manager vs Focus Mode
   const railPmBtn = document.getElementById('hub-rail-packages-btn');
   if (railPmBtn) railPmBtn.classList.toggle('active', isStandaloneManager);
+  const inFocusMode = !!(centerWrap && centerWrap.classList.contains('hub-panel-focus'));
   if (isStandaloneManager) {
+      if (centerWrap) centerWrap.classList.remove('hub-panel-focus');
       document.querySelectorAll('#config-filter-tabs .filter-btn').forEach(b => b.classList.remove('active'));
       window.scrollTo({ top: 0, behavior: 'auto' });
+  } else if (inFocusMode && panel) {
+      // Hybrid Page-Flip Mode: cards hidden above, align panel title flush with sidebar rail
+      window.scrollTo({ top: 0, behavior: 'auto' });
   } else if (panel && !skipScroll) {
-      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      _scrollPanelAlignedToRail(panel);
   }
 
   // Call panel-specific load functions
@@ -187,6 +212,15 @@ async function showTab(name, skipScroll = false) {
   }
   if ((name === 'awareness' || targetId === 'awareness') && typeof window.awLoadPanel === 'function') {
       window.awLoadPanel();
+  }
+  if ((name === 'companion' || targetId === 'companion') && typeof window.companionLoadPanel === 'function') {
+      window.companionLoadPanel();
+  }
+  if ((name === 'automation' || targetId === 'automation') && typeof window.reloadAutomationPanel === 'function') {
+      window.reloadAutomationPanel();
+  }
+  if ((name === 'hdcs' || targetId === 'hdcs') && window.HDCS_Panel && typeof window.HDCS_Panel.init === 'function') {
+      window.HDCS_Panel.init();
   }
   if (name === 'voice' || targetId === 'voice' || name === 'audio' || targetId === 'audio') {
       if (typeof window.refreshTTSEnginesRuntime === 'function') window.refreshTTSEnginesRuntime(false);
@@ -304,8 +338,12 @@ async function _loadPanel(panelId) {
 
 /** Switches between tabs/wall view and persists the choice. */
 function setViewMode(mode, silent = false) {
-    viewMode = mode;
-    localStorage.setItem('hecos-config-view', mode);
+    const normMode = (mode === 'tabs' || mode === 'wall')
+        ? mode
+        : ((localStorage.getItem('hecos-config-view') === 'tabs') ? 'tabs' : 'wall');
+    viewMode = normMode;
+    window.viewMode = normMode;
+    localStorage.setItem('hecos-config-view', normMode);
 
     const centerWrap    = document.getElementById('hub-control-center');
     const tabsContainer = document.getElementById('tabs-bar-container');
@@ -313,14 +351,15 @@ function setViewMode(mode, silent = false) {
     const switcherTabs  = document.getElementById('view-tabs');
     const switcherWall  = document.getElementById('view-wall');
 
-    // If user explicitly clicks Tabs/Wall in header while inside standalone Package Manager, return to Hub
-    if (!silent && (activeTab === 'packages' || activeTab === 'hpm-settings')) {
+    // If user explicitly clicks Tabs/Wall in header while inside standalone Package Manager or Page Only mode, return to Hub
+    const inFocus = !!(centerWrap && centerWrap.classList.contains('hub-panel-focus'));
+    if (!silent && (activeTab === 'packages' || activeTab === 'hpm-settings' || inFocus)) {
         _exitWelcomeIfActive();
     }
 
-    const inStandalone = silent && (activeTab === 'packages' || activeTab === 'hpm-settings' || !!(centerWrap && centerWrap.classList.contains('hub-standalone-manager')));
+    const inStandalone = silent && (activeTab === 'packages' || activeTab === 'hpm-settings' || !!(centerWrap && centerWrap.classList.contains('hub-standalone-manager')) || inFocus);
 
-    if (mode === 'wall') {
+    if (normMode === 'wall') {
         if (!inStandalone) {
             if (tabsContainer) tabsContainer.style.display = 'none';
             if (wallContainer) wallContainer.style.display = 'flex';
@@ -361,17 +400,55 @@ function toggleAllCategories(expanded) {
     renderConfigHub();
 }
 
+function _scrollPanelAlignedToRail(panel) {
+    if (!panel) return;
+    const doAlign = (behavior) => {
+        if (!panel.classList.contains('active')) return;
+        const rail = document.getElementById('hub-sidebar-rail');
+        const header = document.querySelector('header');
+        // Match the sticky sidebar rail top (76px desktop), falling back to header height + 16px
+        let targetOffset = 76;
+        if (rail) {
+            const railTop = parseFloat(window.getComputedStyle(rail).top);
+            if (!isNaN(railTop) && railTop > 0) targetOffset = railTop;
+        }
+        if (header) {
+            const hdrBottom = header.getBoundingClientRect().height + 16;
+            if (hdrBottom > targetOffset) targetOffset = hdrBottom;
+        }
+        const rect = panel.getBoundingClientRect();
+        const destY = Math.max(0, window.pageYOffset + rect.top - targetOffset);
+        window.scrollTo({ top: destY, behavior });
+    };
+    requestAnimationFrame(() => doAlign('smooth'));
+    // Re-align once if a lazy panel's stylesheet/sub-layout shifts height right after mount
+    setTimeout(() => doAlign('auto'), 180);
+}
+
 function _exitWelcomeIfActive() {
     const centerWrap = document.getElementById('hub-control-center');
     const wasStandalone = (activeTab === 'packages' || activeTab === 'hpm-settings' || !!(centerWrap && centerWrap.classList.contains('hub-standalone-manager')));
+    const wasFocus = !!(centerWrap && centerWrap.classList.contains('hub-panel-focus'));
 
-    if (centerWrap) centerWrap.classList.remove('hub-standalone-manager');
+    if (centerWrap) {
+        centerWrap.classList.remove('hub-standalone-manager');
+        centerWrap.classList.remove('hub-panel-focus');
+    }
+    if (wasFocus) {
+        if (window.HubPanelNav && typeof window.HubPanelNav.syncFocusState === 'function') {
+            window.HubPanelNav.syncFocusState(false);
+        } else {
+            try { localStorage.setItem('hecos-hub-panel-focus', '0'); } catch (_) {}
+        }
+    }
     const railPmBtn = document.getElementById('hub-rail-packages-btn');
     if (railPmBtn) railPmBtn.classList.remove('active');
 
-    if (activeTab === 'welcome' || wasStandalone) {
+    if (activeTab === 'welcome' || wasStandalone || wasFocus) {
         const welcomeContainer = document.getElementById('config-welcome-container');
         if (welcomeContainer) welcomeContainer.style.display = 'none';
+        const searchBar = document.getElementById('hecos-search-bar');
+        if (searchBar) searchBar.style.removeProperty('display');
         if (wasStandalone) {
             document.querySelectorAll('#tab-packages, #tab-hpm-settings').forEach(p => p.classList.remove('active'));
             try {
@@ -380,19 +457,27 @@ function _exitWelcomeIfActive() {
                 }
             } catch (_) {}
         }
-        sessionStorage.setItem('hecos-config-welcome-seen', 'true');
-        sessionStorage.setItem('hecos-config-tab', '');
-        activeTab = '';
-        uiState.collapsedCategories = [];
+        if (activeTab === 'welcome' || wasStandalone) {
+            sessionStorage.setItem('hecos-config-welcome-seen', 'true');
+            sessionStorage.setItem('hecos-config-tab', '');
+            activeTab = '';
+            uiState.collapsedCategories = [];
+        }
         const mainWrapper = document.getElementById('config-main-ui-wrapper');
         if (mainWrapper) {
             mainWrapper.style.removeProperty('display');
-            mainWrapper.style.setProperty('display', 'block', 'important');
+            mainWrapper.style.display = 'block';
         }
         const tBar = document.getElementById('tabs-bar-container');
-        if (tBar) tBar.style.display = (viewMode === 'tabs') ? 'block' : 'none';
+        if (tBar) {
+            tBar.style.removeProperty('display');
+            tBar.style.display = (viewMode === 'tabs') ? 'block' : 'none';
+        }
         const wall = document.getElementById('config-wall');
-        if (wall) wall.style.display = (viewMode === 'wall') ? 'flex'  : 'none';
+        if (wall) {
+            wall.style.removeProperty('display');
+            wall.style.display = (viewMode === 'wall') ? 'flex' : 'none';
+        }
     }
 }
 

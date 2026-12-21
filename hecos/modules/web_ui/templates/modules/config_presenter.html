@@ -1,3 +1,4 @@
+<link rel="stylesheet" href="/ext/presenter/static/css/presenter_config_panel.css?v={{ version }}&t=20261216_g2">
 <div id="tab-presenter" class="panel">
   <!-- Header Card -->
   <div class="card" style="margin-bottom:14px; padding:12px 16px; background:linear-gradient(135deg, rgba(var(--accent-rgb),0.06), var(--bg2));">
@@ -13,17 +14,9 @@
   </div>
 
   <div class="card">
-    <div class="card-title"><i class="fas fa-power-off"></i> Core Settings</div>
-    
-    <div class="toggle-row">
-      <div class="toggle-info">Enable Presenter Module</div>
-      <label class="switch">
-        <input type="checkbox" id="presenter-enabled" onchange="savePresenterConfig()">
-        <span class="slider"></span>
-      </label>
-    </div>
-    
-    <div class="field" style="margin-top: 16px;">
+    <div class="card-title"><i class="fas fa-sliders-h"></i> Core Settings</div>
+
+    <div class="field" style="margin-top: 8px;">
       <label>Display Mode</label>
       <select id="presenter-display-mode" onchange="savePresenterConfig()">
         <option value="embedded">Embedded in Chat (Expanded)</option>
@@ -34,19 +27,47 @@
     </div>
 
     <div class="field" style="margin-top: 16px;">
-      <label>Global Preset (Voice &amp; Personality)</label>
+      <label>Notification Visual Style</label>
+      <select id="presenter-feed-style" onchange="savePresenterConfig()">
+        <option value="console">Console Pro (Compact rows)</option>
+        <option value="cards">Event Feed (Structured cards)</option>
+      </select>
+      <small style="color:var(--muted); font-size:11px;">Switch between high-density console rows and airy structured cards (also toggleable directly in the Presenter header).</small>
+    </div>
+
+    <div class="field" style="margin-top: 16px;">
+      <label>Global Preset (Model, Voice &amp; Soul)</label>
       <select id="presenter-preset-id" onchange="savePresenterConfig()">
         <option value="">Use Global Defaults</option>
       </select>
-      <small style="color:var(--muted); font-size:11px;">Select a Global Preset to dictate the Presenter's model, voice and personality.</small>
+      <small style="color:var(--muted); font-size:11px;">Select a Global Preset to dictate the Presenter's model, voice, and Soul.</small>
     </div>
   </div>
 
   <div class="card" style="margin-top:14px;">
-    <div class="card-title"><i class="fas fa-satellite-dish"></i> Behavior</div>
+    <div class="card-title"><i class="fas fa-satellite-dish"></i> Behavior &amp; Channels</div>
+
+    <div class="field" style="margin-bottom: 14px;">
+      <label>Quick Chat Mode</label>
+      <select id="presenter-chat-mode" onchange="applyPresenterQuickMode(this.value)">
+        <option value="notifications">Notifications Only (Zero AI / Zero model load)</option>
+        <option value="comments">AI Comments Only (Hides system notifications)</option>
+        <option value="both">Notifications + AI Comments (All active)</option>
+        <option value="off">Off (Disabled)</option>
+      </select>
+      <small style="color:var(--muted); font-size:11px;">Quickly choose whether to receive system notifications without invoking the LLM, AI commentary only, or both.</small>
+    </div>
 
     <div class="toggle-row">
-      <div class="toggle-info">Live Commentary<br><small style="color:var(--muted); font-size:10px;">LLM-generated commentary on system events (persona switch, etc.)</small></div>
+      <div class="toggle-info">System Notifications (Zero LLM)<br><small style="color:var(--muted); font-size:10px;">System progress milestones, briefing, toasts, presets &amp; playbook alerts without invoking the AI model</small></div>
+      <label class="switch">
+        <input type="checkbox" id="presenter-notifications-enabled" onchange="savePresenterConfig()">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="toggle-row" style="margin-top:12px;">
+      <div class="toggle-info">Live Commentary<br><small style="color:var(--muted); font-size:10px;">LLM-generated commentary on system events (Soul switch, etc.)</small></div>
       <label class="switch">
         <input type="checkbox" id="presenter-live-commentary" onchange="savePresenterConfig()">
         <span class="slider"></span>
@@ -57,6 +78,14 @@
       <div class="toggle-info">Commentary on Chat Messages<br><small style="color:var(--muted); font-size:10px;">LLM-generated commentary summarizing every chat exchange</small></div>
       <label class="switch">
         <input type="checkbox" id="presenter-commentary-on-messages" onchange="savePresenterConfig()">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="toggle-row" style="margin-top:12px;">
+      <div class="toggle-info">Deep Search Notifications (Zero LLM)<br><small style="color:var(--muted); font-size:10px;">Text milestones for NetSearch start/completion without invoking the AI model</small></div>
+      <label class="switch">
+        <input type="checkbox" id="presenter-search-notifications-enabled" onchange="savePresenterConfig()">
         <span class="slider"></span>
       </label>
     </div>
@@ -87,33 +116,6 @@
   </div>
 
   <!-- Notification Types Catalog Card -->
-  <style>
-    .presenter-type-item {
-      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
-    }
-    .presenter-type-item:hover {
-      transform: translateY(-2px);
-      border-color: rgba(var(--accent-rgb), 0.45) !important;
-      background: var(--bg2) !important;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
-    }
-    .presenter-type-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      padding: 3px 10px;
-      border-radius: 20px;
-      font-size: 10.5px;
-      font-weight: 600;
-      font-family: monospace;
-      letter-spacing: 0.3px;
-      line-height: 1;
-      white-space: nowrap;
-      box-sizing: border-box;
-      min-height: 20px;
-    }
-  </style>
 
   <div class="card" style="margin-top:14px;">
     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; flex-wrap:wrap; gap:8px;">
@@ -160,7 +162,7 @@
               <span style="font-weight:700; font-size:12px; color:var(--text);">System Information</span>
               <span class="presenter-type-badge" style="color:#6cb4ee; background:rgba(108,180,238,0.1); border:1px solid rgba(108,180,238,0.3);">system_info</span>
             </div>
-            <div style="font-size:11px; color:var(--muted); line-height:1.4;">Runtime port info, active global souls, engine status, and general environment events.</div>
+            <div style="font-size:11px; color:var(--muted); line-height:1.4;">Runtime port info, active Global Presets, engine status, and general environment events.</div>
           </div>
         </div>
 
@@ -202,7 +204,7 @@
               <span style="font-weight:700; font-size:12px; color:var(--text);">System Briefing</span>
               <span class="presenter-type-badge" style="color:#ff7043; background:rgba(255,112,67,0.1); border:1px solid rgba(255,112,67,0.3);">briefing</span>
             </div>
-            <div style="font-size:11px; color:var(--muted); line-height:1.4;">Automated startup briefing summarizing backend status, active souls, and health on new sessions.</div>
+            <div style="font-size:11px; color:var(--muted); line-height:1.4;">Automated startup briefing summarizing backend status, active Global Presets, and health on new sessions.</div>
           </div>
         </div>
 
@@ -238,10 +240,10 @@
           </div>
           <div style="flex:1; min-width:0;">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:3px;">
-              <span style="font-weight:700; font-size:12px; color:var(--text);">Soul / Persona Switched</span>
+              <span style="font-weight:700; font-size:12px; color:var(--text);">Soul Switched</span>
               <span class="presenter-type-badge" style="color:#e040fb; background:rgba(224,64,251,0.1); border:1px solid rgba(224,64,251,0.3);">persona_switched</span>
             </div>
-            <div style="font-size:11px; color:var(--muted); line-height:1.4;">Commentary and personality introduction triggered when switching the active AI persona.</div>
+            <div style="font-size:11px; color:var(--muted); line-height:1.4;">Commentary and Soul introduction triggered when switching the active AI Soul.</div>
           </div>
         </div>
 
@@ -467,150 +469,4 @@
 </div>
 
 
-<script>
-  let presenterConfig = {};
-
-  async function loadPresenterConfig() {
-    try {
-      const res = await fetch('/api/ext/presenter/config');
-      const data = await res.json();
-      if (data.ok) {
-        presenterConfig = data.config || {};
-        const setChecked = (id, val) => {
-          const el = document.getElementById(id);
-          if (el) el.checked = !!val;
-        };
-        const setValue = (id, val) => {
-          const el = document.getElementById(id);
-          if (el && val !== undefined) el.value = val;
-        };
-
-        setChecked('presenter-enabled', presenterConfig.enabled !== false);
-        setValue('presenter-display-mode', presenterConfig.panel_default || 'embedded');
-        setChecked('presenter-live-commentary', presenterConfig.live_commentary !== false);
-        setChecked('presenter-commentary-on-messages', presenterConfig.commentary_on_messages !== false);
-        setChecked('presenter-commentary-on-search', presenterConfig.commentary_on_search !== false);
-        setChecked('presenter-allow-commands', presenterConfig.allow_commands === true);
-        setChecked('presenter-briefing-on-new-chat', presenterConfig.briefing_on_new_chat !== false);
-
-        // Load Global Presets
-        const sRes = await fetch('/api/souls');
-        if (sRes.ok) {
-          const sData = await sRes.json();
-          const select = document.getElementById('presenter-preset-id');
-          if (select) {
-            select.innerHTML = '<option value="">Use Global Defaults</option>';
-            if (sData.souls && Array.isArray(sData.souls)) {
-              sData.souls.forEach(soul => {
-                const opt = document.createElement('option');
-                opt.value = soul.meta.id;
-                opt.innerText = soul.meta.name || soul.meta.id;
-                select.appendChild(opt);
-              });
-            }
-            if (presenterConfig.voice && presenterConfig.voice.preset_id) {
-              select.value = presenterConfig.voice.preset_id;
-            }
-          }
-        }
-      }
-    } catch (e) {
-      console.error("[Presenter] Failed to load config", e);
-    }
-  }
-
-  async function savePresenterConfig() {
-    const isChecked = (id, defVal = true) => {
-      const el = document.getElementById(id);
-      return el ? el.checked : defVal;
-    };
-    presenterConfig.enabled = isChecked('presenter-enabled', true);
-    presenterConfig.panel_default = document.getElementById('presenter-display-mode')?.value || 'embedded';
-    presenterConfig.live_commentary = isChecked('presenter-live-commentary', true);
-    presenterConfig.commentary_on_messages = isChecked('presenter-commentary-on-messages', true);
-    presenterConfig.commentary_on_search = isChecked('presenter-commentary-on-search', true);
-    presenterConfig.allow_commands = isChecked('presenter-allow-commands', false);
-    presenterConfig.briefing_on_new_chat = isChecked('presenter-briefing-on-new-chat', true);
-
-    if (!presenterConfig.voice) presenterConfig.voice = {};
-    const presetSelect = document.getElementById('presenter-preset-id');
-    if (presetSelect) {
-      presenterConfig.voice.preset_id = presetSelect.value;
-    }
-
-    try {
-      const res = await fetch('/api/ext/presenter/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(presenterConfig)
-      });
-      const data = await res.json();
-      if (data.ok) {
-        if (typeof setSaveMsg === 'function') {
-            const syncedMsg = (window.I18N && window.I18N.webui_conf_msg_synced) ? window.I18N.webui_conf_msg_synced.replace('✅ ', '✓ ') : '✓ Changes auto-saved';
-            setSaveMsg(syncedMsg, 'ok');
-            setTimeout(() => {
-                const msgEl = document.getElementById('save-msg');
-                if (msgEl && msgEl.textContent.includes('auto-saved')) {
-                    setSaveMsg('', 'muted');
-                }
-            }, 3500);
-        }
-
-        if (window.Presenter) {
-           window.Presenter.setEnabled(presenterConfig.enabled);
-           window.Presenter.setDisplayMode(presenterConfig.panel_default);
-        }
-      } else {
-        if (typeof setSaveMsg === 'function') {
-            setSaveMsg('Error saving config: ' + data.error, 'err');
-        }
-      }
-    } catch (e) {
-      console.error("[Presenter] Failed to save config", e);
-    }
-  }
-
-  // Instant search filter for notification types
-  function filterPresenterNotificationTypes(query) {
-    const q = (query || '').toLowerCase().trim();
-    const items = document.querySelectorAll('.presenter-type-item');
-    const groups = document.querySelectorAll('.presenter-type-group');
-    let visibleCount = 0;
-
-    items.forEach(item => {
-      const kw = (item.getAttribute('data-keywords') || '') + ' ' + item.textContent.toLowerCase();
-      const match = !q || kw.includes(q);
-      item.style.display = match ? 'flex' : 'none';
-      if (match) visibleCount++;
-    });
-
-    groups.forEach(group => {
-      const hasVisible = Array.from(group.querySelectorAll('.presenter-type-item')).some(el => el.style.display !== 'none');
-      group.style.display = hasVisible ? 'block' : 'none';
-    });
-
-    const countEl = document.getElementById('presenter-types-count');
-    if (countEl) {
-      countEl.textContent = q ? `${visibleCount} of 19` : '19 types';
-    }
-  }
-
-  // Export globally for tab activation handlers
-  window.loadPresenterConfig = loadPresenterConfig;
-  window.savePresenterConfig = savePresenterConfig;
-  window.filterPresenterNotificationTypes = filterPresenterNotificationTypes;
-
-  // Hook into the tab display event to load data
-  const tabPres = document.getElementById('tab-presenter');
-  if (tabPres) {
-    tabPres.addEventListener('tab-active', () => {
-      loadPresenterConfig();
-    });
-  }
-
-  // Immediate and delayed execution to ensure controls populate on fragment injection
-  loadPresenterConfig();
-  setTimeout(loadPresenterConfig, 150);
-  setTimeout(loadPresenterConfig, 600);
-</script>
+<script src="/ext/presenter/static/js/presenter_config_panel.js?v={{ version }}&t=20261216_g2"></script>

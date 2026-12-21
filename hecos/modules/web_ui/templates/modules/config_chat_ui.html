@@ -1,10 +1,10 @@
 <!-- CHAT UI PANEL -->
 {% set _wui_cfg = zconfig.get('plugins', {}).get('WEB_UI', {}) if zconfig else {} %}
 {% set _wui_wmode = (_wui_cfg.get('chatui_welcome_mode') or 'hybrid') %}
+{% set _wui_cursor = (_wui_cfg.get('chatui_cursor_style') or 'console') %}
 {% set _wui_new_first = _wui_cfg.get('dcc_new_first', True) %}
 {% set _wui_hours = (_wui_cfg.get('dcc_new_highlight_hours') or 72) | int %}
 {% set _wui_save_btn = _wui_cfg.get('chatui_show_msg_save_btn', True) %}
-{% set _wui_exp_btn = _wui_cfg.get('chatui_show_topbar_export_btn', True) %}
 {% set _wui_exp_fmt = (_wui_cfg.get('chatui_export_default_format') or 'md') %}
 {% set _wui_exp_quick = _wui_cfg.get('chatui_export_quick_save', False) %}
 {% set _wui_exp_meta = _wui_cfg.get('chatui_export_include_meta', True) %}
@@ -30,11 +30,50 @@
         {% if _wui_wmode == 'classic' %}
         <strong>Classic Mode:</strong> Always shows the System Logo and the "Capability Chips" carousel without switching to the 3D Avatar card.
         {% elif _wui_wmode == 'avatar' %}
-        <strong>Avatar Mode:</strong> Skips the capability chips and displays only the 3D flipping Avatar card for the active persona.
+        <strong>Avatar Mode:</strong> Skips the capability chips and displays only the 3D flipping Avatar card for the active Soul.
         {% else %}
         <strong>Hybrid Mode:</strong> Shows the "Capability Chips" on startup. When you click the chat area or text input, they fade out to reveal the 3D Avatar card.
         {% endif %}
       </div>
+    </div>
+
+    <hr style="border:0; border-top:1px solid var(--border-color); margin: 18px 0;">
+
+    <div class="field">
+      <label for="chatui-cursor-style">{{ t('chatui_cursor_style_label', default='Typing / Waiting Indicator Style') }}</label>
+      <div style="display:flex; align-items:center; gap:12px;">
+        <select id="chatui-cursor-style" style="flex:1;">
+          <option value="console" {% if _wui_cursor == 'console' %}selected{% endif %}>{{ t('chatui_cursor_style_console', default='Console — Blinking Terminal Bar') }}</option>
+          <option value="cli_squares" {% if _wui_cursor == 'cli_squares' %}selected{% endif %}>{{ t('chatui_cursor_style_cli_squares', default='CLI Grid — Spinning Mini Squares (Antigravity Style)') }}</option>
+          <option value="dots" {% if _wui_cursor == 'dots' %}selected{% endif %}>{{ t('chatui_cursor_style_dots', default='Messenger — Three Animated Dots') }}</option>
+        </select>
+        <div id="chatui-cursor-preview-box" title="Live preview" style="min-width:52px; height:38px; padding:0 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg3); display:flex; align-items:center; justify-content:center;">
+          <span id="chatui-cursor-preview" class="hecos-cursor-prev prev-{{ _wui_cursor }}"><i></i><i></i><i></i><i></i></span>
+        </div>
+      </div>
+      <div style="font-size:12px; color:var(--muted); margin-top:5px;">
+        {{ t('chatui_cursor_style_help', default='Indicator shown inside the AI reply bubble while waiting or streaming.') }}
+      </div>
+      <style>
+        .hecos-cursor-prev.prev-console { display:inline-block; width:10px; height:16px; background:var(--accent); border-radius:2px; animation:hecosPrevBlink .6s step-end infinite; }
+        .hecos-cursor-prev.prev-console > i { display:none; }
+        @keyframes hecosPrevBlink { 0%,100%{opacity:1;} 50%{opacity:0;} }
+        .hecos-cursor-prev.prev-cli_squares { display:inline-grid; grid-template-columns:repeat(2,5px); grid-template-rows:repeat(2,5px); gap:2px; animation:hecosPrevGridSpin 2.4s linear infinite; }
+        .hecos-cursor-prev.prev-cli_squares > i { display:block; width:5px; height:5px; border-radius:1.5px; background:var(--accent); animation:hecosPrevSqPulse 1.1s ease-in-out infinite; }
+        .hecos-cursor-prev.prev-cli_squares > i:nth-child(1) { animation-delay:0s; }
+        .hecos-cursor-prev.prev-cli_squares > i:nth-child(2) { animation-delay:.18s; }
+        .hecos-cursor-prev.prev-cli_squares > i:nth-child(4) { animation-delay:.36s; }
+        .hecos-cursor-prev.prev-cli_squares > i:nth-child(3) { animation-delay:.54s; }
+        @keyframes hecosPrevGridSpin { 0%{transform:rotate(0deg);} 100%{transform:rotate(360deg);} }
+        @keyframes hecosPrevSqPulse { 0%,100%{opacity:.28;transform:scale(.75);} 50%{opacity:1;transform:scale(1.08);} }
+        .hecos-cursor-prev.prev-dots { display:inline-flex; align-items:center; gap:4px; }
+        .hecos-cursor-prev.prev-dots > i { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--accent); animation:hecosPrevDot 1.25s ease-in-out infinite; }
+        .hecos-cursor-prev.prev-dots > i:nth-child(1) { animation-delay:0s; }
+        .hecos-cursor-prev.prev-dots > i:nth-child(2) { animation-delay:.18s; }
+        .hecos-cursor-prev.prev-dots > i:nth-child(3) { animation-delay:.36s; }
+        .hecos-cursor-prev.prev-dots > i:nth-child(4) { display:none; }
+        @keyframes hecosPrevDot { 0%,60%,100%{opacity:.32;transform:translateY(0) scale(.85);} 30%{opacity:1;transform:translateY(-3px) scale(1.1);} }
+      </style>
     </div>
   </div>
   <div class="card" style="margin-top: 16px;">
@@ -116,17 +155,6 @@
       </div>
       <label class="switch">
         <input type="checkbox" id="wui-show-msg-save-btn" {% if _wui_save_btn %}checked{% endif %}>
-        <span class="slider"></span>
-      </label>
-    </div>
-
-    <div class="toggle-row">
-      <div class="toggle-info">
-        {{ t('chatui_show_topbar_export_label', default='Show Export Button in Chat Topbar') }}
-        <div class="toggle-sub">{{ t('chatui_show_topbar_export_desc', default='Displays a quick Export button in the chat top bar for the active conversation.') }}</div>
-      </div>
-      <label class="switch">
-        <input type="checkbox" id="wui-show-topbar-export-btn" {% if _wui_exp_btn %}checked{% endif %}>
         <span class="slider"></span>
       </label>
     </div>

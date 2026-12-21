@@ -1,8 +1,10 @@
 import os
 import json
+import uuid
 from datetime import datetime
 from hecos.core.logging import logger
 from hecos.core.constants import LOGS_DIR
+from hecos.modules.web_ui.extensions.presenter.config.schema import COMMENT_EVENT_TYPES, SEARCH_EVENT_TYPES
 
 # Base directory for all presenter feed files: logs/presenter/
 PRESENTER_FEED_DIR = os.path.join(LOGS_DIR, "presenter")
@@ -27,7 +29,25 @@ def _sanitize_session_id(session_id: str) -> str:
     return re.sub(r'[^a-zA-Z0-9_\-]', '_', str(session_id))[:64]
 
 
-def add_feed_entry(event_type: str, text: str, session_id: str = None, persist: bool = True):
+def _is_entry_allowed(event_type: str, cfg) -> bool:
+    """Check whether a feed entry of `event_type` is permitted under current Presenter config."""
+    if cfg is None:
+        return True
+    if not getattr(cfg, "enabled", True):
+        return False
+    etype = str(event_type or "system_info").strip()
+    if etype == "test":
+        return True
+    if etype in SEARCH_EVENT_TYPES:
+        if etype == "search_commentary":
+            return bool(getattr(cfg, "commentary_on_search", False))
+        return bool(getattr(cfg, "search_notifications_enabled", True))
+    if etype in COMMENT_EVENT_TYPES:
+        return bool(getattr(cfg, "commentary_on_messages", False))
+    return bool(getattr(cfg, "notifications_enabled", True))
+
+
+def add_feed_entry(event_type: str, text: str, session_id: str = None, persist: bool = True, force: bool = False):
     """
     Appends an entry to the presenter feed.
 
@@ -37,8 +57,20 @@ def add_feed_entry(event_type: str, text: str, session_id: str = None, persist: 
         session_id: The chat session ID. Each session gets its own JSONL file.
                     If None, falls back to 'global' (system-level events).
         persist: Whether to write to disk. If False, only emits via SSE.
+        force: Bypass mode gating (e.g., manual diagnostics).
     """
+    cfg = None
+    try:
+        from hecos.modules.web_ui.extensions.presenter.config.store import load_presenter_config
+        cfg = load_presenter_config()
+    except Exception:
+        cfg = None
+
+    if not force and not _is_entry_allowed(event_type, cfg):
+        return False
+
     entry = {
+        "entry_id": uuid.uuid4().hex[:12],
         "timestamp": datetime.now().isoformat(),
         "event_name": event_type,
         "session_id": session_id or "global",
@@ -53,9 +85,7 @@ def add_feed_entry(event_type: str, text: str, session_id: str = None, persist: 
 
             # Rotation: keep max_items per session file
             try:
-                from hecos.modules.web_ui.extensions.presenter.config.store import load_presenter_config
-                cfg = load_presenter_config()
-                max_items = cfg.feed.max_items
+                max_items = cfg.feed.max_items if cfg else 200
             except Exception:
                 max_items = 200
 
@@ -76,6 +106,7 @@ def add_feed_entry(event_type: str, text: str, session_id: str = None, persist: 
             sm.add_event("presenter_feed", entry)
     except Exception as e:
         logger.error(f"[Presenter] SSE push error: {e}")
+    return True
 
 
 def get_feed_entries(session_id: str = None, limit: int = 30) -> list:

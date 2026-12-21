@@ -54,7 +54,7 @@ window.hpmSwitchTab = async function(tabId) {
         try {
           await new Promise((resolve) => {
             const s = document.createElement('script');
-            const v = window.VERSION ? `?v=${window.VERSION}` : '';
+            const v = window.VERSION ? `?v=${window.VERSION}&t=20261209_pr_mod1` : '?t=20261209_pr_mod1';
             s.src = `/static/js/config_mapper_plugins.js${v}`;
             s.onload = resolve;
             s.onerror = resolve;

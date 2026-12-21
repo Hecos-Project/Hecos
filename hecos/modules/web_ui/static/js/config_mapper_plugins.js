@@ -79,7 +79,7 @@ function renderPlugins(plugins) {
     const icon = window.getIconForModule ? window.getIconForModule(m.id, name, m.icon) : (m.icon || '<i class="fas fa-cube"></i>');
     const mType = m.isCore ? 'core_module' : (pCfg.module_type || 'plugin');
 
-    const disableLazy    = ['REMINDER','CALENDAR','WEB_UI','MCP_BRIDGE','DASHBOARD','SYSTEM','KEYMANAGER','SHORTCUTS','LOGS','USERS','PRIVACY'].includes(tag);
+    const disableLazy    = ['REMINDER','CALENDAR','WEB_UI','MCP_BRIDGE','DASHBOARD','SYSTEM','KEYMANAGER','SHORTCUTS','LOGS','USERS','PRIVACY','COMPANION','VISION'].includes(tag);
     const disableEnabled = ['WEB_UI','SYSTEM','KEYMANAGER','PAYLOAD','HELP'].includes(tag);
 
     let badges = `<span class="p-tag">${tag}</span>`;
@@ -227,6 +227,70 @@ function syncPluginStateToMemory(tag, enabled, extId = null) {
     }
   }
 
+  if (tag === 'PRESENTER' && !extId) {
+    const payload = {
+      type: 'module_enabled_changed',
+      enabled: Boolean(enabled),
+      ts: Date.now()
+    };
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel('hecos_presenter_sync');
+        ch.postMessage(payload);
+        ch.close();
+      }
+    } catch (_) {}
+    try { localStorage.setItem('hecos_presenter_module_enabled_event', JSON.stringify(payload)); } catch (_) {}
+  }
+
+  if (tag === 'COMPANION' && !extId) {
+    const payload = {
+      type: 'module_enabled_changed',
+      enabled: Boolean(enabled),
+      ts: Date.now()
+    };
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel('hecos_companion_sync');
+        ch.postMessage(payload);
+        ch.close();
+      }
+    } catch (_) {}
+    try { localStorage.setItem('hecos_companion_module_enabled_event', JSON.stringify(payload)); } catch (_) {}
+    try {
+      fetch('/api/ext/companion/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: Boolean(enabled) })
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  if (tag === 'VISION' && !extId) {
+    window.cfg.vision = window.cfg.vision || {};
+    window.cfg.vision.enabled = Boolean(enabled);
+    const payload = {
+      type: 'module_enabled_changed',
+      enabled: Boolean(enabled),
+      ts: Date.now()
+    };
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel('hecos_vision_sync');
+        ch.postMessage(payload);
+        ch.close();
+      }
+    } catch (_) {}
+    try { localStorage.setItem('hecos_vision_module_enabled_event', JSON.stringify(payload)); } catch (_) {}
+    try {
+      fetch('/api/ext/vision_core/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: Boolean(enabled) })
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
   // Auto-save silently so the backend knows and the UI responds
   if (typeof saveConfig === 'function') {
     saveConfig(true);
@@ -274,7 +338,9 @@ function buildPluginsPayload(out) {
     const storEl = document.getElementById('search-tor-enabled');
     const ssearxEl = document.getElementById('search-searxng-enabled');
     const ssearxUrl = document.getElementById('search-searxng-url');
-    if (smEl || storEl || ssearxEl || ssearxUrl) {
+    const svisEl = document.getElementById('search-vision-verify');
+    const svisMaxEl = document.getElementById('search-vision-max-thumbs');
+    if (smEl || storEl || ssearxEl || ssearxUrl || svisEl || svisMaxEl) {
       out.plugins['BROWSER'].search = out.plugins['BROWSER'].search || {};
       if (smEl) out.plugins['BROWSER'].search.enabled = smEl.checked;
       if (storEl) {
@@ -285,6 +351,11 @@ function buildPluginsPayload(out) {
         out.plugins['BROWSER'].search.searxng = out.plugins['BROWSER'].search.searxng || {};
         if (ssearxEl) out.plugins['BROWSER'].search.searxng.enabled = ssearxEl.checked;
         if (ssearxUrl) out.plugins['BROWSER'].search.searxng.url = ssearxUrl.value;
+      }
+      if (svisEl || svisMaxEl) {
+        out.plugins['BROWSER'].search.vision = out.plugins['BROWSER'].search.vision || {};
+        if (svisEl) out.plugins['BROWSER'].search.vision.verify_results = svisEl.checked;
+        if (svisMaxEl) out.plugins['BROWSER'].search.vision.max_thumbnails = Math.max(1, Math.min(8, parseInt(svisMaxEl.value, 10) || 4));
       }
     }
   }

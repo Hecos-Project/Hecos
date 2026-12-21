@@ -28,7 +28,7 @@ def init_config_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
     init_config_media_routes(app, logger)
 
     # 3. Agent Config (agent.yaml)
-    init_config_agent_routes(app, root_dir, logger)
+    init_config_agent_routes(app, root_dir, logger, get_sm=get_sm)
 
     # 4. Vision / Multimodal Perception (vision.yaml)
     init_config_vision_routes(app, root_dir, logger)

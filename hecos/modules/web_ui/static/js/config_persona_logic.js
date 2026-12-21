@@ -21,6 +21,10 @@ async function loadPersonaAvatar(personaName) {
     if (typeof pmLoadMedia === 'function') {
         pmLoadMedia();
     }
+    // Auto-refresh the Soul YAML Inspector if loaded
+    if (window.SoulYamlInspector && typeof window.SoulYamlInspector.load === 'function') {
+        window.SoulYamlInspector.load(name, true);
+    }
 }
 
 async function uploadAvatar() {
@@ -31,7 +35,8 @@ async function uploadAvatar() {
     
     if (!input.files || !input.files[0]) return;
     if (!select.value) {
-        alert("Seleziona prima una personalità!");
+        const _lang = (document.documentElement.lang || 'en').toLowerCase();
+        alert(_lang.startsWith('it') ? "Seleziona prima un'Anima!" : _lang.startsWith('es') ? "¡Selecciona primero un Alma!" : "Select a Soul first!");
         return;
     }
 

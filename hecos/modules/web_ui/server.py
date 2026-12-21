@@ -7,6 +7,24 @@ import os
 import threading
 import logging
 
+# Native library & OpenCV thread-safety env vars (must precede cv2/torch/onnxruntime imports)
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+os.environ.setdefault("OPENCV_VIDEOIO_PRIORITY_OBSENSOR", "0")
+
+_FAULTHANDLER_LOG_STREAM = None
+try:
+    import faulthandler
+    _logs_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "logs")
+    os.makedirs(_logs_dir, exist_ok=True)
+    _FAULTHANDLER_LOG_STREAM = open(os.path.join(_logs_dir, "hecos_native_crash.log"), "a", encoding="utf-8")
+    faulthandler.enable(file=_FAULTHANDLER_LOG_STREAM, all_threads=True)
+except Exception:
+    pass
+
 if sys.platform == "win32":
     try:
         import ctypes
@@ -219,6 +237,8 @@ if __name__ == "__main__":
     os.chdir(root)
 
     from hecos.core.system import instance_lock
+    from hecos.core.system.stdio_guard import ensure_safe_stdio_fds
+    ensure_safe_stdio_fds(reconfigure_utf8=(sys.platform == "win32"))
     if not os.environ.get("HECOS_MONITORED_PROCESS"):
         if not instance_lock.acquire_lock("hecos_web"):
             print("\n[ERROR] Another instance of Hecos Web is already running.")
@@ -289,6 +309,14 @@ if __name__ == "__main__":
         logger.info("[WEB] Configured TTS engine pre-loading scheduled (2s delay).")
     except Exception as _pe:
         logger.debug(f"[WEB] TTS preload skipped: {_pe}")
+
+    # Pre-download & pre-load local Whisper STT in background when whisper_local + autostart is active
+    try:
+        from hecos.core.audio.stt import preload_configured_stt
+        preload_configured_stt(delay=3.0)
+        logger.info("[WEB] Local Whisper STT bootstrap scheduled (3s delay).")
+    except Exception as _se:
+        logger.debug(f"[WEB] STT preload skipped: {_se}")
 
     # ── Ollama Lifecycle — Auto-start server & Model Warm-Up ──────────────────
     try:

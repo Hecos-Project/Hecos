@@ -18,7 +18,6 @@
     const wui = (window.cfg && window.cfg.plugins && window.cfg.plugins.WEB_UI) ? window.cfg.plugins.WEB_UI : {};
     return {
       show_msg_save_btn: wui.chatui_show_msg_save_btn !== false,
-      show_topbar_export_btn: wui.chatui_show_topbar_export_btn !== false,
       default_format: ['md', 'html', 'txt', 'json'].includes(String(wui.chatui_export_default_format || 'md').toLowerCase())
         ? String(wui.chatui_export_default_format || 'md').toLowerCase()
         : 'md',
@@ -37,7 +36,6 @@
     const cur = window.cfg.plugins.WEB_UI || {};
     const fieldMap = [
       'chatui_show_msg_save_btn',
-      'chatui_show_topbar_export_btn',
       'chatui_export_default_format',
       'chatui_export_quick_save',
       'chatui_export_include_meta',
@@ -54,10 +52,6 @@
 
   function syncUiVisibility() {
     const c = _readConfig();
-    const topBtn = document.getElementById('topbar-export-btn');
-    if (topBtn) {
-      topBtn.style.display = c.show_topbar_export_btn ? '' : 'none';
-    }
     document.querySelectorAll('.msg-save-btn').forEach((btn) => {
       btn.style.display = c.show_msg_save_btn ? '' : 'none';
     });

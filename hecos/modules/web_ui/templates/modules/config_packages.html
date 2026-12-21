@@ -314,9 +314,10 @@
 </div>
 
   <!-- Translations for JS -->
+{%- macro _hpm_tr(key, fallback) -%}{%- set _v = t(key) -%}{{ fallback if (not _v or _v == key) else _v }}{%- endmacro -%}
 <script>
 window.HPM_I18N = {
-  loading: "{{ t('webui_loading') or 'Loading modules...' }}",
+  loading: "{{ _hpm_tr('webui_loading', 'Loading modules...') }}",
   no_modules: "{{ t('hpm_no_modules') or 'No modules found.' }}",
   failed_load: "{{ t('hpm_failed_load') or 'Failed to load modules:' }}",
   enable: "{{ t('hpm_action_enable') or 'Enable' }}",
@@ -345,11 +346,13 @@ window.HPM_I18N = {
     '/static/js/packages_panel_render_hierarchy.js',
     '/static/js/packages_panel_render_row.js',
     '/static/js/packages_panel_render_card.js',
+    '/static/js/packages_panel_install_ui.js',
     '/static/js/packages_panel_install.js',
     '/static/js/packages_panel_manage_status.js',
     '/static/js/packages_panel_manage_uninstall.js',
     '/static/js/packages_panel_manage_selection.js',
     '/static/js/packages_panel_manage_info.js',
+    '/static/js/packages_panel_store_batch.js',
     '/static/js/packages_panel_store_api.js',
     '/static/js/packages_panel_store_ui.js',
     '/static/js/packages_panel_store_modal.js',
@@ -390,8 +393,10 @@ window.HPM_I18N = {
     <i class="fas fa-exclamation-triangle" style="font-size:3em; color:#f59e0b; margin-bottom:15px;"></i>
     <div id="hpm-confirm-modal-text" style="font-size:1.1em; color:var(--text); margin-bottom:25px;"></div>
     <div style="display:flex; justify-content:space-between; gap:10px;">
-      <button type="button" class="btn btn-secondary" style="flex:1;" onclick="document.getElementById('hpm-confirm-modal').style.display='none'">{{ t('cancel') or 'Cancel' }}</button>
-      <button type="button" id="hpm-confirm-modal-yes" class="btn btn-danger" style="flex:1;">{{ t('confirm') or 'Confirm' }}</button>
+      <button type="button" class="btn btn-secondary" style="flex:1;" onclick="document.getElementById('hpm-confirm-modal').style.display='none'">{{ _hpm_tr('cancel', 'Cancel') }}</button>
+      <button type="button" id="hpm-confirm-modal-yes" class="btn btn-danger" style="flex:1;">{{ _hpm_tr('confirm', 'Confirm') }}</button>
     </div>
   </div>
 </div>
+
+</div> <!-- End #tab-packages -->

@@ -3,102 +3,142 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-    <title>HECOS — Portal</title>
-    <link rel="icon" type="image/png" href="/assets/Hecos_Logo_SQR_NBG_LogoOnly.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <title>Hecos — v{{ core_version or '1.0.0' }} Portal</title>
+    <link rel="icon" type="image/png" href="/assets/Hecos_Logo_SQR_NBG_LogoOnly.png?v={{ version }}">
+    <link rel="stylesheet" href="/assets/css/core/variables.css?v={{ version }}&t=20261215_login1">
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" media="print" onload="this.media='all'">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'" onerror="this.onerror=null;this.removeAttribute('media');">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        :root {
-            --bg-color: #0b0c10;
-            --surface-color: #1f2833;
-            --primary-accent: #66fcf1;
-            --secondary-accent: #45a29e;
-            --text-main: #c5c6c7;
-            --text-bright: #ffffff;
-            --error-color: #ff4b4b;
-        }
+        * { box-sizing: border-box; }
 
         body {
             margin: 0;
-            padding: 0;
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            font-family: 'Inter', sans-serif;
+            padding: 20px;
+            min-height: 100vh;
+            background: radial-gradient(circle at center, var(--bg2) 0%, var(--bg) 100%);
+            color: var(--text);
+            font-family: var(--font-sans);
             display: flex;
             align-items: center;
             justify-content: center;
-            height: 100vh;
-            overflow: hidden;
-            background-image: radial-gradient(circle at top right, rgba(69, 162, 158, 0.1), transparent 40%),
-                              radial-gradient(circle at bottom left, rgba(102, 252, 241, 0.05), transparent 30%);
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(circle at 20% 20%, rgba(var(--accent-rgb), 0.10), transparent 42%),
+                radial-gradient(circle at 80% 80%, rgba(var(--accent2-rgb), 0.08), transparent 44%);
+            z-index: 0;
         }
 
         .login-container {
-            background: rgba(31, 40, 51, 0.6);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(102, 252, 241, 0.1);
-            border-radius: 16px;
-            padding: 40px;
+            position: relative;
+            z-index: 1;
             width: 100%;
-            max-width: 360px;
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            max-width: 440px;
+            background: var(--bg-blur);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 36px 34px 28px;
             text-align: center;
-            animation: fadeIn 0.8s ease-out;
+            box-shadow: 0 20px 50px var(--shadow), 0 0 32px rgba(var(--accent-rgb), 0.08);
+            animation: cardIn 0.55s ease-out, cardPulse 5s infinite ease-in-out;
         }
 
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(14px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
         }
 
-        .logo-container {
-            margin-bottom: 30px;
+        @keyframes cardPulse {
+            0%, 100% { box-shadow: 0 20px 50px var(--shadow), 0 0 28px rgba(var(--accent-rgb), 0.06); }
+            50% { box-shadow: 0 20px 50px var(--shadow), 0 0 54px rgba(var(--accent-rgb), 0.14); }
         }
 
-        .logo-text {
-            font-size: 28px;
-            font-weight: 700;
-            color: var(--text-bright);
-            letter-spacing: 2px;
-            margin: 0;
+        .portal-brand {
+            margin-bottom: 24px;
         }
 
-        .logo-sub {
-            font-size: 12px;
-            color: var(--primary-accent);
-            letter-spacing: 4px;
-            text-transform: uppercase;
+        .portal-logo {
+            height: 74px;
+            width: auto;
+            margin-bottom: 14px;
+            filter: drop-shadow(0 0 18px rgba(var(--accent-rgb), 0.45));
+        }
+
+        .portal-title {
+            margin: 0 0 8px;
+            font-family: var(--font-mono);
+            font-size: 24px;
             font-weight: 600;
-            margin-top: 5px;
-            display: block;
+            letter-spacing: 6px;
+            color: var(--accent);
+        }
+
+        .portal-version-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: var(--glass-b);
+            border: 1px solid var(--glass-border);
+            color: var(--text);
+            font-family: var(--font-mono);
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.4px;
+        }
+
+        .portal-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 8px var(--green);
+        }
+
+        .portal-codename {
+            color: var(--accent2);
+            font-weight: 600;
         }
 
         .error-message {
-            background-color: rgba(255, 75, 75, 0.1);
-            border-left: 3px solid var(--error-color);
-            color: var(--error-color);
-            padding: 10px 15px;
-            font-size: 13px;
-            border-radius: 4px;
-            margin-bottom: 20px;
+            background: rgba(var(--red-rgb), 0.12);
+            border: 1px solid rgba(var(--red-rgb), 0.35);
+            border-left: 3px solid var(--red);
+            color: var(--red);
+            padding: 10px 14px;
+            font-size: 12.5px;
+            border-radius: 10px;
+            margin-bottom: 18px;
             text-align: left;
-            animation: shake 0.4s ease-in-out;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            animation: shake 0.38s ease-in-out;
         }
 
         @keyframes shake {
             0%, 100% { transform: translateX(0); }
-            25% { transform: translateX(-5px); }
-            75% { transform: translateX(5px); }
+            25% { transform: translateX(-4px); }
+            75% { transform: translateX(4px); }
         }
 
         form {
             display: flex;
             flex-direction: column;
-            gap: 16px;
+            gap: 15px;
             text-align: left;
         }
 
@@ -111,97 +151,251 @@
         label {
             font-size: 11px;
             text-transform: uppercase;
-            color: var(--text-main);
+            color: var(--muted);
             letter-spacing: 1px;
             font-weight: 600;
         }
 
-        input {
-            background: rgba(11, 12, 16, 0.5);
-            border: 1px solid rgba(197, 198, 199, 0.2);
-            color: var(--text-bright);
-            padding: 12px 16px;
-            border-radius: 8px;
-            font-size: 15px;
+        .input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 14px;
+            color: var(--muted);
+            font-size: 13px;
+            pointer-events: none;
+        }
+
+        input[type="text"],
+        input[type="password"] {
+            width: 100%;
+            background: rgba(var(--bg-rgb), 0.72);
+            border: 1px solid var(--border);
+            color: var(--text-strong);
+            padding: 12px 40px 12px 38px;
+            border-radius: 12px;
+            font-size: 14px;
             font-family: inherit;
-            transition: all 0.3s ease;
+            transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
             outline: none;
         }
 
-        input:focus {
-            border-color: var(--secondary-accent);
-            box-shadow: 0 0 0 2px rgba(69, 162, 158, 0.2);
-            background: rgba(11, 12, 16, 0.8);
+        input[type="text"]:focus,
+        input[type="password"]:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.16);
+            background: rgba(var(--bg-rgb), 0.92);
         }
 
-        button {
-            margin-top: 10px;
-            background: linear-gradient(135deg, var(--secondary-accent), var(--primary-accent));
-            color: var(--bg-color);
+        .pw-toggle {
+            position: absolute;
+            right: 10px;
+            background: none;
+            border: none;
+            color: var(--muted);
+            cursor: pointer;
+            padding: 6px;
+            margin: 0;
+            font-size: 13px;
+            box-shadow: none;
+            text-transform: none;
+            letter-spacing: 0;
+        }
+
+        .pw-toggle:hover {
+            color: var(--accent);
+            transform: none;
+            box-shadow: none;
+        }
+
+        .remember-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 2px;
+        }
+
+        .remember-row input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        .remember-row label {
+            text-transform: none;
+            font-weight: 400;
+            font-size: 12.5px;
+            letter-spacing: 0;
+            color: var(--muted);
+            cursor: pointer;
+        }
+
+        .submit-btn {
+            margin-top: 6px;
+            width: 100%;
+            background: var(--accent-g, var(--accent));
+            color: #ffffff;
             border: none;
             padding: 14px;
-            border-radius: 8px;
-            font-size: 15px;
+            border-radius: 14px;
+            font-size: 14px;
             font-weight: 700;
-            cursor: pointer;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            letter-spacing: 1.6px;
             text-transform: uppercase;
-            letter-spacing: 1px;
+            cursor: pointer;
+            transition: filter 0.2s, transform 0.2s, box-shadow 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
         }
 
-        button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 20px rgba(102, 252, 241, 0.2);
+        .submit-btn:hover {
+            filter: brightness(1.12);
+            transform: translateY(-1px);
+            box-shadow: 0 8px 24px rgba(var(--accent-rgb), 0.35);
         }
 
-        button:active {
+        .submit-btn:active {
             transform: translateY(0);
         }
 
+        .ca-section {
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid var(--glass-border);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .ca-download-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 14px;
+            border-radius: 10px;
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background 0.2s, border-color 0.2s, transform 0.15s;
+        }
+
+        .ca-download-btn:hover {
+            background: var(--glass-b);
+            border-color: rgba(var(--accent-rgb), 0.45);
+            transform: translateY(-1px);
+        }
+
+        .ca-hint {
+            font-size: 10.5px;
+            color: var(--muted);
+            opacity: 0.78;
+            line-height: 1.35;
+        }
+
         .footer-text {
-            margin-top: 25px;
-            font-size: 11px;
-            color: rgba(197, 198, 199, 0.5);
+            margin-top: 16px;
+            font-family: var(--font-mono);
+            font-size: 10.5px;
+            color: var(--muted);
+            opacity: 0.65;
         }
     </style>
 </head>
 <body>
+    <script>
+        (function () {
+            function applyTheme(theme) {
+                document.body.classList.remove(
+                    'theme-cyberpunk', 'theme-turquoise', 'theme-pirate',
+                    'theme-elegant', 'theme-light', 'theme-rose',
+                    'theme-solarpunk', 'theme-corporate', 'theme-native'
+                );
+                if (theme && theme !== 'default') {
+                    document.body.classList.add('theme-' + theme);
+                }
+            }
+            var autoTheme = localStorage.getItem('hecos-ui-auto-theme') === 'true';
+            var savedTheme = localStorage.getItem('hecos-ui-theme') || 'cyberpunk';
+            applyTheme(autoTheme ? 'native' : savedTheme);
+        })();
+    </script>
 
     <div class="login-container">
-        <div class="logo-container">
-            <h1 class="logo-text">HECOS</h1>
-            <span class="logo-sub">Security Core</span>
+        <div class="portal-brand">
+            <img class="portal-logo" src="/assets/Hecos_Logo_SQR_NBG_LogoOnly.png?v={{ version }}" alt="Hecos Logo">
+            <h1 class="portal-title">HECOS</h1>
+            <div class="portal-version-pill" title="Hecos Core Release &amp; Codename">
+                <span class="portal-dot"></span>
+                <span>v{{ core_version or '1.0.0' }} &middot; <span class="portal-codename">{{ core_codename or 'Ghost Fire' }}</span></span>
+            </div>
         </div>
 
         {% if error %}
             <div class="error-message">
-                <i class="fas fa-exclamation-triangle"></i> {{ error }}
+                <i class="fas fa-exclamation-triangle"></i>
+                <span>{{ error }}</span>
             </div>
         {% endif %}
 
         <form method="POST" action="/login">
             <div class="input-group">
                 <label for="username">{{ t('auth_username_label', default='Identificativo') }}</label>
-                <input type="text" id="username" name="username" placeholder="Username" required autocomplete="off" spellcheck="false" autofocus>
+                <div class="input-wrap">
+                    <i class="fas fa-user input-icon"></i>
+                    <input type="text" id="username" name="username" placeholder="Username" required autocomplete="off" spellcheck="false" autofocus>
+                </div>
             </div>
 
             <div class="input-group">
                 <label for="password">{{ t('auth_password_label', default='Codice Accesso') }}</label>
-                <input type="password" id="password" name="password" placeholder="Password" required>
+                <div class="input-wrap">
+                    <i class="fas fa-lock input-icon"></i>
+                    <input type="password" id="password" name="password" placeholder="Password" required>
+                    <button type="button" class="pw-toggle" aria-label="Show password"
+                        onclick="const p=document.getElementById('password'); const i=this.querySelector('i'); if(p.type==='password'){p.type='text';i.className='fas fa-eye-slash';}else{p.type='password';i.className='fas fa-eye';}">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </div>
             </div>
 
-            <div style="display:flex; align-items:center; gap:8px; margin-top:4px;">
-                <input type="checkbox" id="remember" name="remember" style="width:auto; margin:0;" checked>
-                <label for="remember" style="text-transform:none; font-weight:400; color:#888;">{{ t('auth_remember_me', default="Mantieni l'accesso per i prossimi avvii") }}</label>
+            <div class="remember-row">
+                <input type="checkbox" id="remember" name="remember" checked>
+                <label for="remember">{{ t('auth_remember_me', default="Mantieni l'accesso per i prossimi avvii") }}</label>
             </div>
 
-            <button type="submit">{{ t('auth_login_button', default='Autentica') }}</button>
+            <button type="submit" class="submit-btn">
+                <i class="fas fa-right-to-bracket"></i>
+                <span>{{ t('auth_login_button', default='Autentica') }}</span>
+            </button>
         </form>
 
+        <div class="ca-section">
+            <a href="/api/security/download-ca" class="ca-download-btn">
+                <i class="fas fa-shield-halved"></i>
+                <span>Download Hecos Root CA Profile</span>
+            </a>
+            <div class="ca-hint">
+                Trust local HTTPS certificate for secure LAN access, microphone &amp; camera.
+            </div>
+        </div>
+
         <div class="footer-text">
-            End-To-End Local Encryption
+            Hecos Core v{{ core_version or '1.0.0' }} &middot; "{{ core_codename or 'Ghost Fire' }}" &middot; Local-First Encrypted Core
         </div>
     </div>
 
+    <script src="/static/js/hecos_auth_guard.js?v=20261215_auth1"></script>
+    <script src="/ext/vision_core/static/js/vision_face_login.js?v=20261215_login1" defer></script>
 </body>
 </html>

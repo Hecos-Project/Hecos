@@ -3,7 +3,7 @@
   <img src="hecos/assets/Hecos_Logo_Banner.png" width="400" alt="Logo Hecos">
 </p>
 
-# Hecos - Versione 0.55.2 (Fase II: Ghost Fire)
+# Hecos - Versione 0.58.0 (Fase II: Ghost Fire)
 Lingua: [English](README.md) | [Italiano](README_ITA.md) | [Español](README_ESP.md)
 
 # 🤖 Hecos
@@ -33,7 +33,7 @@ Lingua: [English](README.md) | [Italiano](README_ITA.md) | [Español](README_ESP
 
 ---
 
-> **Stato: Fase II (Ghost Fire)**: Hecos è attualmente in `v0.55.2`. Questo è un Helping Companion System che funge da ponte tra il ragionamento ad alto livello e l'esecuzione di sistema root.
+> **Stato: Fase II (Ghost Fire)**: Hecos è attualmente in `v0.58.0`. Questo è un Helping Companion System che funge da ponte tra il ragionamento ad alto livello e l'esecuzione di sistema root.
 >
 > ⚠️ **Avviso Importante**: A partire da questa major release (0.50.0+), lo sviluppo primario e l'ambiente target migrano ufficialmente a **Windows 11**.
 
@@ -46,11 +46,14 @@ Costruito sui nostri pilastri fondamentali:
 * ⚡ **Velocità Estrema** — Architettura nativa ottimizzata e sistema di plugin ad alte prestazioni per una reattività istantanea.
 * 🧊 **Semplicità Assoluta** — Dashboard professionale e design modulare che rende intuitiva l'orchestrazione IA avanzata.
 
-Ora completamente migrato a una **architettura stabile Fase II: Ghost Fire**, Hecos 0.55.2 offre una interfaccia Web dedicata (Chat + Config), un **Installer Grafico Unificato a 5 step** (Core + Tray, senza prerequisiti Python) e internazionalizzazione completa. Grazie a **LiteLLM**, supporta Ollama, Llama.cpp, KoboldCpp e i principali provider cloud con streaming in tempo reale e TTS locale (Kokoro, Piper, Fish Speech ed XTTS).
+Ora completamente migrato a una **architettura stabile Fase II: Ghost Fire**, Hecos 0.58.0 offre una interfaccia Web dedicata (Chat + Config), **Proactive Companion**, **Vision Core & Continuous Live Vision**, un **Installer Grafico Unificato a 5 step** (Core + Tray, senza prerequisiti Python) e internazionalizzazione completa. Grazie a **LiteLLM**, supporta Ollama, Llama.cpp, KoboldCpp e i principali provider cloud con streaming in tempo reale e TTS locale (Kokoro, Piper, Fish Speech ed XTTS).
 
 ---
 
-## ✨ Caratteristiche Principali (v0.55.2)
+## ✨ Caratteristiche Principali (v0.58.0)
+* 👁️ **Vision Core & Continuous Live Vision ("Eyes Always Open")** — Suite di percezione visiva locale con **Multi-Camera Hub** (USB, Browser Relay, IP/RTSP, Ignored Zones, Master Optical Privacy Shutter, frame solo in RAM e blocco a 2 step per Cloud Vision), **Continuous Live Vision** (gate di movimento CPU + analisi VLM in 2 stadi, commento single-pass con persona attiva, encoder OpenCV BGR diretto, **Memoria Conversazionale Parlata** separata con direttive visibili e sbloccabili via *Unlock Edit*, *Clear Memory* e controlli `repeat_penalty`/`temperature`/`num_ctx`), **Focus Tags & Category Rules Unificati** (priorità `P1–P10`, direttive custom per il VLM, tag riutilizzabili, filtro per tag e *Select All / Deselect All* senza fallback nascosti), **Instant Optical Read (`F2`)**, **Face Identity Vault & Face Login su CPU** (YuNet + SFace ONNX, zero VRAM), **HUD Ottico Multi-Oggetto YOLOv8n ONNX** (80 classi COCO), polling condiviso per la Control Room standalone e **10 Visual Perception Preset Packs** con tooltip dettagliati ON/OFF.
+* 🤝 **Proactive Companion (`hecos/core/proactive`)** — Motore autonomo basato su eventi ispirato ai classici computer dei cartoni e della fantascienza (come *Teletraan*, *Jarvis*, *KITT* e *Synergy*), con 6 Preset pronti (`Hecos Balanced Companion`, `Senior Care & Assistance`, `Cyber & Infrastructure Sentinel`, `Focus & Digital Wellbeing Coach`, `Minimal Essential`, `All Modules`), 3 Style Mode (`creative_live`, `persona_llm`, `template_fast`), Event Pack estensibili, Context Guards (Quiet Hours, mute su fullscreen/microfono, pausa AFK, cooldown vocale globale), Net/LAN ARP Watchdog, trigger di sistema/salute/routine/care, blocco privacy failover Local→Cloud, routing vocale multi-dispositivo (`auto`, `browser`, `pc_speakers`, `both`), Journal persistente e Companion Preset Pack portabili.
+* 🧭 **Central Hub & Tooltip Telemetria Sidebar** — Il Central Hub si apre correttamente su **Wall View** di default mantenendo lo stato al refresh, e i tooltip della sidebar mostrano righe dedicate con icona per **Audio Backend (TTS)** e **STT**.
 * 🚀 **Installer Grafico Unificato & Setup Resiliente** — Procedura guidata desktop a 5 step (`INSTALL_HECOS_WINDOWS.bat` / `INSTALL_HECOS_LINUX.sh`) che configura automaticamente un Python 3.11 portatile isolato (verificato con SHA256 e completo di `tkinter`), installa versioni testate da `constraints.txt`, supporta cartelle personalizzate tramite `install.toml` e include **Diagnostica (`Doctor`)** e **Quick Repair**.
 * 🎙️ **Voice Forge Studio** — Studio avanzato per la creazione e modellazione vocale con analisi acustica in tempo reale (formanti, grafico radar del profilo vocale, spettrogramma) e miscelazione di preset.
 * 🐟 **Fish Speech SOTA Zero-Shot TTS** — Motore neurale di sintesi vocale di ultima generazione con clonazione zero-shot immediata in esecuzione locale tramite daemon e server dedicato.
@@ -147,6 +150,25 @@ Il sottosistema **Multimodal Action Plans** collega la **progettazione struttura
 * 🎯 **Agnostico per Natura + Preset Dedicati:** Abbina qualsiasi piano al Global Preset ideale tramite **`Esegui con Preset`** — `Hecos Coder` per il codice, `Hecos Storyboard & Photo Director` per sequenze `IMAGE_GEN`, o `Hecos Action Planner` per viaggi, ricerche e scalette operative.
 * ⏭️ **Controllo Granulare & Ripresa:** Esegui tutto il piano in sequenza (**`Esegui Piano`**), uno scatto/step alla volta (**`Prossimo Step`**) oppure spunta a mano gli step — con protezione anti-interruzioni e ripresa **`AgentResume`**.
 * 🪟 **Workspace Staccabile & Salvataggio Automatico:** Ridimensiona con controlli righe stile Presenter, stacca la finestra (**Float**) o aprila su un secondo monitor (**Pop-out** su `/action-plan-viewer`), ritrova tutti i piani salvati in `hecos/media/action_plans/` ed esporta/importa nativamente in **Markdown (`.md`)**, **`.html`** standalone stampabile, **`.yaml`** o **`.json`**.
+
+---
+
+### 👁️ Vision Core & Continuous Live Vision
+
+Il sottosistema **Vision Core** offre a Hecos consapevolezza visiva privata e locale senza alcuna uscita verso il cloud di default:
+* 🔒 **Optical Shutter Privacy-First & Multi-Camera Hub:** I frame restano esclusivamente in RAM, si mettono in pausa in Incognito e raggiungono VLM cloud solo se sblocchi esplicitamente il doppio blocco Camera Cloud Vision. Supporta webcam USB, Browser Frame Relay, flussi IP/RTSP e **Ignored Zones** mascherabili.
+* 👀 **Continuous Live Vision ("Eyes Always Open"):** Unisce un gate di movimento CPU leggero all'analisi VLM single-pass con la persona attiva (`Quiet`, `Balanced`, `Live`), encoding OpenCV BGR veloce e una **Memoria Conversazionale Parlata** separata così Hecos ricorda esattamente ciò che ha già detto senza ripetersi — con tutte le direttive visibili e modificabili tramite **Unlock Edit**.
+* 🏷️ **Focus Tags & Category Rules Unificati:** Organizza categorie built-in e infinite categorie personalizzate (casa, scrivania, animali, guida/veicoli, esterni, sicurezza) tramite tag riutilizzabili con priorità `P1–P10`, direttive custom per il VLM, cooldown, bypass del cooldown globale e pulsanti rapidi **Select All / Deselect All**.
+* ⚡ **Instant Optical Read (`F2`) & Motori ONNX Locali:** Scatto istantaneo prioritario ad alta definizione, riconoscimento facciale CPU **YuNet + SFace** con Face Login opzionale, tracciamento multi-oggetto **YOLOv8n** su CPU (80 classi COCO) nell'**Optical Telemetry HUD** e **10 Visual Perception Preset Packs** con tooltip completi ON/OFF.
+
+---
+
+### 🤝 Proactive Companion: Presenza Autonoma Consapevole
+
+Il **Proactive Companion** orchestra reazioni spontanee, avvisi e check-in sull'Event Bus (`hecos.core.events.bus`):
+* 🎚️ **Preset Pronti & Style Mode:** Ispirato ai celebri computer dei cartoni e della fantascienza (*Teletraan*, *Jarvis*, *KITT*, *Synergy*), scegli subito tra i preset (`Hecos Balanced Companion`, `Senior Care & Assistance`, `Cyber & Infrastructure Sentinel`, `Focus & Digital Wellbeing Coach`, `Minimal Essential`, `All Modules`) e lo stile dei messaggi (`creative_live`, `persona_llm`, `template_fast` o single-pass dal VLM).
+* 🛡️ **Context Guards & Failover Privacy:** Rispetta Quiet Hours, mute con schermo intero o microfono attivo, pausa AFK e cooldown vocale globale. Il failover LLM Local→Cloud resta **bloccato su OFF** finché non lo sblocchi manualmente.
+* 🌐 **Sentinelle, Event Pack & Preset:** Include Watchdog Rete/LAN ARP, trigger hardware/sistema (VRAM, disco, batteria, USB), eventi routine/salute/care, **Event Pack** `.hpkg` estensibili, **Journal** persistente e **Companion Preset Pack** esportabili e importabili.
 
 ---
 

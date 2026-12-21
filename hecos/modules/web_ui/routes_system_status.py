@@ -171,6 +171,8 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
             # (system.yaml may lag behind the in-memory preset activation)
 
             active_preset_id = cfg.get("ai", {}).get("active_global_preset")
+            _active_tts_engine = None
+            _active_tts_voice = None
 
             if active_preset_id:
 
@@ -193,6 +195,12 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
                             if active_soul.model.model_name:
 
                                 active_model = active_soul.model.model_name
+
+                        if active_soul.voice and getattr(active_soul.voice, "tts_engine", None):
+
+                            _active_tts_engine = active_soul.voice.tts_engine
+
+                            _active_tts_voice = getattr(active_soul.voice, "tts_voice", None)
 
                 except Exception:
 
@@ -317,10 +325,24 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
 
 
             try:
-                from hecos.core.llm.payload_tracker import classify_backend_metadata
+                from hecos.core.llm.payload_tracker import classify_backend_metadata, classify_audio_backend_metadata
                 _b_meta = classify_backend_metadata(backend, active_model)
             except Exception:
                 _b_meta = {"backend_mode": "", "provider": "", "backend_label": backend}
+                classify_audio_backend_metadata = None
+
+            _audio_meta = {}
+            try:
+                from hecos.core.audio.device_manager import get_audio_config as _get_acfg
+                _acfg_live = _get_acfg() or {}
+                if classify_audio_backend_metadata is not None:
+                    _audio_meta = classify_audio_backend_metadata(
+                        audio_cfg=_acfg_live,
+                        tts_engine=_active_tts_engine,
+                        tts_voice=_active_tts_voice,
+                    )
+            except Exception:
+                _audio_meta = {}
 
             return jsonify({
 
@@ -331,6 +353,8 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
                 "provider":      _b_meta["provider"],
 
                 "backend_label": _b_meta["backend_label"],
+
+                "audio_backend": _audio_meta,
 
                 "model":         active_model,
 
@@ -375,6 +399,14 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
                 "selected_tools_count": len(selected_tools_list),
 
                 "disable_tools":        disable_tools,
+
+                "system_speaking":      bool(getattr(sm, "system_speaking", False)) if sm is not None else False,
+
+                "speaking_session_id":  getattr(sm, "speaking_session_id", None) if (sm is not None and getattr(sm, "system_speaking", False)) else None,
+
+                "speaking_persona":     getattr(sm, "speaking_persona", "") if (sm is not None and getattr(sm, "system_speaking", False)) else "",
+
+                "speaking_source":      getattr(sm, "speaking_source", "") if (sm is not None and getattr(sm, "system_speaking", False)) else "",
 
                 "pending_restart":     bool(pending_restart_list),
 

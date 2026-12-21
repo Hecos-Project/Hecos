@@ -117,6 +117,9 @@ function _resolveAudioMeta(bubble, meta = null) {
 }
 
 function _notifySpeakingStart(audioMeta) {
+  if (typeof window.companionStopAudio === 'function') {
+    try { window.companionStopAudio({ fromStopAll: true }); } catch (_) {}
+  }
   if (window.HecosAudioBus) window.HecosAudioBus.claim('main_chat', audioMeta || {});
   if (window.HecosChatStatus && audioMeta && audioMeta.sessionId) {
     window.HecosChatStatus.setLocalState(audioMeta.sessionId, 'speaking', audioMeta);
@@ -131,6 +134,46 @@ function _notifySpeakingEnd(audioMeta) {
       window.HecosChatStatus.setLocalState(audioMeta.sessionId, 'idle', audioMeta);
     }
   }
+}
+
+
+
+function _wireStandardAudioHandlers(audioEl, audioMeta, { notifyServerStop = true, isSingleton = false } = {}) {
+  audioEl._audioMeta = audioMeta;
+  audioEl.onplay = () => {
+    _notifySpeakingStart(audioEl._audioMeta);
+    window.currentAudio = audioEl;
+    window.showStopVoiceBtn(true);
+    if (typeof initOutVuMeter === 'function') initOutVuMeter(audioEl);
+    try {
+      fetch('/api/audio/speaking/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session_id: (audioEl._audioMeta && audioEl._audioMeta.sessionId) || '',
+          persona_name: (audioEl._audioMeta && audioEl._audioMeta.personaName) || '',
+          source: isSingleton ? 'chat' : 'chat_clip',
+        }),
+      }).catch(() => {});
+    } catch (_) {}
+  };
+  audioEl.onpause = () => {
+    _notifySpeakingEnd(audioEl._audioMeta);
+    window.showStopVoiceBtn(false);
+    if (notifyServerStop) fetch('/api/audio/speaking/stop', { method: 'POST' }).catch(() => {});
+  };
+  audioEl.onended = () => {
+    _notifySpeakingEnd(audioEl._audioMeta);
+    window.showStopVoiceBtn(false);
+    if (notifyServerStop) fetch('/api/audio/speaking/stop', { method: 'POST' }).catch(() => {});
+  };
+  audioEl.onerror = () => {
+    console.error("[Audio] Player error:", audioEl.error ? audioEl.error.code : 'unknown');
+    if (isSingleton && window.currentAudio === audioEl) window.currentAudio = null;
+    _notifySpeakingEnd(audioEl._audioMeta);
+    window.showStopVoiceBtn(false);
+    if (notifyServerStop) fetch('/api/audio/speaking/stop', { method: 'POST' }).catch(() => {});
+  };
 }
 
 async function tryLoadAudio(bubble, autoplay = true, forceUrl = null, meta = null) {
@@ -153,32 +196,41 @@ async function tryLoadAudio(bubble, autoplay = true, forceUrl = null, meta = nul
   
   // Remove existing audio badges and any rogue audio elements to guarantee a single player
   const existingBadges = bubble.querySelectorAll('.audio-badge');
-  existingBadges.forEach(b => b.remove());
+  existingBadges.forEach(b => {
+    if (typeof b._detachAudioEvents === 'function') b._detachAudioEvents();
+    b.remove();
+  });
   bubble.querySelectorAll('audio').forEach(a => {
     if (a !== window.HecosTTSPlayer) a.remove();
   });
 
   const badge = document.createElement('div');
-  badge.className='audio-badge';
-  badge.innerHTML = '<i class="fas fa-volume-up"></i> ';
+  badge.className = 'audio-badge';
   
   // Under HTTPS, sometimes the browser blocks direct src assignment for self-signed
   // Fetch it as a blob to prevent CORS/SSL playback issues
+  let blob = null;
   let blobUrl = "";
   try {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`HTTP Error ${response.status}`);
-    const blob = await response.blob();
+    blob = await response.blob();
     blobUrl = URL.createObjectURL(blob);
     console.log("[Audio] Blob created successfully for:", audioId || 'live');
   } catch (e) {
+    if (meta && meta.silentOnError) {
+      console.debug("[Audio] Clip unavailable on restore (pruned/expired):", url);
+      return;
+    }
     console.error("[Audio] Fetch failed (possibly SSL/CORS):", e);
-    badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Audio Error (Click to retry)';
+    badge.innerHTML = `<i class="fas fa-exclamation-triangle"></i> ${_audioTr('chat_audio_error_retry', 'Audio Error (Click to retry)')}`;
     badge.style.cursor = 'pointer';
-    badge.onclick = () => tryLoadAudio(bubble, autoplay, forceUrl);
+    badge.onclick = () => tryLoadAudio(bubble, autoplay, forceUrl, meta);
     bubble.appendChild(badge);
     return;
   }
+
+  const wfData = await _extractAudioWaveform(blob, 110);
 
   if (audioId) {
     bubble.dataset.audioLoaded = audioId;
@@ -186,38 +238,20 @@ async function tryLoadAudio(bubble, autoplay = true, forceUrl = null, meta = nul
 
   // If this is a historical message (no autoplay), we don't need the global singleton player.
   if (!autoplay) {
-      const historicalPlayer = document.createElement('audio');
-      historicalPlayer.controls = true;
-      historicalPlayer.style.display = 'block';
-      historicalPlayer.style.marginTop = '10px';
-      historicalPlayer.src = blobUrl;
-      if (window.globalTTSVolume !== undefined) {
-          historicalPlayer.volume = window.globalTTSVolume;
-      }
-      
-      historicalPlayer._audioMeta = audioMeta;
-      historicalPlayer.onplay = () => {
-          _notifySpeakingStart(historicalPlayer._audioMeta);
-          window.currentAudio = historicalPlayer;
-          window.showStopVoiceBtn(true);
-          if (typeof initOutVuMeter === 'function') initOutVuMeter(historicalPlayer);
-      };
-      
-      historicalPlayer.onpause = () => {
-          _notifySpeakingEnd(historicalPlayer._audioMeta);
-          window.showStopVoiceBtn(false);
-          fetch('/api/audio/speaking/stop', { method: 'POST' }).catch(() => {});
-      };
-      
-      historicalPlayer.onended = () => {
-          _notifySpeakingEnd(historicalPlayer._audioMeta);
-          window.showStopVoiceBtn(false);
-          fetch('/api/audio/speaking/stop', { method: 'POST' }).catch(() => {});
-      };
-      
-      badge.appendChild(historicalPlayer);
-      bubble.appendChild(badge);
-      return;
+    const historicalPlayer = document.createElement('audio');
+    historicalPlayer.src = blobUrl;
+    if (window.globalTTSVolume !== undefined) {
+      historicalPlayer.volume = window.globalTTSVolume;
+    }
+    _wireStandardAudioHandlers(historicalPlayer, audioMeta, { notifyServerStop: true, isSingleton: false });
+    _attachProWaveformPlayer(badge, historicalPlayer, {
+      blobUrl,
+      peaks: wfData.peaks,
+      decodedDuration: wfData.duration,
+      audioId,
+    });
+    bubble.appendChild(badge);
+    return;
   }
 
   // ── Live Audio (Autoplay = true) ──
@@ -226,88 +260,90 @@ async function tryLoadAudio(bubble, autoplay = true, forceUrl = null, meta = nul
   // so Chromium keeps playing cleanly and Origin Pill / LEDs show which chat is speaking.
   const isBubbleInDom = document.body.contains(bubble);
   const oldParent = window.HecosTTSPlayer.parentNode;
-  const isAttachedToAnotherBubble = oldParent && 
-                                   document.body.contains(window.HecosTTSPlayer) && 
+  const isAttachedToAnotherBubble = oldParent &&
+                                   document.body.contains(window.HecosTTSPlayer) &&
                                    oldParent.id !== 'hecos-player-container' &&
                                    !bubble.contains(window.HecosTTSPlayer);
 
   if (isAttachedToAnotherBubble) {
-      const oldSrc = window.HecosTTSPlayer.src;
-      if (oldSrc && !oldSrc.startsWith('data:')) {
-          const clone = document.createElement('audio');
-          clone.controls = true;
-          clone.style.display = 'block';
-          clone.style.marginTop = '10px';
-          clone.src = oldSrc;
-          oldParent.replaceChild(clone, window.HecosTTSPlayer);
-      } else {
-          oldParent.removeChild(window.HecosTTSPlayer);
+    const oldSrc = window.HecosTTSPlayer.src;
+    const oldMeta = window.HecosTTSPlayer._audioMeta || null;
+    if (typeof oldParent._detachAudioEvents === 'function') {
+      oldParent._detachAudioEvents();
+    }
+    if (oldSrc && !oldSrc.startsWith('data:')) {
+      const clone = document.createElement('audio');
+      clone.src = oldSrc;
+      if (window.globalTTSVolume !== undefined) {
+        clone.volume = window.globalTTSVolume;
       }
-  } else if (isBubbleInDom && oldParent && oldParent !== badge) {
+      _wireStandardAudioHandlers(clone, oldMeta, { notifyServerStop: true, isSingleton: false });
+      if (typeof oldParent._rebindAudio === 'function') {
+        oldParent.replaceChild(clone, window.HecosTTSPlayer);
+        oldParent._rebindAudio(clone);
+      } else {
+        clone.controls = true;
+        clone.style.display = 'block';
+        clone.style.marginTop = '10px';
+        oldParent.replaceChild(clone, window.HecosTTSPlayer);
+      }
+    } else {
       oldParent.removeChild(window.HecosTTSPlayer);
+    }
+  } else if (isBubbleInDom && oldParent && oldParent !== badge) {
+    if (typeof oldParent._detachAudioEvents === 'function') {
+      oldParent._detachAudioEvents();
+    }
+    oldParent.removeChild(window.HecosTTSPlayer);
   }
 
   window.HecosTTSPlayer.oncanplaythrough = null;
-  window.HecosTTSPlayer._audioMeta = audioMeta;
-  window.HecosTTSPlayer.src = blobUrl;
-  if (window.globalTTSVolume !== undefined) {
-      window.HecosTTSPlayer.volume = window.globalTTSVolume;
-  }
-  window.currentAudio = window.HecosTTSPlayer;
-  if (isBubbleInDom) {
-      badge.appendChild(window.HecosTTSPlayer);
-      bubble.appendChild(badge);
-  } else {
-      const hostContainer = _ensureHecosPlayerContainer() || document.body;
-      if (window.HecosTTSPlayer.parentNode !== hostContainer) {
-          hostContainer.appendChild(window.HecosTTSPlayer);
-      }
-  }
-  
-  window.HecosTTSPlayer.oncanplaythrough = () => {
+  _wireStandardAudioHandlers(window.HecosTTSPlayer, audioMeta, { notifyServerStop: true, isSingleton: true });
+  let _autoplayStarted = false;
+  const _triggerLiveAutoplay = () => {
+    if (_autoplayStarted) return;
+    _autoplayStarted = true;
+    window.HecosTTSPlayer.oncanplaythrough = null;
     console.log("[Audio] Can play through, attempting autoplay...");
     _notifySpeakingStart(window.HecosTTSPlayer._audioMeta);
     window.HecosTTSPlayer.play().then(() => {
-        console.log("[Audio] Autoplay success");
+      console.log("[Audio] Autoplay success");
     }).catch(err => {
       console.warn("[Audio] Autoplay blocked by browser. User must click play.", err);
       _notifySpeakingEnd(window.HecosTTSPlayer._audioMeta);
-      const hint = document.createElement('span');
-      hint.style.fontSize = '11px';
-      hint.style.color = 'var(--accent)';
-      hint.style.display = 'block';
-      hint.style.marginTop = '4px';
-      hint.textContent = '👆 Clicca Play per ascoltare (Blocco Autoplay Browser)';
-      badge.appendChild(hint);
+      if (!badge.querySelector('.hwf-hint')) {
+        const hint = document.createElement('span');
+        hint.className = 'hwf-hint';
+        hint.textContent = _audioTr('chat_audio_autoplay_blocked', '👆 Click Play to listen (Browser Autoplay Blocked)');
+        badge.appendChild(hint);
+      }
     });
   };
+  if (isBubbleInDom) {
+    _attachProWaveformPlayer(badge, window.HecosTTSPlayer, {
+      blobUrl,
+      peaks: wfData.peaks,
+      decodedDuration: wfData.duration,
+      audioId,
+    });
+    bubble.appendChild(badge);
+  } else {
+    const hostContainer = _ensureHecosPlayerContainer() || document.body;
+    if (window.HecosTTSPlayer.parentNode !== hostContainer) {
+      hostContainer.appendChild(window.HecosTTSPlayer);
+    }
+  }
 
-  window.HecosTTSPlayer.onplay = () => {
-      _notifySpeakingStart(window.HecosTTSPlayer._audioMeta);
-      window.showStopVoiceBtn(true);
-      if (typeof initOutVuMeter === 'function') initOutVuMeter(window.HecosTTSPlayer);
-      fetch('/api/audio/speaking/start', { method: 'POST' }).catch(() => {});
-  };
+  window.HecosTTSPlayer.oncanplaythrough = _triggerLiveAutoplay;
+  window.HecosTTSPlayer.src = blobUrl;
+  if (window.globalTTSVolume !== undefined) {
+    window.HecosTTSPlayer.volume = window.globalTTSVolume;
+  }
+  window.currentAudio = window.HecosTTSPlayer;
 
-  window.HecosTTSPlayer.onpause = () => {
-      _notifySpeakingEnd(window.HecosTTSPlayer._audioMeta);
-      window.showStopVoiceBtn(false);
-      fetch('/api/audio/speaking/stop', { method: 'POST' }).catch(() => {});
-  };
-
-  window.HecosTTSPlayer.onended = () => { 
-      window.currentAudio = null; 
-      _notifySpeakingEnd(window.HecosTTSPlayer._audioMeta);
-      window.showStopVoiceBtn(false); 
-      fetch('/api/audio/speaking/stop', { method: 'POST' }).catch(() => {});
-  };
-  window.HecosTTSPlayer.onerror = () => {
-    console.error("[Audio] Player error:", window.HecosTTSPlayer.error ? window.HecosTTSPlayer.error.code : 'unknown');
-    window.currentAudio = null; 
-    _notifySpeakingEnd(window.HecosTTSPlayer._audioMeta);
-    window.showStopVoiceBtn(false);
-    fetch('/api/audio/speaking/stop', { method: 'POST' }).catch(() => {});
-  };
+  if (window.HecosTTSPlayer.readyState >= 3) {
+    _triggerLiveAutoplay();
+  }
 }
 
 // ── Audio Ready Handler (Single File) ──
@@ -325,9 +361,14 @@ function handleAudioChunk(bubble, ev) {
 }
 
 function showStopVoiceBtn(visible) {
+  const effectiveVisible = Boolean(
+    visible
+    || (typeof window.companionIsAudioPlaying === 'function' && window.companionIsAudioPlaying())
+    || (window.HecosChatStatus && typeof window.HecosChatStatus.isBackendSpeaking === 'function' && window.HecosChatStatus.isBackendSpeaking())
+  );
   const btn1 = document.getElementById('sidebar-stop-voice-btn');
   const btn2 = document.getElementById('topbar-stop-voice-btn');
-  const display = visible ? 'inline-flex' : 'none';
+  const display = effectiveVisible ? 'inline-flex' : 'none';
   if (btn1) btn1.style.display = display;
   if (btn2) btn2.style.display = display;
   if (window.updateStopAllBtn) window.updateStopAllBtn();
@@ -349,6 +390,9 @@ function _stopLocalChatAudioOnly() {
     window._lastAiBubble._audioChunks = [];
     window._lastAiBubble._isCurrentlyPlaying = false;
     window._lastAiBubble._chunksFinished = true;
+  }
+  if (typeof window.companionStopAudio === 'function') {
+    try { window.companionStopAudio({ fromBus: true }); } catch (_) {}
   }
   window.showStopVoiceBtn(false);
 }

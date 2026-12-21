@@ -119,13 +119,26 @@ window.controlRoom = (function () {
 
         fixGrid(); // Immediate (might be 0 width but helps pre-load)
         setTimeout(fixGrid, 150); // Mid-transition
-        setTimeout(fixGrid, 450); // Post-transition
-        setTimeout(fixGrid, 800); // Sanity check
-        
+        setTimeout(() => {
+            fixGrid();
+            if (window.controlRoomGrid && typeof window.controlRoomGrid.restoreSavedScroll === 'function') {
+                window.controlRoomGrid.restoreSavedScroll();
+            }
+        }, 450); // Post-transition
+        setTimeout(() => {
+            fixGrid();
+            if (window.controlRoomGrid && typeof window.controlRoomGrid.restoreSavedScroll === 'function') {
+                window.controlRoomGrid.restoreSavedScroll();
+            }
+        }, 800); // Sanity check
+
         localStorage.setItem(STORAGE_KEY, '1');
     }
 
     function close() {
+        if (window.controlRoomGrid && typeof window.controlRoomGrid.flushSavedScroll === 'function') {
+            window.controlRoomGrid.flushSavedScroll();
+        }
         _isOpen = false;
         const panel = _panel();
         const btn   = _btn();

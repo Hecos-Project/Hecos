@@ -1,14 +1,50 @@
-<!-- VOICE PANEL -->
+<!-- VOICE & LISTENING PANEL -->
 <div id="tab-voice" class="panel">
   {% include 'modules/voice/card_system.html' %}
-  {% include 'modules/voice/card_routing.html' %}
-  {% include 'modules/voice/card_piper.html' %}
-  {% include 'modules/voice/card_kokoro.html' %}
-  {% include 'modules/voice/card_xtts.html' %}
-  {% include 'modules/voice/card_fish_speech.html' %}
-  {% include 'modules/voice/card_filters.html' %}
-  {% include 'modules/voice/card_microphone.html' %}
-  {% include 'modules/voice/card_history.html' %}
+
+  <!-- Macro Section Switcher: Voice (TTS) vs Listening (STT) -->
+  <div id="voice-macro-tabs" style="display:flex; gap:8px; margin-bottom:16px; border-bottom:2px solid var(--border); padding-bottom:0; flex-wrap:wrap;">
+    <button type="button" id="btn-voice-macro-tts" class="btn btn-secondary active"
+            onclick="window.switchVoiceSectionTab && window.switchVoiceSectionTab('tts')"
+            style="border-bottom-left-radius:0; border-bottom-right-radius:0; padding:10px 20px; font-weight:600; background:var(--bg3); color:var(--accent); border-bottom:2px solid var(--accent); margin-bottom:-2px;">
+      <i class="fas fa-volume-up"></i> {{ t('webui_conf_voice_macro_tts', default='Voice') }}
+      <span id="badge-voice-macro-tts-off" class="badge-pill badge-neutral" style="display:none; margin-left:6px; font-size:10px; padding:2px 7px; min-height:18px; line-height:1;">OFF</span>
+    </button>
+    <button type="button" id="btn-voice-macro-stt" class="btn btn-secondary"
+            onclick="window.switchVoiceSectionTab && window.switchVoiceSectionTab('stt')"
+            style="border-bottom-left-radius:0; border-bottom-right-radius:0; padding:10px 20px; font-weight:600; background:transparent; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-2px;">
+      <i class="fas fa-microphone"></i> {{ t('webui_conf_voice_macro_stt', default='Listening') }}
+      <span id="badge-voice-macro-stt-off" class="badge-pill badge-neutral" style="display:none; margin-left:6px; font-size:10px; padding:2px 7px; min-height:18px; line-height:1;">OFF</span>
+    </button>
+  </div>
+
+  <!-- MACRO TAB 1: VOICE (TTS) -->
+  <div id="voice-macro-tts" style="display:block;">
+    <div id="tts-disabled-banner" style="display:none; background:rgba(71, 85, 105, 0.25); border:1px solid rgba(148, 163, 184, 0.35); border-radius:8px; padding:12px 16px; margin-bottom:14px; color:var(--muted); font-size:12px; font-weight:600;">
+      <i class="fas fa-volume-mute" style="margin-right:8px;"></i>
+      {{ t('webui_conf_voice_tts_disabled_banner', default='System Voice (F6) is disabled — voice output and TTS tests are inactive until re-enabled.') }}
+    </div>
+    <div id="voice-macro-tts-body">
+      {% include 'modules/voice/card_routing.html' %}
+      {% include 'modules/voice/card_piper.html' %}
+      {% include 'modules/voice/card_kokoro.html' %}
+      {% include 'modules/voice/card_xtts.html' %}
+      {% include 'modules/voice/card_fish_speech.html' %}
+      {% include 'modules/voice/card_filters.html' %}
+      {% include 'modules/voice/card_history.html' %}
+    </div>
+  </div>
+
+  <!-- MACRO TAB 2: LISTENING (STT) -->
+  <div id="voice-macro-stt" style="display:none;">
+    <div id="stt-disabled-banner" style="display:none; background:rgba(71, 85, 105, 0.25); border:1px solid rgba(148, 163, 184, 0.35); border-radius:8px; padding:12px 16px; margin-bottom:14px; color:var(--muted); font-size:12px; font-weight:600;">
+      <i class="fas fa-microphone-slash" style="margin-right:8px;"></i>
+      {{ t('webui_conf_voice_stt_disabled_banner', default='System Listening (F4) is disabled — desktop listening, microphones, and speech recognition are inactive until re-enabled.') }}
+    </div>
+    <div id="voice-macro-stt-body">
+      {% include 'modules/voice/card_microphone.html' %}
+    </div>
+  </div>
 </div>
 
 {% include 'modules/voice/voice_scripts.html' %}

@@ -1,0 +1,192 @@
+/* HPM Settings Panel styles (extracted from config_hpm_settings.html) */
+
+    .hpm-repo-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .hpm-repo-card {
+      background: var(--bg3, #121218);
+      border: 1px solid var(--border-color, rgba(255,255,255,0.1));
+      border-radius: 10px;
+      padding: 13px 14px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+    .hpm-repo-card.is-active {
+      border-color: rgba(102, 252, 241, 0.55);
+      box-shadow: 0 0 0 1px rgba(102, 252, 241, 0.18), 0 4px 16px rgba(0, 0, 0, 0.22);
+      background: linear-gradient(180deg, rgba(102, 252, 241, 0.045), var(--bg3, #121218));
+    }
+    .hpm-repo-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .hpm-repo-head-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .hpm-repo-active-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.04);
+      color: var(--muted);
+      transition: all 0.15s ease;
+    }
+    .hpm-repo-active-btn:hover {
+      border-color: rgba(102, 252, 241, 0.5);
+      color: var(--text);
+    }
+    .hpm-repo-card.is-active .hpm-repo-active-btn {
+      background: rgba(102, 252, 241, 0.15);
+      border-color: rgba(102, 252, 241, 0.55);
+      color: var(--accent, #66fcf1);
+    }
+    .hpm-repo-auth-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 20px;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+    .hpm-repo-auth-badge.is-private {
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.32);
+    }
+    .hpm-repo-auth-badge.is-public {
+      background: rgba(148, 163, 184, 0.1);
+      color: var(--muted);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .hpm-repo-auth-badge.is-local {
+      background: rgba(56, 189, 248, 0.12);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+    .hpm-repo-official-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      background: rgba(124, 58, 237, 0.16);
+      color: #c4b5fd;
+      border: 1px solid rgba(124, 58, 237, 0.35);
+    }
+    .hpm-repo-remove-btn {
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.22);
+      color: #f87171;
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .hpm-repo-remove-btn:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: rgba(239, 68, 68, 0.5);
+    }
+    .hpm-repo-remove-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    .hpm-repo-grid {
+      display: grid;
+      grid-template-columns: minmax(160px, 0.9fr) minmax(240px, 1.7fr);
+      gap: 10px 12px;
+    }
+    .hpm-repo-field-full {
+      grid-column: 1 / -1;
+    }
+    @media (max-width: 720px) {
+      .hpm-repo-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .hpm-repo-field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .hpm-repo-input {
+      width: 100%;
+      box-sizing: border-box;
+      background: var(--bg2, #18181f);
+      border: 1px solid var(--border-color, #333);
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: var(--text);
+      font-size: 0.85em;
+      outline: none;
+      transition: border-color 0.18s ease;
+    }
+    .hpm-repo-input:focus {
+      border-color: var(--accent);
+    }
+    .hpm-repo-input:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .hpm-repo-input.is-mono {
+      font-family: monospace;
+      font-size: 0.83em;
+    }
+    .hpm-repo-token-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .hpm-repo-token-wrap .hpm-repo-input {
+      padding-right: 68px;
+    }
+    .hpm-repo-token-actions {
+      position: absolute;
+      right: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .hpm-repo-token-icon-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 5px 7px;
+      font-size: 13px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+    .hpm-repo-token-icon-btn:hover {
+      color: var(--accent);
+      background: rgba(255,255,255,0.06);
+    }

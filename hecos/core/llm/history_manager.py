@@ -334,6 +334,35 @@ class HistoryManager:
         info_dict["tts_voice"] = HistoryManager._resolve_tts_voice_label(
             ai_cfg, voice_cfg, info_dict.get("tts_engine"), info_dict.get("tts_voice")
         )
+        try:
+            from hecos.core.llm.payload_tracker import classify_audio_backend_metadata
+            _aud_cfg = {}
+            try:
+                from hecos.core.audio.device_manager import get_audio_config
+                _aud_cfg = get_audio_config() or {}
+            except Exception:
+                pass
+            if not info_dict.get("tts_engine") and _aud_cfg.get("active_engine"):
+                info_dict["tts_engine"] = _aud_cfg.get("active_engine")
+                info_dict["tts_voice"] = HistoryManager._resolve_tts_voice_label(
+                    ai_cfg, voice_cfg, info_dict.get("tts_engine"), info_dict.get("tts_voice")
+                )
+            _ab_meta = classify_audio_backend_metadata(
+                audio_cfg=_aud_cfg,
+                tts_engine=info_dict.get("tts_engine"),
+                tts_voice=info_dict.get("tts_voice"),
+                stt_engine=info_dict.get("stt_engine"),
+                stt_model=info_dict.get("stt_model"),
+            )
+            for _k in (
+                "tts_mode", "tts_model", "tts_label",
+                "stt_engine", "stt_model", "stt_mode", "stt_label",
+                "audio_backend_mode", "audio_backend_label",
+            ):
+                if not info_dict.get(_k) and _ab_meta.get(_k):
+                    info_dict[_k] = _ab_meta[_k]
+        except Exception:
+            pass
 
         if trace_summary:
             info_dict["agent_trace"] = trace_summary

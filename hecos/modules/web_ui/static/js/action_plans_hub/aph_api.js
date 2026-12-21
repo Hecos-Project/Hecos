@@ -31,6 +31,16 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload || { type: 'expired' }),
     }),
+    setListRetention: (target, retention) => _jsonFetch('/api/action-plans/retention', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target, retention }),
+    }),
+    clearList: (target) => _jsonFetch('/api/action-plans/clear', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target }),
+    }),
     resumeFlow: (flowId, runId) => _jsonFetch(`/api/flows/${encodeURIComponent(flowId)}/resume`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -35,7 +35,27 @@ window.areVoicePhrasesSimilar = function(phrase1, phrase2, threshold = 0.65) {
 };
 
 window.initEvents = function() {
+  const chatDock = document.getElementById('chat-active-progress-dock');
+  if (chatDock && window.HecosProgress && typeof window.HecosProgress.mountActiveDock === 'function') {
+    window.HecosProgress.mountActiveDock(chatDock, { variant: 'inline', lingerMs: 3500 });
+  }
+  if (window._hecosMainSSE) {
+    try { window._hecosMainSSE.close(); } catch (_) {}
+    window._hecosMainSSE = null;
+  }
   const evtSrc = new EventSource('/api/events');
+  window._hecosMainSSE = evtSrc;
+  if (!window._hecosMainSSEUnloadBound) {
+    window._hecosMainSSEUnloadBound = true;
+    const _closeSSE = () => {
+      if (window._hecosMainSSE) {
+        try { window._hecosMainSSE.close(); } catch (_) {}
+        window._hecosMainSSE = null;
+      }
+    };
+    window.addEventListener('pagehide', _closeSSE);
+    window.addEventListener('beforeunload', _closeSSE);
+  }
   evtSrc.onmessage = (e) => {
     const ev = JSON.parse(e.data);
     
@@ -164,7 +184,7 @@ window.initEvents = function() {
           
           if (window.addBubble) {
               const { bubble: aiBubble } = window.addBubble('ai', '', 'ai-live-'+Date.now());
-              aiBubble.innerHTML = '<span class="cursor"></span>';
+              aiBubble.innerHTML = (typeof window.getTypingCursorHtml === 'function') ? window.getTypingCursorHtml() : '<span class="cursor"></span>';
               window._liveBackendAiBubble = aiBubble;
           }
           
@@ -283,8 +303,22 @@ window.initEvents = function() {
       const payload = ev.data || ev;
       document.dispatchEvent(new CustomEvent('hpmProgressUpdate', { detail: payload }));
       if (window.HecosProgress) window.HecosProgress.handleSSE(payload);
-    } else if (ev.type === 'widgets_refresh' || ev.type === 'hpm:package_uninstalled' || ev.type === 'hpm:package_installed' || ev.type === 'hpm:package_status_changed') {
+    } else if (
+      ev.type === 'widgets_refresh' ||
+      ev.type === 'hpm:package_uninstalled' ||
+      ev.type === 'hpm:package_removed' ||
+      ev.type === 'hpm:package_installed' ||
+      ev.type === 'hpm:installed' ||
+      ev.type === 'hpm:package_status_changed'
+    ) {
       console.log(`[WIDGETS/HPM] SSE refresh signal received: ${ev.type}`, ev);
+      const pkgId = String(ev.id || (ev.data && ev.data.id) || '').toLowerCase();
+      if (pkgId === 'document_reader' && typeof window.syncDocumentReaderToolbarBtn === 'function') {
+        const isUninstalled = (ev.type === 'hpm:package_uninstalled' || ev.type === 'hpm:package_removed');
+        const statusVal = ev.status || (ev.data && ev.data.status);
+        const isDisabled = (ev.type === 'hpm:package_status_changed' && statusVal === 'disabled');
+        window.syncDocumentReaderToolbarBtn(!isUninstalled && !isDisabled);
+      }
       const extId = ev.ext_id || (ev.data && ev.data.ext_id) || '';
       if (ev.type === 'widgets_refresh' && extId === 'lists' && window.listsWidget && typeof window.listsWidget.refresh === 'function') {
         // Fast path: refresh lists widget in-place immediately (<30ms, preserves collapse state)
@@ -311,6 +345,13 @@ window.initEvents = function() {
       }
       if (window.HecosChatExport && typeof window.HecosChatExport.applyConfigUpdate === 'function') {
         window.HecosChatExport.applyConfigUpdate({ ...ev, persisted: true });
+      }
+      if (ev.chatui_cursor_style && typeof window.applyTypingCursorStyle === 'function') {
+        window.applyTypingCursorStyle(ev.chatui_cursor_style);
+      }
+    } else if (ev.type === 'agent_config_updated' && ev.agent) {
+      if (typeof window.applyAgentConfigLive === 'function') {
+        window.applyAgentConfigLive(ev.agent);
       }
     }
   };

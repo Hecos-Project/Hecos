@@ -490,6 +490,148 @@
         return { mode, provider: effProv, label, iconClass, emoji };
     }
 
+    const _LOCAL_TTS_ENGINES = new Set(['piper', 'kokoro', 'xtts', 'xtts2', 'pyttsx3', 'bark', 'local']);
+    const _CLOUD_TTS_ENGINES = new Set(['elevenlabs', 'openai', 'openai_tts', 'edge_tts', 'edge', 'google', 'gtts', 'azure_tts', 'cloud']);
+    const _LOCAL_STT_ENGINES = new Set(['whisper_local', 'whisper', 'faster_whisper', 'transformers', 'local']);
+    const _CLOUD_STT_ENGINES = new Set(['google', 'openai', 'openai_stt', 'deepgram', 'azure', 'cloud', 'groq']);
+
+    function _cleanFileStem(val) {
+        const s = String(val || '').trim();
+        if (!s) return '';
+        const base = s.split(/[/\\]/).pop() || s;
+        return base.replace(/\.(wav|onnx)$/i, '');
+    }
+
+    /**
+     * Classify audio TTS/STT backend mode ('local' vs 'cloud'), engine, and active model.
+     */
+    function formatAudioBackendMeta(opts = {}) {
+        const o = opts || {};
+        let rawTts = String(o.ttsEngine || o.tts_engine || '').trim().toLowerCase();
+        if (rawTts === 'xtts') rawTts = 'xtts2';
+        if (rawTts === 'fish') rawTts = 'fish_speech';
+
+        const effVoice = _cleanFileStem(o.ttsVoice || o.tts_voice || '');
+        let ttsMode = String(o.ttsMode || o.tts_mode || '').trim().toLowerCase();
+        let ttsModel = _cleanFileStem(o.ttsModel || o.tts_model || '');
+
+        if (!ttsMode && rawTts) {
+            if (rawTts === 'fish_speech') {
+                const url = String(o.fishApiUrl || o.api_url || '').trim().toLowerCase();
+                ttsMode = (!url || url.includes('127.0.0.1') || url.includes('localhost') || url.includes('0.0.0.0'))
+                    ? 'local'
+                    : 'cloud';
+            } else if (_CLOUD_TTS_ENGINES.has(rawTts)) {
+                ttsMode = 'cloud';
+            } else if (_LOCAL_TTS_ENGINES.has(rawTts)) {
+                ttsMode = 'local';
+            }
+        }
+        if (!ttsModel && rawTts) {
+            if (rawTts === 'piper') ttsModel = effVoice;
+            else if (rawTts === 'kokoro') ttsModel = 'Kokoro-82M';
+            else if (rawTts === 'xtts2') ttsModel = 'XTTSv2';
+            else if (rawTts === 'fish_speech') ttsModel = ttsMode === 'cloud' ? 'fish-api' : 's2-pro';
+            else ttsModel = effVoice;
+        }
+
+        const ttsModelDisp = ttsModel || effVoice;
+        let ttsLabel = o.ttsLabel || o.tts_label || '';
+        if (!ttsLabel && rawTts) {
+            const inner = (rawTts && ttsModelDisp) ? `${rawTts} · ${ttsModelDisp}` : (rawTts || ttsModelDisp);
+            if (ttsMode === 'local') ttsLabel = inner ? `Local (${inner})` : 'Local';
+            else if (ttsMode === 'cloud') ttsLabel = inner ? `Cloud (${inner})` : 'Cloud';
+            else ttsLabel = inner || 'Unknown';
+        }
+
+        const rawStt = String(o.sttEngine || o.stt_engine || '').trim().toLowerCase();
+        let sttMode = String(o.sttMode || o.stt_mode || '').trim().toLowerCase();
+        let sttModel = String(o.sttModel || o.stt_model || '').trim();
+        if (!sttMode && rawStt) {
+            if (_LOCAL_STT_ENGINES.has(rawStt)) sttMode = 'local';
+            else if (_CLOUD_STT_ENGINES.has(rawStt)) sttMode = 'cloud';
+        }
+        if (!sttModel && rawStt === 'google') {
+            sttModel = 'Web Speech';
+        }
+        let sttLabel = o.sttLabel || o.stt_label || '';
+        if (!sttLabel && rawStt) {
+            const inner = (rawStt && sttModel) ? `${rawStt} · ${sttModel}` : (rawStt || sttModel);
+            if (sttMode === 'local') sttLabel = inner ? `Local (${inner})` : 'Local';
+            else if (sttMode === 'cloud') sttLabel = inner ? `Cloud (${inner})` : 'Cloud';
+            else sttLabel = inner || 'Unknown';
+        }
+
+        let label = o.audioBackendLabel || o.audio_backend_label || '';
+        let mode = o.audioBackendMode || o.audio_backend_mode || '';
+        if (!label) {
+            if (ttsLabel && sttLabel) {
+                label = `TTS: ${ttsLabel} · STT: ${sttLabel}`;
+            } else {
+                label = ttsLabel || sttLabel || '';
+            }
+        }
+        if (!mode) {
+            if (ttsMode && sttMode) {
+                mode = ttsMode === sttMode ? ttsMode : 'hybrid';
+            } else {
+                mode = ttsMode || sttMode || '';
+            }
+        }
+
+        let iconClass = 'fas fa-wave-square';
+        if (mode === 'local') iconClass = 'fas fa-desktop';
+        else if (mode === 'cloud') iconClass = 'fas fa-cloud';
+        else if (mode === 'hybrid') iconClass = 'fas fa-circle-half-stroke';
+
+        const ttsIconClass = ttsMode === 'cloud' ? 'fas fa-cloud' : 'fas fa-desktop';
+        const sttIconClass = 'fas fa-microphone';
+
+        return {
+            mode,
+            iconClass,
+            ttsIconClass,
+            sttIconClass,
+            label,
+            ttsEngine: rawTts,
+            ttsMode,
+            ttsModel: ttsModelDisp,
+            ttsVoice: effVoice,
+            ttsLabel,
+            sttEngine: rawStt,
+            sttMode,
+            sttModel,
+            sttLabel,
+        };
+    }
+
+    function buildAudioMetaRows(audioMeta) {
+        if (!audioMeta) return [];
+        const rows = [];
+        if (audioMeta.ttsLabel) {
+            rows.push({
+                icon: audioMeta.ttsIconClass || (audioMeta.ttsMode === 'cloud' ? 'fas fa-cloud' : 'fas fa-desktop'),
+                label: 'Audio Backend',
+                value: audioMeta.ttsLabel,
+            });
+        }
+        if (audioMeta.sttLabel) {
+            rows.push({
+                icon: audioMeta.sttIconClass || 'fas fa-microphone',
+                label: 'STT',
+                value: audioMeta.sttLabel,
+            });
+        }
+        if (!rows.length && audioMeta.label) {
+            rows.push({
+                icon: audioMeta.iconClass || 'fas fa-wave-square',
+                label: 'Audio Backend',
+                value: audioMeta.label,
+            });
+        }
+        return rows;
+    }
+
     _bindGlobalListeners();
 
     window.HecosTooltip = {
@@ -500,6 +642,8 @@
         hide,
         schedule,
         formatBackendMeta,
+        formatAudioBackendMeta,
+        buildAudioMetaRows,
         _buildHtmlFromText,
     };
 })();

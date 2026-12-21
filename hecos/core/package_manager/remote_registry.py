@@ -69,10 +69,11 @@ class RemoteRegistryClient:
             if not dl_url.startswith(("http://", "https://")):
                 with open(dl_url, "rb") as fh:
                     return fh.read()
+            from hecos.core.package_manager.repo_auth import build_auth_header
             headers = {"User-Agent": "Hecos-HPM/2.0"}
-            tok = self._api_key or read_local_github_token()
-            if tok and ("github.com" in dl_url or "githubusercontent.com" in dl_url):
-                headers["Authorization"] = f"token {tok}"
+            tok = self._api_key or read_local_github_token(dl_url)
+            if tok:
+                headers.update(build_auth_header(dl_url, tok))
             req = urllib.request.Request(dl_url, headers=headers)
             with urllib.request.urlopen(req, timeout=60) as resp:
                 return resp.read()

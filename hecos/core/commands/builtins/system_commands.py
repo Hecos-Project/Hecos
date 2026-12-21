@@ -232,6 +232,30 @@ def _cmd_info(raw_args_str: str = "", config=None, config_manager=None, **kwargs
         return f"❌ Error retrieving info for **{plugin_id}**: {e}"
 
 
+def _cmd_nightmode(raw_args_str: str = "", **kwargs) -> str:
+    """Temporarily toggle or inspect Proactive Companion Night Mode (Quiet Hours)."""
+    parts = [p for p in str(raw_args_str or "").strip().split() if p]
+    if parts and parts[0].lower() in ("mode", "notte"):
+        parts = parts[1:]
+    action = "status"
+    duration_minutes = None
+    if parts:
+        first = parts[0].lower()
+        if first.isdigit():
+            action = "off"
+            duration_minutes = int(first)
+        else:
+            action = first
+            if len(parts) > 1 and parts[1].isdigit():
+                duration_minutes = int(parts[1])
+    try:
+        from hecos.core.proactive.engine import apply_night_mode_action
+        return apply_night_mode_action(action, duration_minutes=duration_minutes)
+    except Exception as e:
+        _log.error(f"[/nightmode] Error: {e}")
+        return f"❌ Error managing Night Mode: {e}"
+
+
 # ── Command Descriptors ───────────────────────────────────────────────────────
 
 CORE_COMMANDS: List[Dict[str, Any]] = [
@@ -362,6 +386,19 @@ CORE_COMMANDS: List[Dict[str, Any]] = [
         "requires_args": True,
         "save_to_memory": True,
         "_handler": _cmd_speak,
+    },
+    {
+        "id": "nightmode",
+        "aliases": ["/nightmode", "/night mode", "/night_mode", "/night", "/notte"],
+        "description": "Temporarily disable, enable, reset, or inspect Night Mode (Quiet Hours) without changing saved config",
+        "usage": "/nightmode [off|on|reset|status] [minutes]",
+        "example": "/nightmode off",
+        "icon": "🌙",
+        "category": "CORE",
+        "requires_auth": "any",
+        "requires_args": False,
+        "save_to_memory": False,
+        "_handler": _cmd_nightmode,
     },
 ]
 

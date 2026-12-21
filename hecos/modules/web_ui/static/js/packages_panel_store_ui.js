@@ -21,7 +21,8 @@ const TYPE_META = {
   extension:   { label: 'Extension',   icon: 'fa-puzzle-piece',      color: '#45a29e' },
   app:         { label: 'App',         icon: 'fa-th-large',          color: '#8b5cf6' },
   widget:      { label: 'Widget',      icon: 'fa-expand-arrows-alt', color: '#f59e0b' },
-  persona:     { label: 'Persona',     icon: 'fa-masks-theater',     color: '#ec4899' },
+  persona:     { label: _t('Soul', 'Anima', 'Alma'),   icon: 'fa-masks-theater',     color: '#ec4899' },
+  personas:    { label: _t('Souls', 'Anime', 'Almas'), icon: 'fa-masks-theater',     color: '#ec4899' },
   theme:       { label: 'Theme',       icon: 'fa-palette',           color: '#10b981' },
   skill_pack:  { label: 'Skill Pack',  icon: 'fa-graduation-cap',    color: '#f97316' },
   core_module: { label: 'Core',        icon: 'fa-microchip',         color: '#ff4444' },
@@ -40,6 +41,9 @@ window.hpmStoreInit = async function () {
   const pane = document.getElementById('hpm-pane-store');
   if (!pane) return;
   pane.innerHTML = _hpmStoreBuildShell();
+  if (typeof window.hpmStoreResetSelection === 'function') {
+    window.hpmStoreResetSelection();
+  }
 
   // Populate repository selector if helper is available
   if (typeof window.hpmPopulateRepoSelect === 'function') {
@@ -78,7 +82,11 @@ function _hpmStoreApplyFilters() {
   }
   window.HPM_STORE_STATE.filtered = pkgs;
   _hpmStoreRenderGrid(pkgs);
+  if (typeof window.hpmStoreUpdateSelectionUI === 'function') {
+    window.hpmStoreUpdateSelectionUI();
+  }
 }
+window._hpmStoreApplyFilters = _hpmStoreApplyFilters;
 
 // ── Shell ─────────────────────────────────────────────────────────────────────
 function _hpmStoreBuildShell() {
@@ -108,11 +116,33 @@ function _hpmStoreBuildShell() {
                onfocus="this.style.borderColor='var(--accent)'"
                onblur="this.style.borderColor='var(--border-color)'">
       </div>
-      <button class="btn btn-sm btn-outline" onclick="window.hpmStoreLoad(true)" title="Force refresh catalog">
-        <i class="fas fa-sync-alt"></i>
-      </button>
+      <div style="display:flex;background:var(--bg3);border-radius:8px;padding:3px;border:1px solid var(--border-color);">
+        <button id="hpm-store-btn-select-mode" class="btn-icon" onclick="window.hpmStoreToggleSelectionMode()"
+                title="${_t('Select multiple', 'Seleziona multipli', 'Seleccionar múltiples')}"
+                style="padding:6px 10px;border-radius:6px;font-size:0.78em;">
+          <i class="fas fa-check-square"></i>
+        </button>
+        <button class="btn-icon" onclick="window.hpmStoreLoad(true)"
+                title="${_t('Force refresh catalog', 'Aggiorna catalogo', 'Actualizar catálogo')}"
+                style="padding:6px 10px;border-radius:6px;font-size:0.78em;">
+          <i class="fas fa-sync-alt"></i>
+        </button>
+      </div>
     </div>
-    <div id="hpm-store-type-filters" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;"></div>
+    <div id="hpm-store-type-filters" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;"></div>
+    <div id="hpm-store-selection-toolbar" style="display:none;background:var(--bg3, #2a2a35);border-radius:8px;padding:10px 14px;margin-bottom:14px;align-items:center;justify-content:space-between;border:1px solid var(--accent);gap:12px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <input type="checkbox" id="hpm-store-select-all" onchange="window.hpmStoreToggleSelectAll()" style="accent-color:var(--accent);width:16px;height:16px;cursor:pointer;">
+        <label for="hpm-store-select-all" id="lbl-hpm-store-select-all" style="font-size:0.9em;font-weight:600;cursor:pointer;">${_t('Select all', 'Seleziona tutti', 'Seleccionar todo')}</label>
+        <span id="hpm-store-selected-count" class="badge-pill badge-accent" style="min-height:18px;padding:1px 8px;">0</span>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button id="btn-hpm-store-cancel-sel" class="btn btn-sm btn-secondary" onclick="window.hpmStoreToggleSelectionMode()">${_t('Cancel', 'Annulla', 'Cancelar')}</button>
+        <button id="hpm-store-btn-install-selected" class="btn btn-sm" style="background:linear-gradient(135deg,var(--accent),var(--accent2,#7c3aed));border:none;color:#fff;font-weight:700;opacity:0.5;pointer-events:none;" onclick="window.hpmStoreInstallSelected()">
+          <i class="fas fa-download" style="margin-right:6px;"></i> ${_t('Install', 'Installa', 'Instalar')}
+        </button>
+      </div>
+    </div>
     <div id="hpm-store-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;">
       <div style="text-align:center;padding:50px;color:var(--muted);grid-column:1/-1;">
         <i class="fas fa-spinner fa-spin" style="font-size:1.8em;opacity:.4;"></i>
@@ -178,28 +208,51 @@ function _hpmStoreRenderCard(pkg) {
   const screenshots = (pkg.screenshots && pkg.screenshots.length > 0) ? pkg.screenshots : [fallbackScreenshot];
   const hasMultiple = screenshots.length > 1;
 
+  const inSelectMode = !!window._hpmStoreSelectionMode;
+  const selectable = !pkg.installed || !!pkg.update_available;
+  const isSelected = inSelectMode && selectable && window._hpmStoreSelectedIds?.has(pkg.id);
+  const safeIdJs = _hesc(String(pkg.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+  const safeUrlJs = _hesc(String(pkg.download_url || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+  const safeNameJs = _hesc(String(pkg.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+
   const actionBtn = pkg.installed
     ? pkg.update_available
-      ? `<button onclick="window.hpmStoreInstall('${pkg.id}','${pkg.download_url}','${pkg.name}')"
+      ? `<button onclick="event.stopPropagation();window.hpmStoreInstall('${safeIdJs}','${safeUrlJs}','${safeNameJs}')"
                 style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:0.78em;font-weight:700;cursor:pointer;">
-           <i class="fas fa-arrow-up" style="margin-right:4px;"></i>Update to v${pkg.catalog_version || pkg.version}</button>`
+           <i class="fas fa-arrow-up" style="margin-right:4px;"></i>Update to v${_hesc(pkg.catalog_version || pkg.version)}</button>`
       : `<span style="display:inline-flex;align-items:center;gap:5px;font-size:0.78em;color:var(--accent);background:rgba(99,102,241,.15);border:1px solid rgba(99,102,241,.3);padding:3px 10px;border-radius:20px;font-weight:600;">
            <i class="fas fa-check-circle"></i> Installed</span>`
-    : `<button onclick="window.hpmStoreInstall('${pkg.id}','${pkg.download_url}','${pkg.name}')"
+    : `<button onclick="event.stopPropagation();window.hpmStoreInstall('${safeIdJs}','${safeUrlJs}','${safeNameJs}')"
               style="background:linear-gradient(135deg,var(--accent),var(--accent2,#7c3aed));color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:0.78em;font-weight:700;cursor:pointer;transition:opacity .2s;"
               onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">
          <i class="fas fa-download" style="margin-right:4px;"></i>Install</button>`;
 
   const readMoreLabel = _t('Read more', 'Leggi di più', 'Leer más');
+  const cardBorder = isSelected ? 'var(--accent)' : 'var(--border-color)';
+  const cardShadow = isSelected ? '0 0 0 1px var(--accent), 0 4px 18px rgba(102,252,241,0.16)' : 'none';
+  const cardOpacity = (inSelectMode && !selectable) ? 'opacity:0.52;cursor:default;' : (inSelectMode && selectable ? 'cursor:pointer;' : '');
+  const cardClickAttr = (inSelectMode && selectable) ? `onclick="window.hpmStoreTogglePackageSelection('${safeIdJs}')"` : '';
+  const cardHoverAttrs = (inSelectMode && !selectable)
+    ? ''
+    : `onmouseover="if(!this.dataset.selected){this.style.borderColor='${meta.color}55';this.style.boxShadow='0 4px 20px ${meta.color}22';}"
+       onmouseout="this.style.borderColor=this.dataset.selected?'var(--accent)':'var(--border-color)';this.style.boxShadow=this.dataset.selected?'0 0 0 1px var(--accent), 0 4px 18px rgba(102,252,241,0.16)':'none';"`;
+  const checkboxHtml = (inSelectMode && selectable)
+    ? `<input type="checkbox" class="hpm-store-card-checkbox" ${isSelected ? 'checked' : ''}
+              onclick="event.stopPropagation();window.hpmStoreTogglePackageSelection('${safeIdJs}')"
+              style="accent-color:var(--accent);width:17px;height:17px;cursor:pointer;flex-shrink:0;margin-top:2px;">`
+    : '';
+  const previewClickAttr = inSelectMode ? '' : `onclick="window.hpmStoreShowReadMe('${safeIdJs}')"`;
 
   return `
-    <div class="hpm-store-card" style="background:var(--bg2);border:1px solid var(--border-color);border-radius:14px;
-         padding:18px;display:flex;flex-direction:column;gap:14px;transition:border-color .2s,box-shadow .2s;"
-         onmouseover="this.style.borderColor='${meta.color}55';this.style.boxShadow='0 4px 20px ${meta.color}22';"
-         onmouseout="this.style.borderColor='var(--border-color)';this.style.boxShadow='none';">
+    <div class="hpm-store-card" data-store-pkg-id="${_hesc(pkg.id)}" ${isSelected ? 'data-selected="1"' : ''}
+         ${cardClickAttr}
+         style="background:var(--bg2);border:1px solid ${cardBorder};box-shadow:${cardShadow};border-radius:14px;
+         padding:18px;display:flex;flex-direction:column;gap:14px;transition:border-color .2s,box-shadow .2s,opacity .2s;${cardOpacity}"
+         ${cardHoverAttrs}>
 
       <!-- Header -->
       <div style="display:flex;align-items:flex-start;gap:13px;">
+        ${checkboxHtml}
         <div style="width:44px;height:44px;border-radius:12px;flex-shrink:0;background:${meta.color}20;
                     display:flex;align-items:center;justify-content:center;overflow:hidden;">
           <img src="${_hesc(finalIconUrl)}" style="width:100%;height:100%;object-fit:cover;border-radius:12px;"
@@ -226,7 +279,7 @@ function _hpmStoreRenderCard(pkg) {
       <!-- Screenshot (first image + multi-counter badge) -->
       <div style="width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);
                   background:#050505;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;"
-           onclick="window.hpmStoreShowReadMe('${pkg.id}')">
+           ${previewClickAttr}>
         <img src="${_hesc(screenshots[0])}" style="width:100%;height:100%;object-fit:contain;padding:8px;box-sizing:border-box;
              transition:transform 0.3s ease;" onmouseover="this.style.transform='scale(1.04)'" onmouseout="this.style.transform='scale(1)'"
              loading="lazy" onerror="this.src='https://raw.githubusercontent.com/Hecos-Project/Hecos-Packages/main/Hecos_module_Image_preview.png'">
@@ -238,7 +291,7 @@ function _hpmStoreRenderCard(pkg) {
         ${_hesc(pkg.description || 'No description available.')}
       </div>
       <div style="margin-top:-6px;text-align:right;">
-        <span onclick="window.hpmStoreShowReadMe('${pkg.id}')" style="font-size:0.75em;color:var(--accent);cursor:pointer;font-weight:600;">
+        <span onclick="event.stopPropagation();window.hpmStoreShowReadMe('${safeIdJs}')" style="font-size:0.75em;color:var(--accent);cursor:pointer;font-weight:600;">
           ${readMoreLabel} <i class="fas fa-chevron-right" style="font-size:0.8em;margin-left:2px;"></i>
         </span>
       </div>

@@ -30,6 +30,7 @@
 
   let _baseTitle = (document.title || 'Hecos').replace(/^((?:🔊|⏳)\s*)+/, '');
   let _lastPillSignature = '';
+  let _backendSpeakingSid = null;
 
   function _normalizeStatus(status) {
     return VALID_STATUSES.has(status) ? status : 'idle';
@@ -190,9 +191,21 @@
     return !!(sessionId && _inputBusySessions.has(sessionId));
   }
 
+  function hasActiveStream(sessionId) {
+    if (sessionId) {
+      return _streamingSessions.has(sessionId) || _inputBusySessions.has(sessionId);
+    }
+    return _streamingSessions.size > 0 || _inputBusySessions.size > 0;
+  }
+
+  function getActiveStreamingSessionIds() {
+    return Array.from(new Set([..._streamingSessions, ..._inputBusySessions]));
+  }
+
   function syncActiveViewControls() {
     const activeSid = window.chatHistoryState?.activeSessionId || null;
-    const activeStreaming = isSessionStreaming(activeSid);
+    const anonStreaming = !activeSid && typeof window.hasActiveChatStreams === 'function' && window.hasActiveChatStreams();
+    const activeStreaming = isSessionStreaming(activeSid) || Boolean(anonStreaming);
     window.isStreaming = activeStreaming;
     if (window.sendBtn) window.sendBtn.disabled = activeStreaming;
     if (typeof window.updateStopAllBtn === 'function') window.updateStopAllBtn();
@@ -313,6 +326,50 @@
     }
   }
 
+  function syncBackendSpeaking(active, meta = {}) {
+    const m = (meta && typeof meta === 'object') ? meta : {};
+    if (active) {
+      const sessions = window.chatHistoryState && Array.isArray(window.chatHistoryState.sessions)
+        ? window.chatHistoryState.sessions
+        : [];
+      const fallbackSid = (sessions[0] && sessions[0].id) || null;
+      const targetSid = m.sessionId || window.chatHistoryState?.activeSessionId || _backendSpeakingSid || fallbackSid;
+      if (!targetSid) return;
+      if (_backendSpeakingSid && _backendSpeakingSid !== targetSid) {
+        _remoteStates.delete(_backendSpeakingSid);
+      }
+      _backendSpeakingSid = targetSid;
+      _remoteStates.set(targetSid, {
+        sessionId: targetSid,
+        remoteKey: targetSid,
+        status: 'speaking',
+        sessionTitle: resolveSessionTitle(targetSid, m.sessionTitle || ''),
+        personaName: resolvePersonaName(m.personaName || ''),
+        ownerTabId: 'backend',
+        isRemoteTab: true,
+        updatedAt: Date.now(),
+        ttlMs: 35000,
+      });
+      if (typeof window.showStopVoiceBtn === 'function') window.showStopVoiceBtn(true);
+      _refreshAllIndicators();
+      return;
+    }
+
+    if (_backendSpeakingSid) {
+      const prevEntry = _remoteStates.get(_backendSpeakingSid);
+      if (prevEntry && prevEntry.ownerTabId === 'backend') {
+        _remoteStates.delete(_backendSpeakingSid);
+      }
+      _backendSpeakingSid = null;
+      if (typeof window.showStopVoiceBtn === 'function') window.showStopVoiceBtn(false);
+      _refreshAllIndicators();
+    }
+  }
+
+  function isBackendSpeaking() {
+    return Boolean(_backendSpeakingSid);
+  }
+
   function _updateDocumentTitle() {
     const cleanCurrent = (document.title || '').replace(/^((?:🔊|⏳)\s*)+/, '');
     if (cleanCurrent && cleanCurrent !== _baseTitle) {
@@ -324,6 +381,14 @@
     for (const entry of _localStates.values()) {
       if (entry.status === 'speaking') hasSpeaking = true;
       else if (entry.status === 'running') hasRunning = true;
+    }
+    if (!hasSpeaking) {
+      for (const entry of _remoteStates.values()) {
+        if (entry.status === 'speaking') {
+          hasSpeaking = true;
+          break;
+        }
+      }
     }
 
     const prefix = hasSpeaking ? '🔊 ' : (hasRunning ? '⏳ ' : '');
@@ -458,10 +523,15 @@
   }
 
   function _clearOwnedOnUnload() {
+    let hadLocalSpeaking = false;
     for (const [k, entry] of _localStates.entries()) {
+      if (entry && entry.status === 'speaking') hadLocalSpeaking = true;
       _publishLocal({ ...entry, sessionId: k, status: 'idle' });
     }
     _localStates.clear();
+    if (hadLocalSpeaking && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      try { navigator.sendBeacon('/api/audio/speaking/stop'); } catch (_) {}
+    }
   }
 
   window.addEventListener('beforeunload', _clearOwnedOnUnload);
@@ -490,7 +560,11 @@
     markStreamEnd,
     clearSpeakingLocal: _clearSpeakingStatesLocal,
     isSessionStreaming,
+    hasActiveStream,
+    getActiveStreamingSessionIds,
     syncActiveViewControls,
+    syncBackendSpeaking,
+    isBackendSpeaking,
     getSessionState,
     noteRemoteOrBackgroundAudio,
     stopOriginAudioOrStream,

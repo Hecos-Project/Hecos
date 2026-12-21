@@ -149,5 +149,17 @@
     "chatui_export_include_thinking_label": "Includi ragionamento interno (<think>) di default",
     "chatui_export_default_dir_label": "Cartella di Salvataggio Predefinita (Opzionale)",
     "chatui_export_default_dir_ph": "Lascia vuoto per ricordare automaticamente l'ultima cartella...",
-    "chatui_export_default_dir_help": "Cartella iniziale proposta dalla finestra di salvataggio nativa di Hecos."
+    "chatui_export_default_dir_help": "Cartella iniziale proposta dalla finestra di salvataggio nativa di Hecos.",
+    "chat_audio_play_pause": "Play / Pausa",
+    "chat_audio_speed_tip": "Velocità di riproduzione",
+    "chat_audio_download_tip": "Scarica audio (.wav)",
+    "chat_audio_autoplay_blocked": "👆 Clicca Play per ascoltare (Blocco Autoplay Browser)",
+    "chat_audio_error_retry": "Errore audio (Clicca per riprovare)",
+    "webui_chat_pinned_group": "Fissate",
+    "webui_chat_pin": "Fissa in alto",
+    "webui_chat_unpin": "Rimuovi fissaggio",
+    "webui_chat_resize_handle_tip": "Trascina per ridimensionare · Doppio clic per ripristinare",
+    "webui_chat_expand_all": "Espandi tutto",
+    "webui_chat_collapse_all": "Comprimi tutto",
+    "webui_chat_group_toggle_tip": "Clicca per espandere o comprimere"
 }

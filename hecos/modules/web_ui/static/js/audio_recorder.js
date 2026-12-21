@@ -7,6 +7,49 @@ window.webAudioRecorder = null;
 window.webAudioStream = null;
 window.webAudioChunks = [];
 window.isWebAudioRecording = false;
+window._webptt_transcribeAbortController = null;
+window._webptt_chatInputOriginalPlaceholder = null;
+
+window.abortWebAudioTranscription = function(reason) {
+  let aborted = false;
+  if (window.isWebAudioRecording && typeof window.cancelWebAudioRecording === 'function') {
+    window.isLockedMode = false;
+    window.cancelWebAudioRecording();
+    aborted = true;
+  }
+  if (window._webptt_transcribeAbortController) {
+    try { window._webptt_transcribeAbortController.abort(reason || 'user_esc'); } catch (_e) {}
+    window._webptt_transcribeAbortController = null;
+    aborted = true;
+  }
+  const chatInput = document.getElementById('message-input') || document.getElementById('user-input');
+  if (chatInput && (chatInput.disabled || (chatInput.placeholder || '').includes('Trascrizione'))) {
+    chatInput.disabled = false;
+    if (window._webptt_chatInputOriginalPlaceholder !== null) {
+      chatInput.placeholder = window._webptt_chatInputOriginalPlaceholder;
+      window._webptt_chatInputOriginalPlaceholder = null;
+    }
+    aborted = true;
+  }
+  if (aborted) {
+    if (window._webptt_setButtonState) window._webptt_setButtonState('idle');
+    if (window.updateStopAllBtn) window.updateStopAllBtn();
+  }
+  return aborted;
+};
+
+async function _checkSttReadyBeforeRecord() {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 1500);
+    const res = await fetch('/api/audio/stt-status', { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return { ok: true, ready: true };
+    return await res.json();
+  } catch (_e) {
+    return { ok: true, ready: true };
+  }
+}
 
 window.initWebAudio = async function() {
   if (window.webAudioStream) return true;
@@ -56,6 +99,41 @@ window.initWebAudio = async function() {
 
 window.startWebAudioRecording = async function() {
   if (window.isWebAudioRecording) return;
+  if (window._webptt_transcribeAbortController) {
+    if (window.showToast) window.showToast('⏳ Transcription already in progress — press ESC to cancel.');
+    return;
+  }
+  if (window.currentMicOn === false) {
+    window.isTouchHold = false;
+    window.isLockedMode = false;
+    if (window._webptt_setButtonState) window._webptt_setButtonState('idle');
+    if (window.showToast) window.showToast('🔇 System Listening (F4) is disabled.');
+    return;
+  }
+
+  const sttStatus = await _checkSttReadyBeforeRecord();
+  if (sttStatus && sttStatus.ok && sttStatus.ready === false) {
+    window.isTouchHold = false;
+    window.isLockedMode = false;
+    if (window._webptt_setButtonState) window._webptt_setButtonState('idle');
+    const modelSize = sttStatus.whisper?.model_size || 'whisper';
+    const pct = sttStatus.task && typeof sttStatus.task.percent === 'number'
+      ? ` (${Math.round(sttStatus.task.percent)}%)`
+      : '';
+    const msg = sttStatus.downloading
+      ? `⏳ Whisper '${modelSize}' downloading/loading${pct}. Wait until ready before using voice input.`
+      : `⏳ Whisper '${modelSize}' is not downloaded yet. Wait for setup to complete.`;
+    if (window.showToast) window.showToast(msg, 'warning');
+    if (sttStatus.task && window.HecosProgress && typeof window.HecosProgress.handleSSE === 'function') {
+      window.HecosProgress.handleSSE(sttStatus.task);
+    }
+    return;
+  }
+
+  if (!window.isTouchHold && !window.isLockedMode) {
+    if (window._webptt_setButtonState) window._webptt_setButtonState('idle');
+    return;
+  }
 
   // Stop any playing TTS (local + cross-tab) and claim mic exclusively across open Hecos tabs
   if (window.HecosAudioBus) {
@@ -166,28 +244,43 @@ async function uploadWebAudio(wasLockedMode) {
 
   const chatInput = document.getElementById('message-input') || document.getElementById('user-input');
   const originalPlace = chatInput ? chatInput.placeholder : '';
+  window._webptt_chatInputOriginalPlaceholder = originalPlace;
 
   if (chatInput) {
-    chatInput.placeholder = '🗣️ Trascrizione in corso...';
+    chatInput.placeholder = '🗣️ Trascrizione in corso... (ESC per annullare)';
     chatInput.disabled = true;
   }
 
+  const abortCtrl = new AbortController();
+  window._webptt_transcribeAbortController = abortCtrl;
+  if (window.updateStopAllBtn) window.updateStopAllBtn();
+  const timeoutId = setTimeout(() => {
+    try { abortCtrl.abort('timeout'); } catch (_e) {}
+  }, 90000);
+
   try {
     const arrayBuffer = await audioBlob.arrayBuffer();
+    if (abortCtrl.signal.aborted) return;
     
     // Fallback if _webptt_audioCtx isn't ready
     if (!window._webptt_audioCtx) {
       window._webptt_audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     }
     const audioBuffer = await window._webptt_audioCtx.decodeAudioData(arrayBuffer);
+    if (abortCtrl.signal.aborted) return;
     
     // Use standalone encoder component
     const wavBlob = await window._audioBufferToWav(audioBuffer);
+    if (abortCtrl.signal.aborted) return;
     
     const formData = new FormData();
     formData.append('audio_file', wavBlob, 'speech.wav');
 
-    const res = await fetch('/api/audio/transcribe', { method: 'POST', body: formData });
+    const res = await fetch('/api/audio/transcribe', {
+      method: 'POST',
+      body: formData,
+      signal: abortCtrl.signal,
+    });
     const data = await res.json();
 
     if (data.ok && data.text) {
@@ -228,17 +321,35 @@ async function uploadWebAudio(wasLockedMode) {
       }
 
     } else if (!data.ok) {
-      console.error('[WebAudio] Transcription error:', data.error);
-      if (window.showToast) window.showToast('❌ Errore trascrizione: ' + (data.error || 'sconosciuto'));
+      console.warn('[WebAudio] Transcription error:', data.error);
+      if (data.stt_not_ready) {
+        if (window.showToast) window.showToast('⏳ ' + (data.error || 'Modello STT non ancora pronto.'));
+      } else {
+        if (window.showToast) window.showToast('❌ Errore trascrizione: ' + (data.error || 'sconosciuto'));
+      }
     }
   } catch (err) {
-    console.error('[WebAudio] Network error during transcription:', err);
-    if (window.showToast) window.showToast('❌ Errore di rete durante la trascrizione.');
+    if (err && err.name === 'AbortError') {
+      const msg = abortCtrl.signal.reason === 'timeout'
+        ? '⏱️ Trascrizione scaduta (timeout).'
+        : '⛔ Trascrizione annullata.';
+      console.info('[WebAudio] Transcription aborted:', abortCtrl.signal.reason);
+      if (window.showToast) window.showToast(msg, 'info');
+    } else {
+      console.error('[WebAudio] Network error during transcription:', err);
+      if (window.showToast) window.showToast('❌ Errore di rete durante la trascrizione.');
+    }
   } finally {
+    clearTimeout(timeoutId);
+    if (window._webptt_transcribeAbortController === abortCtrl) {
+      window._webptt_transcribeAbortController = null;
+    }
     if (window._webptt_setButtonState) window._webptt_setButtonState('idle');
     if (chatInput) {
       chatInput.placeholder = originalPlace;
       chatInput.disabled = false;
     }
+    window._webptt_chatInputOriginalPlaceholder = null;
+    if (window.updateStopAllBtn) window.updateStopAllBtn();
   }
 }

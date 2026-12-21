@@ -31,6 +31,58 @@
 
             <hr style="border:0; border-top:1px solid var(--border-color); margin: 20px 0;">
 
+            <!-- TRACE RESPONSE STYLE -->
+            <div class="field">
+                <label for="agent-trace-style">
+                    {{ t('webui_agent_trace_style', default='Step & Trace Style (Chat UX)') }}
+                </label>
+                <select id="agent-trace-style">
+                    <option value="natural">{{ t('webui_agent_trace_style_natural', default='Natural (Messenger) — Show steps only when using real tools (Recommended)') }}</option>
+                    <option value="technical">{{ t('webui_agent_trace_style_technical', default='Technical — Concise operational phases + tool actions') }}</option>
+                    <option value="debug">{{ t('webui_agent_trace_style_debug', default='Debug — Full telemetry (loaded schemas, LLM steps, parameters)') }}</option>
+                </select>
+                <div class="field-help">{{ t('webui_agent_trace_style_help', default='Natural hides robotic "Analyzing request..." messages during normal conversation and only displays the timeline when Hecos executes tools (webcam, web search, images, files).') }}</div>
+            </div>
+
+            <!-- TYPING / WAITING CURSOR STYLE (synced with Chat Interface panel) -->
+            {% set _ag_cursor = (zconfig.get('plugins', {}).get('WEB_UI', {}).get('chatui_cursor_style') or 'console') if zconfig else 'console' %}
+            <div class="field">
+                <label for="agent-cursor-style">
+                    {{ t('chatui_cursor_style_label', default='Typing / Waiting Indicator Style') }}
+                </label>
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <select id="agent-cursor-style" style="flex:1;">
+                        <option value="console" {% if _ag_cursor == 'console' %}selected{% endif %}>{{ t('chatui_cursor_style_console', default='Console — Blinking Terminal Bar') }}</option>
+                        <option value="cli_squares" {% if _ag_cursor == 'cli_squares' %}selected{% endif %}>{{ t('chatui_cursor_style_cli_squares', default='CLI Grid — Spinning Mini Squares (Antigravity Style)') }}</option>
+                        <option value="dots" {% if _ag_cursor == 'dots' %}selected{% endif %}>{{ t('chatui_cursor_style_dots', default='Messenger — Three Animated Dots') }}</option>
+                    </select>
+                    <div title="Live preview" style="min-width:52px; height:38px; padding:0 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg3); display:flex; align-items:center; justify-content:center;">
+                        <span id="agent-cursor-preview" class="hecos-cursor-prev prev-{{ _ag_cursor }}"><i></i><i></i><i></i><i></i></span>
+                    </div>
+                </div>
+                <div class="field-help">{{ t('chatui_cursor_style_help', default='Indicator shown inside the AI reply bubble while waiting or streaming.') }}</div>
+                <style>
+                    .hecos-cursor-prev.prev-console { display:inline-block; width:10px; height:16px; background:var(--accent); border-radius:2px; animation:hecosPrevBlink .6s step-end infinite; }
+                    .hecos-cursor-prev.prev-console > i { display:none; }
+                    @keyframes hecosPrevBlink { 0%,100%{opacity:1;} 50%{opacity:0;} }
+                    .hecos-cursor-prev.prev-cli_squares { display:inline-grid; grid-template-columns:repeat(2,5px); grid-template-rows:repeat(2,5px); gap:2px; animation:hecosPrevGridSpin 2.4s linear infinite; }
+                    .hecos-cursor-prev.prev-cli_squares > i { display:block; width:5px; height:5px; border-radius:1.5px; background:var(--accent); animation:hecosPrevSqPulse 1.1s ease-in-out infinite; }
+                    .hecos-cursor-prev.prev-cli_squares > i:nth-child(1) { animation-delay:0s; }
+                    .hecos-cursor-prev.prev-cli_squares > i:nth-child(2) { animation-delay:.18s; }
+                    .hecos-cursor-prev.prev-cli_squares > i:nth-child(4) { animation-delay:.36s; }
+                    .hecos-cursor-prev.prev-cli_squares > i:nth-child(3) { animation-delay:.54s; }
+                    @keyframes hecosPrevGridSpin { 0%{transform:rotate(0deg);} 100%{transform:rotate(360deg);} }
+                    @keyframes hecosPrevSqPulse { 0%,100%{opacity:.28;transform:scale(.75);} 50%{opacity:1;transform:scale(1.08);} }
+                    .hecos-cursor-prev.prev-dots { display:inline-flex; align-items:center; gap:4px; }
+                    .hecos-cursor-prev.prev-dots > i { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--accent); animation:hecosPrevDot 1.25s ease-in-out infinite; }
+                    .hecos-cursor-prev.prev-dots > i:nth-child(1) { animation-delay:0s; }
+                    .hecos-cursor-prev.prev-dots > i:nth-child(2) { animation-delay:.18s; }
+                    .hecos-cursor-prev.prev-dots > i:nth-child(3) { animation-delay:.36s; }
+                    .hecos-cursor-prev.prev-dots > i:nth-child(4) { display:none; }
+                    @keyframes hecosPrevDot { 0%,60%,100%{opacity:.32;transform:translateY(0) scale(.85);} 30%{opacity:1;transform:translateY(-3px) scale(1.1);} }
+                </style>
+            </div>
+
             <!-- TRACE VISUALIZATION MODE -->
             <div class="field">
                 <label for="agent-trace-mode">

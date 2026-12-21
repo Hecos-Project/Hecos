@@ -65,6 +65,16 @@ class FishSpeechConfig(BaseModel):
     model_checkpoint: str = "s2-pro"  # Subfolder in hecos/engines/fish_speech/checkpoints/
     volume: float = 1.0               # Audio output loudness normalization and volume factor
 
+class SttWhisperConfig(BaseModel):
+    """Configuration for local Whisper Speech-to-Text."""
+    autostart: bool = True             # Automatically download/preload configured model on Hecos boot
+    model_size: str = "small"          # 'tiny', 'base', 'small', 'medium', 'large-v3-turbo', 'large-v3'
+    quality_profile: str = "balanced"  # 'fast' (beam=1), 'balanced' (beam=3), 'accurate' (beam=5)
+    device: str = "auto"               # 'auto', 'cuda', 'cpu'
+    compute_type: str = "auto"         # 'auto', 'int8', 'float16', 'float32'
+    backend: str = "auto"              # 'auto' (faster-whisper -> transformers), 'faster_whisper', 'transformers'
+
+
 class AudioConfig(BaseModel):
     """Root schema for config/audio.yaml"""
 
@@ -128,6 +138,10 @@ class AudioConfig(BaseModel):
 
     # --- STT / Listening ---
     listening_status: bool = False
+    stt_engine: str = "whisper_local"  # Local-first default: 'whisper_local' (offline) or 'google' (cloud opt-in)
+    stt_allow_cloud: bool = False      # Explicit user consent required before sending audio to Google Cloud STT
+    stt_language: str = "auto"         # 'auto' (System Language), 'tts' (Follow TTS Voice), or BCP-47 locale
+    stt_whisper: SttWhisperConfig = SttWhisperConfig()
     energy_threshold: int = 450
     silence_timeout: int = 5
     phrase_limit: int = 15

@@ -14,6 +14,8 @@ Facade module. Implementations are split across:
 """
 
 from hecos.memory.session_state import (
+    BASE_DIR,
+    PATH_DB,
     _ram_sessions,
     _is_ram_mode
 )
@@ -32,6 +34,7 @@ from hecos.memory.session_crud import (
     upsert_ram_assistant_message,
     update_ram_last_assistant_meta,
     archive_session,
+    pin_session,
     rename_session,
     change_session_mode,
     touch_session,

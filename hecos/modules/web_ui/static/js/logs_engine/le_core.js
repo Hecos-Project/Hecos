@@ -27,7 +27,19 @@ window.refreshLogFiles = async function() {
     return false;
 }
 
+window.initLogsProgressDock = function() {
+    const dockEl = document.getElementById('logs-active-progress-dock');
+    if (dockEl && window.HecosProgress && typeof window.HecosProgress.mountActiveDock === 'function') {
+        window.HecosProgress.mountActiveDock(dockEl, {
+            variant: 'card',
+            ensureSSE: true,
+            lingerMs: 5000,
+        });
+    }
+};
+
 window.startLogStream = function() {
+    if (typeof window.initLogsProgressDock === 'function') window.initLogsProgressDock();
     if (window.logEvtSource) return;
     const statusEl = document.getElementById('log-status');
     if (statusEl) { statusEl.textContent = 'Active'; statusEl.className = 'val-ok'; }

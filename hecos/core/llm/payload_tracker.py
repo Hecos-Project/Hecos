@@ -118,6 +118,144 @@ def classify_backend_metadata(
     }
 
 
+_LOCAL_TTS_ENGINES = frozenset({"piper", "kokoro", "xtts", "xtts2", "pyttsx3", "bark", "local"})
+_CLOUD_TTS_ENGINES = frozenset({"elevenlabs", "openai", "openai_tts", "edge_tts", "edge", "google", "gtts", "azure_tts", "cloud"})
+_LOCAL_STT_ENGINES = frozenset({"whisper_local", "whisper", "faster_whisper", "transformers", "local"})
+_CLOUD_STT_ENGINES = frozenset({"google", "openai", "openai_stt", "deepgram", "azure", "cloud", "groq"})
+
+
+def _is_local_url(url: str) -> bool:
+    u = str(url or "").strip().lower()
+    if not u:
+        return True
+    return any(host in u for host in ("127.0.0.1", "localhost", "0.0.0.0", "[::1]"))
+
+
+def classify_audio_backend_metadata(
+    audio_cfg: Optional[dict] = None,
+    tts_engine: Optional[str] = None,
+    tts_voice: Optional[str] = None,
+    stt_engine: Optional[str] = None,
+    stt_model: Optional[str] = None,
+) -> Dict[str, str]:
+    """Classify audio TTS/STT mode ('local' vs 'cloud'), engine, and active model."""
+    import os
+
+    ac = audio_cfg if isinstance(audio_cfg, dict) else {}
+
+    # 1. TTS classification
+    raw_tts = str(tts_engine or ac.get("active_engine") or "").strip().lower()
+    if raw_tts == "xtts":
+        raw_tts = "xtts2"
+    elif raw_tts == "fish":
+        raw_tts = "fish_speech"
+
+    tts_mode = ""
+    tts_model = ""
+    eff_voice = str(tts_voice or "").strip()
+
+    if raw_tts == "piper":
+        tts_mode = "local"
+        onnx_raw = str(ac.get("onnx_model") or "").strip()
+        if onnx_raw:
+            tts_model = os.path.splitext(os.path.basename(onnx_raw))[0]
+        elif eff_voice:
+            tts_model = eff_voice
+    elif raw_tts == "kokoro":
+        tts_mode = "local"
+        k_cfg = ac.get("kokoro") if isinstance(ac.get("kokoro"), dict) else {}
+        tts_model = "Kokoro-82M"
+        if not eff_voice:
+            eff_voice = str(k_cfg.get("voice") or "").strip()
+    elif raw_tts == "xtts2":
+        tts_mode = "local"
+        x_cfg = ac.get("xtts") if isinstance(ac.get("xtts"), dict) else {}
+        tts_model = "XTTSv2"
+        if not eff_voice:
+            eff_voice = str(x_cfg.get("speaker") or "").strip()
+    elif raw_tts == "fish_speech":
+        f_cfg = ac.get("fish_speech") if isinstance(ac.get("fish_speech"), dict) else {}
+        api_url = str(f_cfg.get("api_url") or "").strip()
+        tts_mode = "local" if _is_local_url(api_url) else "cloud"
+        tts_model = str(f_cfg.get("model_checkpoint") or ("fish-api" if tts_mode == "cloud" else "s2-pro")).strip()
+        if not eff_voice:
+            eff_voice = str(f_cfg.get("reference_audio") or f_cfg.get("reference_id") or "default").strip()
+    elif raw_tts in _CLOUD_TTS_ENGINES:
+        tts_mode = "cloud"
+        tts_model = eff_voice
+    elif raw_tts in _LOCAL_TTS_ENGINES:
+        tts_mode = "local"
+        tts_model = eff_voice
+
+    tts_model_display = tts_model or eff_voice
+    if tts_mode == "local":
+        inner = f"{raw_tts} · {tts_model_display}" if (raw_tts and tts_model_display) else (raw_tts or tts_model_display)
+        tts_label = f"Local ({inner})" if inner else "Local"
+    elif tts_mode == "cloud":
+        inner = f"{raw_tts} · {tts_model_display}" if (raw_tts and tts_model_display) else (raw_tts or tts_model_display)
+        tts_label = f"Cloud ({inner})" if inner else "Cloud"
+    elif raw_tts:
+        tts_label = f"{raw_tts} · {tts_model_display}" if tts_model_display else raw_tts
+    else:
+        tts_label = ""
+
+    # 2. STT classification
+    raw_stt = str(stt_engine or ac.get("stt_engine") or "").strip().lower()
+    w_cfg = ac.get("stt_whisper") if isinstance(ac.get("stt_whisper"), dict) else {}
+    eff_stt_model = str(stt_model or "").strip()
+    stt_mode = ""
+
+    if raw_stt in _LOCAL_STT_ENGINES:
+        stt_mode = "local"
+        if not eff_stt_model:
+            eff_stt_model = str(w_cfg.get("model_size") or "small").strip()
+    elif raw_stt in _CLOUD_STT_ENGINES:
+        stt_mode = "cloud"
+        if not eff_stt_model and raw_stt == "google":
+            eff_stt_model = "Web Speech"
+
+    if stt_mode == "local":
+        inner = f"{raw_stt} · {eff_stt_model}" if (raw_stt and eff_stt_model) else (raw_stt or eff_stt_model)
+        stt_label = f"Local ({inner})" if inner else "Local"
+    elif stt_mode == "cloud":
+        inner = f"{raw_stt} · {eff_stt_model}" if (raw_stt and eff_stt_model) else (raw_stt or eff_stt_model)
+        stt_label = f"Cloud ({inner})" if inner else "Cloud"
+    elif raw_stt:
+        stt_label = f"{raw_stt} · {eff_stt_model}" if eff_stt_model else raw_stt
+    else:
+        stt_label = ""
+
+    # 3. Combined Audio Backend label & mode
+    if tts_label and stt_label:
+        audio_label = f"TTS: {tts_label} · STT: {stt_label}"
+        if tts_mode == stt_mode:
+            audio_mode = tts_mode
+        elif tts_mode and stt_mode:
+            audio_mode = "hybrid"
+        else:
+            audio_mode = tts_mode or stt_mode
+    elif tts_label:
+        audio_label = tts_label
+        audio_mode = tts_mode
+    else:
+        audio_label = stt_label
+        audio_mode = stt_mode
+
+    return {
+        "tts_engine": raw_tts,
+        "tts_voice": eff_voice,
+        "tts_mode": tts_mode,
+        "tts_model": tts_model_display,
+        "tts_label": tts_label,
+        "stt_engine": raw_stt,
+        "stt_model": eff_stt_model,
+        "stt_mode": stt_mode,
+        "stt_label": stt_label,
+        "audio_backend_mode": audio_mode,
+        "audio_backend_label": audio_label,
+    }
+
+
 def get_active_model(cfg: Optional[dict] = None) -> str:
     """Returns the name of the last actively used model, falling back to config."""
     if LAST_PAYLOAD_INFO.get("model") != "None":

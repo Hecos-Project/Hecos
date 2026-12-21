@@ -1,0 +1,375 @@
+/* hdcs_panel.css — Direct Commands (HDCS) Central Hub Panel */
+#tab-hdcs .hdcs-header-card {
+  margin-bottom: 14px;
+  padding: 14px 18px;
+  background: linear-gradient(135deg, rgba(var(--accent-rgb, 108, 140, 255), 0.08), var(--bg2));
+  border: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.18);
+}
+
+#tab-hdcs .hdcs-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+#tab-hdcs .hdcs-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+#tab-hdcs .hdcs-icon-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, var(--accent, #6c8cff), #7c3aed);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #fff;
+  font-size: 16px;
+  box-shadow: 0 4px 16px rgba(var(--accent-rgb, 108, 140, 255), 0.28);
+}
+
+#tab-hdcs .hdcs-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+#tab-hdcs .hdcs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--muted);
+}
+
+#tab-hdcs .hdcs-pill.is-ok {
+  color: var(--green, #10b981);
+  border-color: rgba(16, 185, 129, 0.32);
+  background: rgba(16, 185, 129, 0.1);
+}
+
+#tab-hdcs .hdcs-pill.is-warn {
+  color: var(--yellow, #f59e0b);
+  border-color: rgba(245, 158, 11, 0.32);
+  background: rgba(245, 158, 11, 0.1);
+}
+
+#tab-hdcs .hdcs-pill.is-accent {
+  color: var(--accent, #6c8cff);
+  border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.35);
+  background: rgba(var(--accent-rgb, 108, 140, 255), 0.12);
+}
+
+#tab-hdcs .hdcs-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#tab-hdcs .hdcs-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+#tab-hdcs .hdcs-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 0.92em;
+  color: var(--text);
+}
+
+#tab-hdcs .hdcs-card-title i {
+  color: var(--accent, #6c8cff);
+}
+
+#tab-hdcs .hdcs-alias-form {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 680px) {
+  #tab-hdcs .hdcs-alias-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+#tab-hdcs .hdcs-alias-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+#tab-hdcs .hdcs-alias-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text);
+}
+
+#tab-hdcs .hdcs-alias-chip code {
+  color: var(--accent, #6c8cff);
+  font-weight: 600;
+}
+
+#tab-hdcs .hdcs-alias-del {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+#tab-hdcs .hdcs-alias-del:hover {
+  color: var(--red, #ef4444);
+}
+
+#tab-hdcs .hdcs-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+#tab-hdcs .hdcs-search-wrap {
+  position: relative;
+  flex: 1 1 240px;
+  display: flex;
+  align-items: center;
+}
+
+#tab-hdcs .hdcs-search-wrap i {
+  position: absolute;
+  left: 11px;
+  color: var(--muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+#tab-hdcs .hdcs-search-input {
+  width: 100%;
+  padding-left: 32px;
+  height: 34px;
+  font-size: 12.5px;
+}
+
+#tab-hdcs .hdcs-cat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+#tab-hdcs .hdcs-cat-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+#tab-hdcs .hdcs-cat-btn:hover {
+  border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.45);
+  color: var(--text);
+}
+
+#tab-hdcs .hdcs-cat-btn.active {
+  border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.6);
+  background: rgba(var(--accent-rgb, 108, 140, 255), 0.16);
+  color: var(--accent, #6c8cff);
+}
+
+#tab-hdcs .hdcs-cmd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#tab-hdcs .hdcs-cmd-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  transition: border-color 0.15s, opacity 0.15s;
+}
+
+#tab-hdcs .hdcs-cmd-row:hover {
+  border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.35);
+}
+
+#tab-hdcs .hdcs-cmd-row.is-disabled {
+  opacity: 0.56;
+  border-style: dashed;
+}
+
+#tab-hdcs .hdcs-cmd-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+#tab-hdcs .hdcs-cmd-icon {
+  font-size: 16px;
+  line-height: 1.4;
+  flex-shrink: 0;
+  width: 24px;
+  text-align: center;
+}
+
+#tab-hdcs .hdcs-cmd-info {
+  min-width: 0;
+  flex: 1;
+}
+
+#tab-hdcs .hdcs-cmd-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#tab-hdcs .hdcs-cmd-primary {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent, #6c8cff);
+}
+
+#tab-hdcs .hdcs-cmd-desc {
+  font-size: 12px;
+  color: var(--text);
+  opacity: 0.88;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+
+#tab-hdcs .hdcs-cmd-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+#tab-hdcs .hdcs-cmd-meta code {
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+}
+
+#tab-hdcs .hdcs-cmd-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+#tab-hdcs .hdcs-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#tab-hdcs .hdcs-mini-btn:hover {
+  border-color: var(--accent, #6c8cff);
+  color: var(--accent, #6c8cff);
+}
+
+#tab-hdcs .hdcs-test-box {
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.35);
+  background: rgba(var(--accent-rgb, 108, 140, 255), 0.06);
+}
+
+#tab-hdcs .hdcs-test-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+#tab-hdcs .hdcs-test-output {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow-y: auto;
+  color: var(--text);
+}
+
+#tab-hdcs .hdcs-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+#tab-hdcs .hdcs-empty {
+  padding: 20px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12.5px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}

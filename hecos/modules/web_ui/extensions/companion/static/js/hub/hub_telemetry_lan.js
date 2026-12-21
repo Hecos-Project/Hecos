@@ -1,0 +1,220 @@
+/* hecos/modules/web_ui/extensions/companion/static/js/hub/hub_telemetry_lan.js
+ * Central Hub live telemetry header tiles, 15s background polling,
+ * interactive Quick Test runner, and LAN ARP device discovery + 1-click Trust.
+ */
+(function () {
+    'use strict';
+    const NS = (window.HecosCompanionHub = window.HecosCompanionHub || {});
+
+    let _telemetryTimer = null;
+
+    NS.renderTelemetry = function (status) {
+        if (!status) return;
+        const engEl = document.getElementById('cmp-stat-engine');
+        const netEl = document.getElementById('cmp-stat-network');
+        const wdEl = document.getElementById('cmp-stat-watchdog');
+        const lockEl = document.getElementById('cmp-stat-cloud-lock');
+        const quietEl = document.getElementById('cmp-stat-quiet');
+        const quietTile = document.getElementById('cmp-stat-quiet-tile');
+        const quietBadge = document.getElementById('cmp-quiet-live-badge');
+        const delEl = document.getElementById('cmp-stat-delivered');
+        const pauseLabel = document.getElementById('cmp-pause-label');
+
+        if (engEl) {
+            const label = !status.enabled ? 'OFF' : (status.session_paused ? 'PAUSED (DND)' : 'ACTIVE');
+            engEl.textContent = label;
+            engEl.className = 'cmp-stat-val ' + (!status.enabled ? 'is-err' : (status.session_paused ? 'is-warn' : 'is-ok'));
+        }
+        if (netEl) {
+            netEl.textContent = status.network_offline ? 'OFFLINE' : 'ONLINE';
+            netEl.className = 'cmp-stat-val ' + (status.network_offline ? 'is-err' : 'is-ok');
+        }
+        if (wdEl) {
+            const wdRunning = Boolean(status.watchdog && status.watchdog.running);
+            wdEl.textContent = wdRunning ? 'MONITORING' : 'STOPPED';
+            wdEl.className = 'cmp-stat-val ' + (wdRunning ? 'is-ok' : 'is-warn');
+        }
+        if (lockEl) {
+            const locked = status.cloud_failover_locked !== false;
+            lockEl.textContent = locked ? 'LOCKED (SAFE)' : 'OPT-IN UNLOCKED';
+            lockEl.className = 'cmp-stat-val ' + (locked ? 'is-locked' : 'is-warn');
+        }
+        if (quietEl) {
+            const qEnabled = status.quiet_hours_enabled !== false;
+            const qActive = Boolean(status.quiet_hours_active);
+            const qWin = status.quiet_hours_window ? ` (${status.quiet_hours_window})` : '';
+            const qOv = status.quiet_hours_override;
+            if (!qEnabled) {
+                quietEl.innerHTML = qOv === 'off' ? '<i class="fas fa-bell"></i> TEMP OFF' : '<i class="fas fa-bell"></i> OFF';
+                quietEl.className = 'cmp-stat-val';
+            } else if (qActive) {
+                quietEl.innerHTML = `<i class="fas fa-moon"></i> ${qOv === 'on' ? 'MANUAL NIGHT' : 'NIGHT'}${qWin}`;
+                quietEl.className = 'cmp-stat-val is-night';
+            } else {
+                quietEl.innerHTML = `<i class="fas fa-sun"></i> DAYTIME`;
+                quietEl.className = 'cmp-stat-val is-ok';
+            }
+            if (quietTile) quietTile.classList.toggle('is-night-active', Boolean(qEnabled && qActive));
+            if (quietBadge) {
+                quietBadge.style.display = (qEnabled && qActive) ? 'inline-flex' : 'none';
+                quietBadge.title = `Night Mode / Quiet Hours is active right now${qWin}: non-critical proactive messages are delivered as text without spoken TTS.`;
+            }
+        }
+        if (delEl) delEl.textContent = String((status.stats && status.stats.delivered) ?? 0);
+        if (pauseLabel) pauseLabel.textContent = status.session_paused ? 'Resume Session' : 'Pause Session (DND)';
+    };
+
+    window.companionRunQuickTest = async function (eventType, simulateOffline, btnEl) {
+        const esc = NS.escHtml;
+        const origHtml = btnEl ? btnEl.innerHTML : '';
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Testing...';
+        }
+        const ruleCard = document.querySelector(`.cmp-rule-item[data-topic="${CSS.escape(eventType)}"]`);
+        const inlineBox = ruleCard ? ruleCard.querySelector('.cmp-rule-test-result') : null;
+        if (inlineBox) {
+            inlineBox.style.display = 'block';
+            inlineBox.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating announcement &amp; voice...';
+        }
+        NS.showStatus(`Running test '${eventType}'...`, false);
+        try {
+            const res = await fetch('/api/ext/companion/test', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    event_type: eventType,
+                    simulate_offline: simulateOffline ? true : null,
+                    ignore_rule_disabled: true,
+                }),
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+                if (data.status) NS.renderTelemetry(data.status);
+                if (data.suppressed) {
+                    const msg = `Test suppressed by policy: ${data.reason}`;
+                    if (inlineBox) inlineBox.textContent = msg;
+                    NS.showStatus(msg, true);
+                    NS.showToast(msg, true);
+                } else {
+                    const ev = data.event || {};
+                    const text = ev.text || 'Delivered';
+                    const fo = ev.failover_mode || 'none';
+                    const langTag = ev.language ? ev.language.toUpperCase() : '';
+                    const styleTag = ev.style_used || '';
+                    const preset = ev.preset_name ? `[${ev.preset_name}] ` : '';
+                    const audioUrl = ev.audio_url || '';
+
+                    if (audioUrl && ev.auto_play_browser !== false) {
+                        window.companionPlayAudio(audioUrl);
+                    }
+                    if (inlineBox) {
+                        const replayBtn = audioUrl
+                            ? `<button type="button" class="cmp-btn-mini" style="margin-left:8px;" onclick="window.companionPlayAudio('${esc(audioUrl)}')"><i class="fas fa-volume-high"></i> Replay</button>`
+                            : '';
+                        const metaChips = [langTag, styleTag, fo !== 'none' ? `failover:${fo}` : ''].filter(Boolean).join(' · ');
+                        inlineBox.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                            <span><strong>${esc(preset)}</strong>${esc(text)} <em style="color:var(--muted);font-size:0.86em;">(${esc(metaChips)})</em></span>
+                            ${replayBtn}
+                        </div>`;
+                    }
+                    NS.showStatus(`✓ Delivered (${langTag} · ${styleTag}): ${preset}${text}`, false);
+                    NS.showToast(`${preset}${text}`, false);
+                }
+                if (typeof window.companionRefreshJournal === 'function') window.companionRefreshJournal();
+            } else {
+                const errMsg = 'Test failed: ' + (data.error || 'Unknown error');
+                if (inlineBox) inlineBox.textContent = errMsg;
+                NS.showStatus(errMsg, true);
+                NS.showToast(errMsg, true);
+            }
+        } catch (err) {
+            const errMsg = 'Test error: ' + err;
+            if (inlineBox) inlineBox.textContent = errMsg;
+            NS.showStatus(errMsg, true);
+            NS.showToast(errMsg, true);
+        } finally {
+            if (btnEl) {
+                btnEl.disabled = false;
+                btnEl.innerHTML = origHtml;
+            }
+        }
+    };
+
+    NS.refreshLanDevices = async function () {
+        const container = document.getElementById('cmp-lan-devices-list');
+        if (!container) return;
+        const esc = NS.escHtml;
+        try {
+            const res = await fetch('/api/ext/companion/lan/devices');
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            const devices = (data && data.ok && Array.isArray(data.devices)) ? data.devices : [];
+            const trusted = new Set((data.trusted_macs || []).map((m) => String(m || '').toLowerCase().replace(/-/g, ':')));
+            if (!devices.length) {
+                container.innerHTML = '<div style="color:var(--muted); font-size:0.79rem;">No LAN ARP devices discovered yet (watchdog scans periodically while active).</div>';
+                return;
+            }
+            container.innerHTML = devices.slice(0, 24).map((d) => {
+                const mac = String(d.mac || '').toLowerCase().replace(/-/g, ':');
+                const ip = String(d.ip || '');
+                const isTrusted = trusted.has(mac) || Boolean(d.trusted);
+                const actionHtml = isTrusted
+                    ? '<span class="cmp-ab-pill is-pub"><i class="fas fa-check" style="margin-right:3px;"></i>Trusted</span>'
+                    : `<button type="button" class="btn btn-sm btn-secondary" style="padding:2px 8px; font-size:0.74rem;" onclick="window.companionTrustLanMac('${esc(mac)}')">
+                           <i class="fas fa-shield-check"></i> Trust
+                       </button>`;
+                return `<div class="cmp-lan-dev-row">
+                    <span><strong>${esc(ip || 'LAN Host')}</strong> <code style="color:var(--muted); margin-left:6px;">${esc(mac)}</code></span>
+                    ${actionHtml}
+                </div>`;
+            }).join('');
+        } catch (_) {
+            container.innerHTML = '<div style="color:var(--muted); font-size:0.79rem;">LAN ARP device table unavailable right now.</div>';
+        }
+    };
+
+    window.companionTrustLanMac = async function (mac) {
+        if (!mac) return;
+        try {
+            const res = await fetch('/api/ext/companion/lan/trust', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mac }),
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+                const macsEl = document.getElementById('cmp-wd-macs');
+                if (macsEl && Array.isArray(data.trusted_macs)) {
+                    macsEl.value = data.trusted_macs.join('\n');
+                }
+                const cfg = NS.getConfig && NS.getConfig();
+                if (cfg && cfg.network_watchdog && Array.isArray(data.trusted_macs)) {
+                    cfg.network_watchdog.trusted_macs = data.trusted_macs;
+                }
+                NS.showStatus(`✓ Trusted LAN MAC ${mac}.`, false);
+                NS.refreshLanDevices();
+            } else {
+                NS.showStatus('Trust MAC failed: ' + (data.error || 'Unknown error'), true);
+            }
+        } catch (err) {
+            NS.showStatus('Trust MAC error: ' + err, true);
+        }
+    };
+
+    NS.startLiveTelemetryPolling = function () {
+        if (_telemetryTimer) clearInterval(_telemetryTimer);
+        _telemetryTimer = setInterval(async () => {
+            if (document.visibilityState !== 'visible') return;
+            const tabEl = document.getElementById('tab-companion');
+            if (!tabEl || !tabEl.classList.contains('active')) return;
+            try {
+                const res = await fetch('/api/ext/companion/status');
+                const data = await res.json();
+                if (res.ok && data.ok && data.status) {
+                    NS.renderTelemetry(data.status);
+                }
+            } catch (_) {}
+        }, 15000);
+    };
+})();

@@ -5,6 +5,7 @@ import os
 HECOS_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 # Main storage directories (relative to HECOS_DIR)
+DATA_DIR = os.path.join(HECOS_DIR, "data")
 LOGS_DIR = os.path.join(HECOS_DIR, "logs")
 MEMORY_DIR = os.path.join(HECOS_DIR, "memory")
 CONFIG_DATA_DIR = os.path.join(HECOS_DIR, "config", "data")
@@ -23,7 +24,7 @@ SANDBOX_DIR = os.path.join(MEDIA_DIR, "sandbox")       # Ephemeral script execut
 # Standardize path creation logic
 def ensure_directories():
     """Ensure that all core directories exist."""
-    dirs = [LOGS_DIR, MEMORY_DIR, CONFIG_DATA_DIR,
+    dirs = [DATA_DIR, LOGS_DIR, MEMORY_DIR, CONFIG_DATA_DIR,
             MEDIA_DIR, IMAGES_DIR, SNAPSHOTS_DIR, AUDIO_DIR, VIDEO_DIR,
             PLANS_DIR, WORKSPACE_DIR, SANDBOX_DIR]
     for d in dirs:

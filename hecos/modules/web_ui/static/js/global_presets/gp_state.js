@@ -198,6 +198,8 @@ window.sfLoadData = async function() {
             window.sfState.fishSpeechInferencePresets = audioConfData.config.fish_speech_inference_presets || {};
             window.sfState.kokoroPresets = audioConfData.config.kokoro_presets || {};
             window.sfState.kokoroInferencePresets = audioConfData.config.kokoro_inference_presets || {};
+            window.sfState.piperPresets = audioConfData.config.piper_presets || {};
+            window.sfState.piperInferencePresets = audioConfData.config.piper_inference_presets || {};
         }
         
         window.sfPopulateDropdowns(optData);

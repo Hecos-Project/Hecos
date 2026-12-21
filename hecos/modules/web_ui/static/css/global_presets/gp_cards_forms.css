@@ -1,0 +1,418 @@
+/* ⚡ PRESET MANAGER: Unified Quick Config & Chat Draft Panel Styles */
+
+#preset-manager-overlay, #soul-forge-overlay, #session-overrides-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 2000;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#preset-manager-panel, #soul-forge-panel, #session-overrides-panel {
+    display: none;
+    flex-direction: column;
+    position: fixed;
+    top: -150vh;
+    left: 50%;
+    transform: translate(-50%, -150%);
+    width: 92%;
+    max-width: 720px;
+    max-height: 88vh;
+    background: var(--bg-blur, rgba(13, 15, 24, 0.94));
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--border, #252b46);
+    border-top: none;
+    border-radius: 0 0 12px 12px;
+    box-shadow: var(--shadow-glow-active, 0 20px 48px rgba(0, 0, 0, 0.6));
+    z-index: 2001;
+    transition: top 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.2s ease;
+    overflow: hidden;
+    font-family: var(--font-sans, 'Inter', sans-serif);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+#preset-manager-panel.open, #soul-forge-panel.open, #session-overrides-panel.open {
+    display: flex !important;
+    top: 0;
+    transform: translateX(-50%);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.sf-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    background: rgba(var(--bg3-rgb, 28, 32, 51), 0.78);
+    border-bottom: 1px solid var(--border, #252b46);
+    color: var(--text, #e2e8f0);
+    font-weight: 600;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+.sf-close-btn {
+    background: var(--glass, rgba(108, 140, 255, 0.05));
+    border: 1px solid var(--border, #252b46);
+    color: var(--muted, #8b92a5);
+    cursor: pointer;
+    font-size: 15px;
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.18s ease;
+    flex-shrink: 0;
+}
+.sf-close-btn:hover {
+    color: #fff;
+    background: rgba(var(--red-rgb, 248, 113, 113), 0.22);
+    border-color: rgba(var(--red-rgb, 248, 113, 113), 0.5);
+}
+
+.sf-draft-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 9px;
+    border-radius: 12px;
+    background: rgba(var(--green-rgb, 52, 211, 153), 0.1);
+    color: var(--green, #34d399);
+    border: 1px solid rgba(var(--green-rgb, 52, 211, 153), 0.28);
+    transition: all 0.2s ease;
+}
+
+.sf-draft-badge.dirty {
+    background: rgba(var(--yellow-rgb, 251, 191, 36), 0.12);
+    color: var(--yellow, #fbbf24);
+    border-color: rgba(var(--yellow-rgb, 251, 191, 36), 0.35);
+}
+
+.sf-body {
+    padding: 16px 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1 1 auto;
+    min-height: 0;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* ── Unified Hecos Central Hub Dark Glass Sections ── */
+.sf-section {
+    background: rgba(var(--bg2-rgb, 20, 23, 38), 0.88);
+    border: 1px solid var(--border, #252b46);
+    border-radius: var(--radius, 10px);
+    padding: 14px 16px;
+    flex-shrink: 0;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.sf-section:hover {
+    border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.32);
+}
+
+/* 0. ACTIVE PRESET CONTEXT BAR (Primary hero anchor — subtle brand tint) */
+.sf-active-soul {
+    position: relative;
+    z-index: 30;
+    background: linear-gradient(
+        180deg,
+        rgba(var(--accent-rgb, 108, 140, 255), 0.08) 0%,
+        rgba(var(--bg2-rgb, 20, 23, 38), 0.94) 100%
+    );
+    border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.28);
+    border-left: 2px solid var(--accent, #6c8cff);
+}
+.sf-active-soul:hover {
+    border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.42);
+    border-left-color: var(--accent, #6c8cff);
+}
+
+/* 1–5. COHESIVE SECTION CARDS (Strictly Hecos --accent & --accent2, zero neon rainbow) */
+.sf-model-section {
+    position: relative;
+    z-index: 25;
+}
+.sf-soul-section,
+.sf-inference-section,
+.sf-voice-section,
+.sf-payload-section {
+    position: relative;
+}
+
+/* Crisp Central Hub-style section headers (no neon text-shadow / drop-shadow) */
+.sf-section .sf-section-header > span:first-child {
+    color: var(--text, #e2e8f0);
+}
+.sf-section .sf-section-header span i {
+    color: var(--accent, #6c8cff);
+    opacity: 0.92;
+}
+/* Subtle secondary brand tone (--accent2) for expressive Soul & Voice sections */
+.sf-soul-section .sf-section-header span i,
+.sf-voice-section .sf-section-header span i {
+    color: var(--accent2, #a78bfa);
+}
+
+.sf-context-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--muted, #8b92a5);
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(var(--border-rgb, 37, 43, 70), 0.75);
+}
+.sf-context-bar strong {
+    color: var(--text, #e2e8f0);
+}
+.sf-context-sep {
+    opacity: 0.4;
+}
+
+.sf-promotion-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+}
+
+.sf-promo-btn {
+    flex: 1;
+    min-width: 125px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 7px;
+    background: var(--bg3, #1c2033) !important;
+    border: 1px solid var(--border, #252b46) !important;
+    color: var(--text, #e2e8f0) !important;
+    box-shadow: none !important;
+    transition: all 0.16s ease;
+}
+.sf-promo-btn:hover:not(:disabled) {
+    background: var(--glass-b, rgba(108, 140, 255, 0.1)) !important;
+    border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.45) !important;
+    color: #fff !important;
+}
+#sf-top-save-btn.sf-promo-btn {
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.16) !important;
+    border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.42) !important;
+    color: var(--accent, #6c8cff) !important;
+}
+#sf-top-save-btn.sf-promo-btn:hover:not(:disabled) {
+    background: var(--accent, #6c8cff) !important;
+    border-color: var(--accent, #6c8cff) !important;
+    color: #fff !important;
+}
+#sf-set-default-btn.sf-promo-btn i {
+    color: var(--accent2, #a78bfa);
+}
+#sf-revert-btn.sf-promo-btn i {
+    color: var(--yellow, #fbbf24);
+}
+#sf-revert-btn.sf-promo-btn:hover:not(:disabled) {
+    border-color: rgba(var(--yellow-rgb, 251, 191, 36), 0.45) !important;
+    background: rgba(var(--yellow-rgb, 251, 191, 36), 0.1) !important;
+}
+
+.sf-live-hint {
+    font-size: 11px;
+    color: var(--muted, #8b92a5);
+    margin-top: 9px;
+    line-height: 1.4;
+}
+
+.sf-section-header {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    color: var(--text, #e2e8f0);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.sf-section-header span i {
+    font-size: 13px;
+    margin-right: 4px;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.sf-drawer-toggle {
+    background: var(--glass, rgba(108, 140, 255, 0.05));
+    border: 1px solid var(--border, #252b46);
+    color: var(--text, #e2e8f0);
+    border-radius: 6px;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    text-transform: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.18s ease;
+    user-select: none;
+}
+.sf-drawer-toggle:hover {
+    color: #ffffff;
+    border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.5);
+    background: var(--glass-b, rgba(108, 140, 255, 0.12));
+}
+.sf-drawer-toggle.open {
+    color: var(--accent, #6c8cff);
+    border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.5);
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.14);
+}
+.sf-drawer-icon {
+    font-size: 10.5px;
+    color: var(--accent, #6c8cff);
+    transition: color 0.18s ease;
+}
+.sf-drawer-toggle:hover .sf-drawer-icon {
+    color: #ffffff;
+}
+.sf-drawer-toggle.open .sf-drawer-icon {
+    color: var(--accent, #6c8cff);
+}
+.sf-drawer-chevron {
+    font-size: 9px;
+    opacity: 0.75;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.sf-drawer-toggle:hover .sf-drawer-chevron,
+.sf-drawer-toggle.open .sf-drawer-chevron {
+    opacity: 1;
+}
+.sf-drawer-toggle.open .sf-drawer-chevron {
+    transform: rotate(90deg);
+}
+
+.sf-mod-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--yellow, #fbbf24);
+    box-shadow: 0 0 5px rgba(var(--yellow-rgb, 251, 191, 36), 0.65);
+    display: inline-block;
+}
+
+.sf-inline-summary {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted, #8b92a5);
+    background: rgba(var(--bg-rgb, 13, 15, 24), 0.45);
+    border: 1px solid var(--border, #252b46);
+    border-radius: 5px;
+    padding: 4px 8px;
+    white-space: nowrap;
+    text-transform: none;
+}
+
+.sf-drawer {
+    border-top: 1px dashed rgba(var(--border-rgb, 37, 43, 70), 0.85);
+    padding-top: 12px;
+    margin-top: 10px;
+}
+
+.sf-controls-row {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+}
+
+.sf-control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+}
+
+.sf-control-group label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted, #8b92a5);
+}
+
+.sf-sliders-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-top: 10px;
+}
+
+.sf-slider-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.sf-slider-item label {
+    font-size: 12px;
+    color: var(--muted, #8b92a5);
+    display: flex;
+    justify-content: space-between;
+}
+
+.sf-slider-item span { color: var(--text, #e2e8f0); font-weight: 500; }
+
+.sf-slider-item input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent, #6c8cff);
+}
+
+.sf-footer {
+    padding: 10px 20px;
+    background: rgba(var(--bg3-rgb, 28, 32, 51), 0.78);
+    border-top: 1px solid var(--border, #252b46);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.sf-footer-close-btn {
+    padding: 5px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 7px;
+    background: var(--glass, rgba(108, 140, 255, 0.06));
+    border: 1px solid var(--border, #252b46);
+    color: var(--text, #e2e8f0);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.18s ease;
+}
+.sf-footer-close-btn:hover {
+    background: var(--glass-b, rgba(108, 140, 255, 0.14));
+    border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.5);
+}

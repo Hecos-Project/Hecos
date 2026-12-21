@@ -199,11 +199,10 @@ def delete_flow_checkpoint(run_id: str, base_dir: Optional[str] = None) -> bool:
     return False
 
 
-def cleanup_expired_flow_checkpoints(retention_days: int, base_dir: Optional[str] = None) -> int:
-    """Delete flow checkpoints older than `retention_days` (0 keeps all)."""
-    if int(retention_days or 0) <= 0:
+def cleanup_flow_checkpoints_before(cutoff_ts: Optional[float], base_dir: Optional[str] = None) -> int:
+    """Delete flow checkpoints older than `cutoff_ts` (None keeps all)."""
+    if cutoff_ts is None:
         return 0
-    cutoff = time.time() - (int(retention_days) * 86400)
     root = resolve_flow_checkpoints_dir(base_dir)
     removed = 0
     with _FLOW_CKPT_LOCK:
@@ -217,9 +216,36 @@ def cleanup_expired_flow_checkpoints(retention_days: int, base_dir: Optional[str
                 with open(fpath, "r", encoding="utf-8") as fh:
                     rec = json.load(fh)
                 ts = float((rec or {}).get("updated_at") or (rec or {}).get("created_at") or os.path.getmtime(fpath))
-                if ts < cutoff:
+                if ts < float(cutoff_ts):
                     os.remove(fpath)
                     removed += 1
+            except Exception:
+                continue
+    return removed
+
+
+def cleanup_expired_flow_checkpoints(retention_days: int, base_dir: Optional[str] = None) -> int:
+    """Delete flow checkpoints older than `retention_days` (0 keeps all)."""
+    if int(retention_days or 0) <= 0:
+        return 0
+    cutoff = time.time() - (int(retention_days) * 86400)
+    return cleanup_flow_checkpoints_before(cutoff, base_dir=base_dir)
+
+
+def clear_all_flow_checkpoints(base_dir: Optional[str] = None) -> int:
+    """Delete all saved flow checkpoints."""
+    root = resolve_flow_checkpoints_dir(base_dir)
+    removed = 0
+    with _FLOW_CKPT_LOCK:
+        try:
+            names = [f for f in os.listdir(root) if f.endswith(".json") and ".tmp." not in f]
+        except OSError:
+            return 0
+        for fname in names:
+            fpath = os.path.join(root, fname)
+            try:
+                os.remove(fpath)
+                removed += 1
             except Exception:
                 continue
     return removed

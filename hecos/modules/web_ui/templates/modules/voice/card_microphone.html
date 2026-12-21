@@ -1,21 +1,195 @@
 <div class="card">
-  <div class="card-title"><i class="fas fa-volume-up"></i> {{ t('webui_conf_voice_mic_title') }}</div>
+  <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+    <div><i class="fas fa-microphone"></i> {{ t('webui_conf_voice_stt_title', default='Speech Recognition (STT)') }}</div>
+    <span id="stt-runtime-pill" class="badge-pill badge-neutral">{{ t('webui_conf_voice_stt_status_ready', default='Ready') }}</span>
+  </div>
+  <p style="font-size:12px; color:var(--muted); margin-bottom:14px;">
+    {{ t('webui_conf_voice_stt_desc', default='Global listening settings shared across desktop mic, chat mic, Search Copilot, and voice widgets.') }}
+  </p>
+
   <div class="grid-2">
-    <div class="field"><label>{{ t('webui_conf_voice_energy') }}</label><input type="number" id="a-threshold" min="50" max="5000" step="50"></div>
-    <div class="field"><label>{{ t('webui_conf_voice_timeout') }}</label><input type="number" id="a-timeout" min="1" max="30" step="1"></div>
-    <div class="field"><label>{{ t('webui_conf_voice_limit') }}</label><input type="number" id="a-limit" min="5" max="60" step="1"></div>
+    <div class="field">
+      <label>
+        <i class="fas fa-cogs"></i> {{ t('webui_conf_voice_stt_engine', default='STT Engine') }}
+        <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="{{ t('webui_conf_voice_stt_engine_tt', default='Choose between Google Web Speech (cloud, zero local RAM) or Whisper Local (runs offline on your GPU/CPU).') }}"></i>
+      </label>
+      <select id="a-stt-engine" onchange="if(window.onSttEngineChange) window.onSttEngineChange(this.value)">
+        <option value="whisper_local">{{ t('webui_conf_voice_stt_engine_whisper', default='Whisper Local (Offline · Private · Default)') }}</option>
+        <option value="google">{{ t('webui_conf_voice_stt_engine_google', default='Google Web Speech (Cloud · Opt-in)') }}</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>
+        <i class="fas fa-language"></i> {{ t('webui_conf_voice_stt_lang', default='Listening Language (STT)') }}
+        <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="{{ t('webui_conf_voice_stt_lang_hint', default='Auto follows your Profile/System language. Choose Follow Active TTS Voice to match your Piper/Kokoro/XTTS voice, or select a specific language.') }}"></i>
+      </label>
+      <select id="a-stt-language">
+        <option value="auto">{{ t('webui_conf_voice_stt_lang_auto', default='Auto (Follow System Language)') }}</option>
+        <option value="tts">{{ t('webui_conf_voice_stt_lang_tts', default='Follow Active TTS Voice') }}</option>
+        <option value="en-US">English (US · en-US)</option>
+        <option value="en-GB">English (UK · en-GB)</option>
+        <option value="it-IT">Italiano (it-IT)</option>
+        <option value="es-ES">Español (es-ES)</option>
+        <option value="fr-FR">Français (fr-FR)</option>
+        <option value="de-DE">Deutsch (de-DE)</option>
+        <option value="pt-PT">Português (pt-PT)</option>
+        <option value="nl-NL">Nederlands (nl-NL)</option>
+        <option value="pl-PL">Polski (pl-PL)</option>
+        <option value="ru-RU">Русский (ru-RU)</option>
+        <option value="ja-JP">日本語 (ja-JP)</option>
+        <option value="zh-CN">中文 (zh-CN)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Cloud STT Privacy Opt-In Panel -->
+  <div id="stt-cloud-panel" style="display:none; background:rgba(245, 158, 11, 0.08); border:1px solid rgba(245, 158, 11, 0.35); border-radius:8px; padding:12px 14px; margin:14px 0;">
+    <div class="toggle-row" style="margin:0;">
+      <div class="toggle-info">
+        <strong style="font-size:13px;"><i class="fas fa-shield-alt" style="color:#f59e0b;"></i> {{ t('webui_conf_voice_stt_cloud_consent_title', default='Allow Cloud Speech Recognition (Google)') }}</strong>
+        <div style="font-size:11px; color:var(--muted); margin-top:3px;">{{ t('webui_conf_voice_stt_cloud_consent_desc', default='Cloud STT sends captured audio to Google servers for transcription. Blocked automatically during Incognito sessions.') }}</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="a-stt-allow-cloud" onchange="if(window.refreshSttStatus) window.refreshSttStatus()">
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- Local Whisper Model & Quality Panel -->
+  <div id="stt-whisper-panel" style="display:none; background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:14px; margin:14px 0;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px; padding-bottom:10px; border-bottom:1px dashed var(--border);">
+      <div>
+        <div style="font-weight:600; font-size:13px; color:var(--text);">
+          <i class="fas fa-microchip"></i> {{ t('webui_conf_voice_stt_whisper_title', default='Local Whisper Model & Quality') }}
+        </div>
+        <div id="stt-whisper-hw-info" style="font-size:11px; color:var(--muted); margin-top:2px;">
+          {{ t('webui_conf_voice_stt_whisper_hint', default='Detecting hardware...') }}
+        </div>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-stt-whisper-preload" onclick="if(window.sttRuntimeAction) window.sttRuntimeAction('preload')">
+          <i class="fas fa-play"></i> {{ t('webui_conf_voice_stt_btn_preload', default='Load Model') }}
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-stt-whisper-unload" onclick="if(window.sttRuntimeAction) window.sttRuntimeAction('unload')">
+          <i class="fas fa-power-off"></i> {{ t('webui_conf_voice_stt_btn_unload', default='Unload (Free VRAM)') }}
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="if(window.refreshSttStatus) window.refreshSttStatus()" title="Refresh STT runtime status">
+          <i class="fas fa-sync-alt"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="toggle-row" style="margin:0 0 12px 0; padding-bottom:10px; border-bottom:1px dashed var(--border);">
+      <div class="toggle-info">
+        <strong style="font-size:12px;">{{ t('webui_conf_voice_stt_autostart', default='Load Model on Startup (Auto-load at Hecos Boot)') }}</strong>
+        <div style="font-size:11px; color:var(--muted);">{{ t('webui_conf_voice_stt_autostart_desc', default='If ON, checks dependencies, downloads the Whisper model if missing, and preloads it in RAM/VRAM on startup. Turn OFF to load on demand only when you use the mic.') }}</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="a-stt-whisper-autostart" checked onchange="if(window.saveAudioConfig) window.saveAudioConfig();">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label>
+          {{ t('webui_conf_voice_stt_model_size', default='Model Size / Power') }}
+          <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="{{ t('webui_conf_voice_stt_model_size_tt', default='Larger models understand accents and technical words better, at the cost of VRAM/RAM and latency.') }}"></i>
+        </label>
+        <select id="a-stt-whisper-model">
+          <option value="tiny">Tiny (~75 MB · Ultra-Fast)</option>
+          <option value="base">Base (~150 MB · Fast)</option>
+          <option value="small">Small (~500 MB · Balanced)</option>
+          <option value="medium">Medium (~1.5 GB · High Quality)</option>
+          <option value="large-v3-turbo">Large v3 Turbo (~1.6 GB · Fast &amp; Max Quality)</option>
+          <option value="large-v3">Large v3 (~3.0 GB · Max Power)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>
+          {{ t('webui_conf_voice_stt_quality', default='Quality / Speed Profile') }}
+          <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="{{ t('webui_conf_voice_stt_quality_tt', default='Fast uses greedy decoding (beam=1). Accurate uses wider beam search (beam=5) for cleaner transcription.') }}"></i>
+        </label>
+        <select id="a-stt-whisper-quality">
+          <option value="fast">{{ t('webui_conf_voice_stt_quality_fast', default='Fast (Low Latency · Beam 1)') }}</option>
+          <option value="balanced">{{ t('webui_conf_voice_stt_quality_balanced', default='Balanced (Recommended · Beam 3)') }}</option>
+          <option value="accurate">{{ t('webui_conf_voice_stt_quality_accurate', default='Accurate (Max Quality · Beam 5)') }}</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>{{ t('webui_conf_voice_stt_device', default='Compute Device') }}</label>
+        <select id="a-stt-whisper-device">
+          <option value="auto">{{ t('webui_conf_voice_stt_device_auto', default='Auto (GPU CUDA if available, else CPU)') }}</option>
+          <option value="cuda">GPU (CUDA)</option>
+          <option value="cpu">CPU</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>{{ t('webui_conf_voice_stt_compute', default='Precision / Compute Type') }}</label>
+        <select id="a-stt-whisper-compute">
+          <option value="auto">{{ t('webui_conf_voice_stt_compute_auto', default='Auto (Optimal for device)') }}</option>
+          <option value="int8">int8 (Fast · Low RAM/VRAM)</option>
+          <option value="float16">float16 (GPU Fast &amp; Accurate)</option>
+          <option value="float32">float32 (Max Precision)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>{{ t('webui_conf_voice_stt_backend', default='Whisper Backend') }}</label>
+        <select id="a-stt-whisper-backend">
+          <option value="auto">{{ t('webui_conf_voice_stt_backend_auto', default='Auto (faster-whisper if installed, else transformers)') }}</option>
+          <option value="transformers">Transformers (PyTorch Built-in)</option>
+          <option value="faster_whisper">Faster-Whisper (CTranslate2)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Microphone Capture & Threshold Parameters -->
+  <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+    <div style="font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; margin-bottom:10px;">
+      <i class="fas fa-sliders-h"></i> {{ t('webui_conf_voice_stt_capture_title', default='Microphone Capture & Desktop Listening') }}
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label>
+          {{ t('webui_conf_voice_energy', default='Mic Energy Threshold') }}
+          <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="{{ t('webui_conf_voice_energy_tt', default='Minimum audio volume required for desktop continuous listening to trigger speech capture (higher = ignores background noise).') }}"></i>
+        </label>
+        <input type="number" id="a-threshold" min="50" max="5000" step="50">
+      </div>
+      <div class="field">
+        <label>
+          {{ t('webui_conf_voice_timeout', default='Silence Timeout (s)') }}
+          <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="{{ t('webui_conf_voice_timeout_tt', default='Seconds of silence before continuous listening stops waiting for a phrase.') }}"></i>
+        </label>
+        <input type="number" id="a-timeout" min="1" max="30" step="1">
+      </div>
+      <div class="field">
+        <label>
+          {{ t('webui_conf_voice_limit', default='Phrase Limit (s)') }}
+          <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="{{ t('webui_conf_voice_limit_tt', default='Maximum duration in seconds of a single spoken phrase before transcription.') }}"></i>
+        </label>
+        <input type="number" id="a-limit" min="5" max="60" step="1">
+      </div>
+    </div>
   </div>
 </div>
 
 <div class="card">
-  <div class="card-title"><i class="fas fa-volume-up"></i> {{ t('webui_voice_mic_btn_title') }}</div>
+  <div class="card-title"><i class="fas fa-microphone-alt"></i> {{ t('webui_voice_mic_btn_title', default='WebUI Microphone Button') }}</div>
   <p style="font-size:12px; color:var(--muted); margin-bottom:12px;">
-    {{ t('webui_voice_mic_btn_desc') }}
+    {{ t('webui_voice_mic_btn_desc', default='Choose whether to display text before sending for each mode.') }}
   </p>
   <div class="toggle-row">
     <div class="toggle-info">
-      <strong>{{ t('webui_voice_ptt_mode') }}</strong> <span style="font-size:11px;color:var(--muted);">{{ t('webui_voice_ptt_hint') }}</span>
-      <div style="font-size:11px;color:var(--muted);margin-top:2px;">{{ t('webui_voice_preview_label') }}</div>
+      <strong>{{ t('webui_voice_ptt_mode', default='PTT Mode') }}</strong> <span style="font-size:11px;color:var(--muted);">{{ t('webui_voice_ptt_hint', default='(hold to talk)') }}</span>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">{{ t('webui_voice_preview_label', default='Show text in textarea before sending (off = send instantly)') }}</div>
     </div>
     <label class="switch">
       <input type="checkbox" id="webptt-ptt-preview"
@@ -25,8 +199,8 @@
   </div>
   <div class="toggle-row" style="margin-top:10px;">
     <div class="toggle-info">
-      <strong>{{ t('webui_voice_toggle_mode') }}</strong> <span style="font-size:11px;color:var(--muted);">{{ t('webui_voice_toggle_hint') }}</span>
-      <div style="font-size:11px;color:var(--muted);margin-top:2px;">{{ t('webui_voice_preview_label') }}</div>
+      <strong>{{ t('webui_voice_toggle_mode', default='Toggle Mode') }}</strong> <span style="font-size:11px;color:var(--muted);">{{ t('webui_voice_toggle_hint', default='(short tap to lock)') }}</span>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">{{ t('webui_voice_preview_label', default='Show text in textarea before sending (off = send instantly)') }}</div>
     </div>
     <label class="switch">
       <input type="checkbox" id="webptt-toggle-preview"
@@ -35,6 +209,6 @@
     </label>
   </div>
   <p style="font-size:11px; color:var(--muted); margin-top:10px; padding-top:8px; border-top:1px solid var(--border);">
-    {{ t('webui_voice_preview_tip') | safe }}
+    {{ t('webui_voice_preview_tip', default="If enabled (ON), you'll see the phrase in the text field to confirm it. If disabled (OFF), it's sent instantly.") | safe }}
   </p>
 </div>

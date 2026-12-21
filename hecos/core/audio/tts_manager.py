@@ -384,6 +384,17 @@ class TTSManager:
 
     @classmethod
     def speak(cls, text: str, state=None, _run_id=None, _timeout=0, _start=0, session_overrides=None):
+        if state is not None and not getattr(state, "voice_status", True):
+            logger.debug("TTS_MANAGER", "speak() skipped: state.voice_status=False (System Voice F6 OFF).")
+            return
+        if state is None:
+            try:
+                from hecos.core.audio.device_manager import get_audio_config
+                if not get_audio_config().get("voice_status", True):
+                    logger.debug("TTS_MANAGER", "speak() skipped: audio.voice_status=False (System Voice F6 OFF).")
+                    return
+            except Exception:
+                pass
         text = sanitize_text(text)
         if not text:
             return
@@ -532,7 +543,12 @@ class TTSManager:
 
     @classmethod
     def stop(cls):
-        """Stop all engines just to be safe."""
+        """Stop all TTS engines and any active Proactive Companion audio playback."""
+        try:
+            from hecos.core.proactive.voice_dispatcher import ProactiveVoiceDispatcher
+            ProactiveVoiceDispatcher.stop_active_playback()
+        except Exception:
+            pass
         get_piper().stop()
         get_kokoro().stop()
         get_xtts().stop()

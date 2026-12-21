@@ -236,13 +236,18 @@ def delete_plan(plan_id: Optional[str], base_dir: Optional[str] = None, *, media
     return removed
 
 
-def cleanup_expired_plans(retention_days: int, base_dir: Optional[str] = None) -> int:
-    """Remove Action Plans older than `retention_days` (0 keeps all)."""
-    if int(retention_days or 0) <= 0:
+def cleanup_plans_before(
+    cutoff_ts: Optional[float],
+    base_dir: Optional[str] = None,
+    *,
+    media_dir: Optional[str] = None,
+) -> int:
+    """Remove Action Plans older than `cutoff_ts` (None keeps all)."""
+    if cutoff_ts is None:
         return 0
-    cutoff = time.time() - (int(retention_days) * 86400)
     root = resolve_plans_dir(base_dir)
     removed = 0
+    removed_ids: List[str] = []
     with _PLAN_STORE_LOCK:
         try:
             names = [f for f in os.listdir(root) if f.endswith(".json") and ".tmp." not in f]
@@ -254,9 +259,62 @@ def cleanup_expired_plans(retention_days: int, base_dir: Optional[str] = None) -
                 with open(fpath, "r", encoding="utf-8") as fh:
                     rec = json.load(fh)
                 ts = float((rec or {}).get("updated_at") or (rec or {}).get("created_at") or os.path.getmtime(fpath))
-                if ts < cutoff:
+                if ts < float(cutoff_ts):
+                    pid = str((rec or {}).get("plan_id") or os.path.splitext(fname)[0])
                     os.remove(fpath)
                     removed += 1
+                    removed_ids.append(pid)
             except Exception:
                 continue
+        if (base_dir is None or media_dir) and removed_ids:
+            try:
+                mdir = resolve_media_plans_dir(media_dir)
+                for pid in removed_ids:
+                    _remove_media_mirror_for_id(pid, mdir)
+            except Exception:
+                pass
+    return removed
+
+
+def cleanup_expired_plans(retention_days: int, base_dir: Optional[str] = None) -> int:
+    """Remove Action Plans older than `retention_days` (0 keeps all)."""
+    if int(retention_days or 0) <= 0:
+        return 0
+    cutoff = time.time() - (int(retention_days) * 86400)
+    return cleanup_plans_before(cutoff, base_dir=base_dir)
+
+
+def clear_all_plans(base_dir: Optional[str] = None, *, media_dir: Optional[str] = None) -> int:
+    """Delete all persisted Action Plans and their media mirrors."""
+    root = resolve_plans_dir(base_dir)
+    removed = 0
+    removed_ids: List[str] = []
+    with _PLAN_STORE_LOCK:
+        try:
+            names = [f for f in os.listdir(root) if f.endswith(".json") and ".tmp." not in f]
+        except OSError:
+            return 0
+        for fname in names:
+            fpath = os.path.join(root, fname)
+            try:
+                pid = os.path.splitext(fname)[0]
+                try:
+                    with open(fpath, "r", encoding="utf-8") as fh:
+                        rec = json.load(fh)
+                    if isinstance(rec, dict) and rec.get("plan_id"):
+                        pid = str(rec["plan_id"])
+                except Exception:
+                    pass
+                os.remove(fpath)
+                removed += 1
+                removed_ids.append(pid)
+            except Exception:
+                continue
+        if (base_dir is None or media_dir) and removed_ids:
+            try:
+                mdir = resolve_media_plans_dir(media_dir)
+                for pid in removed_ids:
+                    _remove_media_mirror_for_id(pid, mdir)
+            except Exception:
+                pass
     return removed

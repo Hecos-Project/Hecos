@@ -18,10 +18,10 @@ function populateWebUIConfig() {
     setCheck('wui-control-room-panel', w.control_room_panel    ?? true);
     setCheck('wui-control-room-home',  w.control_room_home     ?? true);
     setVal('chatui-welcome-mode',    w.chatui_welcome_mode     || 'hybrid');
+    setVal('chatui-cursor-style',    w.chatui_cursor_style     || 'console');
     setCheck('wui-dcc-new-first',    w.dcc_new_first           ?? true);
     setVal('wui-dcc-highlight-hours', w.dcc_new_highlight_hours || 72);
     setCheck('wui-show-msg-save-btn',      w.chatui_show_msg_save_btn      ?? true);
-    setCheck('wui-show-topbar-export-btn', w.chatui_show_topbar_export_btn ?? true);
     setVal('wui-export-default-format',    w.chatui_export_default_format  || 'md');
     setCheck('wui-export-quick-save',      w.chatui_export_quick_save      ?? false);
     setCheck('wui-export-include-meta',    w.chatui_export_include_meta    ?? true);
@@ -30,6 +30,9 @@ function populateWebUIConfig() {
     setVal('wui-export-default-dir',       w.chatui_export_default_dir     || '');
     if (typeof window._updateWelcomeModeDesc === 'function') {
         window._updateWelcomeModeDesc(w.chatui_welcome_mode || 'hybrid');
+    }
+    if (typeof window._updateCursorStylePreview === 'function') {
+        window._updateCursorStylePreview(w.chatui_cursor_style || 'console');
     }
 }
 
@@ -47,10 +50,10 @@ function buildWebUIPayload() {
                 control_room_panel:            getC('wui-control-room-panel',     w.control_room_panel      ?? true),
                 control_room_home:             getC('wui-control-room-home',      w.control_room_home       ?? true),
                 chatui_welcome_mode:           getV('chatui-welcome-mode',        w.chatui_welcome_mode     || 'hybrid'),
+                chatui_cursor_style:           getV('chatui-cursor-style',        getV('agent-cursor-style', w.chatui_cursor_style || 'console')),
                 dcc_new_first:                 getC('wui-dcc-new-first',          w.dcc_new_first           ?? true),
                 dcc_new_highlight_hours:       parseInt(getV('wui-dcc-highlight-hours', w.dcc_new_highlight_hours || 72), 10) || 72,
                 chatui_show_msg_save_btn:      getC('wui-show-msg-save-btn',      w.chatui_show_msg_save_btn      ?? true),
-                chatui_show_topbar_export_btn: getC('wui-show-topbar-export-btn', w.chatui_show_topbar_export_btn ?? true),
                 chatui_export_default_format:  getV('wui-export-default-format',  w.chatui_export_default_format  || 'md'),
                 chatui_export_quick_save:      getC('wui-export-quick-save',      w.chatui_export_quick_save      ?? false),
                 chatui_export_include_meta:    getC('wui-export-include-meta',    w.chatui_export_include_meta    ?? true),
@@ -82,6 +85,12 @@ function populateAgentUI() {
 
     setCheck('agent-enabled',           a.enabled                ?? true);
     setVal('agent-max-iter',            a.max_iterations         ?? 15);
+    setVal('agent-trace-style',         a.trace_style            || 'natural');
+    const cStyle = (c.plugins && c.plugins.WEB_UI && c.plugins.WEB_UI.chatui_cursor_style) || 'console';
+    setVal('agent-cursor-style',        cStyle);
+    if (typeof window._updateCursorStylePreview === 'function') {
+        window._updateCursorStylePreview(cStyle);
+    }
     setVal('agent-trace-mode',          traceMode);
     setVal('agent-trace-after-done',    a.trace_after_done       || 'summary');
     setCheck('agent-trace-show-args',   a.trace_show_args        ?? true);
@@ -102,6 +111,7 @@ function buildAgentPayload() {
             enabled:                getC('agent-enabled',          a.enabled                ?? true),
             max_iterations:         maxIter,
             verbose_traces:         traceMode !== 'off',
+            trace_style:            getV('agent-trace-style', a.trace_style || 'natural'),
             trace_mode:             traceMode,
             trace_after_done:       getV('agent-trace-after-done', a.trace_after_done       || 'summary'),
             trace_show_args:        getC('agent-trace-show-args',  a.trace_show_args        ?? true),
@@ -145,15 +155,78 @@ function buildReminderPayload() {
 
 
 // ── Vision / Multimodal Perception ───────────────────────────────────────────
-function _populateVisionSelect(id, plainList, currentValue, backendType, richModels) {
+function _updateVisionModelBadge(selectEl, statusElId, backendType) {
+    const badgeEl = document.getElementById(statusElId);
+    if (!badgeEl || !selectEl) return;
+    const val = selectEl.value || 'default';
+
+    if (backendType === 'cloud') {
+        const policy = (typeof window._getVisionCloudPolicy === 'function')
+            ? window._getVisionCloudPolicy()
+            : { cloudActive: false, isLocalBackend: true, globalAllowCloud: false, cloudEnabled: false };
+
+        if (!policy.cloudActive || val === 'disabled' || val === 'none' || val === 'off') {
+            badgeEl.className = 'vc-model-cap-note is-inactive';
+            const reason = policy.isLocalBackend && policy.mode !== 'cloud'
+                ? 'Local backend active — Cloud Vision is hidden &amp; disabled.'
+                : 'Cloud Vision is turned off by privacy policy. No images are sent to Cloud.';
+            badgeEl.innerHTML = `<i class="fas fa-ban"></i> <span><strong>INACTIVE / DISABLED</strong> — ${reason}</span>`;
+            return;
+        }
+        if (!val || val === 'default') {
+            badgeEl.className = 'vc-model-cap-note is-auto';
+            badgeEl.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> <span>Follows active cloud chat model (or Gemini Flash fallback).</span>';
+            return;
+        }
+        const selOpt = selectEl.options[selectEl.selectedIndex];
+        const hasVision = selOpt?.dataset?.capVision === '1';
+        if (hasVision) {
+            badgeEl.className = 'vc-model-cap-note is-vision';
+            badgeEl.innerHTML = '<i class="fas fa-cloud"></i> <span><strong>Cloud Vision Active</strong> — Cloud multimodal inspector enabled (respects Camera Privacy Lock).</span>';
+        } else {
+            badgeEl.className = 'vc-model-cap-note is-auto';
+            badgeEl.innerHTML = '<i class="fas fa-circle-info"></i> <span>Cloud model capabilities depend on provider support for image inputs.</span>';
+        }
+        return;
+    }
+
+    if (!val || val === 'default') {
+        badgeEl.className = 'vc-model-cap-note is-auto';
+        badgeEl.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> <span>Auto-selection: uses the active chat model if it has vision weights, otherwise selects the smallest verified local vision model.</span>';
+        return;
+    }
+    const selOpt = selectEl.options[selectEl.selectedIndex];
+    const hasVision = selOpt?.dataset?.capVision === '1';
+    if (hasVision) {
+        badgeEl.className = 'vc-model-cap-note is-vision';
+        badgeEl.innerHTML = '<i class="fas fa-eye"></i> <span><strong>Vision Ready</strong> — Native multimodal image projector/ViT weights verified.</span>';
+    } else {
+        badgeEl.className = 'vc-model-cap-note is-text';
+        badgeEl.innerHTML = '<i class="fas fa-triangle-exclamation"></i> <span><strong>Text-Only model</strong> — No vision weights detected. Pick a <strong>[Vision Ready]</strong> model here (e.g. moondream, qwen2.5vl, gemma3/4 vision) or keep <em>Default</em>.</span>';
+    }
+}
+
+window._updateVisionModelBadge = _updateVisionModelBadge;
+
+function _populateVisionSelect(id, plainList, currentValue, backendType, richModels, statusElId) {
     const el = document.getElementById(id);
     if (!el) return;
     el.innerHTML = '';
 
+    // Add explicit Disabled option first for Cloud Vision
+    if (backendType === 'cloud') {
+        const disOpt = document.createElement('option');
+        disOpt.value = 'disabled';
+        disOpt.textContent = '🚫 Disabled (Never use Cloud Vision)';
+        disOpt.dataset.capVision = '0';
+        el.appendChild(disOpt);
+    }
+
     // Add Default option at top
     const defOpt = document.createElement('option');
     defOpt.value = 'default';
-    defOpt.textContent = '🎯 Use Active Chat Model (Default)';
+    defOpt.textContent = '🎯 Use Active / Auto-Best Vision Model (Default)';
+    defOpt.dataset.capVision = 'auto';
     el.appendChild(defOpt);
 
     let items = plainList;
@@ -165,8 +238,19 @@ function _populateVisionSelect(id, plainList, currentValue, backendType, richMod
     const descMap = { 'tools': 'Tools', 'vision': 'Vision', 'thinking': 'Thinking' };
 
     if (Array.isArray(items)) {
-        items.forEach(m => {
-            if (!m) return;
+        // Put Vision Ready models first when listing local Ollama models so users spot them immediately
+        const sortedItems = backendType === 'ollama'
+            ? [...items].filter(Boolean).sort((a, b) => {
+                const ra = (richModels || []).find(rm => rm.provider === 'ollama' && rm.id === a);
+                const rb = (richModels || []).find(rm => rm.provider === 'ollama' && rm.id === b);
+                const va = Array.isArray(ra?.capabilities) && ra.capabilities.includes('vision') ? 1 : 0;
+                const vb = Array.isArray(rb?.capabilities) && rb.capabilities.includes('vision') ? 1 : 0;
+                if (vb !== va) return vb - va;
+                return String(a).localeCompare(String(b));
+            })
+            : items.filter(Boolean);
+
+        sortedItems.forEach(m => {
             const opt = document.createElement('option');
             opt.value = m;
 
@@ -175,8 +259,12 @@ function _populateVisionSelect(id, plainList, currentValue, backendType, richMod
                 return rm.provider === backendType && rm.id === m;
             });
 
+            const caps = Array.isArray(richModel?.capabilities) ? richModel.capabilities : [];
+            const hasVision = caps.includes('vision');
+            opt.dataset.capVision = hasVision ? '1' : '0';
+
             if (richModel) {
-                const prefix = richModel.type === 'cloud' ? '☁️ ' : '🖥️ ';
+                const visionTag = hasVision ? '✅ [Vision Ready] ' : (backendType === 'ollama' ? '⚠️ [Text-Only] ' : '');
                 let suffix = '';
                 let sizeTag = '';
 
@@ -188,34 +276,44 @@ function _populateVisionSelect(id, plainList, currentValue, backendType, richMod
                         parts.push(p);
                     }
                     if (richModel.size_bytes) {
-                        parts.push((richModel.size_bytes / (1024*1024*1024)).toFixed(1) + 'GB');
+                        parts.push((richModel.size_bytes / (1024 * 1024 * 1024)).toFixed(1) + 'GB');
                     }
                     sizeTag = ' [' + parts.join(' | ') + ']';
                 }
 
-                let tooltipText = richModel.name + sizeTag;
+                let tooltipText = `${richModel.name}${sizeTag}`;
+                const extraIcons = caps.filter(c => c !== 'vision').map(c => iconMap[c]).filter(Boolean).join('');
+                if (extraIcons) suffix = ' ' + extraIcons;
+                const descs = caps.map(c => descMap[c]).filter(Boolean).join(', ');
+                if (descs) tooltipText += '\nCapabilities: ' + descs;
 
-                if (richModel.capabilities && richModel.capabilities.length > 0) {
-                    const icons = richModel.capabilities.map(c => iconMap[c]).filter(Boolean).join('');
-                    if (icons) suffix = ' ' + icons;
-                    const descs = richModel.capabilities.map(c => descMap[c]).filter(Boolean).join(', ');
-                    if (descs) tooltipText += '\nCapabilities: ' + descs;
-                }
-
-                opt.textContent = prefix + richModel.name + sizeTag + suffix;
+                opt.textContent = `${visionTag}${richModel.name}${sizeTag}${suffix}`;
                 opt.title = tooltipText;
             } else {
-                opt.textContent = m;
+                const fallbackVision = /(llava|moondream|minicpm-v|pixtral|vision|-vl|_vl|vl:|gemini|gpt-4o|gpt-4\.1|claude-3|claude-4)/i.test(String(m));
+                opt.dataset.capVision = fallbackVision ? '1' : '0';
+                const tag = fallbackVision ? '✅ [Vision Ready] ' : (backendType === 'ollama' ? '⚠️ [Text-Only] ' : '');
+                opt.textContent = `${tag}${m}`;
                 opt.title = m;
             }
             el.appendChild(opt);
         });
     }
 
-    if (currentValue) {
+    if (currentValue && [...el.options].some(o => o.value === currentValue)) {
         el.value = currentValue;
     } else {
         el.value = 'default';
+    }
+
+    if (statusElId) {
+        _updateVisionModelBadge(el, statusElId, backendType);
+        el.onchange = () => {
+            _updateVisionModelBadge(el, statusElId, backendType);
+            if (backendType === 'cloud' && typeof window._applyVisionModeVisibility === 'function') {
+                window._applyVisionModeVisibility(document.getElementById('vision-bridge-mode')?.value || 'auto');
+            }
+        };
     }
 }
 
@@ -223,60 +321,75 @@ async function populateVisionUI() {
     const c = window.cfg;
     if (!c?.vision) return;
     const v = c.vision;
-    setCheck('vision-enabled',          v.enabled                   ?? true);
-    setVal('vision-max-res',            v.max_resolution_px        ?? 512);
-    setVal('vision-quality',            v.jpeg_quality             ?? 80);
+    const maxResVal = (v.max_resolution_px !== undefined && v.max_resolution_px !== null) ? String(v.max_resolution_px) : '0';
+    setVal('vision-max-res',            maxResVal);
+    setVal('vision-quality',            v.jpeg_quality             ?? 90);
     setVal('vision-timeout',            v.timeout_seconds          ?? 5);
 
     const b = v.bridge || {};
-    setCheck('vision-bridge-enabled',   b.enabled                   ?? true);
-    setVal('vision-bridge-mode',        b.mode                     || 'auto');
-    setVal('vision-inspection-prompt',  b.inspection_prompt        || 'Describe in detail and objectively the visual elements of the image: subjects, actions, visible text, colors, setting, and notable details.');
+    setCheck('vision-bridge-enabled',       b.enabled                   ?? true);
+    setVal('vision-bridge-mode',            b.mode                     || 'auto');
+    setCheck('vision-bridge-cloud-enabled', b.cloud_enabled            ?? false);
+    const defaultPrompt = (window._VISION_PROMPT_PRESETS && window._VISION_PROMPT_PRESETS.standard)
+        || 'Describe in detail and objectively the visual elements of the image: subjects, actions, visible text, colors, setting, and notable details.';
+    setVal('vision-inspection-prompt',      b.inspection_prompt        || defaultPrompt);
+    const presetSel = document.getElementById('vision-inspection-preset');
+    if (presetSel) {
+        presetSel.value = b.inspection_prompt_preset || 'standard';
+        if (typeof window._markVisionPromptCustom === 'function' && !b.inspection_prompt_preset) {
+            window._markVisionPromptCustom();
+        }
+    }
+    setCheck('vision-anti-hallucination-enabled', v.anti_hallucination_guard_enabled ?? true);
+    setVal(
+        'vision-anti-hallucination-prompt',
+        v.anti_hallucination_prompt || window._VISION_ANTI_HALLUCINATION_DEFAULT || ''
+    );
 
     // Populate rich dropdowns mirroring AI Backend
     const sysOptions = window.sysOptions || {};
     const richModels = (typeof _ensureRichModels === 'function') ? await _ensureRichModels() : [];
     
     // Cloud Inspector Select
-    _populateVisionSelect('vision-cloud-model', sysOptions.all_cloud || [], b.cloud_model || 'gemini/gemini-2.5-flash', 'cloud', richModels);
+    _populateVisionSelect('vision-cloud-model', sysOptions.all_cloud || [], b.cloud_model || 'gemini/gemini-2.5-flash', 'cloud', richModels, 'vision-cloud-model-status');
     
     // Local Ollama Select
-    _populateVisionSelect('vision-local-model', sysOptions.ollama_models || [], b.local_model || 'default', 'ollama', richModels);
+    _populateVisionSelect('vision-local-model', sysOptions.ollama_models || [], b.local_model || 'default', 'ollama', richModels, 'vision-local-model-status');
 
-    // Apply visibility based on mode
+    // Apply visibility & inactive privacy badges based on mode + active backend
     if (typeof window._applyVisionModeVisibility === 'function') {
         window._applyVisionModeVisibility(b.mode || 'auto');
     }
-
-    const ns = v.net_search || {};
-    setCheck('vision-netsearch-verify', ns.verify_results          ?? true);
-    setVal('vision-netsearch-max',      ns.max_thumbnails          ?? 4);
 }
 
 function buildVisionPayload() {
     const v = window.cfg?.vision || {};
     const b = v.bridge || {};
-    const ns = v.net_search || {};
 
     const localModelEl = document.getElementById('vision-local-model');
     const cloudModelEl = document.getElementById('vision-cloud-model');
 
+    const parsedMaxRes = parseInt(getV('vision-max-res', v.max_resolution_px ?? 0), 10);
+    const maxResOut = Number.isFinite(parsedMaxRes) ? parsedMaxRes : (v.max_resolution_px ?? 0);
+    const coreVisionEnabled = window.cfg?.plugins?.VISION?.enabled;
+    const effectiveVisionEnabled = coreVisionEnabled !== undefined ? Boolean(coreVisionEnabled) : (v.enabled ?? true);
+
     return {
         vision: {
-            enabled:           getC('vision-enabled',          v.enabled ?? true),
-            max_resolution_px: parseInt(getV('vision-max-res', v.max_resolution_px)) || 512,
-            jpeg_quality:      parseInt(getV('vision-quality', v.jpeg_quality)) || 80,
-            timeout_seconds:   parseInt(getV('vision-timeout', v.timeout_seconds)) || 5,
+            enabled:                          effectiveVisionEnabled,
+            max_resolution_px:                maxResOut,
+            jpeg_quality:                     parseInt(getV('vision-quality', v.jpeg_quality)) || 90,
+            timeout_seconds:                  parseInt(getV('vision-timeout', v.timeout_seconds)) || 5,
+            anti_hallucination_guard_enabled: getC('vision-anti-hallucination-enabled', v.anti_hallucination_guard_enabled ?? true),
+            anti_hallucination_prompt:        getV('vision-anti-hallucination-prompt', v.anti_hallucination_prompt || ''),
             bridge: {
-                enabled:           getC('vision-bridge-enabled',  b.enabled ?? true),
-                mode:              getV('vision-bridge-mode',     b.mode || 'auto'),
-                cloud_model:       localModelEl && cloudModelEl ? cloudModelEl.value : (b.cloud_model || 'gemini/gemini-2.5-flash'),
-                local_model:       localModelEl ? localModelEl.value : (b.local_model || 'default'),
-                inspection_prompt: getV('vision-inspection-prompt', b.inspection_prompt || '')
-            },
-            net_search: {
-                verify_results: getC('vision-netsearch-verify', ns.verify_results ?? true),
-                max_thumbnails: parseInt(getV('vision-netsearch-max', ns.max_thumbnails)) || 4
+                enabled:                  getC('vision-bridge-enabled',       b.enabled ?? true),
+                mode:                     getV('vision-bridge-mode',          b.mode || 'auto'),
+                cloud_enabled:            getC('vision-bridge-cloud-enabled', b.cloud_enabled ?? false),
+                cloud_model:              cloudModelEl ? cloudModelEl.value : (b.cloud_model || 'gemini/gemini-2.5-flash'),
+                local_model:              localModelEl ? localModelEl.value : (b.local_model || 'default'),
+                inspection_prompt_preset: getV('vision-inspection-preset',    b.inspection_prompt_preset || 'standard'),
+                inspection_prompt:        getV('vision-inspection-prompt',    b.inspection_prompt || '')
             }
         }
     };

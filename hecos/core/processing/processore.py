@@ -292,8 +292,10 @@ def clean_final_output(base_text, tool_results, raw_response_obj, voice_status=F
     
     clean_voice_text = ""
     if voice_status and base_video:
-        # We use base_video so Hecos speaks only her intention, not the raw JSON/logs/media tags.
-        clean_voice_text = filtri.clean_for_voice(base_video)
+        # Strip UI-only browser camera marker so TTS never speaks 'CAMERASNAPSHOTREQUEST'
+        voice_source = base_video.replace("[CAMERA_SNAPSHOT_REQUEST]", "").strip()
+        # We use voice_source so Hecos speaks only her intention, not raw JSON/logs/media/UI tags.
+        clean_voice_text = filtri.clean_for_voice(voice_source) if voice_source else ""
         
     if tool_results:
         for r in tool_results:

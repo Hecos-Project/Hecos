@@ -138,9 +138,12 @@ def register_config_api_routes(app, cfg_mgr, get_sm=None):
 
             # Guard: ensure sensitive credentials are never injected into system.yaml
             if isinstance(data, dict) and "hpm" in data and isinstance(data["hpm"], dict):
-                data["hpm"].pop("github_token", None)
+                from hecos.core.package_manager.repo_auth import strip_repo_secrets
+                strip_repo_secrets(data["hpm"])
 
             prev_wui = dict((cfg_mgr.config.get("plugins") or {}).get("WEB_UI") or {})
+            prev_presenter_enabled = bool(((cfg_mgr.config.get("plugins") or {}).get("PRESENTER") or {}).get("enabled", True))
+            prev_vision_enabled = bool(((cfg_mgr.config.get("plugins") or {}).get("VISION") or {}).get("enabled", True))
 
             success = cfg_mgr.update_from_webui(data)
             if success:
@@ -155,10 +158,10 @@ def register_config_api_routes(app, cfg_mgr, get_sm=None):
                     new_wui = (cfg_mgr.config.get("plugins") or {}).get("WEB_UI") or {}
                     chat_ui_keys = (
                         "chatui_welcome_mode",
+                        "chatui_cursor_style",
                         "dcc_new_first",
                         "dcc_new_highlight_hours",
                         "chatui_show_msg_save_btn",
-                        "chatui_show_topbar_export_btn",
                         "chatui_export_default_format",
                         "chatui_export_quick_save",
                         "chatui_export_include_meta",
@@ -171,10 +174,10 @@ def register_config_api_routes(app, cfg_mgr, get_sm=None):
                         if sm_live and hasattr(sm_live, "add_event"):
                             sm_live.add_event("chat_ui_config_updated", {
                                 "chatui_welcome_mode": new_wui.get("chatui_welcome_mode", "hybrid"),
+                                "chatui_cursor_style": new_wui.get("chatui_cursor_style", "console"),
                                 "dcc_new_first": bool(new_wui.get("dcc_new_first", True)),
                                 "dcc_new_highlight_hours": int(new_wui.get("dcc_new_highlight_hours", 72)),
                                 "chatui_show_msg_save_btn": bool(new_wui.get("chatui_show_msg_save_btn", True)),
-                                "chatui_show_topbar_export_btn": bool(new_wui.get("chatui_show_topbar_export_btn", True)),
                                 "chatui_export_default_format": str(new_wui.get("chatui_export_default_format", "md")),
                                 "chatui_export_quick_save": bool(new_wui.get("chatui_export_quick_save", False)),
                                 "chatui_export_include_meta": bool(new_wui.get("chatui_export_include_meta", True)),
@@ -185,6 +188,50 @@ def register_config_api_routes(app, cfg_mgr, get_sm=None):
                             })
                 except Exception as _sse_e:
                     logger.debug(f"[WebUI] chat_ui_config_updated SSE push error: {_sse_e}")
+
+                # Live-sync Presenter Built-in Module enable/disable from Module Manager
+                try:
+                    new_presenter_enabled = bool(((cfg_mgr.config.get("plugins") or {}).get("PRESENTER") or {}).get("enabled", True))
+                    if new_presenter_enabled != prev_presenter_enabled:
+                        from hecos.modules.web_ui.extensions.presenter.config.store import load_presenter_config, save_presenter_config
+                        from hecos.modules.web_ui.extensions.presenter.config.schema import should_engine_run
+                        from hecos.modules.web_ui.extensions.presenter.engine import get_engine
+                        from hecos.modules.web_ui.extensions.presenter.engine_commentary import unload_presenter_model_if_dedicated
+                        from hecos.modules.web_ui.extensions.presenter.main import _serialize_config
+
+                        p_cfg = load_presenter_config(cfg_mgr.config)
+                        p_cfg.enabled = new_presenter_enabled
+                        save_presenter_config(p_cfg)
+
+                        if should_engine_run(p_cfg):
+                            get_engine().start()
+                            logger.info(f"[Presenter] Module ENABLED via Module Manager (chat_mode={p_cfg.chat_mode}).")
+                        else:
+                            get_engine().stop()
+                            unload_presenter_model_if_dedicated(p_cfg)
+                            logger.info("[Presenter] Module DISABLED via Module Manager — engine stopped.")
+
+                        sm_live = get_sm() if callable(get_sm) else get_sm
+                        if sm_live and hasattr(sm_live, "add_event"):
+                            sm_live.add_event("presenter_config_updated", {"config": _serialize_config(p_cfg)})
+                except Exception as _pr_e:
+                    logger.warning(f"[WebUI] Presenter built-in toggle sync error: {_pr_e}")
+
+                # Live-sync Multimodal Perception (VISION) Built-in Module enable/disable from Module Manager
+                try:
+                    new_vision_enabled = bool(((cfg_mgr.config.get("plugins") or {}).get("VISION") or {}).get("enabled", True))
+                    if new_vision_enabled != prev_vision_enabled:
+                        from hecos.core.vision_core import get_vision_core, update_vision_core_sections
+                        update_vision_core_sections({"enabled": new_vision_enabled})
+                        svc = get_vision_core()
+                        if new_vision_enabled:
+                            svc.sync_from_config()
+                            logger.info("[Vision] Multimodal Perception ENABLED via Module Manager.")
+                        else:
+                            svc.stop()
+                            logger.info("[Vision] Multimodal Perception DISABLED via Module Manager — engine stopped & relay cleared.")
+                except Exception as _vis_e:
+                    logger.warning(f"[WebUI] Vision built-in toggle sync error: {_vis_e}")
                 # Auto-fix: if binary_path is a directory, resolve the actual exe inside it
                 try:
                     import os as _os

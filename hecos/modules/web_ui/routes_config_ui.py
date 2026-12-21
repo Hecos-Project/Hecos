@@ -22,6 +22,7 @@ _PANEL_MAP = {
     'media':           'modules/config_media.html',
     'webui':           'modules/config_utils.html',
     'executor':        'modules/config_utils.html',
+    'hdcs':            'modules/config_hdcs.html',
     'action-plans':    'modules/config_action_plans.html',
     'sysnet':          'modules/config_sysnet.html',
     'users':           'modules/config_users.html',
@@ -90,9 +91,22 @@ def _discover_hpm_panel(panel_id: str) -> str | None:
                         basename = os.path.basename(tf)
                         candidate_verbatim = os.path.join(tpl_dir, "modules", basename)
                         if os.path.isfile(candidate_verbatim):
-                            result = f"modules/{basename}"
-                            _HPM_PANEL_CACHE[panel_id] = result
-                            return result
+                            # Guard against generic filename collisions (e.g. config_panel.html
+                            # shared by image_gen -> tab-igen and pc_automation -> tab-automation).
+                            skip_verbatim = False
+                            try:
+                                import re as _re
+                                with open(candidate_verbatim, "r", encoding="utf-8", errors="ignore") as _f:
+                                    _head = _f.read(1024)
+                                _m = _re.search(r'id=["\']tab-([^"\']+)["\']', _head)
+                                if _m and _m.group(1) != panel_id:
+                                    skip_verbatim = True
+                            except Exception:
+                                pass
+                            if not skip_verbatim:
+                                result = f"modules/{basename}"
+                                _HPM_PANEL_CACHE[panel_id] = result
+                                return result
 
                         install_path = pkg.get("install_path")
                         if install_path:

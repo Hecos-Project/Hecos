@@ -26,6 +26,17 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("MKL_NUM_THREADS", "1")
 os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+os.environ.setdefault("OPENCV_VIDEOIO_PRIORITY_OBSENSOR", "0")
+
+_MAIN_FAULTHANDLER_STREAM = None
+try:
+    import faulthandler as _faulthandler
+    _main_logs = os.path.join(_ROOT, "hecos", "logs")
+    os.makedirs(_main_logs, exist_ok=True)
+    _MAIN_FAULTHANDLER_STREAM = open(os.path.join(_main_logs, "hecos_native_crash.log"), "a", encoding="utf-8")
+    _faulthandler.enable(file=_MAIN_FAULTHANDLER_STREAM, all_threads=True)
+except Exception:
+    pass
 
 # ── Silence third-party console stderr spam (tqdm, HuggingFace Hub, LiteLLM) ──
 # Keep LiteLLM's internal stderr StreamHandler at WARNING during import; file-based
@@ -51,12 +62,10 @@ if sys.platform == "win32":
     except Exception:
         pass
     try:
-        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
-    except AttributeError:
-        import io
-        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
-        sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+        from hecos.core.system.stdio_guard import ensure_safe_stdio_fds
+        ensure_safe_stdio_fds(reconfigure_utf8=True)
+    except Exception:
+        pass
 
 from hecos.app.application import HecosApplication
 from hecos.core.logging import logger

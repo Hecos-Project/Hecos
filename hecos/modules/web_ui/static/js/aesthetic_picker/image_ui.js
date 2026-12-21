@@ -51,21 +51,65 @@ class HecosAestheticImagePicker {
             nativePickerBtn.disabled = true;
             const originalHtml = nativePickerBtn.innerHTML;
             nativePickerBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + (window.t ? window.t('Wait...') : 'Wait...');
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 90000);
             try {
-                const resp = await fetch('/api/system/explorer/pick-native', { method: 'POST' });
+                const resp = await fetch('/api/system/explorer/pick-native', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        mode: 'open',
+                        title: window.t ? window.t('Select Background Image') : 'Select Background Image',
+                        filetypes: [
+                            ['Image Files', '*.jpg *.jpeg *.png *.gif *.webp *.bmp'],
+                            ['All Files', '*.*']
+                        ]
+                    }),
+                    signal: controller.signal
+                });
                 const data = await resp.json();
                 if (data.ok && data.path) {
                     instance.currentImage = data.path;
                     pathPreview.innerText = data.path.split(/[\\/]/).pop();
                     clearBtn.style.display = 'inline-block';
                     instance.options.onImageChange(instance.currentImage);
+                } else if (!data.ok && data.error) {
+                    if (window.toast) window.toast('error', data.error);
+                    console.warn('HecosAestheticPicker: pick-native failed', data.error);
                 }
             } catch (e) {
                 console.error("HecosAestheticPicker: OS Pick error", e);
+                if (window.toast) {
+                    window.toast('warning', e.name === 'AbortError'
+                        ? 'File dialog timed out — check if it opened behind the browser or use the Web Browser button.'
+                        : 'Could not open native file dialog.');
+                }
             } finally {
+                clearTimeout(timer);
                 nativePickerBtn.disabled = false;
                 nativePickerBtn.innerHTML = originalHtml;
             }
+        });
+
+        const webPickerBtn = document.createElement('button');
+        webPickerBtn.type = 'button';
+        webPickerBtn.className = 'btn btn-sm btn-secondary';
+        webPickerBtn.title = 'Browse local files inside the browser UI';
+        webPickerBtn.innerHTML = '<i class="fas fa-images"></i> ' + (window.t ? window.t('Browse') : 'Browse');
+        webPickerBtn.style.display = window.HecosFilePicker ? 'inline-block' : 'none';
+        webPickerBtn.addEventListener('click', () => {
+            if (!window.HecosFilePicker) return;
+            window.HecosFilePicker.open({
+                title: window.t ? window.t('Select Background Image') : 'Select Background Image',
+                mode: 'file',
+                onSelect: (chosenPath) => {
+                    if (!chosenPath) return;
+                    instance.currentImage = chosenPath;
+                    pathPreview.innerText = chosenPath.split(/[\\/]/).pop();
+                    clearBtn.style.display = 'inline-block';
+                    instance.options.onImageChange(instance.currentImage);
+                }
+            });
         });
 
         clearBtn.addEventListener('click', () => {
@@ -76,6 +120,7 @@ class HecosAestheticImagePicker {
         });
 
         btnGroup.appendChild(nativePickerBtn);
+        btnGroup.appendChild(webPickerBtn);
         btnGroup.appendChild(clearBtn);
         
         row.appendChild(topArea);

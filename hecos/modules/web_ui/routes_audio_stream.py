@@ -31,10 +31,52 @@ def init_audio_stream_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
     def _sm():
         return get_sm() if callable(get_sm) else get_sm
 
+    def _is_global_audio_flag_enabled(flag_name: str, default: bool = True) -> bool:
+        sm = _sm()
+        if sm is not None and hasattr(sm, flag_name):
+            return bool(getattr(sm, flag_name))
+        sys_cfg = cfg_mgr.config if (cfg_mgr and isinstance(cfg_mgr.config, dict)) else {}
+        ac_ov = sys_cfg.get("audio")
+        if isinstance(ac_ov, dict) and flag_name in ac_ov:
+            return bool(ac_ov.get(flag_name))
+        try:
+            from hecos.core.audio.device_manager import get_audio_config
+            ac = get_audio_config() or {}
+            if flag_name in ac:
+                return bool(ac.get(flag_name))
+        except Exception:
+            pass
+        return default
+
     @app.route("/api/audio/transcribe", methods=["POST"])
     def transcribe_audio():
         """Accepts a WebRTC audio blob from the browser, converts to WAV, and transcribes."""
         try:
+            if not _is_global_audio_flag_enabled("listening_status", default=True):
+                logger.info("[WebUI] Transcription blocked: System Listening (F4) is disabled.")
+                return jsonify({
+                    "ok": False,
+                    "error": "System Listening (F4) is disabled.",
+                    "listening_disabled": True,
+                }), 403
+
+            sys_cfg = cfg_mgr.config if (cfg_mgr and isinstance(cfg_mgr.config, dict)) else None
+            audio_cfg_ov = sys_cfg.get("audio") if (sys_cfg and isinstance(sys_cfg.get("audio"), dict)) else None
+
+            from hecos.core.audio.stt import check_stt_ready
+            readiness = check_stt_ready(audio_cfg_ov, auto_trigger_download=True)
+            if not readiness.get("ready", True):
+                logger.info(f"[WebUI] Transcription deferred: {readiness.get('message')}")
+                return jsonify({
+                    "ok": False,
+                    "stt_not_ready": True,
+                    "state": readiness.get("state", "downloading"),
+                    "model_size": readiness.get("model_size"),
+                    "task_id": readiness.get("task_id"),
+                    "percent": readiness.get("percent", 0.0),
+                    "error": readiness.get("message") or "STT model is not ready yet.",
+                }), 409
+
             if "audio_file" not in request.files:
                 return jsonify({"ok": False, "error": "No audio_file in request"}), 400
                 
@@ -43,42 +85,37 @@ def init_audio_stream_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                 return jsonify({"ok": False, "error": "No selected file"}), 400
 
             import tempfile
-            import speech_recognition as sr
-            try:
-                import soundfile as sf
-                import io
-                def _custom_get_flac_data(self, convert_rate=None, convert_width=None):
-                    wav_data = self.get_wav_data(convert_rate, convert_width)
-                    wav_io = io.BytesIO(wav_data)
-                    data, samplerate = sf.read(wav_io)
-                    flac_io = io.BytesIO()
-                    sf.write(flac_io, data, samplerate, format='FLAC')
-                    return flac_io.getvalue()
-                sr.AudioData.get_flac_data = _custom_get_flac_data
-            except ImportError:
-                pass
 
             with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tmp_in:
                 audio_file.save(tmp_in.name)
                 tmp_in_path = tmp_in.name
 
             text = ""
+            stt_lang = "en-US"
+            stt_engine = "whisper_local"
+            req_lang = str(request.form.get("language") or request.form.get("lang") or "").strip()
             try:
-                recognizer = sr.Recognizer()
-                with sr.AudioFile(tmp_in_path) as source:
-                    audio_data = recognizer.record(source)
-                    raw_text = recognizer.recognize_google(audio_data, language="it-IT", show_all=False)
-                    import re
-                    text = re.sub(r'^(slash\s*|barra\s*|/\s*)', '/', (raw_text or "").strip(), flags=re.IGNORECASE)
-            except sr.UnknownValueError:
-                logger.warning("[WebUI] WebRTC audio transcription could not understand audio.")
+                from hecos.core.audio.stt import SttNotReadyError, transcribe_wav_file
+                text, stt_lang, stt_engine = transcribe_wav_file(
+                    tmp_in_path,
+                    requested_lang=req_lang or None,
+                    audio_cfg=audio_cfg_ov,
+                    system_cfg=sys_cfg,
+                )
+            except SttNotReadyError as nre:
+                logger.info(f"[WebUI] Transcription deferred (SttNotReadyError): {nre}")
+                return jsonify({"ok": False, "stt_not_ready": True, **nre.to_dict(), "error": str(nre)}), 409
+            except PermissionError as pe:
+                logger.warning(f"[WebUI] STT cloud privacy block: {pe}")
+                return jsonify({"ok": False, "error": str(pe), "privacy_blocked": True}), 403
             except Exception as e:
-                logger.error(f"[WebUI] WebRTC transcription error: {e}")
+                logger.error(f"[WebUI] WebRTC transcription error (engine={stt_engine}, lang={stt_lang}): {e}")
+                return jsonify({"ok": False, "error": str(e)}), 500
             finally:
                 if os.path.exists(tmp_in_path):
                     os.remove(tmp_in_path)
 
-            return jsonify({"ok": True, "text": text})
+            return jsonify({"ok": True, "text": text, "language": stt_lang, "engine": stt_engine})
 
         except Exception as exc:
             logger.error(f"[WebUI] transcribe_audio error: {exc}")
@@ -111,7 +148,11 @@ def init_audio_stream_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
             stop_voice()
             
             sm = _sm()
-            if sm: sm.system_speaking = False
+            if sm:
+                sm.system_speaking = False
+                sm.speaking_session_id = None
+                sm.speaking_persona = ""
+                sm.speaking_source = ""
             
             try:
                 from hecos.modules.web_ui.routes_chat import stop_voice_generation
@@ -131,6 +172,14 @@ def init_audio_stream_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
         mode='console': speaks server-side (blocking).
         """
         try:
+            if not _is_global_audio_flag_enabled("voice_status", default=True):
+                logger.info("[WebUI] TTS test blocked: System Voice (F6) is disabled.")
+                return jsonify({
+                    "ok": False,
+                    "error": "System Voice (F6) is disabled.",
+                    "voice_disabled": True,
+                }), 403
+
             data = request.get_json(force=True) or {}
             text = data.get("text", "Test di Hecos, sistema vocale operativo.").strip()
             mode = data.get("mode", "web")
@@ -198,7 +247,7 @@ def init_audio_stream_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                         if k.startswith("xtts_") or k.startswith("piper_") or k.startswith("kokoro_") or k.startswith("fish_"):
                             session_overrides[k] = v
 
-                if preset_voice_overrides:
+                if preset_voice_overrides and not draft_data:
                     for k, v in preset_voice_overrides.items():
                         if v not in (None, "", "unknown"):
                             session_overrides[k] = v
@@ -216,6 +265,7 @@ def init_audio_stream_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                     session_overrides["xtts_speed"] = voice_config["speed"]
                 if "sentence_silence" in voice_config:
                     session_overrides["kokoro_silence"] = voice_config["sentence_silence"]
+                    session_overrides["piper_sentence_silence"] = voice_config["sentence_silence"]
                     session_overrides["piper_silence"] = voice_config["sentence_silence"]
 
             # Preempt any in-progress server TTS playback/synthesis so two generations do not collide

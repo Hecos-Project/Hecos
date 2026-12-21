@@ -5,6 +5,8 @@ DESCRIPTION: Microphone input and speech recognition.
              PTT state is now managed by ptt_bus — this module only reads it.
 """
 
+import array
+import math
 import speech_recognition as sr
 from . import voice
 from hecos.core.logging import logger
@@ -40,6 +42,23 @@ _recognizer.dynamic_energy_threshold = True
 _recognizer.energy_threshold = 450
 _is_calibrated = False
 _persistent_source = None
+
+
+def _is_accidental_ptt_tap(hold_seconds: float, source_name: str) -> bool:
+    """Return True when a hold-style hotkey (e.g. Ctrl+Shift+R reload) was too brief to be speech."""
+    return source_name in ("keyboard_hotkey", "custom_key") and hold_seconds < 0.25
+
+
+def _pcm16_rms(raw_bytes: bytes) -> float:
+    """Compute RMS amplitude on 16-bit signed PCM audio without audioop."""
+    usable = len(raw_bytes) - (len(raw_bytes) % 2)
+    if usable <= 0:
+        return 0.0
+    samples = array.array("h")
+    samples.frombytes(raw_bytes[:usable])
+    if not samples:
+        return 0.0
+    return math.sqrt(sum(s * s for s in samples) / len(samples))
 
 
 def listen(state=None):
@@ -135,10 +154,12 @@ def listen(state=None):
                         return ""
 
                 # Signal PTT START to WebUI (Handled by ptt_bus)
-                logger.info("VOICE", f"[PTT] Recording started. Source: {ptt_bus.get_last_source()} | Device: OS Default")
+                ptt_source = ptt_bus.get_last_source()
+                logger.info("VOICE", f"[PTT] Recording started. Source: {ptt_source} | Device: OS Default")
 
                 # Capture audio while PTT remains active
                 audio_data = bytearray()
+                ptt_hold_start = time.monotonic()
                 while ptt_bus.ptt_active:
                     try:
                         buffer = source.stream.read(source.CHUNK)
@@ -148,7 +169,15 @@ def listen(state=None):
                         return ""
                     if state and not state.listening_status:
                         break
-                
+                ptt_hold_duration = time.monotonic() - ptt_hold_start
+
+                if _is_accidental_ptt_tap(ptt_hold_duration, ptt_source):
+                    logger.info(
+                        "VOICE",
+                        f"[PTT] Ignored brief {ptt_source} tap ({ptt_hold_duration:.2f}s < 0.25s) — likely OS/browser shortcut.",
+                    )
+                    return ""
+
                 # Keep listening for a short 350ms tail to prevent word truncation on fast release
                 if not (state and not state.listening_status):
                     grace_end = time.time() + 0.35
@@ -162,11 +191,18 @@ def listen(state=None):
                 # Signal PTT END to WebUI (Handled by ptt_bus)
 
                 captured_bytes = len(audio_data)
-                logger.info("VOICE", f"[PTT] Capture complete. Bytes: {captured_bytes} | SampleRate: {source.SAMPLE_RATE} | Width: {source.SAMPLE_WIDTH}")
+                logger.info("VOICE", f"[PTT] Capture complete. Bytes: {captured_bytes} | Hold: {ptt_hold_duration:.2f}s | SampleRate: {source.SAMPLE_RATE} | Width: {source.SAMPLE_WIDTH}")
 
-                if captured_bytes < 4000:  # Too short to be a phrase
-                    logger.info("VOICE", f"[PTT] Cancelled: audio too short ({captured_bytes} bytes).")
+                min_bytes = max(4000, int((source.SAMPLE_RATE or 16000) * (source.SAMPLE_WIDTH or 2) * 0.40))
+                if captured_bytes < min_bytes:  # Too short to be a phrase
+                    logger.info("VOICE", f"[PTT] Cancelled: audio too short ({captured_bytes} < {min_bytes} bytes).")
                     return ""
+
+                if source.SAMPLE_WIDTH == 2:
+                    rms = _pcm16_rms(bytes(audio_data))
+                    if rms < 60.0:
+                        logger.info("VOICE", f"[PTT] Cancelled: near-silence audio (rms={rms:.1f}).")
+                        return ""
 
                 logger.info("VOICE", "[PTT] Sending to Google STT...")
                 audio = sr.AudioData(bytes(audio_data), source.SAMPLE_RATE, source.SAMPLE_WIDTH)
@@ -176,14 +212,19 @@ def listen(state=None):
                 return ""
 
             try:
-                text = _recognizer.recognize_google(audio, language="it-IT", show_all=False)
-                logger.info("VOICE", f"[PTT] Transcribed: '{text}'")
-                import re
-                clean_text = text.strip()
-                clean_text = re.sub(r'^(slash\s*|barra\s*|/\s*)', '/', clean_text, flags=re.IGNORECASE)
+                from hecos.core.audio.stt import transcribe_audio_data
+                clean_text, stt_lang, stt_engine = transcribe_audio_data(
+                    audio,
+                    audio_cfg=conf if conf else None,
+                    recognizer=_recognizer,
+                )
+                if not clean_text:
+                    logger.info("VOICE", f"[STT] No speech detected (engine={stt_engine}, lang={stt_lang}).")
+                    return ""
+                logger.info("VOICE", f"[STT] Transcribed ({stt_engine}, {stt_lang}): '{clean_text}'")
                 return clean_text
             except sr.UnknownValueError:
-                logger.info("VOICE", "[PTT] Google STT: speech not understood.")
+                logger.info("VOICE", "[PTT] STT: speech not understood.")
                 return ""
                 
         except Exception as inner_e:

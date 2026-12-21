@@ -56,24 +56,45 @@ def load_vision_config(force_reload: bool = False) -> dict:
                 # Fallback 3: hardcoded safe defaults
                 _VISION_CFG_CACHE = {
                     "enabled": True,
-                    "max_resolution_px": 512,
-                    "jpeg_quality": 80,
+                    "max_resolution_px": 0,
+                    "jpeg_quality": 90,
                     "timeout_seconds": 5,
                     "bridge": {
                         "enabled": True,
                         "mode": "auto",
+                        "cloud_enabled": False,
                         "cloud_model": "gemini/gemini-2.5-flash",
                         # "default" means: use the active Ollama model from system.yaml
                         "local_model": "default",
-                        "inspection_prompt": "Descrivi in dettaglio e in modo oggettivo gli elementi visivi dell'immagine: soggetti, azioni, testo visibile, colori, ambiente e dettagli salienti."
+                        "inspection_prompt_preset": "standard",
+                        "inspection_prompt": "Describe in detail and objectively the visual elements of the image: subjects, actions, visible text, colors, setting, and notable details."
                     },
                     "net_search": {
                         "verify_results": True,
                         "max_thumbnails": 4
-                    }
+                    },
+                    "anti_hallucination_guard_enabled": True,
+                    "anti_hallucination_prompt": "",
                 }
 
     return _VISION_CFG_CACHE
+
+
+def get_vision_anti_hallucination_directive(cfg: Optional[dict] = None) -> str:
+    """Return the active anti-hallucination directive text if enabled, else ''."""
+    vcfg = cfg if isinstance(cfg, dict) else load_vision_config()
+    if not isinstance(vcfg, dict):
+        return ""
+    if vcfg.get("anti_hallucination_guard_enabled", True) is False:
+        return ""
+    raw = str(vcfg.get("anti_hallucination_prompt") or "").strip()
+    if raw:
+        return raw
+    try:
+        from hecos.config.schemas.vision_schema import DEFAULT_VISION_ANTI_HALLUCINATION_PROMPT
+        return DEFAULT_VISION_ANTI_HALLUCINATION_PROMPT
+    except Exception:
+        return ""
 
 
 def reload_vision_config() -> dict:

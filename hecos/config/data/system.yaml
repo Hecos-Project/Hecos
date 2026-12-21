@@ -8,10 +8,14 @@ ai:
     '4': antonio_meloni
     '5': atlas_man
     '6': dummy_null
-    '7': motoko_kusanagi
-    '8': nova_x-01
-    '9': sebastian_pro
-    '10': urania_teacher
+    '7': hecos_presenter
+    '8': hecos_teacher
+    '9': motoko_kusanagi
+    '10': nova_x-01
+    '11': sebastian_pro
+    '12': urania_9800_presenter
+    '13': urania_presenter
+    '14': urania_teacher
   save_special_instructions: true
   special_instructions: Ricorda che devi sempre parlare in italiano, non in inglese.
     Scrivi sempre e solo in lingua italiana - a meno che non si tratti della generazione
@@ -243,4 +247,6 @@ hpm:
   repositories:
   - name: Hecos Official
     url: https://hecos-project.github.io/store/index.json
+  - name: Hecos Elite
+    url: https://github.com/Hecos-Project/Hecos-Elite
   restart_mode: auto_batch

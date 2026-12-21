@@ -836,34 +836,93 @@
         ]
     },
     "AUTOMATION": {
-        "description": "PC Automation: control the mouse, keyboard, and application windows. Use with desktop_screenshot for a full see-and-act loop.",
+        "description": "Full PC control: mouse movement, keyboard input, window management, and Windows Accessibility API for reading browser tabs and UI controls. Combine with WEBCAM desktop_screenshot for a full see-and-act loop. Requires Windows for UIAutomation features (browser tabs, window controls); mouse/keyboard works cross-platform.",
         "commands": {
-            "click": "Clicks the mouse at the given screen coordinates.",
-            "click_text": "Locates text on the screen via OCR and clicks it.",
-            "drag": "Clicks and drags from one position to another.",
-            "focus_browser_tab": "Clicks on a browser tab whose title contains the given text fragment (case-insensitive).",
-            "focus_window": "Brings a window to the foreground by partial title match.",
-            "get_browser_tabs": "Returns the titles of all currently open tabs in Chrome, Edge, Opera, or Brave.",
-            "get_mouse_position": "Returns the current mouse cursor coordinates (x, y).",
-            "get_screen_size": "Returns the screen resolution (width x height in pixels).",
-            "hotkey": "Executes a keyboard shortcut by holding multiple keys simultaneously.",
-            "list_windows": "Returns a list of all currently visible window titles.",
-            "maximize_window": "Maximizes a window by partial title match.",
-            "minimize_window": "Minimizes a window by partial title match.",
-            "move_to": "Moves the mouse cursor to the specified screen coordinates.",
-            "press_key": "Presses and releases a single key.",
-            "read_window_controls": "Reads the UI control tree (buttons, inputs, links) of an application window.",
-            "scroll": "Scrolls the mouse wheel at the specified position.",
-            "type_and_enter": "Types the given text and immediately presses Enter.",
-            "type_text": "Types the given text as simulated keystrokes."
+            "get_screen_size": "Returns the current screen resolution in pixels (width x height). Use to determine valid coordinate boundaries before clicking.",
+            "get_mouse_position": "Returns the current mouse cursor position as (x, y) pixel coordinates.",
+            "move_to": "Smoothly moves the mouse cursor to the specified absolute screen coordinates.",
+            "click_text": "Scans the screen using local OCR to find a specific text string and clicks on its exact bounding box center. Prefer this over guessing x, y coordinates when trying to click labeled buttons, tabs, or menus.",
+            "click": "Clicks the mouse at the specified screen coordinates. Use desktop_screenshot first to identify the target position.",
+            "scroll": "Scrolls the mouse wheel at the specified position. Positive clicks scroll up, negative scroll down.",
+            "drag": "Performs a click-and-drag from one screen position to another. Useful for moving files, selecting text, or adjusting sliders.",
+            "type_text": "Simulates keyboard typing of the given text, character by character. Does NOT press Enter — use type_and_enter for that.",
+            "press_key": "Presses and releases a single keyboard key. Valid keys include: enter, esc, tab, space, backspace, delete, up, down, left, right, home, end, f1-f12, ctrl, alt, shift, win.",
+            "hotkey": "Executes a keyboard shortcut by pressing multiple keys simultaneously. Common examples: ['ctrl','c'] (copy), ['ctrl','v'] (paste), ['ctrl','z'] (undo), ['alt','f4'] (close window).",
+            "type_and_enter": "Types the given text and immediately presses Enter. Use for submitting forms, executing terminal commands, or confirming dialogs.",
+            "list_windows": "Returns a list of all currently visible window titles. Always call this before focus_window to find the exact window title.",
+            "focus_window": "Brings a window to the foreground using a partial, case-insensitive title match. Use list_windows first to identify the correct title.",
+            "minimize_window": "Minimizes a window to the taskbar using a partial title match.",
+            "maximize_window": "Maximizes a window to fill the screen using a partial title match.",
+            "get_browser_tabs": "Returns titles of all currently open browser tabs (Chrome, Edge, Opera, Brave) using the Windows Accessibility API. No screenshot needed. Call this FIRST when the user asks to switch to a browser tab.",
+            "focus_browser_tab": "Clicks on a browser tab whose title contains the given fragment. Uses Windows Accessibility API — no coordinate guessing. Call AUTOMATION__get_browser_tabs first to verify the correct tab title.",
+            "read_window_controls": "Reads all interactive controls (buttons, fields, links) from an application window's accessibility tree. Use to understand a GUI's structure before clicking, no screenshot needed."
         },
-        "status": "ONLINE",
+        "status": "ONLINE (DORMANT)",
         "example": "",
-        "routing_instructions": "VISION/AUTOMATION SYNERGY: You DO have 'eyes'! You can interact with the user's screen. When asked to click on something or read the screen, FIRST call WEBCAM__desktop_screenshot. The system will return the image to your context. THEN analyze the image to find the exact (x, y) coordinates. FINALLY, call AUTOMATION__move_to or AUTOMATION__click with those coordinates.",
+        "routing_instructions": "",
         "is_class_based": true,
-        "icon": "",
+        "is_lazy": true,
+        "icon": "<i class=\"fas fa-magic\"></i>",
         "category": "PLUGINS",
-        "slash_commands": []
+        "module_type": "core_module",
+        "slash_commands": [
+            {
+                "aliases": [
+                    "/type",
+                    "/write"
+                ],
+                "description": "Simulates typing text on the keyboard",
+                "example": "/type Hello world!",
+                "icon": "⌨️",
+                "id": "type",
+                "manifest_version": "1",
+                "method": "type_text",
+                "requires_args": true,
+                "usage": "/type <text>"
+            },
+            {
+                "aliases": [
+                    "/click_text",
+                    "/click_word"
+                ],
+                "description": "Finds text on the screen (OCR) and clicks it",
+                "example": "/click_text Submit",
+                "icon": "🖱️",
+                "id": "click_text",
+                "manifest_version": "1",
+                "method": "click_text",
+                "requires_args": true,
+                "usage": "/click_text <text>"
+            },
+            {
+                "aliases": [
+                    "/hotkey",
+                    "/shortcut"
+                ],
+                "description": "Executes a combination of keys (separated by + or comma)",
+                "example": "/hotkey ctrl+c",
+                "icon": "⚡",
+                "id": "hotkey",
+                "manifest_version": "1",
+                "method": "hotkey",
+                "requires_args": true,
+                "usage": "/hotkey <keys>"
+            },
+            {
+                "aliases": [
+                    "/focus",
+                    "/window"
+                ],
+                "description": "Brings a window to the foreground by its title",
+                "example": "/focus chrome",
+                "icon": "🪟",
+                "id": "focus",
+                "manifest_version": "1",
+                "method": "focus_window",
+                "requires_args": true,
+                "usage": "/focus <title>"
+            }
+        ]
     },
     "PERSONALITY": {
         "description": "Manage and switch AI personalities (souls) dynamically.",
@@ -954,22 +1013,24 @@
         ]
     },
     "CONTACTS": {
-        "description": "Optimized Address Book plugin for Hecos with rich metadata, WhatsApp integration, and modular structure.",
+        "description": "Address Book plugin",
         "commands": {
-            "find_contact": "Searches the address book and returns matching contacts. Use when the user asks 'chi è X?', 'find the number of Y', 'qual è il telefono di Z', 'cerca il contatto', 'who is...'.",
-            "add_contact": "Creates a new contact in the address book. Use when the user says 'aggiungi contatto', 'salva questo numero', 'add a contact', 'registra il numero di X'.",
-            "update_contact": "Updates fields of an existing contact. IMPORTANT: ALWAYS use find_contact first to get the exact ID or display name before calling this.",
+            "add_contact": "Creates a new contact in the address book.",
+            "add_contact_field": "Adds a multi-value field (e.g., 'telegram_id', 'email', 'pippochat') to a contact.",
             "delete_contact": "Permanently deletes a contact.",
-            "list_contacts": "Lists all contacts. Use 'query' to filter by a specific tag, name, or company."
+            "find_contact": "Searches the address book and returns matching contacts.",
+            "get_emergency_contacts": "Returns prioritized Emergency / ICE, Medical, and Caregiver contacts from the Address Book.",
+            "list_contacts": "Returns a formatted list of contacts, optionally filtered by tag.",
+            "send_message_to_contact": "Sends a message to a contact via the Messenger plugin. Platform e.g., 'telegram', 'whatsapp'.",
+            "send_whatsapp_to_contact": "(Legacy compatibility) Sends a WhatsApp message to a contact via Messenger.",
+            "update_contact": "Updates fields of an existing contact."
         },
-        "status": "ONLINE (DORMANT)",
+        "status": "ONLINE",
         "example": "",
         "routing_instructions": "",
         "is_class_based": true,
-        "is_lazy": true,
-        "icon": "fas fa-address-book",
+        "icon": "",
         "category": "PLUGINS",
-        "module_type": "hpm",
         "slash_commands": []
     },
     "DOCUMENT_READER": {
@@ -1087,24 +1148,6 @@
                 "usage": "/img <description>"
             }
         ]
-    },
-    "TEMPLATES": {
-        "description": "Centralized template manager for communications (Mail, WhatsApp, Telegram).",
-        "commands": {
-            "list_templates": "List all available templates. Channel is optional (e.g. 'whatsapp', 'email', 'telegram', 'discord').",
-            "render_template": "Render a template by replacing its variables and combining header/body/footer. Use this before sending a message if you want to use a specific template.",
-            "create_template": "Creates a new custom HTML/CSS template from scratch. You can include Jinja variables (e.g. {{ title }}). Returns the ID of the new template.",
-            "update_template": "Updates the HTML content of an existing template."
-        },
-        "status": "ONLINE (DORMANT)",
-        "example": "",
-        "routing_instructions": "",
-        "is_class_based": true,
-        "is_lazy": true,
-        "icon": "fa-file-alt",
-        "category": "PLUGINS",
-        "module_type": "hpm",
-        "slash_commands": []
     },
     "LISTS": {
         "description": "Universal List Manager plugin",
@@ -1285,6 +1328,104 @@
             }
         ]
     },
+    "MAP": {
+        "description": "Simple Map Module based on Leaflet and Nominatim.",
+        "commands": {
+            "get_home_location": "Get the lat/lon coordinates of the user's home location",
+            "geocode": "Geocode an address or city into lat/lon coordinates"
+        },
+        "status": "ONLINE (DORMANT)",
+        "example": "",
+        "routing_instructions": "",
+        "is_class_based": true,
+        "is_lazy": true,
+        "icon": "",
+        "category": "PLUGINS",
+        "module_type": "hpm",
+        "slash_commands": []
+    },
+    "MEDIA_PLAYER": {
+        "description": "Universal media player for Hecos. OS-level playback (VLC/mpv), gallery for Drive and Chat, AI-driven playlist management.",
+        "commands": {
+            "play": "Play a media file or URL",
+            "pause": "Pause/resume playback",
+            "stop": "Stop playback",
+            "next_track": "Skip to next track",
+            "prev_track": "Go to previous track",
+            "set_volume": "Set volume (0–100)",
+            "get_status": "Get current playback status",
+            "create_playlist": "Create a named playlist",
+            "add_to_playlist": "Add a file to a playlist",
+            "remove_from_playlist": "Remove a track from a playlist",
+            "delete_playlist": "Delete a playlist",
+            "list_playlists": "List all saved playlists",
+            "get_playlist": "Show playlist contents",
+            "play_playlist": "Load and play a saved playlist",
+            "scan_folder": "Scan a folder for media files"
+        },
+        "status": "ONLINE (DORMANT)",
+        "example": "",
+        "routing_instructions": "",
+        "is_class_based": true,
+        "is_lazy": true,
+        "icon": "fa-play-circle",
+        "category": "PLUGINS",
+        "module_type": "hpm",
+        "slash_commands": [
+            {
+                "id": "play",
+                "manifest_version": "1",
+                "aliases": [
+                    "/play"
+                ],
+                "description": "Play a media file or URL",
+                "usage": "/play <path>",
+                "example": "/play C:\\music\\song.mp3",
+                "icon": "▶️",
+                "method": "play",
+                "requires_args": true
+            },
+            {
+                "id": "stop",
+                "manifest_version": "1",
+                "aliases": [
+                    "/stop"
+                ],
+                "description": "Stop playback",
+                "usage": "/stop",
+                "example": "/stop",
+                "icon": "⏹️",
+                "method": "stop",
+                "requires_args": false
+            },
+            {
+                "id": "pause",
+                "manifest_version": "1",
+                "aliases": [
+                    "/pause"
+                ],
+                "description": "Pause or resume playback",
+                "usage": "/pause",
+                "example": "/pause",
+                "icon": "⏸️",
+                "method": "pause",
+                "requires_args": false
+            },
+            {
+                "id": "playlist",
+                "manifest_version": "1",
+                "aliases": [
+                    "/playlist"
+                ],
+                "description": "List all saved playlists",
+                "usage": "/playlist",
+                "example": "/playlist",
+                "icon": "📋",
+                "method": "list_playlists",
+                "requires_args": false
+            }
+        ]
+    },
     "MERMAID_DIAGRAMS": {
         "description": "Creates, validates, renders, and saves interactive Mermaid diagrams (flowchart, sequence, class, state, ER, Gantt, mindmap) directly in Chat or as .mmd files.",
         "commands": {
@@ -1344,6 +1485,57 @@
         "icon": "",
         "category": "PLUGINS",
         "slash_commands": []
+    },
+    "NOTIFICATIONS": {
+        "description": "Sistema di notifiche per eventi Hecos.",
+        "commands": {
+            "add_destination": "Adds a new notification destination.",
+            "bind_event_destination": "Binds a destination to a system event, so notifications for that event are sent there.",
+            "get_status": "Returns the current status of the Notifications Center.",
+            "list_destinations": "Lists all currently configured notification destinations.",
+            "list_rules": "Lists all system events and which destinations are bound to each.",
+            "remove_destination": "Removes a notification destination by name.",
+            "send_notification": "Sends an ad-hoc notification immediately.",
+            "set_event_template": "Configures an HTML template and its variables for a given event.",
+            "unbind_event_destination": "Removes a destination from a system event."
+        },
+        "status": "ONLINE",
+        "example": "",
+        "routing_instructions": "",
+        "is_class_based": true,
+        "icon": "",
+        "category": "PLUGINS",
+        "slash_commands": [
+            {
+                "id": "notify",
+                "aliases": [
+                    "/notify"
+                ],
+                "description": "Manage notifications: list rules, add/remove destinations, bind events, or send ad-hoc alerts.",
+                "usage": "/notify [list rules | bind <event> to <dest> | add <name> <uri> | send <subject>]",
+                "example": "/notify list rules",
+                "icon": "🔔",
+                "method": "get_status",
+                "args_schema": {},
+                "requires_args": false
+            },
+            {
+                "id": "alert",
+                "aliases": [
+                    "/alert"
+                ],
+                "description": "Send an immediate notification to all configured destinations.",
+                "usage": "/alert <message>",
+                "example": "/alert System backup completed!",
+                "icon": "🔔",
+                "method": "send_notification",
+                "args_schema": {
+                    "subject": "str",
+                    "message": "str"
+                },
+                "requires_args": true
+            }
+        ]
     },
     "REMINDER": {
         "description": "Manage personal reminders with native push notifications, interactive alerts and text-to-speech.",
@@ -1463,180 +1655,56 @@
             }
         ]
     },
-    "SYS_NET": {
-        "description": "Advanced network tools: public IP check, local IPv4/DNS/gateway info, proxy status, ping, traceroute, LAN ARP scan, and internet speed test.",
+    "REMOTE_TRIGGERS": {
+        "description": "",
         "commands": {
-            "get_public_ip": "Get current public outbound IPv4/IPv6 address.",
-            "get_network_info": "Get local network adapter IPv4, Subnet, Gateway, and DNS servers.",
-            "get_proxy_status": "Check Hecos proxy configuration status and live outgoing IP.",
-            "ping_test": "Ping a target domain or IP address.",
-            "scan_local_network": "Run an ARP scan to list active devices on the local LAN.",
-            "traceroute": "Trace network hops and latency to a host.",
-            "check_internet_speed": "Run an internet download/upload speed test.",
-            "set_dns_servers": "Set primary and secondary IPv4 DNS servers (requires Admin).",
-            "reset_dns": "Reset DNS configuration back to automatic DHCP (requires Admin)."
+            "status": "Returns the current status of the Remote Triggers module and PTT bus."
         },
-        "status": "ONLINE (DORMANT)",
-        "example": "",
-        "routing_instructions": "When the user asks for their public IP, local IP/DNS/gateway, proxy status, ping, LAN devices, or internet speed, invoke SYS_NET tools or emit the direct command (/ip, /net_info, /proxy_status, /ping <host>, /lan_scan, /speedtest) on its own line.",
-        "is_class_based": true,
-        "is_lazy": true,
-        "icon": "🌐",
-        "category": "PLUGINS",
-        "module_type": "hpm",
-        "slash_commands": [
-            {
-                "id": "ip",
-                "aliases": [
-                    "/ip",
-                    "/public_ip",
-                    "/mio_ip"
-                ],
-                "description": "Check current public outbound IP address.",
-                "usage": "/ip",
-                "example": "/ip",
-                "icon": "🌐",
-                "category": "PLUGINS",
-                "plugin_tag": "SYS_NET",
-                "method": "slash_ip",
-                "args_schema": {
-                    "raw_args": "str?"
-                },
-                "requires_auth": "any",
-                "requires_args": false,
-                "output_target": "chat"
-            },
-            {
-                "id": "net_info",
-                "aliases": [
-                    "/net_info",
-                    "/rete",
-                    "/ipconfig"
-                ],
-                "description": "Show local IPv4, Subnet, Gateway, DNS, and Hecos proxy configuration.",
-                "usage": "/net_info",
-                "example": "/net_info",
-                "icon": "🖧",
-                "category": "PLUGINS",
-                "plugin_tag": "SYS_NET",
-                "method": "slash_net_info",
-                "args_schema": {
-                    "raw_args": "str?"
-                },
-                "requires_auth": "any",
-                "requires_args": false,
-                "output_target": "chat"
-            },
-            {
-                "id": "proxy_status",
-                "aliases": [
-                    "/proxy_status",
-                    "/stato_proxy"
-                ],
-                "description": "Check Hecos proxy status and verify outgoing IP.",
-                "usage": "/proxy_status",
-                "example": "/proxy_status",
-                "icon": "🛡️",
-                "category": "PLUGINS",
-                "plugin_tag": "SYS_NET",
-                "method": "slash_proxy_status",
-                "args_schema": {
-                    "raw_args": "str?"
-                },
-                "requires_auth": "any",
-                "requires_args": false,
-                "output_target": "chat"
-            },
-            {
-                "id": "ping",
-                "aliases": [
-                    "/ping"
-                ],
-                "description": "Run a network ping test to a domain or IP address.",
-                "usage": "/ping <host>",
-                "example": "/ping google.com",
-                "icon": "📡",
-                "category": "PLUGINS",
-                "plugin_tag": "SYS_NET",
-                "method": "slash_ping",
-                "args_schema": {
-                    "target": "str"
-                },
-                "requires_auth": "any",
-                "requires_args": true,
-                "output_target": "chat"
-            },
-            {
-                "id": "lan_scan",
-                "aliases": [
-                    "/lan_scan",
-                    "/arp_scan"
-                ],
-                "description": "Scan the local LAN via ARP to list connected devices.",
-                "usage": "/lan_scan",
-                "example": "/lan_scan",
-                "icon": "🔎",
-                "category": "PLUGINS",
-                "plugin_tag": "SYS_NET",
-                "method": "slash_lan_scan",
-                "args_schema": {
-                    "raw_args": "str?"
-                },
-                "requires_auth": "any",
-                "requires_args": false,
-                "output_target": "chat"
-            },
-            {
-                "id": "speedtest",
-                "aliases": [
-                    "/speedtest",
-                    "/internet_speed"
-                ],
-                "description": "Measure current internet download/upload speed.",
-                "usage": "/speedtest",
-                "example": "/speedtest",
-                "icon": "🚀",
-                "category": "PLUGINS",
-                "plugin_tag": "SYS_NET",
-                "method": "slash_speedtest",
-                "args_schema": {
-                    "raw_args": "str?"
-                },
-                "requires_auth": "any",
-                "requires_args": false,
-                "output_target": "chat"
-            }
-        ]
-    },
-    "VOICE_FORGE": {
-        "description": "Acoustic Vocal Timbre Sculpting & Forging Studio for Fish Speech S2-Pro.",
-        "commands": {
-            "bake_preset": "Bakes a preset by ID and registers it immediately into Fish Speech.",
-            "list_presets": "Returns a formatted list of all available voice presets in Voice Forge catalog."
-        },
-        "status": "ONLINE",
+        "status": "[REMOTE_TRIGGERS] PTT idle. Last source: keyboard_hotkey.",
         "example": "",
         "routing_instructions": "",
         "is_class_based": true,
         "icon": "",
         "category": "PLUGINS",
-        "slash_commands": [
-            {
-                "id": "voiceforge",
-                "aliases": [
-                    "/voiceforge",
-                    "/forge",
-                    "/timbri"
-                ],
-                "description": "Elenca o forgia timbri vocali originali per Fish Speech",
-                "usage": "/voiceforge",
-                "example": "/voiceforge",
-                "icon": "🎙️",
-                "method": "list_presets",
-                "args_schema": {},
-                "requires_args": false
-            }
-        ]
+        "slash_commands": []
+    },
+    "SYS_NET": {
+        "description": "Strumenti di rete avanzati: IP, Ping, Stato Proxy, Mappatura LAN e VPN/DNS.",
+        "commands": {
+            "check_internet_speed": "Tests the current internet download and upload speed.",
+            "get_network_info": "Runs ipconfig to extract local IPv4, Subnet, Default Gateway, and active DNS servers.",
+            "get_proxy_status": "Reports the current proxy configuration status in Hecos, including the URL and whether it is active.",
+            "get_public_ip": "Interrogates an external service to find the current public outbound IP address.",
+            "ping_test": "Executes a network ping test to the specified target (IP or domain).",
+            "reset_dns": "Restores the DNS configuration of the active network adapter back to DHCP (automatic).",
+            "scan_local_network": "Executes an ARP scan ('arp -a') to discover active devices connected to the same LAN.",
+            "set_dns_servers": "Changes the DNS servers of the active network adapter to bypass ISP level blocking.",
+            "test_proxy": "Tests the configured Proxy by attempting to reach an external service and reports the visible IP.",
+            "traceroute": "Performs a traceroute to show the network path and latency to a host."
+        },
+        "status": "Online",
+        "example": "",
+        "routing_instructions": "",
+        "is_class_based": true,
+        "icon": "",
+        "category": "PLUGINS",
+        "slash_commands": []
+    },
+    "USERS": {
+        "description": "User information and preferences management (LLM Tools)",
+        "commands": {
+            "get_profile": "Retrieves the full profile of a user, including contact details, biography, preferred language and personal information. Use this when you need to know who the user is.",
+            "update_profile": "Updates one or more fields in the user's profile (display_name, email, phone, address, city, bio_notes, preferred_language, real_name, age, birthday, job_main, interests, etc.)."
+        },
+        "status": "ONLINE (DORMANT)",
+        "example": "",
+        "routing_instructions": "",
+        "is_class_based": true,
+        "is_lazy": true,
+        "icon": "",
+        "category": "PLUGINS",
+        "module_type": "hpm",
+        "slash_commands": []
     },
     "WEATHER_PRO": {
         "description": "Real-time weather, rich daily & hourly forecasts (7–14 days), and smart address/profile location resolution.",
@@ -1701,5 +1769,147 @@
         "category": "PLUGINS",
         "module_type": "hpm",
         "slash_commands": []
+    },
+    "WEBCAM_PRO": {
+        "description": "Pro multi-camera WebRTC & NVR widget + autonomous AI/voice tool suite (`WEBCAM_PRO__*`) and HDCS direct commands (`/cam`, `/camzoom`, `/camphoto`, `/scatta`, `/rec`, `/playback`, `/clips`, `/hud`).",
+        "commands": {
+            "camera_power": "Turn Webcam Feed Pro camera on/off, check status, or switch video device.",
+            "view_control": "Adjust zoom, fit, horizontal mirror, framing, video/log height or collapse, and monitor layout.",
+            "capture_photo": "Take a snapshot photo from the live Webcam Feed Pro widget and optionally send it to Chat.",
+            "recording_control": "Start, stop, or inspect NVR/WebRTC MP4 video recording and configure microphone audio or burned-in OSD.",
+            "playback_control": "Switch Live/Playback mode, play/pause/skip clips, set speed, toggle recordings drawer, or open recordings folder.",
+            "recordings_library": "List saved NVR clips, inspect forensic technical specs & SHA-256, export JSON report, or delete a clip.",
+            "hud_and_vision": "Toggle Optical Telemetry HUD features (reticles, YOLO objects, motion bar, logs), speed profile, or Privacy Shutter.",
+            "manage_cameras": "List cameras & CAM-XX IDs, rename a camera slot, or add a new multi-camera tile to Control Room."
+        },
+        "status": "ONLINE (DORMANT)",
+        "example": "",
+        "routing_instructions": "WEBCAM_PRO CONTROL RULE: When the user asks to control the Webcam Feed widget, turn cameras on/off, switch camera sources, rename cameras (e.g. CAM-01 / Camera Ufficio), zoom, mirror, collapse video/logs, start/stop MP4 video recording, switch to Playback mode, inspect or play recorded clips, toggle Optical HUD reticles/YOLO objects/motion/privacy shutter, ALWAYS use `WEBCAM_PRO__*` tools. Use `WEBCAM__desktop_screenshot` only when asked to look at the computer screen.",
+        "is_class_based": true,
+        "is_lazy": true,
+        "icon": "📹",
+        "category": "PLUGINS",
+        "module_type": "hpm",
+        "slash_commands": [
+            {
+                "id": "cam",
+                "manifest_version": "1",
+                "aliases": [
+                    "/cam",
+                    "/camera"
+                ],
+                "description": "Control Webcam Feed Pro camera power, devices, list & rename",
+                "usage": "/cam [start|stop|status|list|add|switch <name>|rename <id> <name>]",
+                "example": "/cam start",
+                "icon": "📹",
+                "method": "_slash_cam",
+                "requires_args": false,
+                "args_schema": {
+                    "args": "str?"
+                }
+            },
+            {
+                "id": "camzoom",
+                "manifest_version": "1",
+                "aliases": [
+                    "/camzoom",
+                    "/zoomcam"
+                ],
+                "description": "Adjust zoom, fit, mirror, framing, or collapse video/logs",
+                "usage": "/camzoom [<zoom>|in|out|fit|mirror|fill|collapse|logs]",
+                "example": "/camzoom 2.0",
+                "icon": "🔍",
+                "method": "_slash_camzoom",
+                "requires_args": false,
+                "args_schema": {
+                    "args": "str?"
+                }
+            },
+            {
+                "id": "camphoto",
+                "manifest_version": "1",
+                "aliases": [
+                    "/camphoto",
+                    "/scatta"
+                ],
+                "description": "Take snapshot from Webcam Feed Pro and attach to Chat",
+                "usage": "/camphoto [CAM-01|nosend]",
+                "example": "/scatta",
+                "icon": "📸",
+                "method": "_slash_camphoto",
+                "requires_args": false,
+                "args_schema": {
+                    "args": "str?"
+                }
+            },
+            {
+                "id": "camrec",
+                "manifest_version": "1",
+                "aliases": [
+                    "/camrec",
+                    "/rec"
+                ],
+                "description": "Start/stop MP4 video recording or toggle mic audio & OSD",
+                "usage": "/rec [start|stop|status|audio on|off|osd on|off]",
+                "example": "/rec start",
+                "icon": "⏺️",
+                "method": "_slash_camrec",
+                "requires_args": false,
+                "args_schema": {
+                    "args": "str?"
+                }
+            },
+            {
+                "id": "camplay",
+                "manifest_version": "1",
+                "aliases": [
+                    "/camplay",
+                    "/playback"
+                ],
+                "description": "Switch Live/Playback mode, play clips, speed, drawer & folder",
+                "usage": "/playback [on|live|latest|next|prev|pause|play|speed <x>|clips|cards|list|folder]",
+                "example": "/playback latest",
+                "icon": "🎬",
+                "method": "_slash_camplay",
+                "requires_args": false,
+                "args_schema": {
+                    "args": "str?"
+                }
+            },
+            {
+                "id": "camclips",
+                "manifest_version": "1",
+                "aliases": [
+                    "/camclips",
+                    "/clips"
+                ],
+                "description": "List, inspect forensic technical info, or delete NVR clips",
+                "usage": "/clips [list|info [filename]|delete <filename>]",
+                "example": "/clips info",
+                "icon": "🗂️",
+                "method": "_slash_camclips",
+                "requires_args": false,
+                "args_schema": {
+                    "args": "str?"
+                }
+            },
+            {
+                "id": "camhud",
+                "manifest_version": "1",
+                "aliases": [
+                    "/camhud",
+                    "/hud"
+                ],
+                "description": "Control Optical HUD overlays, YOLO objects, speed & shutter",
+                "usage": "/hud [on|off|reticles|objects|clear|quiet|balanced|live|shutter open|close]",
+                "example": "/hud objects on",
+                "icon": "🎯",
+                "method": "_slash_camhud",
+                "requires_args": false,
+                "args_schema": {
+                    "args": "str?"
+                }
+            }
+        ]
     }
 }

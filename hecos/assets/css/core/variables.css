@@ -33,6 +33,7 @@
   --surface2:   #1c2033;
   --surface3: #252b46;
   --radius:   10px;
+  --panel-footer-height: 58px;
   --shadow:          0 4px 24px rgba(0,0,0,0.5);
   --shadow-up:       0 -4px 24px rgba(0, 0, 0, 0.4);
   --shadow-glow:     0 0 20px rgba(108, 140, 255, 0.2);

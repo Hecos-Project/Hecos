@@ -17,11 +17,101 @@ from hecos.core.global_presets.merger import merge_soul_into_config
 from hecos.core.llm.brain import generate_response, load_config
 
 
+def _is_commentary_allowed(cfg, event_type: str) -> bool:
+    """Defense-in-depth gate: returns True only if LLM commentary is enabled for this event_type."""
+    if cfg is None or not getattr(cfg, "enabled", True):
+        return False
+    etype = str(event_type or "").strip()
+    if etype == "search_commentary":
+        return bool(getattr(cfg, "commentary_on_search", False)) and bool(getattr(cfg, "live_commentary", True))
+    if etype in ("persona_switched", "new_chat"):
+        return bool(getattr(cfg, "commentary_on_messages", False)) and bool(getattr(cfg, "live_commentary", True))
+    return bool(getattr(cfg, "commentary_on_messages", False))
+
+
+def resolve_presenter_model_info(cfg) -> tuple:
+    """Return (backend_type, model_name, preset_name) effectively used by the Presenter's Global Preset."""
+    base_cfg = copy.deepcopy(load_config() or {})
+    merged_cfg = base_cfg
+    preset_name = ""
+    preset_id = getattr(getattr(cfg, "voice", None), "preset_id", "") or ""
+    if preset_id:
+        soul = get_soul(preset_id)
+        if soul:
+            preset_name = getattr(getattr(soul, "meta", None), "name", "") or preset_id
+            merged_cfg = merge_soul_into_config(base_cfg, soul)
+    try:
+        from hecos.app.model_manager import ModelManager
+        btype, model = ModelManager.get_effective_model_info(merged_cfg)
+    except Exception:
+        btype = merged_cfg.get("backend", {}).get("type", "ollama")
+        model = merged_cfg.get("backend", {}).get(btype, {}).get("model", "")
+    return btype, model, preset_name
+
+
+def unload_presenter_model_if_dedicated(cfg) -> bool:
+    """
+    When Presenter LLM commentary is turned OFF (e.g. Notifications-only or OFF mode),
+    immediately unload the Presenter's Ollama model from VRAM (keep_alive=0) ONLY IF
+    it is a dedicated model different from the main Chat model.
+    Returns True if an async unload request was dispatched.
+    """
+    try:
+        if getattr(cfg, "enabled", True) and (getattr(cfg, "commentary_on_messages", False) or getattr(cfg, "commentary_on_search", False)):
+            return False
+
+        base_cfg = load_config() or {}
+        p_backend, p_model, _ = resolve_presenter_model_info(cfg)
+        if p_backend != "ollama" or not p_model or p_model == "N/D":
+            return False
+
+        try:
+            from hecos.app.model_manager import ModelManager
+            chat_backend, chat_model = ModelManager.get_effective_model_info(base_cfg)
+        except Exception:
+            chat_backend = base_cfg.get("backend", {}).get("type", "ollama")
+            chat_model = base_cfg.get("backend", {}).get(chat_backend, {}).get("model", "")
+
+        if chat_backend == "ollama" and str(chat_model or "").strip() == str(p_model).strip():
+            logger.info(
+                f"[Presenter] Commentary disabled; model '{p_model}' is shared with Chat "
+                "(keeping Chat VRAM warm, zero Presenter LLM calls)."
+            )
+            return False
+
+        ollama_url = (base_cfg.get("backend", {}).get("ollama", {}).get("url") or "http://localhost:11434").rstrip("/")
+
+        def _unload_worker():
+            try:
+                import requests
+                r = requests.post(
+                    f"{ollama_url}/api/generate",
+                    json={"model": p_model, "prompt": "", "keep_alive": 0, "stream": False},
+                    timeout=5,
+                )
+                if r.status_code == 200:
+                    logger.info(f"[Presenter] Unloaded dedicated Ollama model '{p_model}' from VRAM (commentary disabled).")
+                else:
+                    logger.debug(f"[Presenter] Ollama unload for '{p_model}' returned HTTP {r.status_code}.")
+            except Exception as ue:
+                logger.debug(f"[Presenter] Non-fatal Ollama unload notice for '{p_model}': {ue}")
+
+        threading.Thread(target=_unload_worker, daemon=True, name="PresenterModelUnload").start()
+        return True
+    except Exception as e:
+        logger.debug(f"[Presenter] unload_presenter_model_if_dedicated skipped: {e}")
+        return False
+
+
 def generate_presenter_commentary(cfg, event_type: str, system_prompt: str, user_prompt: str, session_id: Optional[str] = None):
     """
     Generates presenter commentary using the designated model and configuration.
     Runs asynchronously in a background daemon thread.
     """
+    if not _is_commentary_allowed(cfg, event_type):
+        logger.debug(f"[Presenter] Blocked LLM call for '{event_type}': commentary disabled in current mode.")
+        return False
+
     logger.info(f"[Presenter] generate_presenter_commentary called for event_type='{event_type}'")
 
     base_cfg = copy.deepcopy(load_config() or {})
@@ -63,6 +153,9 @@ def generate_presenter_commentary(cfg, event_type: str, system_prompt: str, user
             "\n\n[COMMANDS DISABLED]: You are an observer. Do NOT use slash commands (like /img) "
             "or attempt to execute tools. Provide ONLY text commentary."
         )
+        # Prevent injecting thousands of tool-schema tokens into Presenter LLM calls when commands are disabled
+        merged_cfg['disable_tools'] = True
+        merged_cfg.setdefault('payload_control', {})['send_tools'] = False
 
     # 4. Inject Playbook context (if Playbooks module is installed)
     try:
@@ -93,6 +186,16 @@ def generate_presenter_commentary(cfg, event_type: str, system_prompt: str, user
             # If local backend and event is triggered by user message, stagger slightly
             if btype in ['ollama', 'llamacpp', 'local'] and event_type in ["user_message_sent", "coach_advice", "user_comment"]:
                 time.sleep(1.5)
+
+            # Re-verify live config right before calling the LLM (handles mode switch to Notifications/OFF during stagger)
+            try:
+                from hecos.modules.web_ui.extensions.presenter.config.store import load_presenter_config
+                fresh_cfg = load_presenter_config()
+                if not _is_commentary_allowed(fresh_cfg, event_type):
+                    logger.info(f"[Presenter] Aborted LLM call for '{event_type}': commentary was turned OFF before dispatch.")
+                    return
+            except Exception:
+                pass
 
             logger.info(f"[Presenter] _task started: calling generate_response for '{event_type}'")
             response = generate_response(
@@ -135,4 +238,5 @@ def generate_presenter_commentary(cfg, event_type: str, system_prompt: str, user
 
     threading.Thread(target=_task, daemon=True, name="PresenterLLM").start()
     logger.info(f"[Presenter] LLM thread launched for '{event_type}'")
+    return True
 

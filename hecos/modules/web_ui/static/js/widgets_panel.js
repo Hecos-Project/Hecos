@@ -61,7 +61,7 @@ function _renderWidgetCards(container, widgets) {
             card.className = `widget-card ${pluginOk ? '' : 'plugin-disabled'}`;
             card.dataset.id = w.extension_id;
 
-            const icon = window.getIconForModule ? window.getIconForModule(w.extension_id, w.display_name) : `<i class="fas fa-cube"></i>`;
+            const icon = window.getIconForModule ? window.getIconForModule(w.extension_id, w.display_name, w.icon) : `<i class="${w.icon || 'fas fa-cube'}"></i>`;
 
             // Per-widget prefs — enforce XOR: only one of sidebar/room can be active
             const prefs = w.prefs || {};
@@ -131,29 +131,26 @@ function _renderWidgetCards(container, widgets) {
                                 onclick="setRoomSpan('${w.extension_id}', 2, this)" title="Wide (2 columns)">2×</button>
                     </div>
                 </div>
-                ${w.extension_id === 'telemetry_widget' ? `
-                <!-- Telemetry Hardware Metrics — loaded from package's own TOML, not core plugins.yaml -->
-                <div class="telemetry-extras" style="flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 14px; margin-top:0px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.05);">
-                    <div style="flex-basis:100%; font-size:10px; color:var(--text); text-transform:uppercase; font-weight:700; letter-spacing:0.5px; opacity:0.9; margin-bottom:-5px;"><i class="fas fa-microchip"></i> Hardware Monitoring</div>
+                ${(Array.isArray(w.config_switches) && w.config_switches.length > 0 && w.config_api) ? `
+                <!-- Generic Autonomous Widget Config Switches (rendered from manifest schema) -->
+                <div class="widget-config-extras" data-config-api="${w.config_api}" style="flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 14px; margin-top:0px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.05);">
+                    ${w.config_section_title ? `<div style="flex-basis:100%; font-size:10px; color:var(--text); text-transform:uppercase; font-weight:700; letter-spacing:0.5px; opacity:0.9; margin-bottom:-5px;"><i class="${w.config_section_icon || 'fas fa-sliders-h'}"></i> ${safeTranslate(w.config_section_title)}</div>` : ''}
+                    ${w.config_switches.map(sw => `
                     <div class="widget-toggle-row">
-                        <span class="widget-toggle-lbl">CPU</span>
-                        <label class="switch no-autosave"><input type="checkbox" id="track-cpu-enabled" onchange="toggleTelemetryMetric('track_cpu', this.checked)"><span class="slider"></span></label>
-                    </div>
-                    <div class="widget-toggle-row">
-                        <span class="widget-toggle-lbl">RAM</span>
-                        <label class="switch no-autosave"><input type="checkbox" id="track-ram-enabled" onchange="toggleTelemetryMetric('track_ram', this.checked)"><span class="slider"></span></label>
-                    </div>
-                    <div class="widget-toggle-row">
-                        <span class="widget-toggle-lbl">VRAM</span>
-                        <label class="switch no-autosave"><input type="checkbox" id="track-vram-enabled" onchange="toggleTelemetryMetric('track_vram', this.checked)"><span class="slider"></span></label>
-                    </div>
-                    <div style="flex-basis: 100%; font-size:10.5px; color:var(--yellow); line-height:1.4; opacity:0.9; margin-top: 2px;">
-                        <i class="fas fa-exclamation-triangle"></i> ${safeTranslate('webui_telemetry_warning')}
-                    </div>
+                        <span class="widget-toggle-lbl">${safeTranslate(sw.label || sw.key)}</span>
+                        <label class="switch no-autosave">
+                            <input type="checkbox"
+                                   data-ext-config-api="${w.config_api}"
+                                   data-ext-config-key="${sw.key}"
+                                   onchange="toggleWidgetConfigSwitch(this.dataset.extConfigApi, this.dataset.extConfigKey, this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>`).join('')}
+                    ${w.config_warning ? `<div style="flex-basis: 100%; font-size:10.5px; color:var(--yellow); line-height:1.4; opacity:0.9; margin-top: 2px;"><i class="fas fa-exclamation-triangle"></i> ${safeTranslate(w.config_warning)}</div>` : ''}
                 </div>
                 ` : ''}
             `;
-            if (w.extension_id === 'telemetry_widget') {
+            if (Array.isArray(w.config_switches) && w.config_switches.length > 0 && w.config_api) {
                 card.style.flexWrap = 'wrap';
             }
             container.appendChild(card);
@@ -162,6 +159,7 @@ function _renderWidgetCards(container, widgets) {
             card.dataset.bg_color = w.bg_color || '';
             card.dataset.bg_image = w.bg_image || '';
     });
+    _loadWidgetConfigSwitches();
 }
 
 // ── Channels ────────────────────────────────────────────────────────────────
@@ -362,47 +360,48 @@ async function setRoomSpan(id, span, btnEl) {
     }
 }
 
-// ── Telemetry Extras — Autonomous Package Config (no core plugins.yaml involved) ──
-async function _loadTelemetryWidgetSwitches() {
-    try {
-        const r = await fetch('/api/telemetry_widget/config');
-        if (!r.ok) return;
-        const d = await r.json();
-        const cpu  = document.getElementById('track-cpu-enabled');
-        const ram  = document.getElementById('track-ram-enabled');
-        const vram = document.getElementById('track-vram-enabled');
-        if (cpu)  cpu.checked  = !!d.track_cpu;
-        if (ram)  ram.checked  = !!d.track_ram;
-        if (vram) vram.checked = !!d.track_vram;
-    } catch(e) {
-        console.warn('[TELEMETRY-WIDGET] Could not load config:', e);
+// ── Generic Widget Config Switches — Autonomous Package Config API ──
+async function _loadWidgetConfigSwitches() {
+    const blocks = document.querySelectorAll('.widget-config-extras[data-config-api]');
+    for (const block of blocks) {
+        const apiUrl = block.dataset.configApi;
+        if (!apiUrl) continue;
+        try {
+            const r = await fetch(apiUrl);
+            if (!r.ok) continue;
+            const d = await r.json();
+            block.querySelectorAll('input[data-ext-config-key]').forEach(inp => {
+                const k = inp.dataset.extConfigKey;
+                if (k && Object.prototype.hasOwnProperty.call(d, k)) {
+                    inp.checked = !!d[k];
+                }
+            });
+        } catch(e) {
+            console.warn('[WIDGETS] Could not load autonomous config for', apiUrl, e);
+        }
     }
 }
 
-async function toggleTelemetryMetric(field, enabled) {
-    // Save directly to the package's own TOML via its autonomous API
+async function toggleWidgetConfigSwitch(apiUrl, field, enabled) {
+    if (!apiUrl || !field) return;
     try {
-        const r  = await fetch('/api/telemetry_widget/config');
+        const r = await fetch(apiUrl);
         const current = r.ok ? await r.json() : {};
-        const payload = {
-            track_cpu:  current.track_cpu  || false,
-            track_ram:  current.track_ram  || false,
-            track_vram: current.track_vram || false,
-        };
+        const payload = {};
+        document.querySelectorAll(`input[data-ext-config-api="${apiUrl}"]`).forEach(inp => {
+            const k = inp.dataset.extConfigKey;
+            if (k) payload[k] = Object.prototype.hasOwnProperty.call(current, k) ? !!current[k] : inp.checked;
+        });
         payload[field] = enabled;
-        await fetch('/api/telemetry_widget/config', {
+        await fetch(apiUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
-        console.log(`[TELEMETRY-WIDGET] ${field}=${enabled} saved to package TOML.`);
     } catch(e) {
-        console.warn('[TELEMETRY-WIDGET] Save failed:', e);
+        console.warn('[WIDGETS] Autonomous config save failed for', apiUrl, e);
     }
 }
-
-// Load initial switch states from package config after panel renders
-setTimeout(_loadTelemetryWidgetSwitches, 200);
 
 // ── Init ─────────────────────────────────────────────────────────────────────
 // Add load event listener to execute when the scripts are ready.

@@ -7,12 +7,17 @@
       "risk": "high",
       "available_in": ["ai", "plugin"],
       "implementation": {
-        "core_files": ["plugins/sys_net/main.py"],
-        "entry_points": ["AI Function Calling tramite get_network_info, set_dns_servers, ecc."],
-        "config_keys": []
+        "core_files": [
+          "hecos/hpm/sys_net/main.py",
+          "hecos/hpm/sys_net/core_logic/main.py",
+          "hecos/hpm/sys_net/watchdog/net_watchdog.py",
+          "hecos/hpm/sys_net/watchdog/lan_arp_guard.py"
+        ],
+        "entry_points": ["AI Function Calling tramite get_network_info, set_dns_servers, get_watchdog_status, ecc."],
+        "config_keys": ["companion.network_watchdog"]
       },
-      "verification_step": "Chiedere: 'Qual è il mio IP pubblico?' o 'Cambia i miei DNS su Google' (dovrebbe richiedere avvio come amministratore).",
-      "notes": "Le funzioni di modifica DNS richiedono privilegi di Amministratore di sistema."
+      "verification_step": "Chiedere: 'Qual è il mio IP pubblico?' o verificare lo stato sentinella con get_watchdog_status / test caduta rete.",
+      "notes": "Le funzioni di modifica DNS richiedono privilegi di Amministratore di sistema. Include sottocartella isolata watchdog/ per monitoraggio link, IP pubblico, Proxy/VPN e intrusi ARP LAN."
     },
     {
       "id": "web_ui",

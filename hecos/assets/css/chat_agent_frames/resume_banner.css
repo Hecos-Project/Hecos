@@ -1,0 +1,129 @@
+/* ============================================================================
+ * hecos/assets/css/chat_agent_frames/resume_banner.css
+ * Agent Interruption Recovery Banner (.agent-resume-banner)
+ * ============================================================================ */
+
+.agent-resume-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 8px 24px 0;
+  padding: 10px 14px;
+  border-radius: 4px var(--frame-radius, 11px) var(--frame-radius, 11px) 4px;
+  background: linear-gradient(90deg, rgba(var(--state-warn-rgb), 0.08) 0%, rgba(var(--bg2-rgb), 0.94) 40%);
+  border: 1px solid var(--border);
+  border-left: var(--frame-border-l, 3px) solid var(--state-warn);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.4;
+  backdrop-filter: blur(10px);
+}
+
+.agent-resume-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.agent-resume-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-weight: 600;
+  color: var(--text-strong, var(--text));
+}
+
+.agent-resume-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(var(--state-warn-rgb), 0.16);
+  border: 1px solid rgba(var(--state-warn-rgb), 0.45);
+  color: var(--state-warn);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.agent-resume-preview {
+  color: var(--muted);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-resume-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.agent-resume-file-pill {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(var(--state-ok-rgb), 0.12);
+  border: 1px solid rgba(var(--state-ok-rgb), 0.35);
+  color: var(--state-ok);
+}
+
+.agent-resume-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.agent-resume-btn-go {
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: 1px solid rgba(var(--accent-rgb), 0.58);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.22), rgba(var(--accent2-rgb), 0.18));
+  color: var(--text-strong, var(--text));
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.agent-resume-btn-go i {
+  color: var(--accent);
+}
+
+.agent-resume-btn-go:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.32), rgba(var(--accent2-rgb), 0.26));
+  border-color: var(--accent);
+}
+
+.agent-resume-btn-go:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.agent-resume-btn-dismiss {
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.agent-resume-btn-dismiss:hover {
+  background: rgba(var(--state-err-rgb), 0.1);
+  border-color: rgba(var(--state-err-rgb), 0.4);
+  color: var(--state-err);
+}

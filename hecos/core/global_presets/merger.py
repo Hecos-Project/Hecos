@@ -84,6 +84,12 @@ def merge_soul_into_config(global_config: Dict[str, Any], soul: SoulProfile) -> 
         if aw_dump:
             merged.setdefault('awareness', {}).update(aw_dump)
 
+    # -- Proactive Companion Layer --
+    if hasattr(soul, 'companion') and soul.companion:
+        comp_dump = soul.companion.model_dump(exclude_none=True)
+        if comp_dump:
+            merged.setdefault('companion', {}).update(comp_dump)
+
     # -- Model Layer --
     if soul.model.backend_type:
         if 'backend' not in merged: merged['backend'] = {}
@@ -138,7 +144,8 @@ def merge_soul_into_config(global_config: Dict[str, Any], soul: SoulProfile) -> 
     voice_keys = [
         'xtts_preset', 'xtts_inference_preset', 'xtts_temperature', 'xtts_repetition_penalty', 'xtts_top_k', 
         'xtts_top_p', 'xtts_speed', 'xtts_length_penalty', 'xtts_speaker_wav',
-        'piper_speed', 'piper_noise_scale', 'piper_noise_w',
+        'piper_preset', 'piper_inference_preset', 'piper_speed', 'piper_noise_scale', 'piper_noise_w',
+        'piper_sentence_silence', 'piper_volume',
         'kokoro_preset', 'kokoro_inference_preset', 'kokoro_speed', 'kokoro_voice', 'kokoro_blend_voice',
         'kokoro_alpha', 'kokoro_beta', 'kokoro_silence', 'kokoro_volume', 'kokoro_normalize',
         'fish_preset', 'fish_inference_preset', 'fish_api_url', 'fish_reference_audio', 'fish_reference_text',
@@ -255,6 +262,49 @@ def merge_soul_into_config(global_config: Dict[str, Any], soul: SoulProfile) -> 
                 voice_overrides['kokoro_normalize'] = inf_p['normalize']
     except Exception as e:
         logger.warning(f"[GlobalPresets] Error applying kokoro presets: {e}")
+
+    # Resolve Piper preset defaults and inference preset if specified
+    try:
+        from hecos.core.audio.device_manager import get_audio_config
+        acfg = get_audio_config()
+        p_presets = acfg.get("piper_presets", {})
+        p_inf_presets = acfg.get("piper_inference_presets", {})
+
+        p_inf_name = soul.voice.piper_inference_preset
+        if soul.voice.piper_preset:
+            p_p = p_presets.get(soul.voice.piper_preset)
+            if p_p:
+                if p_p.get('onnx_model'):
+                    voice_overrides.setdefault('onnx_model', p_p['onnx_model'])
+                    if not soul.voice.tts_voice:
+                        merged['ai']['tts_voice'] = p_p['onnx_model']
+                if not p_inf_name and p_p.get('inference_preset'):
+                    p_inf_name = p_p['inference_preset']
+                if 'piper_speed' not in voice_overrides and p_p.get('speed') is not None:
+                    voice_overrides['piper_speed'] = p_p['speed']
+                if 'piper_noise_scale' not in voice_overrides and p_p.get('noise_scale') is not None:
+                    voice_overrides['piper_noise_scale'] = p_p['noise_scale']
+                if 'piper_noise_w' not in voice_overrides and p_p.get('noise_w') is not None:
+                    voice_overrides['piper_noise_w'] = p_p['noise_w']
+                if 'piper_sentence_silence' not in voice_overrides and p_p.get('sentence_silence') is not None:
+                    voice_overrides['piper_sentence_silence'] = p_p['sentence_silence']
+                if 'piper_volume' not in voice_overrides and p_p.get('volume') is not None:
+                    voice_overrides['piper_volume'] = p_p['volume']
+
+        if p_inf_name and p_inf_name in p_inf_presets:
+            inf_p = p_inf_presets[p_inf_name]
+            if 'piper_speed' not in voice_overrides and inf_p.get('speed') is not None:
+                voice_overrides['piper_speed'] = inf_p['speed']
+            if 'piper_noise_scale' not in voice_overrides and inf_p.get('noise_scale') is not None:
+                voice_overrides['piper_noise_scale'] = inf_p['noise_scale']
+            if 'piper_noise_w' not in voice_overrides and inf_p.get('noise_w') is not None:
+                voice_overrides['piper_noise_w'] = inf_p['noise_w']
+            if 'piper_sentence_silence' not in voice_overrides and inf_p.get('sentence_silence') is not None:
+                voice_overrides['piper_sentence_silence'] = inf_p['sentence_silence']
+            if 'piper_volume' not in voice_overrides and inf_p.get('volume') is not None:
+                voice_overrides['piper_volume'] = inf_p['volume']
+    except Exception as e:
+        logger.warning(f"[GlobalPresets] Error applying piper presets: {e}")
 
     if voice_overrides:
         merged['ai'].setdefault('voice_overrides', {}).update(voice_overrides)

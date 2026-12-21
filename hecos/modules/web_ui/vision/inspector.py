@@ -7,11 +7,13 @@ Strictly respects offline boundaries when local mode is selected.
 """
 import os
 import json
+import time
 import logging
 import base64
-from typing import Optional, List
+from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger("hecos.web_ui.vision.inspector")
+_OLLAMA_OFFLINE_BACKOFF: Dict[str, float] = {}
 
 
 def _get_system_config() -> dict:
@@ -41,6 +43,48 @@ def _get_system_config() -> dict:
     return {}
 
 
+def _resolve_effective_backend(cfg: dict) -> tuple[str, str]:
+    """Resolve active (backend_type, model_name) via ModelManager with safe fallback."""
+    try:
+        try:
+            from app.model_manager import ModelManager
+        except ImportError:
+            from hecos.app.model_manager import ModelManager
+        btype, active_m = ModelManager.get_effective_model_info(cfg or {})
+        return str(btype or "ollama").lower(), str(active_m or "")
+    except Exception:
+        b = (cfg or {}).get("backend") or {}
+        src = str(b.get("active_model_source") or b.get("type") or "ollama").lower()
+        m = (b.get(src) or {}).get("model") or ""
+        return src, str(m)
+
+
+def _is_cloud_vision_allowed(
+    bridge_cfg: dict,
+    sys_cfg: dict,
+    *,
+    require_cloud_backend: bool = False,
+) -> tuple[bool, str]:
+    """Verify privacy gates before sending any image to a Cloud Vision Inspector model."""
+    llm_cfg = (sys_cfg or {}).get("llm") or {}
+    if llm_cfg.get("allow_cloud") is False:
+        return False, "global_cloud_disabled"
+
+    cloud_model = str((bridge_cfg or {}).get("cloud_model") or "").strip().lower()
+    if cloud_model in ("disabled", "none", "off"):
+        return False, "cloud_model_disabled"
+
+    if not bool((bridge_cfg or {}).get("cloud_enabled", False)):
+        return False, "cloud_fallback_disabled"
+
+    if require_cloud_backend:
+        active_source, _ = _resolve_effective_backend(sys_cfg)
+        if active_source != "cloud":
+            return False, "active_backend_is_local"
+
+    return True, "ok"
+
+
 def inspect_image(
     image_dict: dict,
     custom_prompt: Optional[str] = None,
@@ -64,6 +108,10 @@ def inspect_image(
         from .config import load_vision_config
         config = load_vision_config()
 
+    if not config.get("enabled", True):
+        logger.debug("[VisionInspector] Multimodal Perception is disabled in config.")
+        return None
+
     bridge_cfg = config.get("bridge", {})
     if not bridge_cfg.get("enabled", True):
         logger.debug("[VisionInspector] Bridge is disabled in config.")
@@ -74,6 +122,13 @@ def inspect_image(
         "inspection_prompt",
         "Describe in detail and objectively the visual elements of the image: subjects, actions, visible text, colors, setting, and notable details."
     )
+    try:
+        from hecos.modules.web_ui.vision.config import get_vision_anti_hallucination_directive
+        guard = get_vision_anti_hallucination_directive(config)
+        if guard and guard not in prompt and "STRICT VISUAL GROUNDING" not in prompt:
+            prompt = f"{prompt.rstrip()}\n\n{guard}"
+    except Exception:
+        pass
 
     # 1. Active Chat Model Mode
     if mode == "active_model":
@@ -87,36 +142,35 @@ def inspect_image(
         logger.info("[VisionInspector] Running in STRICT LOCAL OFFLINE mode (cloud calls forbidden).")
         return _inspect_via_ollama(image_dict, prompt, bridge_cfg)
 
-    # 3. Cloud-Only Mode
+    # 3. Cloud-Only Mode (still gated by cloud_enabled, allow_cloud, and cloud_model != 'disabled')
     if mode == "cloud":
+        sys_cfg = _get_system_config()
+        allowed, reason = _is_cloud_vision_allowed(bridge_cfg, sys_cfg, require_cloud_backend=False)
+        if not allowed:
+            logger.warning(f"[VisionInspector] Cloud mode blocked by privacy policy ({reason}).")
+            return None
         return _inspect_via_cloud(image_dict, prompt, bridge_cfg)
 
-    # 4. Auto Mode: try Local first; fallback to Cloud ONLY if no local model resolves.
-    # If the active chat model is a local Ollama model, 'auto' stays local-only
-    # to respect offline boundaries and avoid unexpected cloud calls.
+    # 4. Auto Mode: try Local first; fallback to Cloud ONLY when cloud_enabled=True AND active backend is cloud.
+    # Preserves strict local/offline boundaries when active model is local Ollama or cloud fallback is off.
     if mode == "auto":
-        local_m = bridge_cfg.get("local_model", "default")
-        # Resolve "default" to the active Ollama model from system config
-        if local_m in ("default", None, ""):
-            cfg = _get_system_config()
-            local_m = (cfg.get("backend") or {}).get("ollama", {}).get("model", "")
+        local_m = str(bridge_cfg.get("local_model", "default") or "default").strip()
+        sys_cfg = _get_system_config()
 
-        active_source = (_get_system_config().get("backend") or {}).get("active_model_source", "ollama")
-
-        if local_m and local_m != "disabled":
+        if local_m.lower() != "disabled":
             desc = _inspect_via_ollama(image_dict, prompt, {**bridge_cfg, "local_model": local_m})
             if desc:
                 return desc
-            # Local failed — only fallback to cloud if explicitly using cloud chat
-            if active_source != "cloud":
-                logger.warning(
-                    "[VisionInspector] Auto mode: local Ollama inspection failed. "
-                    "Cloud fallback suppressed (active model is local). "
-                    "Hint: install a vision-capable Ollama model or switch mode to 'cloud'."
-                )
-                return None
 
-        # Cloud fallback (only if active_model_source=cloud or no local model configured)
+        allowed, reason = _is_cloud_vision_allowed(bridge_cfg, sys_cfg, require_cloud_backend=True)
+        if not allowed:
+            logger.warning(
+                f"[VisionInspector] Auto mode: cloud fallback suppressed ({reason}). "
+                "Local privacy boundary preserved."
+            )
+            return None
+
+        # Cloud fallback (explicitly opted-in AND active chat backend is cloud)
         logger.info("[VisionInspector] Auto mode: falling back to cloud inspector.")
         return _inspect_via_cloud(image_dict, prompt, bridge_cfg)
 
@@ -126,15 +180,17 @@ def inspect_image(
 def _inspect_via_active_model(image_dict: dict, prompt: str) -> Optional[str]:
     """Inspects image using the current active model configured in chat."""
     try:
-        from app.model_manager import ModelManager
         cfg = _get_system_config()
-        btype, active_m = ModelManager.get_effective_model_info(cfg)
+        btype, active_m = _resolve_effective_backend(cfg)
         logger.info(f"[VisionInspector] Inspecting via active chat model: '{active_m}' ({btype})")
 
-        if btype in ("cloud", "hybrid") or ("/" in active_m and not btype == "ollama"):
+        cloud_prefix = active_m.split("/", 1)[0].lower() if "/" in active_m else ""
+        if btype == "cloud" or (btype != "ollama" and cloud_prefix in ("gemini", "openai", "anthropic", "groq")):
+            if ((cfg or {}).get("llm") or {}).get("allow_cloud") is False:
+                logger.warning("[VisionInspector] Active model cloud inspection blocked (llm.allow_cloud=False).")
+                return None
             return _inspect_via_cloud(image_dict, prompt, {"cloud_model": active_m})
-        else:
-            return _inspect_via_ollama(image_dict, prompt, {"local_model": active_m})
+        return _inspect_via_ollama(image_dict, prompt, {"local_model": active_m})
     except Exception as e:
         logger.warning(f"[VisionInspector] Failed inspecting via active chat model: {e}")
         return None
@@ -180,14 +236,29 @@ def _inspect_via_cloud(image_dict: dict, prompt: str, bridge_cfg: dict) -> Optio
             }
         ]
 
+        try:
+            timeout_sec = max(5, int(bridge_cfg.get("timeout_sec") or 35))
+        except (TypeError, ValueError):
+            timeout_sec = 35
+        try:
+            cloud_temp = max(0.0, min(1.5, float(bridge_cfg.get("temperature")))) if bridge_cfg.get("temperature") is not None else 0.2
+        except (TypeError, ValueError):
+            cloud_temp = 0.2
+        completion_kwargs: Dict[str, Any] = {
+            "model": model_name,
+            "messages": messages,
+            "api_key": api_key,
+            "temperature": cloud_temp,
+            "timeout": timeout_sec,
+        }
+        if bridge_cfg.get("num_predict"):
+            try:
+                completion_kwargs["max_tokens"] = max(32, int(bridge_cfg["num_predict"]))
+            except (TypeError, ValueError):
+                pass
+
         logger.info(f"[VisionInspector] Calling cloud vision inspector: model={model_name}")
-        resp = litellm.completion(
-            model=model_name,
-            messages=messages,
-            api_key=api_key,
-            temperature=0.2,
-            timeout=35
-        )
+        resp = litellm.completion(**completion_kwargs)
 
         choice = resp.choices[0] if getattr(resp, "choices", None) else None
         if choice:
@@ -212,107 +283,145 @@ def _inspect_via_cloud(image_dict: dict, prompt: str, bridge_cfg: dict) -> Optio
 
 
 # ---------------------------------------------------------------------------
-# Known text-only / vision-capable model families for Ollama pre-flight check
+# Local Ollama Vision Inspection (delegates capability checks to VisionFactory)
 # ---------------------------------------------------------------------------
-# NOTE: _TEXT_ONLY_KEYWORDS is kept for documentation only — the heuristic
-# now uses _VISION_KEYWORDS as a whitelist plus a runtime Ollama probe.
-_TEXT_ONLY_KEYWORDS = (
-    "mistral", "qwen", "phi", "deepseek", "vicuna",
-    "wizard", "orca", "falcon", "mpt", "starcoder", "codellama",
-    "solar", "yi", "command-r", "nous", "hermes",
-)
-_VISION_KEYWORDS = (
-    # Dedicated vision model families
-    "llava", "moondream", "bakllava", "cogvlm", "minicpm-v",
-    "llama3.2-vision", "llama-3.2-vision", "qwen2-vl", "qwen-vl",
-    "internvl", "phi3-vision", "phi-3-vision", "janus", "pixtral",
-    "mistvision", "bunny", "idefics",
-    # Gemma 4+ supports multimodal natively (confirmed via Ollama API test)
-    "gemma-4", "gemma4",
-    # Gemma 3 (some variants are multimodal)
-    "gemma-3", "gemma3",
-    # llama 3.2 / 4 general (vision variants)
-    "llama-4", "llama4",
-)
-
-# Models explicitly tested and confirmed vision-capable at runtime.
-# Add entries here to bypass the keyword heuristic (namespace/tag stripped).
-_RUNTIME_CONFIRMED_VISION_MODELS: set = set()
 
 
-def _is_ollama_model_vision_capable(model_name: str) -> bool:
-    """
-    Heuristic: returns True if the model name matches a known vision-capable
-    family. Strips namespace prefixes (e.g. 'masska129/gemma-4-abliterated:12b-qat').
-
-    Gemma-4 and newer multi-modal models that may carry text-only-looking
-    name fragments (abliterated, uncensored, etc.) are now correctly identified
-    by the base model family keyword (gemma-4, gemma4, llama-4…).
-    """
-    name_lower = model_name.lower()
-    # Strip namespace (e.g. 'masska129/...' → '...')
-    if "/" in name_lower:
-        name_lower = name_lower.split("/", 1)[-1]
-    # Strip tag (e.g. 'gemma-4-abliterated:12b-qat' → 'gemma-4-abliterated')
-    base = name_lower.split(":")[0]
-
-    # Check runtime confirmed set first
-    if base in _RUNTIME_CONFIRMED_VISION_MODELS:
-        return True
-
-    # Vision-capable keyword whitelist
-    for kw in _VISION_KEYWORDS:
-        if kw in base:
-            return True
-
-    return False
+def _is_ollama_model_vision_capable(model_name: str, ollama_url: str = "") -> bool:
+    """Verify whether an Ollama model natively supports images via VisionFactory."""
+    from hecos.core.llm.vision.factory import ollama_model_has_vision_capability
+    return ollama_model_has_vision_capability(model_name, ollama_url=ollama_url)
 
 
 def _inspect_via_ollama(image_dict: dict, prompt: str, bridge_cfg: dict) -> Optional[str]:
     """Inspects image using a local Ollama multimodal model."""
-    model_name = bridge_cfg.get("local_model", "default")
+    from hecos.core.llm.vision.factory import (
+        find_best_local_ollama_vision_model,
+        resolve_ollama_base_url,
+    )
+
     cfg = _get_system_config()
-
-    if model_name == "default":
-        model_name = (cfg.get("backend") or {}).get("ollama", {}).get("model") or "moondream"
-
-    # Pre-flight: skip text-only models immediately to avoid 30-60s timeout
-    if not _is_ollama_model_vision_capable(model_name):
-        logger.warning(
-            f"[VisionInspector] Model '{model_name}' is text-only — cannot process images. "
-            f"Hint: Install a vision-capable model (moondream, llava, llama3.2-vision) or "
-            f"switch Inspector Mode to 'cloud' or 'auto' in the Multimodal Perception settings."
-        )
+    ollama_url = resolve_ollama_base_url(cfg)
+    now_mono = time.monotonic()
+    if now_mono < _OLLAMA_OFFLINE_BACKOFF.get(ollama_url, 0.0):
         return None
+    raw_model = str(bridge_cfg.get("local_model", "default") or "default").strip()
+    if raw_model.lower().startswith("ollama/"):
+        raw_model = raw_model[7:].strip()
+
+    if raw_model.lower() in ("default", "none", "n/d", ""):
+        preferred = ((cfg.get("backend") or {}).get("ollama") or {}).get("model") or ""
+        model_name = find_best_local_ollama_vision_model(preferred_model=preferred, ollama_url=ollama_url)
+        if not model_name:
+            logger.warning(
+                "[VisionInspector] No local Ollama model with verified vision weights/projector found. "
+                "Install a multimodal Ollama model (e.g. gemma4, qwen3.5 vision, llava, moondream) "
+                "or select 'cloud' in Multimodal Perception settings."
+            )
+            return None
+    else:
+        model_name = raw_model
+        if not _is_ollama_model_vision_capable(model_name, ollama_url=ollama_url):
+            logger.warning(
+                f"[VisionInspector] Configured Ollama model '{model_name}' has no verified vision capability "
+                f"(per /api/show projector/vision weights). Install a vision-capable model or set local_model='default'."
+            )
+            return None
 
     try:
         import requests
-        ollama_url = (cfg.get("backend") or {}).get("ollama", {}).get("url") or "http://localhost:11434"
-        gen_url = f"{ollama_url.rstrip('/')}/api/generate"
+        chat_url = f"{ollama_url.rstrip('/')}/api/chat"
+        ollama_cfg = (cfg.get("backend") or {}).get("ollama") or {}
 
-        payload = {
+        try:
+            num_predict = max(32, int(bridge_cfg.get("num_predict") or 512))
+        except (TypeError, ValueError):
+            num_predict = 512
+        try:
+            timeout_sec = max(5, int(bridge_cfg.get("timeout_sec") or 60))
+        except (TypeError, ValueError):
+            timeout_sec = 60
+
+        try:
+            temp_val = max(0.0, min(1.5, float(bridge_cfg.get("temperature")))) if bridge_cfg.get("temperature") is not None else 0.15
+        except (TypeError, ValueError):
+            temp_val = 0.15
+        options: Dict[str, Any] = {"temperature": temp_val, "num_predict": num_predict}
+        if bridge_cfg.get("repeat_penalty") is not None:
+            try:
+                rp_val = max(0.8, min(1.6, float(bridge_cfg["repeat_penalty"])))
+                if abs(rp_val - 1.0) > 1e-4:
+                    options["repeat_penalty"] = rp_val
+            except (TypeError, ValueError):
+                pass
+        # Optional dedicated num_ctx for fast low-VRAM vision calls (0 = inherit system.yaml num_ctx)
+        override_ctx = bridge_cfg.get("num_ctx") or bridge_cfg.get("local_num_ctx")
+        ctx_val = None
+        if override_ctx not in (None, "", 0, "0"):
+            try:
+                if int(override_ctx) > 0:
+                    ctx_val = int(override_ctx)
+            except (TypeError, ValueError):
+                ctx_val = None
+        if ctx_val is None and ollama_cfg.get("num_ctx") is not None:
+            try:
+                if int(ollama_cfg["num_ctx"]) > 0:
+                    ctx_val = int(ollama_cfg["num_ctx"])
+            except (TypeError, ValueError):
+                pass
+        if ctx_val is not None:
+            options["num_ctx"] = ctx_val
+        if ollama_cfg.get("num_gpu") is not None:
+            try:
+                options["num_gpu"] = int(ollama_cfg["num_gpu"])
+            except (TypeError, ValueError):
+                pass
+
+        payload: Dict[str, Any] = {
             "model": model_name,
-            "prompt": prompt,
-            "images": [image_dict["data_b64"]],
+            "messages": [
+                {
+                    "role": "user",
+                    "content": prompt,
+                    "images": [image_dict["data_b64"]],
+                }
+            ],
             "stream": False,
-            "options": {"temperature": 0.2}
+            "think": False,
+            "options": options,
         }
-        logger.info(f"[VisionInspector] Calling local Ollama vision inspector: model={model_name} url={gen_url}")
-        resp = requests.post(gen_url, json=payload, timeout=60)
+        if ollama_cfg.get("keep_alive") not in (None, ""):
+            payload["keep_alive"] = ollama_cfg["keep_alive"]
+
+        logger.info(
+            f"[VisionInspector] Calling local Ollama vision inspector: model={model_name} "
+            f"url={chat_url} num_ctx={options.get('num_ctx', 'default')} num_predict={num_predict}"
+        )
+        resp = requests.post(chat_url, json=payload, timeout=timeout_sec)
+        if resp.status_code == 400 and "think" in (resp.text or "").lower():
+            payload.pop("think", None)
+            resp = requests.post(chat_url, json=payload, timeout=timeout_sec)
+
         if resp.status_code == 200:
+            _OLLAMA_OFFLINE_BACKOFF.pop(ollama_url, None)
             data = resp.json()
-            response_text = data.get("response", "").strip()
-            if response_text and len(response_text) > 10:
+            msg = data.get("message") or {}
+            response_text = (msg.get("content") or data.get("response") or "").strip()
+            if response_text:
                 logger.info(f"[VisionInspector] Local Ollama inspection succeeded ({len(response_text)} chars)")
                 return response_text
+            logger.warning(f"[VisionInspector] Local Ollama model '{model_name}' returned an empty response.")
         elif resp.status_code == 400:
             logger.warning(
                 f"[VisionInspector] Ollama 400 for model '{model_name}' — "
-                f"model likely does not support multimodal input. Raw: {resp.text[:200]}"
+                f"model rejected multimodal input. Raw: {resp.text[:200]}"
             )
         else:
             logger.warning(f"[VisionInspector] Ollama returned status {resp.status_code}: {resp.text[:200]}")
     except Exception as e:
+        err_str = str(e)
+        if "WinError 10061" in err_str or "ConnectionRefusedError" in err_str or "Failed to establish a new connection" in err_str:
+            _OLLAMA_OFFLINE_BACKOFF[ollama_url] = time.monotonic() + 30.0
         logger.warning(f"[VisionInspector] Local Ollama inspection failed: {e}")
 
     return None

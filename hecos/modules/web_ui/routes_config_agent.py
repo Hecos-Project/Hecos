@@ -11,7 +11,7 @@ import os
 from flask import request, jsonify
 
 
-def init_config_agent_routes(app, root_dir, logger):
+def init_config_agent_routes(app, root_dir, logger, get_sm=None):
     """Register agent.yaml CRUD routes."""
 
     _agent_path = os.path.join(root_dir, "hecos", "config", "data", "agent.yaml")
@@ -39,8 +39,15 @@ def init_config_agent_routes(app, root_dir, logger):
             model = AgentConfig(**incoming)
             if save_yaml(_agent_path, model):
                 invalidate_agent_config_cache()
+                agent_dict = model.model_dump()
+                try:
+                    sm_live = get_sm() if callable(get_sm) else get_sm
+                    if sm_live and hasattr(sm_live, "add_event"):
+                        sm_live.add_event("agent_config_updated", {"agent": agent_dict})
+                except Exception:
+                    pass
                 logger.info("[WebUI] Agent configuration saved successfully.")
-                return jsonify({"ok": True, "agent": model.model_dump()})
+                return jsonify({"ok": True, "agent": agent_dict})
             return jsonify({"ok": False, "error": "Save failed"}), 500
         except Exception as exc:
             logger.error(f"[WebUI] POST /hecos/config/agent error: {exc}")

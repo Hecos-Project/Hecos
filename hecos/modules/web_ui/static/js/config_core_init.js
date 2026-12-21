@@ -350,7 +350,7 @@ function mergeHubPanels(panels) {
     if (added > 0) {
         console.log(`[HubPanels] Merged ${added} HPM panel(s) into hub.`);
         // Re-render to show newly added tabs
-        if (typeof renderConfigHub === 'function') renderConfigHub(window.viewMode || 'list');
+        if (typeof renderConfigHub === 'function') renderConfigHub(window.viewMode || 'wall');
     }
 }
 

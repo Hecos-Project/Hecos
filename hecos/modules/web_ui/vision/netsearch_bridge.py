@@ -13,6 +13,41 @@ from .processor import fetch_image_from_url, bytes_to_b64_dict
 logger = logging.getLogger("hecos.web_ui.vision.netsearch_bridge")
 
 
+def _resolve_netsearch_vision_settings(vision_cfg: dict, explicit_override: bool) -> tuple[bool, int]:
+    """
+    Resolve (verify_results, max_thumbnails) giving priority to Net Search's own config
+    (`plugins.BROWSER.search.vision`) unless the caller explicitly passed an override dict
+    with a `net_search` block.
+    """
+    if explicit_override and isinstance(vision_cfg.get("net_search"), dict):
+        ns_cfg = vision_cfg["net_search"]
+        return (
+            bool(ns_cfg.get("verify_results", True)),
+            max(1, min(12, int(ns_cfg.get("max_thumbnails", 4) or 4))),
+        )
+
+    try:
+        from hecos.modules.net_search.search.config import get_search_config, is_netsearch_package_enabled
+
+        if not is_netsearch_package_enabled():
+            return False, 0
+        scfg = get_search_config() or {}
+        ns_vis = scfg.get("vision") or {}
+        if isinstance(ns_vis, dict) and ns_vis:
+            return (
+                bool(ns_vis.get("verify_results", True)),
+                max(1, min(12, int(ns_vis.get("max_thumbnails", 4) or 4))),
+            )
+    except Exception as exc:
+        logger.debug(f"[NetSearchVisionBridge] Using vision.yaml fallback ({exc})")
+
+    ns_cfg = vision_cfg.get("net_search", {})
+    return (
+        bool(ns_cfg.get("verify_results", True)),
+        max(1, min(12, int(ns_cfg.get("max_thumbnails", 4) or 4))),
+    )
+
+
 def extract_search_session_images(session_id: str, config: Optional[dict] = None) -> List[dict]:
     """
     Loads a search session from SQLite, picks the top media thumbnails,
@@ -25,15 +60,16 @@ def extract_search_session_images(session_id: str, config: Optional[dict] = None
     if not cfg.get("enabled", True):
         return []
 
-    ns_cfg = cfg.get("net_search", {})
-    if not ns_cfg.get("verify_results", True):
-        logger.debug("[NetSearchVisionBridge] Result verification disabled in config.")
+    verify_results, max_thumbs = _resolve_netsearch_vision_settings(cfg, explicit_override=(config is not None))
+    if not verify_results or max_thumbs <= 0:
+        logger.debug("[NetSearchVisionBridge] Result verification disabled in Net Search config.")
         return []
 
-    max_thumbs = ns_cfg.get("max_thumbnails", 4)
     timeout = cfg.get("timeout_seconds", 5)
-    max_px = cfg.get("max_resolution_px", 512)
-    quality = cfg.get("jpeg_quality", 80)
+    raw_max_px = cfg.get("max_resolution_px")
+    max_px = 0 if raw_max_px is None else int(raw_max_px)
+    raw_qual = cfg.get("jpeg_quality")
+    quality = 90 if raw_qual is None else int(raw_qual)
 
     try:
         from hecos.modules.net_search.search.sessions import get_session_store
@@ -49,21 +85,24 @@ def extract_search_session_images(session_id: str, config: Optional[dict] = None
     candidates = []
     seen = set()
 
-    # Pass 1: Media categories (images, videos)
+    # Pass 1: Visual thumbnails (prefer thumbnail_url; allow media_url for image results)
     for r in session.results:
         if len(candidates) >= max_thumbs:
             break
-        url = getattr(r, "thumbnail_url", None) or getattr(r, "media_url", None)
-        if url and url not in seen and url.startswith("http"):
+        cat = str(getattr(r, "category", "") or "").lower()
+        url = getattr(r, "thumbnail_url", None)
+        if not url and cat == "images":
+            url = getattr(r, "media_url", None)
+        if url and url not in seen and str(url).startswith("http"):
             seen.add(url)
             candidates.append((url, r.title or "search_result"))
 
-    # Pass 2: Any result with thumbnail
+    # Pass 2: Any remaining result with thumbnail_url
     for r in session.results:
         if len(candidates) >= max_thumbs:
             break
         url = getattr(r, "thumbnail_url", None)
-        if url and url not in seen and url.startswith("http"):
+        if url and url not in seen and str(url).startswith("http"):
             seen.add(url)
             candidates.append((url, r.title or "search_result"))
 

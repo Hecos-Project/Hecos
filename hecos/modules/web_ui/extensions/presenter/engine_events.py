@@ -61,7 +61,7 @@ class PresenterEventHandler:
 
     def on_search_started(self, event: Dict[str, Any]):
         cfg = self.cfg
-        if not cfg.enabled or not getattr(cfg, "live_commentary", True) or not getattr(cfg, "commentary_on_search", True):
+        if not cfg.enabled or not getattr(cfg, "search_notifications_enabled", True):
             return
         payload = event.get("payload", {})
         query = payload.get("query", "")
@@ -71,12 +71,14 @@ class PresenterEventHandler:
 
     def on_search_completed(self, event: Dict[str, Any]):
         cfg = self.cfg
-        if not cfg.enabled or not getattr(cfg, "live_commentary", True):
+        if not cfg.enabled:
             return
 
-        # If search presenter is disabled/collapsed, skip all work & LLM generation completely
-        if not getattr(cfg, "commentary_on_search", True):
-            logger.info("[Presenter] NetSearch presenter is OFF/collapsed. Skipping search milestone & commentary generation.")
+        allow_search_notifs = bool(getattr(cfg, "search_notifications_enabled", True))
+        allow_search_llm = bool(getattr(cfg, "commentary_on_search", False)) and bool(getattr(cfg, "live_commentary", True))
+
+        if not allow_search_notifs and not allow_search_llm:
+            logger.debug("[Presenter] NetSearch presenter is OFF. Skipping search milestone & commentary generation.")
             return
 
         payload = event.get("payload", {})
@@ -86,10 +88,11 @@ class PresenterEventHandler:
         mode = payload.get("mode", "clear")
 
         sec_str = f"{dur/1000:.1f}s" if dur >= 1000 else f"{dur}ms"
-        status_text = f"[NetSearch] Search complete: {total} sources indexed in {sec_str} for '{query}'."
-        add_feed_entry("search_milestone", status_text, session_id=None, persist=cfg.feed.persist)
+        if allow_search_notifs:
+            status_text = f"[NetSearch] Search complete: {total} sources indexed in {sec_str} for '{query}'."
+            add_feed_entry("search_milestone", status_text, session_id=None, persist=cfg.feed.persist)
 
-        if getattr(cfg.voice, "enabled", False) or getattr(cfg, "commentary_on_search", True):
+        if allow_search_llm:
             sys_prompt = (
                 "You are the Hecos Presenter. Provide a brief, punchy, 1-2 sentence commentary "
                 "on the search that just completed. Keep it concise, expressive and direct."
@@ -102,8 +105,9 @@ class PresenterEventHandler:
         pass
 
     def on_progress_event(self, event: Dict[str, Any]):
-        """Direct feed entries for system progress milestones (downloads, installations, tasks)."""
-        if not self.cfg.enabled:
+        """Direct feed entries for system progress milestones (downloads, installations, tasks). Zero LLM cost."""
+        cfg = self.cfg
+        if not cfg.enabled or not getattr(cfg, "notifications_enabled", True):
             return
 
         payload = event.get("payload", {})
@@ -116,7 +120,8 @@ class PresenterEventHandler:
         percent = payload.get("percent", 0.0)
         source = payload.get("source", "SYSTEM")
 
-        last_state, last_phase = self._progress_seen.get(task_id, (None, None))
+        last_state, last_phase, last_bucket = self._progress_seen.get(task_id, (None, None, -1))
+        pct_bucket = int(float(percent or 0.0) // 25) * 25
 
         try:
             from hecos.core.progress.sinks.logger_sink import _render_bar
@@ -127,7 +132,7 @@ class PresenterEventHandler:
         # 1. Terminal events
         if state in ("done", "error", "cancelled"):
             if last_state != state:
-                self._progress_seen[task_id] = (state, phase_key)
+                self._progress_seen[task_id] = (state, phase_key, 100)
                 if state == "done":
                     text = f"✅ [{source}] '{title}' {_render_bar(100.0, 16)} 100% - completed successfully."
                 elif state == "cancelled":
@@ -138,16 +143,21 @@ class PresenterEventHandler:
                 add_feed_entry("progress_milestone", text, session_id=None, persist=self.cfg.feed.persist)
             return
 
-        # 2. Start or Phase change
+        # 2. Start, phase change, or 25% milestone advance
+        phase_msg = phase.get("message") or payload.get("message") or ""
         if last_state is None:
-            self._progress_seen[task_id] = (state, phase_key)
+            self._progress_seen[task_id] = (state, phase_key, pct_bucket)
             msg = f"⏳ [{source}] Operation started: '{title}' {_render_bar(percent, 16)} {percent:.0f}%"
             add_feed_entry("progress_milestone", msg, session_id=None, persist=self.cfg.feed.persist)
         elif phase_key and phase_key != last_phase:
-            self._progress_seen[task_id] = (state, phase_key)
-            phase_msg = phase.get("message") or ""
+            self._progress_seen[task_id] = (state, phase_key, max(last_bucket, pct_bucket))
             detail = f" - {phase_msg}" if phase_msg else ""
             msg = f"⚙️ [{source}] {title} {_render_bar(percent, 16)} {percent:.0f}% - Phase '{phase_label}'{detail}"
+            add_feed_entry("progress_milestone", msg, session_id=None, persist=self.cfg.feed.persist)
+        elif pct_bucket >= 50 and pct_bucket > last_bucket:
+            self._progress_seen[task_id] = (state, phase_key, pct_bucket)
+            detail = f" - {phase_msg}" if phase_msg else ""
+            msg = f"⚙️ [{source}] {title} {_render_bar(percent, 16)} {percent:.0f}%{detail}"
             add_feed_entry("progress_milestone", msg, session_id=None, persist=self.cfg.feed.persist)
 
     def on_user_message_sent(self, event: Dict[str, Any]):

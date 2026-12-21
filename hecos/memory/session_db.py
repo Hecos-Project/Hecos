@@ -52,7 +52,8 @@ def migrate_schema():
             updated_at  TEXT NOT NULL,
             privacy_mode TEXT DEFAULT 'normal',
             is_incognito INTEGER DEFAULT 0,
-            is_archived  INTEGER DEFAULT 0
+            is_archived  INTEGER DEFAULT 0,
+            is_pinned    INTEGER DEFAULT 0
         )
     """)
 
@@ -69,6 +70,9 @@ def migrate_schema():
     if "is_archived" not in sess_cols:
         cur.execute("ALTER TABLE sessions ADD COLUMN is_archived INTEGER DEFAULT 0")
         logger.info("[SESSION] Added is_archived column to sessions table.")
+    if "is_pinned" not in sess_cols:
+        cur.execute("ALTER TABLE sessions ADD COLUMN is_pinned INTEGER DEFAULT 0")
+        logger.info("[SESSION] Added is_pinned column to sessions table.")
 
     if has_history:
         cur.execute("DELETE FROM history WHERE session_id IN (SELECT id FROM sessions WHERE privacy_mode IN ('auto_wipe', 'incognito'))")

@@ -1,0 +1,198 @@
+/* ============================================================================
+ * hecos/assets/css/chat_agent_frames/message_actions.css
+ * Message Action Bar, Inline Edit, Reasoning (<think>) Drawer & TTS Progress
+ * ============================================================================ */
+
+@keyframes traceSlideFadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.msg-actions {
+  display: none;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 0 2px;
+  flex-wrap: wrap;
+}
+
+.msg:hover .msg-actions,
+.msg-actions.visible {
+  display: flex;
+}
+
+.msg-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.msg-action-btn:hover {
+  background: var(--glass-b);
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.msg-action-btn.think-btn {
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.1);
+  border-color: rgba(var(--accent-rgb), 0.3);
+}
+
+.msg-action-btn.think-btn:hover {
+  background: rgba(var(--accent-rgb), 0.2);
+}
+
+.think-content-expanded {
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  background: rgba(var(--bg2-rgb), 0.78);
+  border: 1px solid var(--border);
+  border-left: var(--frame-border-l, 3px) solid var(--state-synth, var(--accent2));
+  border-radius: 4px var(--frame-radius, 11px) var(--frame-radius, 11px) 4px;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+  animation: traceSlideFadeIn 0.22s ease-out;
+}
+
+.msg-action-btn.danger:hover {
+  background: rgba(var(--state-err-rgb), 0.12);
+  border-color: rgba(var(--state-err-rgb), 0.45);
+  color: var(--state-err);
+}
+
+.msg-edit-wrap {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.msg-edit-wrap.active {
+  display: flex;
+}
+
+.msg-edit-textarea {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 14px;
+  line-height: 1.6;
+  padding: 10px 12px;
+  resize: vertical;
+  min-height: 60px;
+  outline: none;
+}
+
+.msg-edit-controls {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.msg-edit-confirm {
+  padding: 5px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(var(--accent-rgb), 0.55);
+  background: rgba(var(--accent-rgb), 0.18);
+  color: var(--text-strong, var(--text));
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.msg-edit-confirm:hover {
+  background: rgba(var(--accent-rgb), 0.28);
+  border-color: var(--accent);
+}
+
+.msg-edit-cancel {
+  padding: 5px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.msg-edit-cancel:hover {
+  color: var(--text);
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+
+/* TTS Progress Bar */
+.tts-progress-container {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  width: 100%;
+  max-width: 300px;
+}
+
+.tts-progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.tts-cancel-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 4px;
+  font-size: 12px;
+  transition: color 0.2s;
+}
+
+.tts-cancel-btn:hover {
+  color: var(--state-err);
+}
+
+.tts-progress-track {
+  width: 100%;
+  height: 6px;
+  background: var(--bg2);
+  border-radius: 3px;
+  overflow: hidden;
+  position: relative;
+}
+
+.tts-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 3px;
+  width: 0%;
+  transition: width 0.3s ease-out;
+  box-shadow: 0 0 6px rgba(var(--accent-rgb), 0.5);
+}

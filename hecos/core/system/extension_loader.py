@@ -7,6 +7,7 @@ Each extension follows the same manifest contract as a plugin.
 """
 
 import os
+import re
 import json
 import importlib.util
 from hecos.core.logging import logger
@@ -16,6 +17,64 @@ _extension_registry = {}
 
 # Lazy paths for JIT loading: {(plugin_tag, ext_id): abs_path_to_main.py}
 _extension_paths = {}
+
+# Optional dynamic multi-instance slot providers registered by widget packages:
+# {base_ext_id: callable() -> dict[slot_id, {"id": str, "name": str, "preselect": str, ...}]}
+_widget_slot_providers = {}
+
+
+def register_widget_slot_provider(ext_id: str, provider_fn):
+    """Register a backend slot-discovery callback for a multi-instance widget."""
+    if ext_id and callable(provider_fn):
+        _widget_slot_providers[str(ext_id).strip()] = provider_fn
+
+
+def get_widget_slots(ext_id: str) -> dict:
+    """Query dynamic slots declared by an extension slot provider, if registered."""
+    fn = _widget_slot_providers.get(str(ext_id or "").strip())
+    if not callable(fn):
+        return {}
+    try:
+        res = fn()
+        return res if isinstance(res, dict) else {}
+    except Exception as exc:
+        logger.debug("EXT_LOADER", f"Slot provider failed for [{ext_id}]: {exc}")
+        return {}
+
+
+_ICON_CLASS_RE = re.compile(r"^(?:fa[srbl]?\s+)?fa-[a-z0-9-]+$", re.IGNORECASE)
+
+
+def resolve_widget_icon(raw_icon) -> str:
+    """Validate and normalize a manifest icon class without hardcoded widget fallbacks."""
+    if isinstance(raw_icon, str):
+        cleaned = raw_icon.strip()
+        if re.match(r"^fa[srbl]?\s+fa-[a-z0-9-]+$", cleaned, re.IGNORECASE):
+            return cleaned
+        if _ICON_CLASS_RE.match(cleaned):
+            return f"fas {cleaned}"
+    return "fas fa-cube"
+
+
+def resolve_widget_display_text(raw_text, ext_id: str = "", default_empty: str = "") -> str:
+    """Translate a manifest display_name/description key cleanly without leaving raw underscores."""
+    candidate = str(raw_text or "").strip()
+    if candidate:
+        try:
+            from hecos.core.i18n.translator import t
+            translated = t(candidate)
+            if translated and translated != candidate:
+                return str(translated).strip()
+        except Exception:
+            pass
+        if " " in candidate or "_" not in candidate:
+            return candidate
+        cleaned = re.sub(r"^(?:ext|hub_mod|webui)_", "", candidate)
+        cleaned = re.sub(r"_(?:title|desc)$", "", cleaned)
+        return cleaned.replace("_", " ").strip().title() or candidate
+    if default_empty is not None and default_empty != "":
+        return str(default_empty)
+    return str(ext_id or "").replace("_", " ").strip().title()
 
 
 def discover_extensions(plugin_tag: str, plugin_dir: str):
@@ -43,10 +102,18 @@ def discover_extensions(plugin_tag: str, plugin_dir: str):
             continue
 
         try:
-            with open(manifest_path, "r", encoding="utf-8") as f:
+            with open(manifest_path, "r", encoding="utf-8-sig") as f:
                 manifest = json.load(f)
 
             ext_id = manifest.get("extension_id", ext_name)
+
+            locales_dir = os.path.join(ext_dir, "locales")
+            if os.path.isdir(locales_dir):
+                try:
+                    from hecos.core.i18n.translator import register_package_locales
+                    register_package_locales(locales_dir)
+                except Exception as loc_exc:
+                    logger.error(f"EXT_LOADER: Failed to register locales for {ext_id}: {loc_exc}")
 
             if plugin_tag not in _extension_registry:
                 _extension_registry[plugin_tag] = {}
@@ -212,7 +279,14 @@ def get_all_widgets(config: dict = None) -> list:
             order_index = None
 
         enriched = dict(manifest)
+        raw_display = manifest.get("display_name") or ext_id
+        raw_desc = manifest.get("description") or ""
         enriched["extension_id"]  = ext_id
+        enriched["display_name_key"] = str(raw_display)
+        enriched["description_key"]  = str(raw_desc)
+        enriched["display_name"]  = resolve_widget_display_text(raw_display, ext_id)
+        enriched["description"]   = resolve_widget_display_text(raw_desc, "", default_empty="") if raw_desc else ""
+        enriched["icon"]          = resolve_widget_icon(manifest.get("icon"))
         enriched["plugin_active"] = plugin_active
         enriched["enabled"]       = prefs.get("enabled", manifest.get("enabled", True))
         enriched["visible"]       = prefs.get("visible", manifest.get("visible", False))

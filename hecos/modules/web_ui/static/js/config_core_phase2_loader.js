@@ -17,7 +17,7 @@
     'use strict';
 
     const V = window.VERSION || window.HECOS_VERSION || Date.now();
-    const VER = `?v=${V}-wmode1`;
+    const VER = `?v=${V}-ux2`;
 
     // ── Phase 2 script list — loaded AFTER hub menu is visible ────────────────
     // Order matters within each batch (dependency chain).
@@ -35,6 +35,7 @@
         [
             `/static/js/hecos_file_picker.js${VER}`,
             `/static/js/config_audio/ca_core.js${VER}`,
+            `/static/js/config_audio/ca_stt.js${VER}`,
             `/static/js/config_audio/ca_modals.js${VER}`,
             `/static/js/config_audio/ca_tts_testing.js${VER}`,
             `/static/js/config_audio/ca_piper_presets.js${VER}`,
@@ -47,6 +48,7 @@
             `/static/js/config_audio/ca_xtts_presets.js${VER}`,
             `/static/js/config_audio/ca_xtts_inference.js${VER}`,
             `/static/js/config_audio/ca_fish_presets.js${VER}`,
+            `/static/js/config_audio/ca_fish_inference.js${VER}`,
             `/static/js/config_audio/ca_fish_recorder.js${VER}`,
             `/static/js/config_audio/ca_fish_server.js${VER}`,
             `/static/js/config_audio/ca_engine_runtime.js${VER}`,
@@ -54,14 +56,16 @@
             `/static/js/config_media_logic.js${VER}`,
             `/static/js/config_system_logic.js${VER}`,
             `/static/js/config_persona_logic.js${VER}`,
+            `/static/js/soul_yaml_inspector_render.js${VER}&syi=5`,
+            `/static/js/soul_yaml_inspector.js${VER}&syi=6`,
             `/static/js/modules/hecos_gallery.js${VER}`,
         ],
         // Batch C: Aesthetic picker (lazy, only needed for aesthetics tab)
         [
             `/static/js/aesthetic_picker/core.js${VER}`,
-            `/static/js/aesthetic_picker/palettes.js${VER}`,
+            `/static/js/aesthetic_picker/palettes.js${VER}&pal=2`,
             `/static/js/aesthetic_picker/color_ui.js${VER}`,
-            `/static/js/aesthetic_picker/image_ui.js${VER}`,
+            `/static/js/aesthetic_picker/image_ui.js${VER}&img=2`,
             `/static/js/aesthetic_picker/style_ui.js${VER}`,
         ],
         // Batch D: Chat history engine (used by config panel history section)

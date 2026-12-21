@@ -5,7 +5,9 @@ Modular AgentExecutor checkpoint persistence, disk verification, and resume buil
 
 from hecos.core.agent.checkpointing.store import (
     RESUMABLE_STATUSES,
+    cleanup_checkpoints_before,
     cleanup_expired_checkpoints,
+    clear_all_checkpoints,
     save_turn_checkpoint,
     load_checkpoint,
     list_checkpoints,
@@ -23,7 +25,9 @@ __all__ = [
     "list_checkpoints",
     "mark_checkpoint_status",
     "delete_checkpoint",
+    "cleanup_checkpoints_before",
     "cleanup_expired_checkpoints",
+    "clear_all_checkpoints",
     "is_resumable_checkpoint",
     "inspect_workspace_progress",
     "build_resume_state",

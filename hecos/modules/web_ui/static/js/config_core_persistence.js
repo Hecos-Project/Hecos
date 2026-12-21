@@ -11,15 +11,19 @@ async function saveConfig(silent = false) {
   if (typeof buildPayload !== 'function') return;
   if (!silent) setSaveMsg(I18N.msg_saving || 'Saving...', 'muted');
   try {
-    const repoTextEl = document.getElementById('hpm-settings-repos-text');
-    if (repoTextEl && typeof window.hpmSaveRepositoriesSettings === 'function') {
+    const repoUiEl = document.getElementById('hpm-settings-repos-list') || document.getElementById('hpm-settings-repos-text');
+    if (repoUiEl && typeof window.hpmSaveRepositoriesSettings === 'function') {
       try { await window.hpmSaveRepositoriesSettings(true); } catch (_) {}
     }
+
+    const _sanitizeHpmRepos = (repos) => Array.isArray(repos)
+      ? repos.map(r => (r && typeof r === 'object') ? { name: r.name || '', url: r.url || '' } : r)
+      : repos;
 
     if (window.cfg) {
       if (window._hpmRepositories) {
         window.cfg.hpm = window.cfg.hpm || {};
-        window.cfg.hpm.repositories = window._hpmRepositories;
+        window.cfg.hpm.repositories = _sanitizeHpmRepos(window._hpmRepositories);
       }
       if (window._hpmActiveRepoUrl) {
         window.cfg.hpm = window.cfg.hpm || {};
@@ -31,12 +35,20 @@ async function saveConfig(silent = false) {
       }
       if (window.cfg.hpm) {
         delete window.cfg.hpm.github_token;
+        delete window.cfg.hpm.repo_tokens;
+        if (Array.isArray(window.cfg.hpm.repositories)) {
+          window.cfg.hpm.repositories = _sanitizeHpmRepos(window.cfg.hpm.repositories);
+        }
       }
     }
 
     const payload = buildPayload();
-    if (payload.hpm && 'github_token' in payload.hpm) {
+    if (payload.hpm) {
       delete payload.hpm.github_token;
+      delete payload.hpm.repo_tokens;
+      if (Array.isArray(payload.hpm.repositories)) {
+        payload.hpm.repositories = _sanitizeHpmRepos(payload.hpm.repositories);
+      }
     }
     payload._force_restart = !silent;
 
@@ -95,11 +107,15 @@ async function saveConfig(silent = false) {
           window.mediaConfig = mediaPayload;
       }
       if (window.cfg.agent) window.cfg.agent = agentPayload.agent;
+      if (typeof window.broadcastAgentConfig === 'function' && agentPayload.agent) {
+          window.broadcastAgentConfig(agentPayload.agent);
+      }
       if (window.cfg.vision) window.cfg.vision = visionPayload.vision;
 
       if (typeof window.broadcastChatUiConfig === 'function' && payload?.plugins?.WEB_UI) {
           window.broadcastChatUiConfig({
               chatui_welcome_mode: payload.plugins.WEB_UI.chatui_welcome_mode,
+              chatui_cursor_style: payload.plugins.WEB_UI.chatui_cursor_style,
               dcc_new_first: payload.plugins.WEB_UI.dcc_new_first,
               dcc_new_highlight_hours: payload.plugins.WEB_UI.dcc_new_highlight_hours,
               persisted: true

@@ -21,6 +21,7 @@
 </style>
 
 <div id="input-bar">
+  <div id="chat-active-progress-dock" class="hp-dock hp-dock-chat" style="display:none; margin-bottom:8px;"></div>
   {% include 'modules/chat_input_toolbar.html' %}
   
 
@@ -30,7 +31,8 @@
       <button class="action-btn" title="{{ t('webui_chat_btn_clear_input') }}" onclick="clearInput()"><i class="fas fa-trash-alt"></i></button>
       <button class="action-btn" id="web-ptt-btn" title="MIC: Hold to talk · Tap to lock (Toggle)" aria-label="Microfono WebRTC"><i class="fas fa-microphone"></i></button>
       <button class="action-btn stop-all-btn" id="stop-all-btn" title="Stop All (ESC)" onclick="window.stopAll()" disabled><i class="fas fa-stop-circle"></i></button>
-      <button class="action-btn" id="send-btn" title="{{ t('webui_chat_btn_send') }}" onclick="sendMessage()"><i class="fas fa-paper-plane"></i></button>
+      <button class="action-btn" id="deposit-btn" style="display:none;" title="Deposit attachment in chat without querying AI" onclick="window.sendMessage({ depositOnly: true })"><i class="fas fa-file-upload"></i></button>
+      <button class="action-btn" id="send-btn" title="{{ t('webui_chat_btn_send') }}" onclick="window.sendMessage()"><i class="fas fa-paper-plane"></i></button>
     </div>
   </div>
   <div class="input-hint">{{ t('webui_chat_hint') }}</div>

@@ -1,0 +1,10 @@
+{
+    "extension_id": "companion",
+    "parent_plugin": "WEB_UI",
+    "display_name": "Proactive Companion",
+    "version": "1.0.0",
+    "description": "Central Hub panel, Master Switch, Global Preset override hook, Privacy-Locked Failover, and live SSE alerts for Hecos Proactive Companion.",
+    "sidebar_widget": false,
+    "eager_load": true,
+    "config_schema": {}
+}

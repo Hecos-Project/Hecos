@@ -43,6 +43,12 @@ from .setup_neural_tts import (
     download_fish_speech_engine,
 )
 
+from .setup_stt import (
+    download_whisper_stt_engine,
+    ensure_whisper_dependencies,
+    is_whisper_model_cached,
+)
+
 __all__ = [
     # Environment & dependencies
     "check_python_version",
@@ -75,4 +81,8 @@ __all__ = [
     "download_xtts_engine",
     "check_fish_speech_engine",
     "download_fish_speech_engine",
+    # Local Whisper STT
+    "ensure_whisper_dependencies",
+    "is_whisper_model_cached",
+    "download_whisper_stt_engine",
 ]

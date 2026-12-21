@@ -25,6 +25,12 @@
       if (localStorage.getItem('hecos-hub-rail-collapsed') === '1') cc.classList.add('rail-collapsed');
       var h = (window.location.hash || '').replace(/^#(?:tab-)?/, '');
       if (h === 'packages' || h === 'hpm-settings') cc.classList.add('hub-standalone-manager');
+      var savedTab = '';
+      try { savedTab = sessionStorage.getItem('hecos-config-tab') || ''; } catch (e) {}
+      var active = h || savedTab;
+      if (localStorage.getItem('hecos-hub-panel-focus') === '1' && active && active !== 'welcome' && active !== 'packages' && active !== 'hpm-settings') {
+        cc.classList.add('hub-panel-focus');
+      }
     })();
   </script>
   <div class="hub-split-layout">
@@ -57,6 +63,11 @@
           <!-- Populated by config_core_hub.js -->
         </div>
       </div>
+
+      <div class="hub-rail-divider" id="hub-rail-pnav-divider"></div>
+
+      <!-- STANDALONE PANEL NAVIGATION (History + Filtered Magazine Paging) -->
+      <div id="hub-rail-panel-nav" class="hub-rail-panel-nav" aria-label="Panel Navigation"></div>
 
       <div class="hub-rail-divider" id="hub-rail-pm-divider"></div>
 
@@ -145,32 +156,41 @@
 -->
 
 <!-- PHASE 1: Critical rendering path — must run before everything else -->
-<script defer src="/static/js/config_manifest.js?v={{ version }}-rail-v2"></script>
+<script defer src="/static/js/hecos_datetime.js?v={{ version }}&t=20261210_dt1"></script>
+<script defer src="/static/js/config_manifest.js?v={{ version }}-pr-mod1"></script>
 <script defer src="/static/js/packages_panel_render_meta.js?v={{ version }}-rail-v2"></script>
 <script defer src="/static/js/config_core_utils.js?v={{ version }}"></script>
-<script defer src="/static/js/config_core_init.js?v={{ version }}-rail-v2"></script>
-<script defer src="/static/js/config_core_navigation.js?v={{ version }}-rail-v2"></script>
+<script defer src="/static/js/config_core_init.js?v={{ version }}-rail-v2&t=20261221_wall1"></script>
+<script defer src="/static/js/config_core_navigation.js?v={{ version }}-rail-v2&t=20261221_wall1"></script>
+<script defer src="/static/js/config_core_panel_nav.js?v={{ version }}&t=20261221_wall1"></script>
 <script defer src="/static/js/hecos_tooltip.js?v={{ version }}&t=20261127_icons1"></script>
-<script defer src="/static/js/config_core_hub.js?v={{ version }}-rail-v2"></script>
-<script defer src="/static/js/config_core_persistence.js?v={{ version }}&t=20261127_wmode1"></script>
+<script defer src="/static/js/config_core_hub_meta.js?v={{ version }}&t=20261210_split1"></script>
+<script defer src="/static/js/config_core_hub_pagination.js?v={{ version }}&t=20261210_split1"></script>
+<script defer src="/static/js/config_core_hub_kb.js?v={{ version }}&t=20261221_wall1"></script>
+<script defer src="/static/js/config_core_hub_tooltips.js?v={{ version }}&t=20261210_split1"></script>
+<script defer src="/static/js/config_core_hub.js?v={{ version }}&t=20261219_pnav1"></script>
+<script defer src="/static/js/config_core_persistence.js?v={{ version }}&t=20261214_ux1"></script>
 <script defer src="/static/js/config_core_status.js?v={{ version }}"></script>
-<script defer src="/static/js/config_core.js?v={{ version }}&t=20261127_rail2"></script>
+<script defer src="/static/js/config_core.js?v={{ version }}&t=20261221_wall1"></script>
 <script defer src="/static/js/config_search.js?v={{ version }}-rail-v2"></script>
 <script defer src="/static/js/hecos_wheel_picker.js?v={{ version }}"></script>
 <script defer src="/static/js/hecos_progress.js?v={{ version }}-purple"></script>
 
 <!-- PHASE 2: Non-critical scripts — loaded dynamically after hub renders -->
-<script defer src="/static/js/config_core_phase2_loader.js?v={{ version }}-wmode1"></script>
+<script defer src="/static/js/config_core_phase2_loader.js?v={{ version }}-ux2"></script>
 
 <!-- HKS — Hecos Keyboard Shortcuts System -->
 <link rel="stylesheet" href="/static/css/keyboard_shortcuts.css?v={{ version }}">
+<script defer src="/static/js/vision_instant_read/vir_capture.js?v={{ version }}&t=20261215_ir1"></script>
+<script defer src="/static/js/vision_instant_read/vir_controller.js?v={{ version }}&t=20261215_ir4"></script>
 <script defer src="/static/js/keyboard_shortcuts/hks_core.js?v={{ version }}"></script>
-<script defer src="/static/js/keyboard_shortcuts/hks_bindings.js?v={{ version }}&t=20261120_f2free"></script>
-<script defer src="/static/js/keyboard_shortcuts/hks_actions.js?v={{ version }}&t=20261127_f1pkg"></script>
+<script defer src="/static/js/keyboard_shortcuts/hks_bindings.js?v={{ version }}&t=20261215_ir1"></script>
+<script defer src="/static/js/keyboard_shortcuts/hks_system_actions.js?v={{ version }}&t=20261216_split1"></script>
+<script defer src="/static/js/keyboard_shortcuts/hks_actions.js?v={{ version }}&t=20261216_split1"></script>
 <script defer src="/static/js/keyboard_shortcuts/hks_overlay.js?v={{ version }}"></script>
 <script defer src="/static/js/keyboard_shortcuts/hks_recorder.js?v={{ version }}"></script>
 <script defer src="/static/js/chat_toast_unified/chat_toast_unified.js?v={{ version }}"></script>
-<script defer src="/static/js/keyboard_shortcuts/hks_tooltips.js?v={{ version }}&t=20261120_cs2"></script>
+<script defer src="/static/js/keyboard_shortcuts/hks_tooltips.js?v={{ version }}&t=20261215_ir3"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
   // Set HKS context for the Central Hub

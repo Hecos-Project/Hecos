@@ -247,12 +247,18 @@ function populateAudioUI() {
     const a = (window.audioConfig && typeof window.audioConfig === 'object')
         ? window.audioConfig
         : ((typeof audioConfig !== 'undefined' && audioConfig) ? audioConfig : {});
-    setVal('a-threshold', a.energy_threshold ?? 450);
-    setVal('a-timeout', a.silence_timeout ?? 5);
-    setVal('a-limit', a.phrase_limit ?? 15);
+    if (typeof window.populateSttUI === 'function') {
+        window.populateSttUI(a);
+    } else {
+        setVal('a-stt-language', a.stt_language || 'auto');
+        setVal('a-threshold', a.energy_threshold ?? 450);
+        setVal('a-timeout', a.silence_timeout ?? 5);
+        setVal('a-limit', a.phrase_limit ?? 15);
+    }
 
     setCheck('sys-mic-status', a.listening_status ?? false);
     setCheck('sys-voice-status', a.voice_status ?? false);
+    applyGlobalAudioPanelLocks(a.listening_status ?? false, a.voice_status ?? false);
 
     if (audioDevices) {
         const inSel = document.getElementById('audio-input-device');
@@ -514,7 +520,6 @@ function buildAudioPayload() {
         fish_speech_inference_presets: fishInfPresetsObj,
         listening_status: getC('sys-mic-status', v.listening_status ?? false),
         voice_status: getC('sys-voice-status', v.voice_status ?? false),
-        push_to_talk: v.push_to_talk ?? true,
         ptt_hotkey: v.ptt_hotkey || 'ctrl+shift',
         ptt_sources: v.ptt_sources || { keyboard_hotkey: true },
         custom_ptt_key: v.custom_ptt_key || '',
@@ -531,9 +536,17 @@ function buildAudioPayload() {
         piper_inference_presets: v.piper_inference_presets || {},
         piper_timeout: parseInt(getV('v-timeout', v.piper_timeout)) || 180,
         tts_history_max_files: parseInt(getV('v-tts-history-max', v.tts_history_max_files)) || 100,
-        energy_threshold: parseInt(getV('a-threshold', v.energy_threshold)) || 450,
-        silence_timeout: parseInt(getV('a-timeout', v.silence_timeout)) || 5,
-        phrase_limit: parseInt(getV('a-limit', v.phrase_limit)) || 15,
+        ...(typeof window.collectSttPayload === 'function'
+            ? window.collectSttPayload(v)
+            : {
+                stt_engine: v.stt_engine || 'whisper_local',
+                stt_allow_cloud: Boolean(v.stt_allow_cloud),
+                stt_language: getV('a-stt-language', v.stt_language || 'auto'),
+                stt_whisper: v.stt_whisper || {},
+                energy_threshold: parseInt(getV('a-threshold', v.energy_threshold)) || 450,
+                silence_timeout: parseInt(getV('a-timeout', v.silence_timeout)) || 5,
+                phrase_limit: parseInt(getV('a-limit', v.phrase_limit)) || 15
+            }),
         _allow_empty_presets: !!v._allow_empty_presets
     };
 }
@@ -542,6 +555,130 @@ let currentTestAudio = null;
 let currentTestTimer = null;
 let testStartTime = 0;
 
+window.switchVoiceSectionTab = function (section) {
+    const target = (section === 'stt') ? 'stt' : 'tts';
+    ['tts', 'stt'].forEach(sec => {
+        const pane = document.getElementById(`voice-macro-${sec}`);
+        if (pane) pane.style.display = (sec === target) ? 'block' : 'none';
+        const btn = document.getElementById(`btn-voice-macro-${sec}`);
+        if (btn) {
+            if (sec === target) {
+                btn.style.background = 'var(--bg3)';
+                btn.style.color = 'var(--accent)';
+                btn.style.borderBottom = '2px solid var(--accent)';
+                btn.classList.add('active');
+            } else {
+                btn.style.background = 'transparent';
+                btn.style.color = 'var(--muted)';
+                btn.style.borderBottom = '2px solid transparent';
+                btn.classList.remove('active');
+            }
+        }
+    });
+    if (target === 'stt' && typeof window.refreshSttStatus === 'function') {
+        window.refreshSttStatus();
+    } else if (target === 'tts' && typeof window.switchAudioEngineTab === 'function') {
+        const activeEngine = document.getElementById('v-active-engine')?.value || 'piper';
+        window.switchAudioEngineTab(activeEngine, false);
+    }
+};
+
+function _setSectionLockState(bodyId, bannerId, offBadgeId, isEnabled) {
+    const body = document.getElementById(bodyId);
+    const banner = document.getElementById(bannerId);
+    const badge = document.getElementById(offBadgeId);
+    if (banner) banner.style.display = isEnabled ? 'none' : 'block';
+    if (badge) badge.style.display = isEnabled ? 'none' : 'inline-flex';
+    if (!body) return;
+
+    if (!isEnabled) {
+        body.style.opacity = '0.35';
+        body.style.filter = 'grayscale(1) brightness(0.75)';
+        body.style.pointerEvents = 'none';
+        body.setAttribute('aria-disabled', 'true');
+        body.querySelectorAll('input, select, button, textarea').forEach(el => {
+            if (!el.disabled) {
+                el.dataset.sysAudioLocked = '1';
+                el.disabled = true;
+            }
+        });
+    } else {
+        body.style.opacity = '';
+        body.style.filter = '';
+        body.style.pointerEvents = '';
+        body.removeAttribute('aria-disabled');
+        body.querySelectorAll('[data-sys-audio-locked="1"]').forEach(el => {
+            delete el.dataset.sysAudioLocked;
+            el.disabled = false;
+        });
+    }
+}
+
+function applyGlobalAudioPanelLocks(micOn, ttsOn) {
+    _setSectionLockState('voice-macro-stt-body', 'stt-disabled-banner', 'badge-voice-macro-stt-off', Boolean(micOn));
+    _setSectionLockState('voice-macro-tts-body', 'tts-disabled-banner', 'badge-voice-macro-tts-off', Boolean(ttsOn));
+}
+
+const _audioStateChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('hecos_audio_state') : null;
+if (_audioStateChannel) {
+    _audioStateChannel.onmessage = (ev) => {
+        const d = ev.data || {};
+        if (d.type !== 'audio_state_changed') return;
+        const a = window.audioConfig || (typeof audioConfig !== 'undefined' ? audioConfig : null);
+        if (typeof d.listening_status === 'boolean') {
+            setCheck('sys-mic-status', d.listening_status);
+            if (a) a.listening_status = d.listening_status;
+        }
+        if (typeof d.voice_status === 'boolean') {
+            setCheck('sys-voice-status', d.voice_status);
+            if (a) a.voice_status = d.voice_status;
+        }
+        if (typeof d.push_to_talk === 'boolean' && a) {
+            a.push_to_talk = d.push_to_talk;
+        }
+        const micState = document.getElementById('sys-mic-status')?.checked ?? false;
+        const ttsState = document.getElementById('sys-voice-status')?.checked ?? false;
+        applyGlobalAudioPanelLocks(micState, ttsState);
+    };
+}
+
+async function _persistGlobalAudioToggle(patch) {
+    const a = window.audioConfig || (typeof audioConfig !== 'undefined' ? audioConfig : null);
+    if (a) Object.assign(a, patch);
+    try {
+        await fetch('/api/audio/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(patch)
+        });
+    } catch (e) {
+        console.warn('[AudioConfig] immediate toggle save failed:', e);
+    }
+    if (_audioStateChannel) {
+        _audioStateChannel.postMessage({ type: 'audio_state_changed', ...patch });
+    }
+}
+
+window.onSystemListeningToggle = function (enabled) {
+    const on = Boolean(enabled);
+    const ttsOn = document.getElementById('sys-voice-status')?.checked ?? false;
+    applyGlobalAudioPanelLocks(on, ttsOn);
+    const patch = { listening_status: on };
+    if (!on) patch.push_to_talk = false;
+    return _persistGlobalAudioToggle(patch);
+};
+
+window.onSystemVoiceToggle = function (enabled) {
+    const on = Boolean(enabled);
+    const micOn = document.getElementById('sys-mic-status')?.checked ?? false;
+    applyGlobalAudioPanelLocks(micOn, on);
+    if (!on) {
+        fetch('/api/audio/stop', { method: 'POST' }).catch(() => {});
+    }
+    return _persistGlobalAudioToggle({ voice_status: on });
+};
+
+window.applyGlobalAudioPanelLocks = applyGlobalAudioPanelLocks;
 window.populateAudioUI = populateAudioUI;
 window.buildAudioPayload = buildAudioPayload;
 window.saveAudioConfig = function () {

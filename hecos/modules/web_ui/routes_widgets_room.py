@@ -15,217 +15,29 @@ from flask_login import login_required
 
 from .routes_widgets_api import invalidate_widgets_cache
 
-_ICON_RE = re.compile(r"^fa-[a-z0-9-]+$")
-_DEFAULT_PAGE_ICON = "fa-layer-group"
-_DEFAULT_PAGE_ID = "main"
-_DEFAULT_PAGE_NAME = "Main"
-_MAX_PAGE_NAME_LEN = 32
-
-
-def _as_dict(obj):
-    if obj is None:
-        return {}
-    if isinstance(obj, dict):
-        return dict(obj)
-    if hasattr(obj, "model_dump"):
-        return obj.model_dump()
-    if hasattr(obj, "__dict__"):
-        return dict(obj.__dict__)
-    return {}
-
-
-def _sanitize_icon(icon) -> str:
-    if isinstance(icon, str):
-        cleaned = icon.strip()
-        if cleaned.startswith("fas "):
-            cleaned = cleaned[4:].strip()
-        if _ICON_RE.match(cleaned):
-            return cleaned
-    return _DEFAULT_PAGE_ICON
-
-
-def _sanitize_name(name) -> str:
-    if not isinstance(name, str):
-        return ""
-    return " ".join(name.strip().split())[:_MAX_PAGE_NAME_LEN]
-
-
-def _dedup_ids(items) -> list:
-    if not isinstance(items, list):
-        return []
-    seen = set()
-    out = []
-    for item in items:
-        if isinstance(item, str):
-            val = item.strip()
-            if val and val not in seen:
-                seen.add(val)
-                out.append(val)
-    return out
-
-
-def _make_page_id(name: str, existing_ids: set) -> str:
-    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
-    slug = re.sub(r"[^a-z0-9]+", "_", ascii_name.lower()).strip("_")[:24]
-    if not slug:
-        slug = "page"
-    candidate = slug
-    idx = 2
-    while candidate in existing_ids:
-        candidate = f"{slug}_{idx}"
-        idx += 1
-        if idx > 999:
-            candidate = f"page_{uuid.uuid4().hex[:6]}"
-            break
-    return candidate
-
-
-def _extract_widget_prefs(cfg: dict, ext_id: str) -> dict:
-    raw = cfg.get("widgets", {}).get("per_widget", {}).get(ext_id)
-    return _as_dict(raw)
-
-
-def _enrich_room_widget(w: dict, cfg: dict) -> dict:
-    ext_id = w.get("extension_id", "?")
-    prefs = _extract_widget_prefs(cfg, ext_id)
-    room_span = prefs.get("room_span", prefs.get("sidebar_span", prefs.get("standalone_span", w.get("room_span", 1))))
-    if room_span not in (1, 2):
-        room_span = 1
-    room_height = prefs.get("room_height", prefs.get("sidebar_height", prefs.get("standalone_height", w.get("room_height", None))))
-    room_theme = prefs.get("theme", w.get("theme", "default"))
-    if hasattr(room_theme, "value"):
-        room_theme = room_theme.value
-    bg_color = prefs.get("bg_color", w.get("bg_color", ""))
-    bg_image = prefs.get("bg_image", w.get("bg_image", ""))
-    return {
-        **w,
-        "room_visible": True,
-        "room_span": room_span,
-        "room_height": room_height,
-        "theme": room_theme or "default",
-        "bg_color": bg_color or "",
-        "bg_image": bg_image or "",
-    }
-
-
-def _load_or_init_pages(cfg: dict, all_widgets: list, config_manager, _save_config, auto_persist: bool = True) -> list:
-    """
-    Loads unified Control Room pages from widgets.room_pages.
-    Transparently auto-migrates existing single-page room_layout/visible widgets
-    into Page 1 ("Main") on first access, and auto-places newly installed
-    unconfigured widgets onto Page 1.
-    """
-    widgets_cfg = cfg.get("widgets", {}) or {}
-    raw_pages = widgets_cfg.get("room_pages") or []
-    per_widget = widgets_cfg.get("per_widget", {}) or {}
-
-    pages = []
-    seen_page_ids = set()
-    for rp in raw_pages:
-        pd = _as_dict(rp)
-        pid = str(pd.get("id") or "").strip()
-        pname = _sanitize_name(pd.get("name") or "")
-        if not pid or pid in seen_page_ids:
-            continue
-        if not pname:
-            pname = pid.capitalize()
-        seen_page_ids.add(pid)
-        pages.append({
-            "id": pid,
-            "name": pname,
-            "icon": _sanitize_icon(pd.get("icon")),
-            "widgets": _dedup_ids(pd.get("widgets") or []),
-        })
-
-    dirty = False
-
-    if not pages:
-        # First-time migration from legacy single-page Control Room
-        legacy_layout = widgets_cfg.get("room_layout") or widgets_cfg.get("home_layout") or []
-        order_map = {eid: i for i, eid in enumerate(legacy_layout)}
-
-        visible_widgets = []
-        for w in all_widgets:
-            ext_id = w.get("extension_id")
-            if not ext_id or not w.get("enabled", True) or not w.get("plugin_active", True):
-                continue
-            prefs = _extract_widget_prefs(cfg, ext_id)
-            room_visible = prefs.get("room_visible", prefs.get("sidebar_visible", w.get("room_visible", False)))
-            if room_visible:
-                visible_widgets.append(ext_id)
-
-        if order_map:
-            visible_widgets.sort(key=lambda eid: order_map.get(eid, 9999))
-
-        pages = [{
-            "id": _DEFAULT_PAGE_ID,
-            "name": _DEFAULT_PAGE_NAME,
-            "icon": _DEFAULT_PAGE_ICON,
-            "widgets": _dedup_ids(visible_widgets),
-        }]
-        dirty = True
-    else:
-        # Auto-place newly installed HPM widgets that have never been explicitly
-        # configured in per_widget and are not yet assigned to any page.
-        assigned_ids = {wid for p in pages for wid in p["widgets"]}
-        for w in all_widgets:
-            ext_id = w.get("extension_id")
-            if not ext_id or ext_id in assigned_ids:
-                continue
-            if not w.get("enabled", True) or not w.get("plugin_active", True):
-                continue
-            if ext_id not in per_widget and w.get("room_visible", True) and not w.get("visible", False):
-                pages[0]["widgets"].append(ext_id)
-                assigned_ids.add(ext_id)
-                dirty = True
-
-    if dirty and auto_persist and config_manager:
-        config_manager.set(pages, "widgets", "room_pages")
-        if pages:
-            config_manager.set(list(pages[0]["widgets"]), "widgets", "room_layout")
-        _save_config()
-
-    return pages
-
-
-def _persist_pages(pages: list, config_manager, _save_config, affected_widget_ids=None) -> bool:
-    """
-    Saves room_pages, keeps legacy room_layout in sync with page 0, and
-    reconciles per_widget[wid].room_visible (and Sidebar XOR when added).
-    """
-    res = config_manager.set(pages, "widgets", "room_pages")
-    if not res:
-        return False
-
-    if pages:
-        config_manager.set(list(pages[0]["widgets"]), "widgets", "room_layout")
-
-    if affected_widget_ids:
-        all_assigned = {wid for p in pages for wid in p["widgets"]}
-        for wid in _dedup_ids(list(affected_widget_ids)):
-            in_room = wid in all_assigned
-            config_manager.set(in_room, "widgets", "per_widget", wid, "room_visible")
-            if in_room:
-                config_manager.set(False, "widgets", "per_widget", wid, "visible")
-
-    ok = _save_config()
-    invalidate_widgets_cache()
-    return bool(ok)
-
-
-def _serialize_pages(pages: list, active_map: dict) -> list:
-    out = []
-    for p in pages:
-        active_wids = [wid for wid in p["widgets"] if wid in active_map]
-        out.append({
-            "id": p["id"],
-            "name": p["name"],
-            "icon": p["icon"],
-            "widgets": list(p["widgets"]),
-            "active_widgets": active_wids,
-            "count": len(active_wids),
-        })
-    return out
+from .widgets_room_helpers import (
+    _DEFAULT_PAGE_ICON,
+    _DEFAULT_PAGE_ID,
+    _DEFAULT_PAGE_NAME,
+    _as_dict,
+    _base_widget_id,
+    _collect_slots_by_widget,
+    _dedup_ids,
+    _enrich_room_widget,
+    _extract_slot_number,
+    _extract_widget_prefs,
+    _find_base_manifest,
+    _load_or_init_pages,
+    _make_page_id,
+    _persist_pages,
+    _resolve_slot_identity,
+    _resolve_widget_display_name,
+    _resolve_widget_icon,
+    _resolve_widget_manifest,
+    _sanitize_icon,
+    _sanitize_name,
+    _serialize_pages,
+)
 
 
 def init_widget_room_routes(app, config_manager, _log, _get_config, _save_config):
@@ -257,9 +69,10 @@ def init_widget_room_routes(app, config_manager, _log, _get_config, _save_config
         if active_page is None:
             active_page = pages[0]
 
+        slots_by_widget = _collect_slots_by_widget(active_map)
         room_widgets = []
         for ext_id in active_page["widgets"]:
-            w = active_map.get(ext_id)
+            w = _resolve_widget_manifest(ext_id, active_map, slots_by_widget, cfg=cfg)
             if w:
                 room_widgets.append(_enrich_room_widget(w, cfg))
 
@@ -270,17 +83,79 @@ def init_widget_room_routes(app, config_manager, _log, _get_config, _save_config
                 widget_pages_map.setdefault(wid, []).append(p["id"])
 
         available_widgets = []
+        seen_avail = set()
         for ext_id, w in active_map.items():
-            available_widgets.append({
+            seen_avail.add(ext_id)
+            prefs = _extract_widget_prefs(cfg, ext_id)
+            custom_disp = str(prefs.get("display_name") or "").strip()
+            disp = _resolve_widget_display_name(w.get("display_name"), ext_id) if w.get("multi_instance") else (custom_disp or _resolve_widget_display_name(w.get("display_name"), ext_id))
+            item_meta = {
                 "extension_id": ext_id,
-                "display_name": w.get("display_name") or ext_id,
-                "description": w.get("description") or "",
+                "display_name": disp,
+                "description": _resolve_widget_display_name(w.get("description"), "") if w.get("description") else "",
                 "version": w.get("version") or "1.0",
-                "icon": w.get("icon") or "",
+                "icon": _resolve_widget_icon(w.get("icon"), ext_id),
                 "visible": bool(w.get("visible", False)),
                 "room_visible": bool(ext_id in widget_pages_map),
                 "pages": widget_pages_map.get(ext_id, []),
-            })
+                "multi_instance": bool(w.get("multi_instance", False)),
+                "allow_rename": bool(w.get("allow_rename", False)),
+                "slot_prefix": str(w.get("slot_prefix") or "slot"),
+                "slot_code_prefix": str(w.get("slot_code_prefix") or "SLOT"),
+                "slot_label": str(w.get("slot_label") or disp),
+            }
+            if w.get("multi_instance"):
+                ident = _resolve_slot_identity(ext_id, w, cfg=cfg, slots_by_id=slots_by_widget.get(ext_id))
+                item_meta["display_name"] = ident["widget_title"]
+                item_meta["cam_display_name"] = ident["display_name"]
+                item_meta["cam_number"] = ident["cam_number"]
+                item_meta["cam_code"] = ident["cam_code"]
+            available_widgets.append(item_meta)
+
+        # Include dynamic slots and existing multi-instance tiles cleanly via manifest capabilities
+        for base_id, base_manifest in active_map.items():
+            if not base_manifest.get("multi_instance"):
+                continue
+            dyn_slots = slots_by_widget.get(base_id) or {}
+            for sid in dyn_slots:
+                v_id = f"{base_id}__{sid}"
+                if v_id not in seen_avail:
+                    seen_avail.add(v_id)
+                    vm = _resolve_widget_manifest(v_id, active_map, dyn_slots, cfg=cfg)
+                    if vm:
+                        available_widgets.append({
+                            "extension_id": v_id,
+                            "display_name": f"{vm['display_name']} — {vm.get('cam_code', '')} ({vm.get('cam_display_name', '')})",
+                            "cam_number": vm.get("cam_number"),
+                            "cam_code": vm.get("cam_code"),
+                            "description": vm["description"],
+                            "version": vm.get("version") or "1.0",
+                            "icon": _resolve_widget_icon(vm.get("icon"), base_id),
+                            "visible": False,
+                            "room_visible": bool(v_id in widget_pages_map),
+                            "pages": widget_pages_map.get(v_id, []),
+                            "multi_instance": True,
+                            "allow_rename": bool(base_manifest.get("allow_rename", True)),
+                        })
+            for wid in list(widget_pages_map.keys()):
+                if wid not in seen_avail and _find_base_manifest(_base_widget_id(wid), {base_id: base_manifest})[0]:
+                    vm = _resolve_widget_manifest(wid, active_map, dyn_slots, cfg=cfg)
+                    if vm:
+                        seen_avail.add(wid)
+                        available_widgets.append({
+                            "extension_id": wid,
+                            "display_name": f"{vm['display_name']} — {vm.get('cam_code', '')} ({vm.get('cam_display_name', '')})",
+                            "cam_number": vm.get("cam_number"),
+                            "cam_code": vm.get("cam_code"),
+                            "description": vm["description"],
+                            "version": vm.get("version") or "1.0",
+                            "icon": _resolve_widget_icon(vm.get("icon"), base_id),
+                            "visible": False,
+                            "room_visible": True,
+                            "pages": widget_pages_map.get(wid, []),
+                            "multi_instance": True,
+                            "allow_rename": bool(base_manifest.get("allow_rename", True)),
+                        })
 
         _log.debug(
             f"[ROOM] [{ctx}] page={active_page['id']} returning "
@@ -289,7 +164,7 @@ def init_widget_room_routes(app, config_manager, _log, _get_config, _save_config
 
         resp = jsonify({
             "ok": True,
-            "pages": _serialize_pages(pages, active_map),
+            "pages": _serialize_pages(pages, active_map, slots_by_widget),
             "active_page_id": active_page["id"],
             "widgets": room_widgets,
             "available_widgets": available_widgets,
@@ -535,152 +410,5 @@ def init_widget_room_routes(app, config_manager, _log, _get_config, _save_config
         return jsonify({"ok": False, "error": "Failed to delete page"}), 500
 
 
-    @app.route("/api/widgets/room/<ext_id>/frame", methods=["GET"])
-    @login_required
-    def api_render_room_widget_frame(ext_id):
-        """
-        Returns the raw HTML document for a specific widget.
-        Used as the src for iframes in the Control Room to isolate JS context.
-        """
-        from hecos.core.system.extension_loader import get_all_widgets
-        from hecos.core.i18n.translator import t, get_translator
-
-        cfg = _get_config()
-        widgets = get_all_widgets(config=cfg)
-        manifest = next((w for w in widgets if w["extension_id"] == ext_id), None)
-
-        if not manifest:
-            return "Widget not found", 404
-
-        widget_theme = _extract_widget_prefs(cfg, ext_id).get("theme", "default")
-        if hasattr(widget_theme, "value"):
-            widget_theme = widget_theme.value
-
-        trans = get_translator().get_translations()
-
-        html = render_template(
-            "modules/control_room_widget_frame.html",
-            ext_id=ext_id,
-            ext_manifest=manifest,
-            widget_theme=widget_theme,
-            zconfig=cfg,
-            translations=trans,
-            t=t
-        )
-        resp = make_response(html)
-        resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-        return resp
-
-
-    @app.route("/api/widgets/<ext_id>/room_visible", methods=["POST"])
-    @login_required
-    def api_set_widget_room_visible(ext_id):
-        """
-        Updates unified Control Room visibility for a widget.
-        - If `page_id` is provided: adds/removes the widget ONLY on that page.
-        - If `page_id` is omitted (e.g. Central Hub toggle): adds to Page 1 (if
-          not already on any page) when visible=True, or removes from all pages
-          when visible=False.
-        """
-        from hecos.core.system.extension_loader import get_all_widgets
-        data = request.get_json(silent=True) or {}
-        if "visible" not in data:
-            return jsonify({"ok": False, "error": "'visible' field required"}), 400
-
-        visible = bool(data["visible"])
-        page_id = (data.get("page_id") or "").strip()
-
-        cfg = _get_config()
-        all_widgets = get_all_widgets(config=cfg)
-        pages = _load_or_init_pages(cfg, all_widgets, config_manager, _save_config, auto_persist=False)
-
-        if page_id:
-            target = next((p for p in pages if p["id"] == page_id), None)
-            if target is not None:
-                if visible:
-                    if ext_id not in target["widgets"]:
-                        target["widgets"].append(ext_id)
-                else:
-                    target["widgets"] = [w for w in target["widgets"] if w != ext_id]
-        else:
-            if visible:
-                already_present = any(ext_id in p["widgets"] for p in pages)
-                if not already_present and pages:
-                    pages[0]["widgets"].append(ext_id)
-            else:
-                for p in pages:
-                    p["widgets"] = [w for w in p["widgets"] if w != ext_id]
-
-        _log.info(f"WIDGETS: Unified room visibility [{ext_id}] -> {visible} (page={page_id or 'all'})")
-        if _persist_pages(pages, config_manager, _save_config, affected_widget_ids=[ext_id]):
-            still_in_room = any(ext_id in p["widgets"] for p in pages)
-            return jsonify({"ok": True, "ext_id": ext_id, "room_visible": still_in_room})
-        return jsonify({"ok": False, "error": "Failed to update config"}), 500
-
-
-    @app.route("/api/widgets/<ext_id>/room_span", methods=["POST"])
-    @login_required
-    def api_set_widget_room_span(ext_id):
-        data = request.get_json(silent=True) or {}
-        span = data.get("span", 1)
-        if span not in (1, 2):
-            return jsonify({"ok": False, "error": "span must be 1 or 2"}), 400
-        _log.info(f"WIDGETS: Unified room span [{ext_id}] -> {span}")
-        res = config_manager.set(span, "widgets", "per_widget", ext_id, "room_span")
-        if res:
-            _save_config()
-            invalidate_widgets_cache()
-            return jsonify({"ok": True, "ext_id": ext_id, "room_span": span})
-        return jsonify({"ok": False, "error": "Failed to update config"}), 500
-
-
-    @app.route("/api/widgets/<ext_id>/room_height", methods=["POST"])
-    @login_required
-    def api_set_widget_room_height(ext_id):
-        data = request.get_json(silent=True) or {}
-        height = data.get("height")  # None is valid (resets to default)
-        _log.info(f"WIDGETS: Unified room height [{ext_id}] -> {height}")
-        res = config_manager.set(height, "widgets", "per_widget", ext_id, "room_height")
-        if res:
-            _save_config()
-            invalidate_widgets_cache()
-            return jsonify({"ok": True, "ext_id": ext_id, "room_height": height})
-        return jsonify({"ok": False, "error": "Failed to update config"}), 500
-
-
-    @app.route("/api/widgets/room/layout", methods=["PATCH"])
-    @login_required
-    def api_set_room_layout():
-        from hecos.core.system.extension_loader import get_all_widgets
-        data = request.get_json(silent=True) or {}
-        layout = data.get("layout")
-        page_id = (data.get("page_id") or "").strip()
-        if not isinstance(layout, list):
-            return jsonify({"ok": False, "error": "'layout' must be an array of ext_ids"}), 400
-
-        clean_layout = _dedup_ids(layout)
-        cfg = _get_config()
-        all_widgets = get_all_widgets(config=cfg)
-        pages = _load_or_init_pages(cfg, all_widgets, config_manager, _save_config, auto_persist=False)
-
-        target = next((p for p in pages if p["id"] == page_id), None) if page_id else (pages[0] if pages else None)
-        if target is not None:
-            # Preserve any widgets currently inactive/disabled (not rendered in grid)
-            # at the end of the page's widget list so re-enabling keeps them on the page.
-            active_ids = {
-                w["extension_id"]
-                for w in all_widgets
-                if w.get("extension_id") and w.get("enabled", True) and w.get("plugin_active", True)
-            }
-            inactive_tail = [wid for wid in target["widgets"] if wid not in active_ids and wid not in clean_layout]
-            target["widgets"] = clean_layout + inactive_tail
-            _log.info(f"WIDGETS: Saving unified layout for page [{target['id']}] -> {clean_layout}")
-            if _persist_pages(pages, config_manager, _save_config):
-                return jsonify({"ok": True, "page_id": target["id"], "layout": clean_layout})
-            return jsonify({"ok": False, "error": "Failed to update layout"}), 500
-
-        res = config_manager.set(clean_layout, "widgets", "room_layout")
-        if res:
-            _save_config()
-            return jsonify({"ok": True})
-        return jsonify({"ok": False, "error": "Failed to update layout"}), 500
+    from .routes_widgets_room_items import register_widget_room_item_routes
+    register_widget_room_item_routes(app, config_manager, _log, _get_config, _save_config)

@@ -48,9 +48,10 @@ window.ClientCameraManager = {
         camInput.value = ''; // Reset so re-use works
 
         // Create the visible button
+        const isIt = (document.documentElement.lang || navigator.language || '').toLowerCase().startsWith('it');
         const btn = document.createElement('button');
         btn.id = 'client-camera-btn';
-        btn.innerHTML = '📷 Tap here to take a photo';
+        btn.innerHTML = isIt ? '📷 Tocca qui per scattare o scegliere una foto' : '📷 Tap here to take a photo';
         btn.style.cssText = `
             display: inline-block;
             margin-top: 12px;
