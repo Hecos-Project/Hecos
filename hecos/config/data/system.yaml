@@ -43,7 +43,7 @@ backend:
     request_timeout_sec: 900
   ollama:
     url: http://localhost:11434
-    model: nandhank/qwen3.5-abliterated-truthful:9b
+    model: masska129/gemma-4-abliterated:12b-qat
     available_models:
       '1': huihui_ai/qwen2.5-coder-abliterate:14b
       '2': huihui_ai/qwen3-coder-abliterated:30b

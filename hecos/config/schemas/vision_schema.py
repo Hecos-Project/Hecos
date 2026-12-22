@@ -48,7 +48,7 @@ DEFAULT_VISION_INSPECTION_PROMPTS = {
 DEFAULT_LIVE_SPOKEN_MEMORY_PROMPT = (
     "These are the exact lines you ALREADY said out loud to the user.\n"
     "1. NEVER repeat, echo, or paraphrase any of them, and NEVER reuse their opening words or sentence template "
-    "(e.g. do NOT keep starting with 'Guarda come...', 'Ecco...', or repeating the same hand/sleeve/mouse detail).\n"
+    "(e.g. do NOT keep starting with the same opener or repeating the same hand/sleeve/mouse detail).\n"
     "2. If the scene is similar to before, advance the conversation naturally like a real person in character: "
     "react to the user's mood, intent, or gesture, ask a sharp/playful follow-up question, or bring a genuinely fresh angle.\n"
     "3. If you genuinely have nothing new or interesting to add right now, set `should_comment` to false "

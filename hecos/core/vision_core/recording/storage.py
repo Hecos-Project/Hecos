@@ -11,7 +11,7 @@ import re
 import shutil
 import subprocess
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -40,13 +40,64 @@ def resolve_recording_dir(cfg: Any = None) -> Path:
     return p
 
 
-def build_clip_filename(camera_id: str, trigger: str = "manual", part: int = 1, ext: str = ".mp4") -> str:
+def build_clip_filename(
+    camera_id: str,
+    trigger: str = "manual",
+    part: int = 1,
+    ext: str = ".mp4",
+    title: str = "",
+) -> str:
     cam_tok = sanitize_token(camera_id or "browser", "cam")
     trig_tok = sanitize_token(trigger or "manual", "manual")
+    title_tok = sanitize_token(title, "")[:28] if str(title or "").strip() else ""
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     part_suffix = f"_p{int(part):02d}" if int(part) > 1 else ""
     clean_ext = ext if str(ext).startswith(".") else f".{ext}"
+    if title_tok:
+        return f"HECOS_Helping_Companion_System_REC_{cam_tok}_{trig_tok}_{title_tok}_{stamp}{part_suffix}{clean_ext}"
     return f"HECOS_Helping_Companion_System_REC_{cam_tok}_{trig_tok}_{stamp}{part_suffix}{clean_ext}"
+
+
+def _matches_date_filter(dt: datetime, date_filter: str, now_dt: Optional[datetime] = None) -> bool:
+    """Match a clip timestamp against natural date keywords (today/yesterday/7d/30d) or YYYY-MM-DD."""
+    raw = str(date_filter or "").strip().lower()
+    if not raw or raw in ("all", "any", "*"):
+        return True
+    ref = now_dt or datetime.now()
+    clip_day = dt.date()
+    ref_day = ref.date()
+
+    if raw in ("today", "oggi", "hoy"):
+        return clip_day == ref_day
+    if raw in ("yesterday", "ieri", "ayer"):
+        return clip_day == (ref_day - timedelta(days=1))
+    if raw in ("7d", "week", "last_week", "last_7_days", "settimana", "ultima_settimana"):
+        return (ref_day - timedelta(days=7)) <= clip_day <= ref_day
+    if raw in ("30d", "month", "last_month", "last_30_days", "mese", "ultimo_mese"):
+        return (ref_day - timedelta(days=30)) <= clip_day <= ref_day
+    m_days = re.match(r"^(\d{1,3})d$", raw)
+    if m_days:
+        days = int(m_days.group(1))
+        return (ref_day - timedelta(days=days)) <= clip_day <= ref_day
+    # ISO date or YYYY-MM prefix (e.g. "2026-12-21" or "2026-12")
+    return dt.strftime("%Y-%m-%d").startswith(raw)
+
+
+def _normalize_tags_field(raw_tags: Any) -> List[str]:
+    if isinstance(raw_tags, str):
+        parts = [p.strip().lower() for p in raw_tags.split(",") if p.strip()]
+    elif isinstance(raw_tags, (list, tuple, set)):
+        parts = [str(p or "").strip().lower() for p in raw_tags if str(p or "").strip()]
+    else:
+        parts = []
+    out: List[str] = []
+    seen = set()
+    for p in parts:
+        slug = sanitize_token(p, "")[:32].lower()
+        if slug and slug not in seen:
+            seen.add(slug)
+            out.append(slug)
+    return out
 
 
 def write_clip_meta(clip_path: Path, meta: Dict[str, Any]) -> None:
@@ -230,11 +281,17 @@ def list_recordings(
     *,
     camera_id: Optional[str] = None,
     limit: int = 100,
+    date_filter: Optional[str] = None,
+    query: Optional[str] = None,
+    only_vlogs: bool = False,
 ) -> List[Dict[str, Any]]:
     rec_dir = resolve_recording_dir(cfg)
     if not rec_dir.exists():
         return []
     cam_filter = str(camera_id or "").strip().lower()
+    q_filter = str(query or "").strip().lower()
+    d_filter = str(date_filter or "").strip()
+    now_dt = datetime.now()
     items: List[Dict[str, Any]] = []
     for p in rec_dir.iterdir():
         if not p.is_file() or p.suffix.lower() not in _VIDEO_EXTS:
@@ -284,12 +341,42 @@ def list_recordings(
             if not br_val and dur_val > 0 and st.st_size > 0:
                 br_val = int(round((st.st_size * 8.0) / dur_val / 1000.0))
             sha_full = str(meta.get("sha256") or "")
+            trig_val = str(meta.get("trigger") or "manual")
+            title_val = str(meta.get("title") or "").strip()
+            tags_val = _normalize_tags_field(meta.get("tags"))
+            is_vlog = bool(
+                meta.get("is_vlog")
+                or trig_val.strip().lower() == "vlog"
+                or "vlog" in tags_val
+                or "_vlog_" in p.name.lower()
+            )
+            if is_vlog and "vlog" not in tags_val:
+                tags_val.insert(0, "vlog")
+
+            if only_vlogs and not is_vlog:
+                continue
+            if d_filter and not _matches_date_filter(dt, d_filter, now_dt=now_dt):
+                continue
+            if q_filter:
+                hay = " ".join([
+                    p.name.lower(),
+                    title_val.lower(),
+                    " ".join(tags_val),
+                    trig_val.lower(),
+                    (cid or "").lower(),
+                    dt.strftime("%Y-%m-%d"),
+                ])
+                if q_filter not in hay:
+                    continue
 
             items.append({
                 "filename": p.name,
                 "recorded_by": str(meta.get("recorded_by") or "HECOS - Helping Companion System"),
                 "camera_id": cid or "unknown",
-                "trigger": str(meta.get("trigger") or "manual"),
+                "trigger": trig_val,
+                "title": title_val,
+                "tags": tags_val,
+                "is_vlog": is_vlog,
                 "has_audio": bool(meta.get("has_audio", False)),
                 "audio_device": str(meta.get("audio_device") or ""),
                 "osd_stamped": bool(meta.get("osd_stamped", False)),

@@ -127,8 +127,18 @@ def init_vision_recording_routes(app) -> None:
             svc = _vc_main.get_vision_core()
             cfg = svc.get_config()
             cam = request.args.get("camera_id") or None
+            date_filter = request.args.get("date_filter") or None
+            query = request.args.get("query") or None
+            only_vlogs = str(request.args.get("only_vlogs") or "").lower() in ("1", "true", "yes")
             limit = int(request.args.get("limit", 100) or 100)
-            clips = list_recordings(cfg, camera_id=cam, limit=limit)
+            clips = list_recordings(
+                cfg,
+                camera_id=cam,
+                limit=limit,
+                date_filter=date_filter,
+                query=query,
+                only_vlogs=only_vlogs,
+            )
             status = svc.recorder.get_status()
             return jsonify({
                 "ok": True,
@@ -186,6 +196,12 @@ def init_vision_recording_routes(app) -> None:
 
             camera_id = str(request.form.get("camera_id") or "browser").strip()[:64]
             trigger = str(request.form.get("trigger") or "manual").strip()[:32]
+            title = str(request.form.get("title") or "").strip()[:120]
+            raw_tags = str(request.form.get("tags") or "").strip()
+            tags_list = [t.strip().lower() for t in raw_tags.split(",") if t.strip()]
+            is_vlog = trigger.lower() == "vlog" or "vlog" in tags_list
+            if is_vlog and "vlog" not in tags_list:
+                tags_list.insert(0, "vlog")
             has_audio = str(request.form.get("has_audio") or "").lower() in ("1", "true", "yes")
             audio_device = str(request.form.get("audio_device") or "").strip()[:120]
             osd_stamped = str(request.form.get("osd_stamped") or "").lower() in ("1", "true", "yes")
@@ -203,7 +219,7 @@ def init_vision_recording_routes(app) -> None:
             tmp_path = rec_dir / tmp_name
             file_obj.save(str(tmp_path))
 
-            target_mp4 = rec_dir / build_clip_filename(camera_id=camera_id, trigger=trigger, ext=".mp4")
+            target_mp4 = rec_dir / build_clip_filename(camera_id=camera_id, trigger=trigger, ext=".mp4", title=title)
             final_path = remux_upload_to_mp4(tmp_path, target_mp4)
             probed = probe_video_specs(final_path)
             sha = compute_file_sha256(final_path)
@@ -216,6 +232,9 @@ def init_vision_recording_routes(app) -> None:
                 "recorded_by": "HECOS - Helping Companion System",
                 "camera_id": camera_id,
                 "trigger": trigger,
+                "title": title,
+                "tags": tags_list,
+                "is_vlog": is_vlog,
                 "has_audio": has_audio,
                 "audio_device": audio_device,
                 "osd_stamped": osd_stamped,

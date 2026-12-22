@@ -1742,7 +1742,7 @@
         "slash_commands": []
     },
     "WEBCAM_PRO": {
-        "description": "Pro multi-camera WebRTC & NVR widget + autonomous AI/voice tool suite (`WEBCAM_PRO__*`) and HDCS direct commands (`/cam`, `/camzoom`, `/camphoto`, `/scatta`, `/rec`, `/playback`, `/clips`, `/hud`).",
+        "description": "Pro multi-camera WebRTC & NVR widget + autonomous AI/voice tool suite (`WEBCAM_PRO__*`) and HDCS direct commands (`/cam`, `/camzoom`, `/camphoto`, `/scatta`, `/rec`, `/vlog`, `/playback`, `/clips`, `/hud`).",
         "commands": {
             "camera_power": "Turn Webcam Feed Pro camera on/off, check status, or switch video device.",
             "view_control": "Adjust zoom, fit, horizontal mirror, framing, video/log height or collapse, and monitor layout.",
@@ -1755,7 +1755,7 @@
         },
         "status": "ONLINE (DORMANT)",
         "example": "",
-        "routing_instructions": "WEBCAM_PRO CONTROL RULE: When the user asks to control the Webcam Feed widget, turn cameras on/off, switch camera sources, rename cameras (e.g. CAM-01 / Camera Ufficio), zoom, mirror, collapse video/logs, start/stop MP4 video recording, switch to Playback mode, inspect or play recorded clips, toggle Optical HUD reticles/YOLO objects/motion/privacy shutter, ALWAYS use `WEBCAM_PRO__*` tools. Use `WEBCAM__desktop_screenshot` only when asked to look at the computer screen.",
+        "routing_instructions": "WEBCAM_PRO CONTROL RULE: When the user asks to control the Webcam Feed widget, turn cameras on/off, switch camera sources, rename cameras (e.g. CAM-01 / Camera Ufficio), zoom, mirror, collapse video/logs, start/stop MP4 video recording or record a VLOG / video diary / video note (use `WEBCAM_PRO__recording_control(action='start', vlog=True, audio=True, title=...)` so mic audio is enabled automatically), switch to Playback mode, find or replay VLOGs/clips by date (e.g. 'today', 'yesterday', 'YYYY-MM-DD') or topic (`WEBCAM_PRO__playback_control` / `WEBCAM_PRO__recordings_library`), or toggle Optical HUD reticles/YOLO objects/motion/privacy shutter, ALWAYS use `WEBCAM_PRO__*` tools. Use `WEBCAM__desktop_screenshot` only when asked to look at the computer screen.",
         "is_class_based": true,
         "is_lazy": true,
         "icon": "📹",
@@ -1876,6 +1876,23 @@
                 "example": "/hud objects on",
                 "icon": "🎯",
                 "method": "_slash_camhud",
+                "requires_args": false,
+                "args_schema": {
+                    "args": "str?"
+                }
+            },
+            {
+                "id": "camvlog",
+                "manifest_version": "1",
+                "aliases": [
+                    "/vlog",
+                    "/videolog"
+                ],
+                "description": "Record or replay personal VLOGs (auto-enables mic audio, supports title & date filter)",
+                "usage": "/vlog [start [title]|stop|list [today|yesterday|YYYY-MM-DD]|play [today|yesterday|latest|<query>]]",
+                "example": "/vlog start Morning ideas",
+                "icon": "🎥",
+                "method": "_slash_vlog",
                 "requires_args": false,
                 "args_schema": {
                     "args": "str?"

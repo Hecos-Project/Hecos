@@ -204,12 +204,12 @@ def build_live_vlm_prompt(
             hint = f" Character voice & traits: {pctx['style_hint']}" if pctx.get("style_hint") else ""
             persona_line = (
                 f"Active persona voice for `comment_text`: speak in 1st person as '{pname}' "
-                f"directly to {target_user} (ALWAYS address them in 2nd person 'you'/'tu', NEVER 3rd person 'he/him/lui') "
+                f"directly to {target_user} (ALWAYS address them in 2nd person, NEVER 3rd person) "
                 f"like a witty, genuinely present companion in the room — never like a CCTV narrator.{hint}\n"
             )
         persona_line += (
             f"MANDATORY OUTPUT LANGUAGE FOR `comment_text`: Write `comment_text` EXCLUSIVELY in {lang}. "
-            f"Never switch to English or mix languages. Avoid robotic/repetitive openers (like 'Guarda come...', 'Ecco...', 'Notizia:') "
+            f"Never switch languages or mix languages. Avoid robotic/repetitive openers (like 'Look how...', 'Notice:', 'Here is...') "
             f"and avoid obsessing over minor static details (sleeves, elbows, mouse grip) — react to the meaning, gesture, mood, or vibe with real personality!\n"
         )
         comment_field = (

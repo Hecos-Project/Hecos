@@ -78,7 +78,21 @@
         // Escape raw HTML in this text node before injecting safe highlight spans
         text = escHtml(text);
 
-        // 2. Inline markdown: `code` and **bold**
+        // 2. Markdown links [label](https://...) and bare URLs -> real clickable links
+        text = text.replace(/\[([^\]]{1,160})\]\((https?:\/\/[^\s)]+)\)/gi, (_, label, url) => {
+            const cleanUrl = url.replace(/[.,;:!?]+$/, '');
+            return hold(`<a class="pf-link" href="${cleanUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--accent, #6cb4ee); text-decoration:underline; word-break:break-word;">${label}</a>`);
+        });
+        text = text.replace(/(https?:\/\/[^\s<>"')]+)/gi, (rawUrl) => {
+            const m = rawUrl.match(/^(.*?)([.,;:!?]+)?$/);
+            const cleanUrl = (m && m[1]) || rawUrl;
+            const trail = (m && m[2]) || '';
+            const shortLbl = cleanUrl.length > 56 ? (cleanUrl.slice(0, 53) + '…') : cleanUrl;
+            return hold(`<a class="pf-link" href="${cleanUrl}" target="_blank" rel="noopener noreferrer" title="${cleanUrl}" style="color:var(--accent, #6cb4ee); text-decoration:underline; word-break:break-word;">${shortLbl}</a>`) + trail;
+        });
+
+        // 2b. Inline markdown: headings (### ), `code`, and **bold**
+        text = text.replace(/(^|\s)#{1,6}\s+/g, '$1');
         text = text.replace(/`([^`]{1,120})`/g, (_, code) => hold(`<code class="pf-code">${code}</code>`));
         text = text.replace(/\*\*([^*]{1,140})\*\*/g, (_, bold) => hold(`<strong class="pf-val">${bold}</strong>`));
 
