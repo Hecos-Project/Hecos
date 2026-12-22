@@ -1,3 +1,6 @@
+import difflib
+import json
+import os
 import re
 import time
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -12,6 +15,79 @@ except Exception:
 _MODULE_CALL_PREFIX_RE = re.compile(
     r'(?<![A-Za-z0-9_])([A-Z][A-Z0-9_]{1,30})__([a-z][a-z0-9_]{1,48})\s*\('
 )
+
+_REGISTRY_CACHE: Dict[str, Any] = {"mtime": 0.0, "method_to_tags": {}}
+
+
+def _get_registry_method_map() -> Dict[str, List[str]]:
+    """Lightweight mtime-cached map of tool method_name -> [UPPER_TAG, ...] from core/registry.json."""
+    try:
+        reg_path = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), "..", "..", "registry.json")
+        )
+        if not os.path.exists(reg_path):
+            return {}
+        mtime = os.path.getmtime(reg_path)
+        if mtime == _REGISTRY_CACHE["mtime"] and _REGISTRY_CACHE["method_to_tags"]:
+            return _REGISTRY_CACHE["method_to_tags"]
+        with open(reg_path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        m2t: Dict[str, List[str]] = {}
+        if isinstance(data, dict):
+            for tag, meta in data.items():
+                if not isinstance(meta, dict):
+                    continue
+                cmds = meta.get("commands")
+                if not isinstance(cmds, dict):
+                    continue
+                tag_u = str(tag).upper()
+                for cmd_name in cmds.keys():
+                    c = str(cmd_name).strip()
+                    if c:
+                        m2t.setdefault(c, []).append(tag_u)
+        _REGISTRY_CACHE["mtime"] = mtime
+        _REGISTRY_CACHE["method_to_tags"] = m2t
+        return m2t
+    except Exception:
+        return {}
+
+
+def _resolve_module_tag(
+    mod_upper: str,
+    method_name: str,
+    allowed_modules: Optional[Set[str]],
+) -> Optional[str]:
+    """
+    Resolve an inline text-mode module prefix against active modules.
+    Exact matches pass immediately; misspelled prefixes emitted by small/local LLMs
+    (e.g. `WPAMPRO__recording_control`) are recovered safely if the method name
+    matches a registered command of an active module with high tag similarity.
+    """
+    if not allowed_modules or mod_upper in allowed_modules or mod_upper.startswith("MCP_"):
+        return mod_upper
+
+    m2t = _get_registry_method_map()
+    candidates = [t for t in m2t.get(method_name, []) if t in allowed_modules]
+    if not candidates:
+        return None
+
+    norm_in = mod_upper.replace("_", "")
+    scored = sorted(
+        (
+            (difflib.SequenceMatcher(None, norm_in, cand.replace("_", "")).ratio(), cand)
+            for cand in candidates
+        ),
+        key=lambda x: x[0],
+        reverse=True,
+    )
+    best_ratio, best_tag = scored[0]
+    if best_ratio >= 0.55 or (len(candidates) == 1 and best_ratio >= 0.40):
+        logger.warning(
+            f"[PROCESSOR] Auto-corrected misspelled module tag '{mod_upper}' -> '{best_tag}' "
+            f"(method='{method_name}', similarity={best_ratio:.2f})"
+        )
+        return best_tag
+    return None
 
 
 def _find_closing_paren(text: str, open_idx: int) -> int:
@@ -59,8 +135,10 @@ def extract_module_call_spans(
     for m in _MODULE_CALL_PREFIX_RE.finditer(text):
         if m.start() < pos_cursor:
             continue
-        mod_upper = m.group(1).upper()
-        if allowed_modules and mod_upper not in allowed_modules and not mod_upper.startswith("MCP_"):
+        raw_mod_upper = m.group(1).upper()
+        method_name = m.group(2)
+        mod_upper = _resolve_module_tag(raw_mod_upper, method_name, allowed_modules)
+        if not mod_upper:
             continue
         open_idx = m.end() - 1
         close_idx = _find_closing_paren(text, open_idx)
@@ -73,7 +151,7 @@ def extract_module_call_spans(
             span_start -= 1
             span_end += 1
         raw_args = text[open_idx + 1 : close_idx].strip()
-        found.append((span_start, span_end, mod_upper, m.group(2), raw_args))
+        found.append((span_start, span_end, mod_upper, method_name, raw_args))
         pos_cursor = span_end
     return found
 

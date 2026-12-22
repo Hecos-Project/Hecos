@@ -404,9 +404,25 @@
                 <input type="number" id="cmp-wd-poll" min="3" max="300" value="10" onchange="window.companionSaveConfig()">
               </div>
 
+              <div class="cmp-field full-span" id="cmp-wd-dep-banner" style="display:none; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.45); border-radius:8px; padding:10px 12px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                  <div style="font-size:0.81rem; color:var(--text); line-height:1.4;">
+                    <i class="fas fa-exclamation-triangle" style="color:#f59e0b; margin-right:6px;"></i>
+                    <strong id="cmp-wd-dep-title">Dependency required: Sys Net (&ge; 2.1.0)</strong><br>
+                    <span id="cmp-wd-dep-msg" style="color:var(--muted);">Network outage, public IP, VPN, and LAN MAC/ARP alerts require the <code>sys_net</code> package (&ge; 2.1.0).</span>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-secondary" onclick="if (window.showTab) window.showTab('packages');">
+                    <i class="fas fa-box-open"></i> Package Manager
+                  </button>
+                </div>
+              </div>
+
               <div class="cmp-toggle-row">
                 <div class="cmp-toggle-text">
-                  <span class="cmp-toggle-title">{{ tr_cmp('cmp_wd_enabled', 'Enable Sys Net Proactive Watchdog') }} {{ cmp_tip('Master switch for the background network sentinel (outage detection, restoration, IP, proxy, and LAN monitoring).') }}</span>
+                  <span class="cmp-toggle-title">{{ tr_cmp('cmp_wd_enabled', 'Enable Sys Net Proactive Watchdog') }} {{ cmp_tip('Master switch for the background network sentinel (outage detection, restoration, IP, proxy, and LAN monitoring). Requires package sys_net >= 2.1.0.') }}</span>
+                  <span style="display:block; font-size:0.74rem; color:var(--muted); margin-top:2px;">
+                    <i class="fas fa-puzzle-piece" style="opacity:0.7; margin-right:4px;"></i>Requires package: <strong>Sys Net &ge; 2.1.0</strong> (<code>sys_net</code>)
+                  </span>
                 </div>
                 <label class="switch">
                   <input type="checkbox" id="cmp-wd-enabled" onchange="window.companionSaveConfig()">
@@ -557,5 +573,5 @@
 <script src="/ext/companion/static/js/hub/hub_event_editor_ui.js?v=20261215_opt4"></script>
 <script src="/ext/companion/static/js/hub/hub_event_editor.js?v=20261215_opt4"></script>
 <script src="/ext/companion/static/js/hub/hub_journal.js?v=20261215_opt4"></script>
-<script src="/ext/companion/static/js/hub/hub_telemetry_lan.js?v=20261215_opt4"></script>
+<script src="/ext/companion/static/js/hub/hub_telemetry_lan.js?v=20261222_dep1"></script>
 <script src="/ext/companion/static/js/hub/hub_core.js?v=20261215_opt4"></script>

@@ -38,8 +38,15 @@ EVT_VISION_RECORDING_STARTED = "vision.recording.started"
 EVT_VISION_RECORDING_STOPPED = "vision.recording.stopped"
 
 
-def _stamp_osd_frame(bgr: Any, *, camera_id: str, trigger: str, ts: Optional[float] = None) -> Any:
-    """Burn crisp security-NVR timestamp & camera OSD onto `bgr` copy."""
+def _stamp_osd_frame(
+    bgr: Any,
+    *,
+    camera_id: str,
+    trigger: str,
+    ts: Optional[float] = None,
+    position: str = "top_left",
+) -> Any:
+    """Burn crisp security-NVR timestamp & camera OSD onto `bgr` copy (default top_left so video controls never cover it)."""
     if bgr is None:
         return bgr
     try:
@@ -56,9 +63,15 @@ def _stamp_osd_frame(bgr: Any, *, camera_id: str, trigger: str, ts: Optional[flo
         thick = 1 if scale < 0.55 else 2
         (tw, th), _ = cv2.getTextSize(label, font, scale, thick)
         pad_x, pad_y = 8, 5
-        x0, y0 = 6, max(4, h - th - pad_y * 2 - 6)
-        x1 = min(w - 6, x0 + tw + pad_x * 2)
-        y1 = min(h - 4, y0 + th + pad_y * 2)
+        box_w = tw + pad_x * 2
+        box_h = th + pad_y * 2
+        pos = str(position or "top_left").strip().lower()
+        is_right = pos in ("top_right", "bottom_right")
+        is_bottom = pos in ("bottom_left", "bottom_right")
+        x0 = max(6, w - box_w - 6) if is_right else 6
+        y0 = max(4, h - box_h - 6) if is_bottom else 6
+        x1 = min(w - 6, x0 + box_w)
+        y1 = min(h - 4, y0 + box_h)
         overlay = img[y0:y1, x0:x1].copy()
         cv2.rectangle(img, (x0, y0), (x1, y1), (10, 14, 24), -1)
         if overlay.size > 0:

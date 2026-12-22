@@ -1640,26 +1640,149 @@
         "slash_commands": []
     },
     "SYS_NET": {
-        "description": "Strumenti di rete avanzati: IP, Ping, Stato Proxy, Mappatura LAN e VPN/DNS.",
+        "description": "Advanced network tools: public IP check, local IPv4/DNS/gateway info, proxy status, ping, traceroute, LAN ARP scan, and internet speed test.",
         "commands": {
-            "check_internet_speed": "Tests the current internet download and upload speed.",
-            "get_network_info": "Runs ipconfig to extract local IPv4, Subnet, Default Gateway, and active DNS servers.",
-            "get_proxy_status": "Reports the current proxy configuration status in Hecos, including the URL and whether it is active.",
-            "get_public_ip": "Interrogates an external service to find the current public outbound IP address.",
-            "ping_test": "Executes a network ping test to the specified target (IP or domain).",
-            "reset_dns": "Restores the DNS configuration of the active network adapter back to DHCP (automatic).",
-            "scan_local_network": "Executes an ARP scan ('arp -a') to discover active devices connected to the same LAN.",
-            "set_dns_servers": "Changes the DNS servers of the active network adapter to bypass ISP level blocking.",
-            "test_proxy": "Tests the configured Proxy by attempting to reach an external service and reports the visible IP.",
-            "traceroute": "Performs a traceroute to show the network path and latency to a host."
+            "get_public_ip": "Get current public outbound IPv4/IPv6 address.",
+            "get_network_info": "Get local network adapter IPv4, Subnet, Gateway, and DNS servers.",
+            "get_proxy_status": "Check Hecos proxy configuration status and live outgoing IP.",
+            "ping_test": "Ping a target domain or IP address.",
+            "scan_local_network": "Run an ARP scan to list active devices on the local LAN.",
+            "traceroute": "Trace network hops and latency to a host.",
+            "check_internet_speed": "Run an internet download/upload speed test.",
+            "set_dns_servers": "Set primary and secondary IPv4 DNS servers (requires Admin).",
+            "reset_dns": "Reset DNS configuration back to automatic DHCP (requires Admin)."
         },
-        "status": "Online",
+        "status": "ONLINE (DORMANT)",
         "example": "",
-        "routing_instructions": "",
+        "routing_instructions": "When the user asks for their public IP, local IP/DNS/gateway, proxy status, ping, LAN devices, or internet speed, invoke SYS_NET tools or emit the direct command (/ip, /net_info, /proxy_status, /ping <host>, /lan_scan, /speedtest) on its own line.",
         "is_class_based": true,
-        "icon": "",
+        "is_lazy": true,
+        "icon": "🌐",
         "category": "PLUGINS",
-        "slash_commands": []
+        "module_type": "hpm",
+        "slash_commands": [
+            {
+                "id": "ip",
+                "aliases": [
+                    "/ip",
+                    "/public_ip",
+                    "/mio_ip"
+                ],
+                "description": "Check current public outbound IP address.",
+                "usage": "/ip",
+                "example": "/ip",
+                "icon": "🌐",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_ip",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "any",
+                "requires_args": false,
+                "output_target": "chat"
+            },
+            {
+                "id": "net_info",
+                "aliases": [
+                    "/net_info",
+                    "/rete",
+                    "/ipconfig"
+                ],
+                "description": "Show local IPv4, Subnet, Gateway, DNS, and Hecos proxy configuration.",
+                "usage": "/net_info",
+                "example": "/net_info",
+                "icon": "🖧",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_net_info",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "any",
+                "requires_args": false,
+                "output_target": "chat"
+            },
+            {
+                "id": "proxy_status",
+                "aliases": [
+                    "/proxy_status",
+                    "/stato_proxy"
+                ],
+                "description": "Check Hecos proxy status and verify outgoing IP.",
+                "usage": "/proxy_status",
+                "example": "/proxy_status",
+                "icon": "🛡️",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_proxy_status",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "any",
+                "requires_args": false,
+                "output_target": "chat"
+            },
+            {
+                "id": "ping",
+                "aliases": [
+                    "/ping"
+                ],
+                "description": "Run a network ping test to a domain or IP address.",
+                "usage": "/ping <host>",
+                "example": "/ping google.com",
+                "icon": "📡",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_ping",
+                "args_schema": {
+                    "target": "str"
+                },
+                "requires_auth": "any",
+                "requires_args": true,
+                "output_target": "chat"
+            },
+            {
+                "id": "lan_scan",
+                "aliases": [
+                    "/lan_scan",
+                    "/arp_scan"
+                ],
+                "description": "Scan the local LAN via ARP to list connected devices.",
+                "usage": "/lan_scan",
+                "example": "/lan_scan",
+                "icon": "🔎",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_lan_scan",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "any",
+                "requires_args": false,
+                "output_target": "chat"
+            },
+            {
+                "id": "speedtest",
+                "aliases": [
+                    "/speedtest",
+                    "/internet_speed"
+                ],
+                "description": "Measure current internet download/upload speed.",
+                "usage": "/speedtest",
+                "example": "/speedtest",
+                "icon": "🚀",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_speedtest",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "any",
+                "requires_args": false,
+                "output_target": "chat"
+            }
+        ]
     },
     "USERS": {
         "description": "User information and preferences management (LLM Tools)",

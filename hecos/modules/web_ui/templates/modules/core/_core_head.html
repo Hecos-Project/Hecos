@@ -19,10 +19,8 @@
 <link rel="stylesheet" href="/static/css/config_core_panel_nav.css?v={{ version or '20261219_pnav5' }}&t=20261219_pnav5">
 <!-- Unified Hecos Progress System -->
 <link rel="stylesheet" href="/static/css/hecos_progress.css?v={{ version or '20261018_purple' }}">
-<!-- Icons Support: preload for early discovery, media=print trick makes it non-render-blocking -->
-<link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'" crossorigin="anonymous">
-<noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
+<!-- Icons Support (vendored locally for 100% offline support) -->
+<link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css?v={{ version or '20261222_offline1' }}">
 
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

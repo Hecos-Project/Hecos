@@ -45,6 +45,37 @@ window.initEvents = function() {
   }
   const evtSrc = new EventSource('/api/events');
   window._hecosMainSSE = evtSrc;
+  let _sseWasDisconnected = false;
+  let _sseResyncTimer = null;
+
+  evtSrc.onerror = () => {
+    _sseWasDisconnected = true;
+  };
+  evtSrc.onopen = () => {
+    if (!_sseWasDisconnected) return;
+    _sseWasDisconnected = false;
+    if (_sseResyncTimer) clearTimeout(_sseResyncTimer);
+    _sseResyncTimer = setTimeout(async () => {
+      _sseResyncTimer = null;
+      try {
+        const prevActiveId = window.chatHistoryState?.activeSessionId || null;
+        if (typeof window.loadChatSessions === 'function') {
+          await window.loadChatSessions();
+        }
+        const currActiveId = window.chatHistoryState?.activeSessionId || null;
+        if (!window.isStreaming && currActiveId) {
+          const sess = (window.chatHistoryState?.sessions || []).find(s => s && s.id === currActiveId);
+          const serverCount = Number(sess?.message_count || 0);
+          const domCount = document.querySelectorAll('#chat-area .msg.user, #chat-area .msg.ai').length;
+          if ((currActiveId !== prevActiveId || serverCount > domCount) && typeof window.activateChatSession === 'function') {
+            await window.activateChatSession(currActiveId);
+          }
+        }
+      } catch (err) {
+        console.debug('[Events] Post-reconnect resync skipped:', err);
+      }
+    }, 500);
+  };
   if (!window._hecosMainSSEUnloadBound) {
     window._hecosMainSSEUnloadBound = true;
     const _closeSSE = () => {
@@ -133,6 +164,12 @@ window.initEvents = function() {
       
       if (ev.active) {
           window.lastBackendPTTStartTime = Date.now();
+          // Barge-in: immediately silence any active TTS or Proactive voice when user speaks into PTT
+          if (typeof window.stopAudioPlayback === 'function') {
+              try { window.stopAudioPlayback(); } catch (_) {}
+          } else if (typeof window.companionStopAudio === 'function') {
+              try { window.companionStopAudio({ fromStopAll: true }); } catch (_) {}
+          }
           // Cancel any active browser WebAudio recording immediately to prevent dual mic capture
           if (window.isWebAudioRecording && typeof window.cancelWebAudioRecording === 'function') {
               console.log("[WebAudio] Backend hardware PTT active. Cancelling concurrent browser WebAudio capture.");
@@ -144,8 +181,18 @@ window.initEvents = function() {
       } else {
           window.lastBackendPTTEndTime = Date.now();
           if (window.UnifiedToast) window.UnifiedToast.hide();
+          if (window.HecosCompanionChat && typeof window.HecosCompanionChat.onUserMicReleased === 'function') {
+              window.HecosCompanionChat.onUserMicReleased();
+          }
       }
       
+    } else if (ev.type === 'stt_error' || ev.type === 'stt_notice') {
+      const msg = (ev.message || (ev.offline ? 'STT offline: no internet connection' : 'STT unavailable')).trim();
+      if (window.showToast) {
+          window.showToast(`🎤 ${msg}`, ev.type === 'stt_error' ? 'error' : 'warning');
+      }
+      console.warn(`[STT:${ev.type}]`, msg);
+
     } else if (ev.type === 'voice_detected' && ev.text) {
       let voiceCmd = (ev.text || '').trim();
       voiceCmd = voiceCmd.replace(/^(slash\s+|barra\s+|\/\s*)/i, '/');
@@ -247,7 +294,12 @@ window.initEvents = function() {
         }
         return;
       }
-      const targetBubble = window._lastAiBubble;
+      let targetBubble = window._lastAiBubble;
+      // Never attach a normal chat audio_ready clip onto a Proactive Companion bubble
+      if (!targetBubble || (targetBubble.closest && targetBubble.closest('.cmp-proactive-msg'))) {
+        const normalBubbles = document.querySelectorAll('#chat-area .msg.ai:not(.cmp-proactive-msg) .msg-bubble');
+        targetBubble = normalBubbles.length ? normalBubbles[normalBubbles.length - 1] : null;
+      }
       if (targetBubble && window.tryLoadAudio) {
         if (ev.audio_id) targetBubble.dataset.audioId = ev.audio_id;
         window.tryLoadAudio(targetBubble, true, null, {

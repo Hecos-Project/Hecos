@@ -125,12 +125,36 @@ def transcribe_audio_data(
         import speech_recognition as sr
         _ensure_flac_patch()
         rec = recognizer or sr.Recognizer()
+        if not getattr(rec, "operation_timeout", None):
+            rec.operation_timeout = 8.0
         logger.info("VOICE", f"[STT] Google Cloud Speech transcribing (lang={stt_lang}, src={stt_src})")
         try:
             raw_text = rec.recognize_google(audio_data, language=stt_lang, show_all=False)
         except sr.UnknownValueError:
             logger.debug("VOICE", f"[STT] Google Speech did not understand audio (lang={stt_lang}).")
             return "", stt_lang, "google"
+        except (sr.RequestError, OSError, TimeoutError) as net_err:
+            logger.warning("VOICE", f"[STT] Google Cloud STT unreachable (no internet?): {net_err}")
+            # Auto-fallback to already-cached local Whisper when offline (never triggers download)
+            whisper_cfg = ac.get("stt_whisper") if isinstance(ac.get("stt_whisper"), dict) else {}
+            w_size = str(whisper_cfg.get("model_size") or "small").strip().lower() or "small"
+            w_info = get_whisper_status(model_size=w_size)
+            if w_info.get("model_cached") or w_info.get("loaded"):
+                logger.info("VOICE", f"[STT] Offline fallback -> Local Whisper ({w_size})")
+                try:
+                    from hecos.modules.web_ui.server import get_state_manager
+                    sm = get_state_manager()
+                    if sm is not None:
+                        sm.add_event("stt_notice", {
+                            "level": "warning",
+                            "engine": "whisper_local",
+                            "message": f"Google STT offline — using local Whisper ({w_size})",
+                        })
+                except Exception:
+                    pass
+                raw_text = transcribe_with_whisper_local(audio_data, stt_lang, whisper_cfg=whisper_cfg)
+                return _normalize_command_text(raw_text), stt_lang, "whisper_local"
+            raise ConnectionError(f"Google STT offline (no internet connection): {net_err}") from net_err
         return _normalize_command_text(raw_text), stt_lang, "google"
 
     whisper_cfg = ac.get("stt_whisper") if isinstance(ac.get("stt_whisper"), dict) else {}

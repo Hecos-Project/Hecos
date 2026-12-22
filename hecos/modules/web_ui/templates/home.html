@@ -15,14 +15,14 @@
   <!-- Module B standalone stylesheet -->
   <link rel="stylesheet" href="/assets/css/home.css?v={{ version }}&t=20261222_shutter1">
   <!-- Control Room widget theme rules (.room-widget-card.theme-* etc.) -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10/dist/gridstack.min.css">
+  <link rel="stylesheet" href="/static/vendor/gridstack/gridstack.min.css?v={{ version }}">
   <link rel="stylesheet" href="/assets/css/control_room_panel.css?v={{ version }}&t=20261222_shutter1">
   <link rel="stylesheet" href="/static/css/hecos_file_picker.css?v={{ version }}">
   <link rel="stylesheet" href="/static/css/hecos_wheel_picker.css?v={{ version }}">
   <link rel="stylesheet" href="/static/css/hecos_progress.css?v={{ version }}-purple">
   <script>console.log("HECOS_ROOM_HOME_V2_ACTIVE");</script>
-  <!-- Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Icons (vendored locally for 100% offline support) -->
+  <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css?v={{ version }}">
   <!-- Typography (async, cache-friendly) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -170,8 +170,8 @@
   <script src="/static/js/aesthetic_picker/style_ui.js?v={{ version }}"></script>
   <script src="/static/js/aesthetic_picker/core.js?v={{ version }}"></script>
 
-  <!-- Grid Engine -->
-  <script src="https://cdn.jsdelivr.net/npm/gridstack@10/dist/gridstack-all.js"></script>
+  <!-- Grid Engine (vendored locally for offline support) -->
+  <script src="/static/vendor/gridstack/gridstack-all.js?v={{ version }}"></script>
   <script src="/static/js/control_room_grid_sync.js?v={{ version }}&t=20261120_pages1"></script>
   <script src="/static/js/control_room_pages_modals.js?v={{ version }}&t=20261218_pages1"></script>
   <script src="/static/js/control_room_pages_popover.js?v={{ version }}&t=20261211_split1"></script>

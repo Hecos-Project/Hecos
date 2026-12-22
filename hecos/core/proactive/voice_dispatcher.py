@@ -14,7 +14,8 @@ import tempfile
 import threading
 import time
 import uuid
-from typing import Any, Dict, Optional
+from collections import deque
+from typing import Any, Deque, Dict, Optional
 
 from hecos.core.constants import AUDIO_DIR
 from hecos.core.logging import logger
@@ -64,17 +65,20 @@ def extract_voice_session_overrides(merged_cfg: Dict[str, Any]) -> Dict[str, Any
 
 
 class ProactiveVoiceDispatcher:
-    """Handles TTS WAV synthesis, Incognito RAM clips, and interruptible host speaker output."""
+    """Handles TTS WAV synthesis, Incognito RAM clips, and sequential interruptible host speaker output."""
 
     _playback_lock = threading.Lock()
+    _playback_cond = threading.Condition(_playback_lock)
     _playback_epoch: int = 0
     _active_procs: set = set()
     _active_workers: int = 0
+    _pc_queue: Deque[Dict[str, Any]] = deque(maxlen=6)
+    _pc_worker_started: bool = False
 
     @classmethod
     def is_playing(cls) -> bool:
         with cls._playback_lock:
-            return cls._active_workers > 0
+            return cls._active_workers > 0 or len(cls._pc_queue) > 0
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
@@ -115,13 +119,15 @@ class ProactiveVoiceDispatcher:
 
     @classmethod
     def stop_active_playback(cls) -> int:
-        """Stop any in-progress or pending Proactive Companion host speaker playback."""
-        with cls._playback_lock:
+        """Stop any in-progress or queued Proactive Companion host speaker playback."""
+        with cls._playback_cond:
             cls._playback_epoch += 1
             epoch = cls._playback_epoch
+            cls._pc_queue.clear()
             procs = list(cls._active_procs)
             cls._active_procs.clear()
             cls._active_workers = 0
+            cls._playback_cond.notify_all()
         ProactiveVoiceDispatcher._set_backend_speaking(False)
         try:
             import sounddevice as sd
@@ -142,6 +148,136 @@ class ProactiveVoiceDispatcher:
         return epoch
 
     @classmethod
+    def _play_single_clip_sync(cls, item: Dict[str, Any]) -> None:
+        """Play one queued WAV clip synchronously (interruptible via _playback_epoch)."""
+        target_epoch = item["epoch"]
+        file_path = item.get("file_path", "")
+        wav_bytes = item.get("wav_bytes", b"")
+        session_id = item.get("session_id", "")
+        persona_name = item.get("persona_name", "")
+
+        if target_epoch != cls._playback_epoch:
+            return
+
+        with cls._playback_lock:
+            cls._active_workers = 1
+        cls._set_backend_speaking(True, session_id=session_id, persona_name=persona_name, source="companion")
+        try:
+            try:
+                import io
+                import wave
+                import numpy as np
+                import sounddevice as sd
+
+                src_ctx = wave.open(io.BytesIO(wav_bytes), "rb") if wav_bytes else wave.open(file_path, "rb")
+                with src_ctx as wf:
+                    sr = wf.getframerate()
+                    ch = wf.getnchannels()
+                    sw = wf.getsampwidth()
+                    raw = wf.readframes(wf.getnframes())
+                if not raw or target_epoch != cls._playback_epoch:
+                    return
+                dtype_map = {1: np.uint8, 2: np.int16, 4: np.int32}
+                arr = np.frombuffer(raw, dtype=dtype_map.get(sw, np.int16))
+                if ch > 1:
+                    arr = arr.reshape(-1, ch)
+                sd.play(arr, sr, blocking=False)
+                while target_epoch == cls._playback_epoch:
+                    try:
+                        stream = sd.get_stream()
+                        if stream is None or not stream.active:
+                            break
+                    except Exception:
+                        break
+                    time.sleep(0.08)
+                if target_epoch != cls._playback_epoch:
+                    try:
+                        sd.stop()
+                    except Exception:
+                        pass
+                return
+            except Exception:
+                pass
+
+            if target_epoch != cls._playback_epoch:
+                return
+
+            try:
+                if sys.platform == "win32":
+                    import winsound
+                    if file_path:
+                        winsound.PlaySound(file_path, winsound.SND_FILENAME)
+                    elif wav_bytes:
+                        winsound.PlaySound(wav_bytes, winsound.SND_MEMORY)
+                else:
+                    cmd = None
+                    if sys.platform == "darwin":
+                        cmd = ["afplay", file_path]
+                    else:
+                        for tool in ("paplay", "aplay", "ffplay", "cvlc"):
+                            if subprocess.run(["which", tool], capture_output=True).returncode == 0:
+                                if tool == "ffplay":
+                                    cmd = [tool, "-nodisp", "-autoexit", "-loglevel", "quiet", file_path]
+                                elif tool == "cvlc":
+                                    cmd = [tool, "--play-and-exit", file_path]
+                                else:
+                                    cmd = [tool, file_path]
+                                break
+                    if cmd and file_path:
+                        proc = subprocess.Popen(cmd)
+                        with cls._playback_lock:
+                            cls._active_procs.add(proc)
+                        try:
+                            while proc.poll() is None:
+                                if target_epoch != cls._playback_epoch:
+                                    proc.terminate()
+                                    break
+                                time.sleep(0.08)
+                        finally:
+                            with cls._playback_lock:
+                                cls._active_procs.discard(proc)
+            except Exception as exc:
+                logger.warning(f"[PROACTIVE:VOICE] Host speaker playback failed: {exc}")
+        finally:
+            more_queued = False
+            with cls._playback_lock:
+                cls._active_workers = 0
+                more_queued = len(cls._pc_queue) > 0
+            if not more_queued:
+                cls._set_backend_speaking(False)
+
+    @classmethod
+    def _is_user_ptt_active(cls) -> bool:
+        try:
+            from hecos.core.audio import ptt_bus
+            return bool(ptt_bus.is_ptt_active())
+        except Exception:
+            return False
+
+    @classmethod
+    def _pc_worker_loop(cls) -> None:
+        while True:
+            with cls._playback_cond:
+                while not cls._pc_queue:
+                    cls._playback_cond.wait()
+                item = cls._pc_queue.popleft()
+            # Defer host-speaker playback while user is actively speaking into PTT
+            while item["epoch"] == cls._playback_epoch and cls._is_user_ptt_active():
+                time.sleep(0.15)
+            if item["epoch"] != cls._playback_epoch:
+                continue
+            try:
+                cls._play_single_clip_sync(item)
+            except Exception as exc:
+                logger.warning(f"[PROACTIVE:VOICE] Queue worker error: {exc}")
+            # Brief natural breath between consecutive proactive clips
+            if item["epoch"] == cls._playback_epoch:
+                with cls._playback_lock:
+                    has_more = len(cls._pc_queue) > 0
+                if has_more:
+                    time.sleep(0.22)
+
+    @classmethod
     def _play_wav_interruptible(
         cls,
         *,
@@ -151,105 +287,29 @@ class ProactiveVoiceDispatcher:
         session_id: str = "",
         persona_name: str = "",
     ) -> None:
-        """Play WAV audio on host PC speakers in a non-blocking, Stop/ESC-interruptible thread."""
+        """Enqueue WAV audio onto the sequential, Stop/ESC-interruptible PC speaker worker."""
         if not wav_bytes and (not file_path or not os.path.isfile(file_path)):
             return
 
-        target_epoch = cls._playback_epoch if epoch is None else epoch
-
-        def _worker():
+        with cls._playback_cond:
+            target_epoch = cls._playback_epoch if epoch is None else epoch
             if target_epoch != cls._playback_epoch:
                 return
-            with cls._playback_lock:
-                cls._active_workers += 1
-            cls._set_backend_speaking(True, session_id=session_id, persona_name=persona_name, source="companion")
-            try:
-                try:
-                    import io
-                    import wave
-                    import numpy as np
-                    import sounddevice as sd
-
-                    src_ctx = wave.open(io.BytesIO(wav_bytes), "rb") if wav_bytes else wave.open(file_path, "rb")
-                    with src_ctx as wf:
-                        sr = wf.getframerate()
-                        ch = wf.getnchannels()
-                        sw = wf.getsampwidth()
-                        raw = wf.readframes(wf.getnframes())
-                    if not raw or target_epoch != cls._playback_epoch:
-                        return
-                    dtype_map = {1: np.uint8, 2: np.int16, 4: np.int32}
-                    arr = np.frombuffer(raw, dtype=dtype_map.get(sw, np.int16))
-                    if ch > 1:
-                        arr = arr.reshape(-1, ch)
-                    sd.play(arr, sr, blocking=False)
-                    # Poll briefly until finished or cancelled via stop_active_playback()
-                    while target_epoch == cls._playback_epoch:
-                        try:
-                            stream = sd.get_stream()
-                            if stream is None or not stream.active:
-                                break
-                        except Exception:
-                            break
-                        time.sleep(0.08)
-                    if target_epoch != cls._playback_epoch:
-                        try:
-                            sd.stop()
-                        except Exception:
-                            pass
-                    return
-                except Exception:
-                    pass
-
-                if target_epoch != cls._playback_epoch:
-                    return
-
-                try:
-                    if sys.platform == "win32":
-                        import winsound
-                        if file_path:
-                            winsound.PlaySound(file_path, winsound.SND_FILENAME | winsound.SND_ASYNC)
-                        elif wav_bytes:
-                            winsound.PlaySound(wav_bytes, winsound.SND_MEMORY)
-                    else:
-                        cmd = None
-                        if sys.platform == "darwin":
-                            cmd = ["afplay", file_path]
-                        else:
-                            for tool in ("paplay", "aplay", "ffplay", "cvlc"):
-                                if subprocess.run(["which", tool], capture_output=True).returncode == 0:
-                                    if tool == "ffplay":
-                                        cmd = [tool, "-nodisp", "-autoexit", "-loglevel", "quiet", file_path]
-                                    elif tool == "cvlc":
-                                        cmd = [tool, "--play-and-exit", file_path]
-                                    else:
-                                        cmd = [tool, file_path]
-                                    break
-                        if cmd and file_path:
-                            proc = subprocess.Popen(cmd)
-                            with cls._playback_lock:
-                                cls._active_procs.add(proc)
-                            try:
-                                while proc.poll() is None:
-                                    if target_epoch != cls._playback_epoch:
-                                        proc.terminate()
-                                        break
-                                    time.sleep(0.08)
-                            finally:
-                                with cls._playback_lock:
-                                    cls._active_procs.discard(proc)
-                except Exception as exc:
-                    logger.warning(f"[PROACTIVE:VOICE] Host speaker playback failed: {exc}")
-            finally:
-                remaining = 0
-                with cls._playback_lock:
-                    if cls._active_workers > 0:
-                        cls._active_workers -= 1
-                    remaining = cls._active_workers
-                if remaining == 0:
-                    cls._set_backend_speaking(False)
-
-        threading.Thread(target=_worker, daemon=True, name="ProactiveLocalAudio").start()
+            cls._pc_queue.append({
+                "file_path": file_path,
+                "wav_bytes": wav_bytes,
+                "epoch": target_epoch,
+                "session_id": session_id,
+                "persona_name": persona_name,
+            })
+            if not cls._pc_worker_started:
+                cls._pc_worker_started = True
+                threading.Thread(
+                    target=cls._pc_worker_loop,
+                    daemon=True,
+                    name="ProactiveLocalAudioQueue",
+                ).start()
+            cls._playback_cond.notify_all()
 
     @staticmethod
     def play_wav_on_pc_speakers(file_path: str) -> None:

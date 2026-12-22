@@ -262,6 +262,7 @@
         const domId = eventId ? `cmp-msg-${eventId.replace(/[^a-zA-Z0-9_-]/g, '')}` : `cmp-msg-${Date.now()}`;
 
         if (typeof window.addBubble === 'function') {
+            const prevLastAiBubble = window._lastAiBubble;
             try {
                 const res = window.addBubble('ai', text, domId, {
                     persona_name: personaName,
@@ -272,6 +273,9 @@
                 createdMsg = res && res.msg ? res.msg : document.getElementById(domId);
             } catch (err) {
                 console.warn('[Companion] addBubble failed, using fallback bubble:', err);
+            } finally {
+                // Never hijack window._lastAiBubble from an in-flight normal chat reply
+                window._lastAiBubble = prevLastAiBubble;
             }
         }
 

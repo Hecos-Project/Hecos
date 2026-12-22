@@ -132,6 +132,14 @@ def fire_ptt(action: str, source: str = "unknown") -> bool:
         _last_source = source
         info_log(f"[{source.upper()}] PTT {'ACTIVE ▶' if ptt_active else 'STOPPED ■'}")
 
+        # Barge-in: silence active host-speaker TTS / Proactive voice when user starts talking
+        if ptt_active:
+            try:
+                from hecos.core.proactive.voice_dispatcher import ProactiveVoiceDispatcher
+                ProactiveVoiceDispatcher.stop_active_playback()
+            except Exception:
+                pass
+
         # Local audio and visual feedback (TUI)
         try:
             if ptt_active:

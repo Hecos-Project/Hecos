@@ -204,7 +204,7 @@ def listen(state=None):
                         logger.info("VOICE", f"[PTT] Cancelled: near-silence audio (rms={rms:.1f}).")
                         return ""
 
-                logger.info("VOICE", "[PTT] Sending to Google STT...")
+                logger.info("VOICE", "[PTT] Sending audio to STT...")
                 audio = sr.AudioData(bytes(audio_data), source.SAMPLE_RATE, source.SAMPLE_WIDTH)
 
             # If system started speaking WHILE listening, discard everything
@@ -225,6 +225,17 @@ def listen(state=None):
                 return clean_text
             except sr.UnknownValueError:
                 logger.info("VOICE", "[PTT] STT: speech not understood.")
+                return ""
+            except (sr.RequestError, ConnectionError, PermissionError) as stt_err:
+                logger.warning("VOICE", f"[PTT] STT unavailable (offline/network): {stt_err}")
+                try:
+                    if state is not None and hasattr(state, "add_event"):
+                        state.add_event("stt_error", {
+                            "message": str(stt_err),
+                            "offline": isinstance(stt_err, (sr.RequestError, ConnectionError)),
+                        })
+                except Exception:
+                    pass
                 return ""
                 
         except Exception as inner_e:

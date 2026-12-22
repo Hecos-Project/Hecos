@@ -354,10 +354,31 @@ def _inspect_via_ollama(image_dict: dict, prompt: str, bridge_cfg: dict) -> Opti
                     options["repeat_penalty"] = rp_val
             except (TypeError, ValueError):
                 pass
-        # Optional dedicated num_ctx for fast low-VRAM vision calls (0 = inherit system.yaml num_ctx)
+        # Optional dedicated num_ctx for fast low-VRAM vision calls (0 = inherit system.yaml num_ctx).
+        # CRITICAL: If this exact model is ALREADY resident in Ollama VRAM (per /api/ps), reuse its
+        # loaded `context_length` so Ollama does NOT unload & reload the entire model on every frame
+        # (which causes severe VRAM thrashing and 35s read timeouts when chat uses a larger num_ctx).
+        loaded_ctx = None
+        try:
+            ps_resp = requests.get(f"{ollama_url.rstrip('/')}/api/ps", timeout=1.5)
+            if ps_resp.status_code == 200:
+                ps_models = (ps_resp.json() or {}).get("models") or []
+                norm_target = model_name.strip().lower()
+                for m in ps_models:
+                    m_name = str(m.get("name") or m.get("model") or "").strip().lower()
+                    if m_name == norm_target or (
+                        ":" not in norm_target and m_name == f"{norm_target}:latest"
+                    ):
+                        cl = m.get("context_length")
+                        if cl and int(cl) > 0:
+                            loaded_ctx = int(cl)
+                        break
+        except Exception:
+            loaded_ctx = None
+
         override_ctx = bridge_cfg.get("num_ctx") or bridge_cfg.get("local_num_ctx")
-        ctx_val = None
-        if override_ctx not in (None, "", 0, "0"):
+        ctx_val = loaded_ctx
+        if ctx_val is None and override_ctx not in (None, "", 0, "0"):
             try:
                 if int(override_ctx) > 0:
                     ctx_val = int(override_ctx)

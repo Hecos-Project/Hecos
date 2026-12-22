@@ -112,6 +112,37 @@
         } catch (_) {}
     }
 
+    let _sidebarSyncTimer = null;
+
+    function _syncSidebarForProactiveEvent(d) {
+        if (!d || typeof d !== 'object') return;
+        const st = window.chatHistoryState;
+        const targetSid = String(d.session_id || (st && st.activeSessionId) || '').trim();
+        if (!targetSid || !st || !Array.isArray(st.sessions)) return;
+
+        const sess = st.sessions.find((s) => s && s.id === targetSid);
+        if (sess) {
+            sess.proactive_message_count = Number(sess.proactive_message_count || 0) + 1;
+            sess.message_count = Number(sess.message_count || 0) + 1;
+            if (d.ts) sess.updated_at = String(d.ts);
+            if (targetSid === st.activeSessionId) {
+                st.chatModeHasMessages = true;
+            }
+            if (typeof window.renderSessionList === 'function') {
+                window.renderSessionList();
+            }
+            return;
+        }
+        // Session not yet in local sidebar list (e.g. created on backend): debounced reload
+        if (_sidebarSyncTimer) clearTimeout(_sidebarSyncTimer);
+        _sidebarSyncTimer = setTimeout(() => {
+            _sidebarSyncTimer = null;
+            if (typeof window.loadChatSessions === 'function') {
+                window.loadChatSessions();
+            }
+        }, 600);
+    }
+
     function handleCompanionEvent(d, opts) {
         if (!d || typeof d !== 'object') return;
         const fromStartupHttp = Boolean(opts && opts.fromStartupHttp);
@@ -130,6 +161,7 @@
             if (wantsChat && typeof NS.renderCompanionChatBubble === 'function') {
                 const autoplayForBubble = Boolean(canAutoplay && !_rememberId(_playedAudioIds, dedupKey));
                 NS.renderCompanionChatBubble(d, 0, { autoplayAudio: autoplayForBubble });
+                _syncSidebarForProactiveEvent(d);
             }
             if (wantsToast && typeof NS.showCompanionToast === 'function') {
                 const prefix = d.preset_name ? `[${d.preset_name}] ` : '[Companion] ';

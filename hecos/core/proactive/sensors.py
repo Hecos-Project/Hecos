@@ -28,6 +28,21 @@ class SensorSupervisor:
         with self._lock:
             return self._sensors.get(name)
 
+    @staticmethod
+    def _check_sys_net_dependency() -> tuple[bool, str]:
+        """Check whether required `sys_net` (>= 2.1.0 with watchdog) is available."""
+        import importlib.util
+        import os
+        try:
+            if importlib.util.find_spec("hecos.hpm.sys_net.watchdog") is not None:
+                return True, ""
+        except Exception:
+            pass
+        pkg_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "hpm", "sys_net"))
+        if os.path.isdir(pkg_dir):
+            return False, "outdated"
+        return False, "missing"
+
     def start_net_watchdog(self, cfg: Optional[CompanionConfig] = None) -> bool:
         """Start the isolated Sys Net Watchdog sentinel if installed and enabled."""
         try:
@@ -39,6 +54,20 @@ class SensorSupervisor:
                 if existing and getattr(existing, "is_running", lambda: False)():
                     return True
 
+            avail, dep_reason = self._check_sys_net_dependency()
+            if not avail:
+                detail = (
+                    "installed version is outdated (< 2.1.0, missing watchdog/)"
+                    if dep_reason == "outdated"
+                    else "package is not installed"
+                )
+                logger.warning(
+                    f"[PROACTIVE:SENSORS] Network Watchdog is enabled, but required dependency "
+                    f"'sys_net' (>= 2.1.0) is unavailable ({detail}). "
+                    f"Install or update 'Sys Net' in Package Manager to enable connectivity, IP, VPN, and LAN MAC alerts."
+                )
+                return False
+
             from hecos.hpm.sys_net.watchdog import get_network_watchdog
             wd = get_network_watchdog()
             wd.configure(active_cfg.network_watchdog.model_dump())
@@ -47,7 +76,7 @@ class SensorSupervisor:
             logger.info("[PROACTIVE:SENSORS] Sys Net Watchdog sentinel started.")
             return True
         except Exception as exc:
-            logger.debug(f"[PROACTIVE:SENSORS] Sys Net Watchdog start skipped: {exc}")
+            logger.warning(f"[PROACTIVE:SENSORS] Sys Net Watchdog start skipped: {exc}")
             return False
 
     def _start_named_sensor(self, key: str, factory: Any, cfg: Optional[CompanionConfig] = None) -> bool:
@@ -172,5 +201,17 @@ class SensorSupervisor:
     def get_watchdog_status(self) -> Dict[str, Any]:
         wd = self.get("sys_net_watchdog")
         if wd and hasattr(wd, "get_status"):
-            return wd.get_status()
-        return {"running": False, "available": False}
+            st = dict(wd.get_status())
+            st.setdefault("available", True)
+            st.setdefault("dependency_id", "sys_net")
+            st.setdefault("dependency_min_version", "2.1.0")
+            st.setdefault("dependency_reason", "")
+            return st
+        avail, reason = self._check_sys_net_dependency()
+        return {
+            "running": False,
+            "available": avail,
+            "dependency_id": "sys_net",
+            "dependency_min_version": "2.1.0",
+            "dependency_reason": reason,
+        }

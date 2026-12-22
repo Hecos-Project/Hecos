@@ -13,14 +13,14 @@
   <link rel="stylesheet" href="/assets/css/chat_agent_frames.css?v={{ version }}&t=20261211_split1">
   <link rel="stylesheet" href="/static/css/welcome_screen.css?v={{ version }}&t=20261106_mob_ws2">
   <link rel="stylesheet" href="/assets/css/core/components.css?v={{ version }}&t=20261211_glyph1">
-  <!-- GridStack.js — Widget Grid Library -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10/dist/gridstack.min.css">
+  <!-- GridStack.js — Widget Grid Library (vendored locally for 100% offline support) -->
+  <link rel="stylesheet" href="/static/vendor/gridstack/gridstack.min.css?v={{ version }}">
   <!-- Control Room Module A -->
   <link rel="stylesheet" href="/assets/css/control_room_panel.css?v={{ version }}&t=20261222_shutter1">
   <link rel="stylesheet" href="/static/css/hecos_file_picker.css?v={{ version }}">
   <link rel="stylesheet" href="/static/css/hecos_wheel_picker.css?v={{ version }}">
   <script>console.log("HECOS_ROOM_CHAT_V2_ACTIVE");</script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css?v={{ version }}">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style"
@@ -62,7 +62,8 @@
     {% include 'modules/chat_topbar.html' %}
     <!-- Hecos Presenter Embedded Container — lives outside chat-area to survive SPA navigation -->
     {% set _presenter_cfg_emb = (zconfig.get('plugins', {}).get('PRESENTER', {}) if zconfig else {}) %}
-    {% set _presenter_enabled_emb = (_presenter_cfg_emb.get('enabled', True) if _presenter_cfg_emb is mapping else True) %}
+    {% set _presenter_enabled_emb = (_presenter_cfg_emb.get('enabled', True) if _presenter_cfg_emb is mapping else True)
+    %}
     <div id="hbs-presenter-embedded" data-module-enabled="{{ '1' if _presenter_enabled_emb else '0' }}"></div>
     <div id="agent-resume-slot"></div>
     <div id="agent-plan-slot"></div>
@@ -155,7 +156,7 @@
   <script src="/static/js/audio_bus.js?v={{ version }}&t=20261116_led1"></script>
   <script src="/static/js/chat_status_tracker.js?v={{ version }}&t=20261215_tts_sync1"></script>
   <script src="/static/js/chat_audio_waveform.js?v={{ version }}&t=20261216_split1"></script>
-  <script src="/static/js/chat_audio_player.js?v={{ version }}&t=20261216_split1"></script>
+  <script src="/static/js/chat_audio_player.js?v={{ version }}&t=20261222_cmpq1"></script>
   <script src="/static/js/chat_renderer_markdown.js?v={{ version }}&t=20261216_split2"></script>
   <script src="/static/js/chat_renderer.js?v={{ version }}&t=20261222_tbopt1"></script>
   <link rel="stylesheet" href="/static/css/doc_preview.css?v={{ version }}">
@@ -176,7 +177,7 @@
   <script src="/static/js/chat_api_telemetry.js?v={{ version }}&t=20261221_sttrow1"></script>
   <script src="/static/js/chat_api.js?v={{ version }}&t=20261216_split1"></script>
   <script src="/static/js/hecos_progress.js?v={{ version }}-purple"></script>
-  <script src="/static/js/chat_events.js?v={{ version }}&t=20261221_crhub1"></script>
+  <script src="/static/js/chat_events.js?v={{ version }}&t=20261222_bubiso1"></script>
   <script src="/static/js/hecos_wheel_picker.js?v={{ version }}"></script>
   <script src="/static/js/audio_controls.js?v={{ version }}&t=20261215_tts_sync3"></script>
   <script src="/static/js/vision_controls.js?v={{ version }}&t=20261215_ir4"></script>
@@ -190,7 +191,7 @@
   <script src="/static/js/client_camera.js?v={{ version }}"></script>
   <!-- Refactored Audio UI Modules -->
   <script src="/static/js/audio_encoder.js?v={{ version }}"></script>
-  <script src="/static/js/audio_recorder.js?v={{ version }}&t=20261113_audiobus_v2"></script>
+  <script src="/static/js/audio_recorder.js?v={{ version }}&t=20261222_micbarge1"></script>
   <script src="/static/js/audio_ui.js?v={{ version }}&t=20261031_pttfix"></script>
   <script src="/static/js/mobile/mobile_logic.js?v={{ version }}"></script>
   <script src="/static/js/pull_to_refresh.js?v={{ version }}"></script>
@@ -210,8 +211,8 @@
   <script src="/static/js/aesthetic_picker/style_ui.js?v={{ version }}"></script>
   <script src="/static/js/aesthetic_picker/core.js?v={{ version }}"></script>
 
-  <!-- Control Room Module A -->
-  <script src="https://cdn.jsdelivr.net/npm/gridstack@10/dist/gridstack-all.js"></script>
+  <!-- Control Room Module A (GridStack vendored locally for offline support) -->
+  <script src="/static/vendor/gridstack/gridstack-all.js?v={{ version }}"></script>
   <script src="/static/js/control_room_grid_sync.js?v={{ version }}&t=20261120_pages1"></script>
   <script src="/static/js/control_room_pages_modals.js?v={{ version }}&t=20261218_pages1"></script>
   <script src="/static/js/control_room_pages_popover.js?v={{ version }}&t=20261211_split1"></script>
@@ -240,9 +241,11 @@
   <script src="/ext/presenter/static/js/presenter_core.js?v={{ version }}&t=20261216_split2"></script>
   <script src="/ext/presenter/static/js/presenter.js?v={{ version }}&t=20261221_prheight1"></script>
   <!-- Modular Extension Hook: Proactive Companion (Topbar Pill + Live SSE Alerts & Chat Delivery) -->
-  <script defer src="/ext/companion/static/js/chat/companion_chat_audio.js?v={{ version }}&t=20261215_ir3"></script>
-  <script defer src="/ext/companion/static/js/chat/companion_chat_bubbles.js?v={{ version }}&t=20261222_tbopt1"></script>
-  <script defer src="/ext/companion/static/js/companion_chat_hook.js?v={{ version }}&t=20261215_ir3"></script>
+  <script defer
+    src="/ext/companion/static/js/chat/companion_chat_audio.js?v={{ version }}&t=20261222_micbarge1"></script>
+  <script defer
+    src="/ext/companion/static/js/chat/companion_chat_bubbles.js?v={{ version }}&t=20261222_bubiso1"></script>
+  <script defer src="/ext/companion/static/js/companion_chat_hook.js?v={{ version }}&t=20261222_chsync1"></script>
   <!-- HDCS Command Palette (self-contained, no ES modules) -->
   <link rel="stylesheet" href="/assets/css/cmd_palette.css?v={{ version }}">
   <script src="/static/js/commands/hecos_cmd_palette.js?v={{ version }}"></script>

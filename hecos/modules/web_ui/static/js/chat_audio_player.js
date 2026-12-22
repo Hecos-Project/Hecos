@@ -117,7 +117,7 @@ function _resolveAudioMeta(bubble, meta = null) {
 }
 
 function _notifySpeakingStart(audioMeta) {
-  if (typeof window.companionStopAudio === 'function') {
+  if (!(audioMeta && audioMeta.isProactive) && typeof window.companionStopAudio === 'function') {
     try { window.companionStopAudio({ fromStopAll: true }); } catch (_) {}
   }
   if (window.HecosAudioBus) window.HecosAudioBus.claim('main_chat', audioMeta || {});
@@ -141,6 +141,10 @@ function _notifySpeakingEnd(audioMeta) {
 function _wireStandardAudioHandlers(audioEl, audioMeta, { notifyServerStop = true, isSingleton = false } = {}) {
   audioEl._audioMeta = audioMeta;
   audioEl.onplay = () => {
+    if (window.HecosCompanionChat && typeof window.HecosCompanionChat.dequeueBubbleAudio === 'function') {
+      const parentBubble = audioEl.closest ? audioEl.closest('.msg-bubble') : null;
+      if (parentBubble) window.HecosCompanionChat.dequeueBubbleAudio(parentBubble);
+    }
     _notifySpeakingStart(audioEl._audioMeta);
     window.currentAudio = audioEl;
     window.showStopVoiceBtn(true);
@@ -152,7 +156,7 @@ function _wireStandardAudioHandlers(audioEl, audioMeta, { notifyServerStop = tru
         body: JSON.stringify({
           session_id: (audioEl._audioMeta && audioEl._audioMeta.sessionId) || '',
           persona_name: (audioEl._audioMeta && audioEl._audioMeta.personaName) || '',
-          source: isSingleton ? 'chat' : 'chat_clip',
+          source: (audioEl._audioMeta && audioEl._audioMeta.isProactive) ? 'companion' : (isSingleton ? 'chat' : 'chat_clip'),
         }),
       }).catch(() => {});
     } catch (_) {}
@@ -166,6 +170,9 @@ function _wireStandardAudioHandlers(audioEl, audioMeta, { notifyServerStop = tru
     _notifySpeakingEnd(audioEl._audioMeta);
     window.showStopVoiceBtn(false);
     if (notifyServerStop) fetch('/api/audio/speaking/stop', { method: 'POST' }).catch(() => {});
+    if (window.HecosCompanionChat && typeof window.HecosCompanionChat.onAudioTrackEnded === 'function') {
+      window.HecosCompanionChat.onAudioTrackEnded();
+    }
   };
   audioEl.onerror = () => {
     console.error("[Audio] Player error:", audioEl.error ? audioEl.error.code : 'unknown');
@@ -173,6 +180,9 @@ function _wireStandardAudioHandlers(audioEl, audioMeta, { notifyServerStop = tru
     _notifySpeakingEnd(audioEl._audioMeta);
     window.showStopVoiceBtn(false);
     if (notifyServerStop) fetch('/api/audio/speaking/stop', { method: 'POST' }).catch(() => {});
+    if (window.HecosCompanionChat && typeof window.HecosCompanionChat.onAudioTrackEnded === 'function') {
+      window.HecosCompanionChat.onAudioTrackEnded();
+    }
   };
 }
 

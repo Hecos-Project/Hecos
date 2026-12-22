@@ -135,13 +135,15 @@ window.startWebAudioRecording = async function() {
     return;
   }
 
-  // Stop any playing TTS (local + cross-tab) and claim mic exclusively across open Hecos tabs
+  // Stop any playing TTS (local + proactive + cross-tab) and claim mic exclusively across open Hecos tabs
   if (window.HecosAudioBus) {
     window.HecosAudioBus.stopAll('main_chat_mic');
     window.HecosAudioBus.claimMic('main_chat_mic');
   }
-  if (typeof window.stopPlayback === 'function') {
-    try { window.stopPlayback(); } catch (_e) {}
+  if (typeof window.stopAudioPlayback === 'function') {
+    try { window.stopAudioPlayback(); } catch (_e) {}
+  } else if (typeof window.stopVoice === 'function') {
+    try { window.stopVoice(); } catch (_e) {}
   }
 
   if (window._webptt_setButtonState) window._webptt_setButtonState('idle'); 
@@ -201,6 +203,9 @@ window.stopWebAudioRecording = function() {
 
   window.webAudioRecorder.stop();
   window.isWebAudioRecording = false;
+  if (window.HecosCompanionChat && typeof window.HecosCompanionChat.onUserMicReleased === 'function') {
+    window.HecosCompanionChat.onUserMicReleased();
+  }
   console.log('[WebAudio] Recording stopped, preparing payload...');
 };
 
@@ -215,6 +220,9 @@ window.cancelWebAudioRecording = function() {
   window.isTouchHold = false;
   if (window._webptt_setButtonState) window._webptt_setButtonState('idle');
   if (window.UnifiedToast) window.UnifiedToast.hide();
+  if (window.HecosCompanionChat && typeof window.HecosCompanionChat.onUserMicReleased === 'function') {
+    window.HecosCompanionChat.onUserMicReleased();
+  }
   console.log('[WebAudio] Recording cancelled.');
 };
 

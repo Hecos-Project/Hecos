@@ -30,9 +30,31 @@
             netEl.className = 'cmp-stat-val ' + (status.network_offline ? 'is-err' : 'is-ok');
         }
         if (wdEl) {
-            const wdRunning = Boolean(status.watchdog && status.watchdog.running);
-            wdEl.textContent = wdRunning ? 'MONITORING' : 'STOPPED';
-            wdEl.className = 'cmp-stat-val ' + (wdRunning ? 'is-ok' : 'is-warn');
+            const wdObj = status.watchdog || {};
+            const wdRunning = Boolean(wdObj.running);
+            const wdAvail = wdObj.available !== false;
+            if (!wdAvail) {
+                wdEl.textContent = wdObj.dependency_reason === 'outdated' ? 'UPDATE SYS_NET' : 'MISSING SYS_NET';
+                wdEl.className = 'cmp-stat-val is-err';
+            } else {
+                wdEl.textContent = wdRunning ? 'MONITORING' : 'STOPPED';
+                wdEl.className = 'cmp-stat-val ' + (wdRunning ? 'is-ok' : 'is-warn');
+            }
+            const depBanner = document.getElementById('cmp-wd-dep-banner');
+            const depTitle = document.getElementById('cmp-wd-dep-title');
+            const depMsg = document.getElementById('cmp-wd-dep-msg');
+            if (depBanner) {
+                depBanner.style.display = wdAvail ? 'none' : 'block';
+                if (!wdAvail && depTitle && depMsg) {
+                    const isOutdated = wdObj.dependency_reason === 'outdated';
+                    depTitle.textContent = isOutdated
+                        ? 'Update required: Sys Net (>= 2.1.0)'
+                        : 'Missing dependency: Sys Net (>= 2.1.0)';
+                    depMsg.innerHTML = isOutdated
+                        ? 'Installed <code>sys_net</code> is outdated (&lt; 2.1.0, missing watchdog). Update <strong>Sys Net</strong> in Package Manager to activate connectivity, IP, VPN, and LAN MAC alerts.'
+                        : 'Network outage, public IP, VPN, and LAN MAC/ARP alerts require the <strong>Sys Net</strong> (<code>sys_net</code> &ge; 2.1.0) package to be installed.';
+                }
+            }
         }
         if (lockEl) {
             const locked = status.cloud_failover_locked !== false;
