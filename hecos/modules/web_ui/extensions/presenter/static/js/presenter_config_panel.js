@@ -25,6 +25,9 @@
         setChecked('presenter-commentary-on-search', presenterConfig.commentary_on_search === true);
         setChecked('presenter-allow-commands', presenterConfig.allow_commands === true);
         setChecked('presenter-briefing-on-new-chat', presenterConfig.briefing_on_new_chat !== false);
+        setChecked('presenter-install-guides', presenterConfig.install_guide_announcements !== false);
+        setChecked('presenter-tip-of-day', presenterConfig.tip_of_day_enabled !== false);
+        setValue('presenter-tip-interval', String(presenterConfig.tip_of_day_interval_hours || 24));
         syncQuickModeDropdown();
 
         // Load Global Presets
@@ -99,6 +102,9 @@
     presenterConfig.commentary_on_search = isChecked('presenter-commentary-on-search', false);
     presenterConfig.allow_commands = isChecked('presenter-allow-commands', false);
     presenterConfig.briefing_on_new_chat = isChecked('presenter-briefing-on-new-chat', true);
+    presenterConfig.install_guide_announcements = isChecked('presenter-install-guides', true);
+    presenterConfig.tip_of_day_enabled = isChecked('presenter-tip-of-day', true);
+    presenterConfig.tip_of_day_interval_hours = parseInt(document.getElementById('presenter-tip-interval')?.value || '24', 10) || 24;
     delete presenterConfig.chat_mode;
     delete presenterConfig.search_mode;
     syncQuickModeDropdown();
@@ -169,11 +175,32 @@
     }
   }
 
+  async function triggerPresenterTipNow() {
+    try {
+      const res = await fetch('/api/ext/presenter/tip-of-day', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ check_due: false })
+      });
+      const data = await res.json();
+      if (data.ok && data.emitted && data.tip) {
+        if (typeof window.showToast === 'function') {
+          window.showToast(`💡 ${data.tip.module_name}: ${data.tip.text}`, 'info');
+        }
+      } else if (typeof window.showToast === 'function') {
+        window.showToast('No tips available from installed modules yet.', 'warning');
+      }
+    } catch (e) {
+      console.error("[Presenter] Tip of the Day trigger failed", e);
+    }
+  }
+
   // Export globally for tab activation handlers
   window.loadPresenterConfig = loadPresenterConfig;
   window.savePresenterConfig = savePresenterConfig;
   window.applyPresenterQuickMode = applyPresenterQuickMode;
   window.filterPresenterNotificationTypes = filterPresenterNotificationTypes;
+  window.triggerPresenterTipNow = triggerPresenterTipNow;
 
   // Hook into the tab display event to load data
   const tabPres = document.getElementById('tab-presenter');

@@ -282,13 +282,20 @@ class PiperEngine(BaseTTSEngine, _PiperDaemonMixin):
     def speak(self, text: str, state=None, _run_id=None, _timeout=0, _start=0, session_overrides=None, **kwargs):
         """
         Main PC TTS. Splits text into phrases, generates temp wav files
-        virtually instantly via the IPC daemon, and streams playback natively.
+        respecting session_overrides (voice model, speed, noise, volume),
+        and streams playback natively.
         """
         if not text:
             return
-        self._ensure_running()
-        if self._proc is None or self._proc.poll() is not None:
-            return
+
+        overrides = session_overrides or kwargs.get("session_overrides") or {}
+        params = self._resolve_piper_params(overrides)
+        needs_daemon = self._can_use_daemon_for(params)
+
+        if needs_daemon:
+            self._ensure_running()
+            if self._proc is None or self._proc.poll() is not None:
+                needs_daemon = False
 
         clean = text.replace('"', "").replace("\n", " ").strip()
         if not clean:
@@ -300,6 +307,14 @@ class PiperEngine(BaseTTSEngine, _PiperDaemonMixin):
         import re
         raw = re.split(r'(?<=[.!?…])\s+|(?<=[—\-]{2})\s*', clean)
         sentences = [r.strip() for r in raw if r.strip()]
+        if not sentences:
+            return
+
+        logger.info(
+            "PIPER_DAEMON",
+            f"speak() starting: {len(sentences)} chunk(s), model={os.path.basename(params['model_path'])}, "
+            f"mode={'daemon' if needs_daemon else 'cli_override'}",
+        )
 
         self._is_speaking = True
         self._stop_flag = False
@@ -320,12 +335,8 @@ class PiperEngine(BaseTTSEngine, _PiperDaemonMixin):
                 return True
             return False
 
-        if not self._ready_event.wait(timeout=30.0):
-            logger.error("PIPER_DAEMON", "Piper not ready within 30s — aborting speak()")
-            self._is_speaking = False
-            if state:
-                state.system_speaking = False
-            return
+        if needs_daemon and not self._ready_event.wait(timeout=30.0):
+            logger.warning("PIPER_DAEMON", "Piper daemon not ready within 30s — falling back to CLI override.")
 
         root = _get_project_root()
         temp_dir = os.path.join(root, "hecos", "media", "audio", "temp_tts")
@@ -339,7 +350,7 @@ class PiperEngine(BaseTTSEngine, _PiperDaemonMixin):
                 uid = uuid.uuid4().hex[:8]
                 tmp_wav = os.path.join(temp_dir, f"chunk_{uid}.wav")
 
-                synthesized = self._synthesize_via_daemon(s, tmp_wav, timeout=30.0, volume=1.0)
+                synthesized = self.generate_wav(s, tmp_wav, session_overrides=overrides)
                 if _should_stop():
                     try:
                         if os.path.exists(tmp_wav):

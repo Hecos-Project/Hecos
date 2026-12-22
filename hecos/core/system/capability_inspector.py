@@ -46,6 +46,12 @@ class ModuleCapabilityCard:
     dependencies:     list[str] = field(default_factory=list)
     pip_requirements: list[str] = field(default_factory=list)
 
+    # Official Guide & Quick Reference (from [guide] in hpkg_manifest.toml)
+    guide_html:       str       = ""
+    shortcuts:        list[str] = field(default_factory=list)
+    voice_examples:   list[str] = field(default_factory=list)
+    tips:             list[str] = field(default_factory=list)
+
     # Auto-detected (populated only if introspection is enabled)
     auto_tools:       list[dict] = field(default_factory=list)   # [{name, doc}]
     auto_commands:    list[str]  = field(default_factory=list)
@@ -130,9 +136,38 @@ def build_card(plugin_id: str, introspect: bool = False) -> ModuleCapabilityCard
     """
     manifest = _load_installed_manifest(plugin_id)
     if not manifest:
+        # Fallback to official built-in Core System module catalog
+        try:
+            from hecos.core.system.builtin_core_guides import get_builtin_core_entry
+            core_entry = get_builtin_core_entry(plugin_id)
+            if core_entry:
+                g = core_entry.get("guide") or {}
+                return ModuleCapabilityCard(
+                    id=core_entry["id"],
+                    name=core_entry["name"],
+                    version="built-in",
+                    type="core_module",
+                    author="Hecos Core",
+                    description=core_entry.get("description", ""),
+                    llm_tools=list(core_entry.get("llm_tools") or []),
+                    slash_commands=list(core_entry.get("slash_commands") or []),
+                    has_widget=bool(core_entry.get("has_widget", False)),
+                    has_config_panel=bool(core_entry.get("has_config_panel", True)),
+                    has_api_routes=bool(core_entry.get("has_api_routes", True)),
+                    has_system_calls=bool(core_entry.get("has_system_calls", False)),
+                    syscall_notes=str(core_entry.get("syscall_notes") or ""),
+                    notes=str(core_entry.get("notes") or ""),
+                    guide_html=str(g.get("guide_html") or "").strip(),
+                    shortcuts=[str(x) for x in (g.get("shortcuts") or []) if str(x).strip()],
+                    voice_examples=[str(x) for x in (g.get("voice_examples") or []) if str(x).strip()],
+                    tips=[str(x) for x in (g.get("tips") or []) if str(x).strip()],
+                )
+        except Exception:
+            pass
         return None
 
-    cap = manifest.get("capabilities", {})
+    cap = manifest.get("capabilities", {}) or {}
+    guide = manifest.get("guide", {}) or {}
 
     card = ModuleCapabilityCard(
         id           = manifest.get("id", plugin_id),
@@ -151,6 +186,10 @@ def build_card(plugin_id: str, introspect: bool = False) -> ModuleCapabilityCard
         notes            = cap.get("notes", ""),
         dependencies     = manifest.get("dependencies", []),
         pip_requirements = manifest.get("pip_requirements", []),
+        guide_html       = str(guide.get("guide_html") or "").strip(),
+        shortcuts        = [str(x) for x in (guide.get("shortcuts") or []) if str(x).strip()],
+        voice_examples   = [str(x) for x in (guide.get("voice_examples") or []) if str(x).strip()],
+        tips             = [str(x) for x in (guide.get("tips") or []) if str(x).strip()],
     )
 
     if introspect:
@@ -185,44 +224,60 @@ def _load_installed_manifest(plugin_id: str) -> dict[str, Any] | None:
     """
     hecos_root = _get_hecos_root()
     
-    # 1. Primary: check packages DB for manifest data
+    # 1. Primary: check packages DB for manifest data, enriched by live disk hpkg_manifest.toml if newer
+    snap_data: dict[str, Any] | None = None
+    disk_install_path: str = ""
     try:
         from hecos.core.package_manager.registry import PackageRegistry
         registry = PackageRegistry(hecos_root + "/data")
         pkg = registry.get(plugin_id)
-        if pkg and pkg.get("manifest_snapshot"):
-            snap = pkg["manifest_snapshot"]
-            if isinstance(snap, dict):
-                return snap
-            import json
-            return json.loads(snap)
-    except Exception as e:
+        if pkg:
+            disk_install_path = str(pkg.get("install_path") or "")
+            if pkg.get("manifest_snapshot"):
+                snap = pkg["manifest_snapshot"]
+                if isinstance(snap, dict):
+                    snap_data = dict(snap)
+                else:
+                    import json
+                    snap_data = json.loads(snap)
+    except Exception:
         pass
 
-    # 2. Fallback to filesystem
+    # 2. Check live filesystem hpkg_manifest.toml (ensures updated [guide] / [capabilities] show up immediately)
+    disk_data: dict[str, Any] | None = None
     try:
-        import tomllib
-    except ImportError:
         try:
-            import tomli as tomllib  # type: ignore
+            import tomllib
         except ImportError:
-            return None
+            import tomli as tomllib  # type: ignore
 
-    candidates = [
-        os.path.join(hecos_root, "hpm", plugin_id, "hpkg_manifest.toml"),
-        os.path.join(hecos_root, "plugins", plugin_id, "hpkg_manifest.toml"),
-        os.path.join(hecos_root, "modules", "web_ui", "extensions", plugin_id, "hpkg_manifest.toml"),
-    ]
+        candidates = []
+        if disk_install_path:
+            candidates.append(os.path.join(disk_install_path, "hpkg_manifest.toml"))
+        candidates.extend([
+            os.path.join(hecos_root, "hpm", plugin_id, "hpkg_manifest.toml"),
+            os.path.join(hecos_root, "modules", plugin_id, "hpkg_manifest.toml"),
+            os.path.join(hecos_root, "plugins", plugin_id, "hpkg_manifest.toml"),
+            os.path.join(hecos_root, "modules", "web_ui", "extensions", plugin_id, "hpkg_manifest.toml"),
+        ])
+        for path in candidates:
+            if os.path.isfile(path):
+                try:
+                    with open(path, "rb") as f:
+                        disk_data = tomllib.load(f)
+                    break
+                except Exception:
+                    pass
+    except Exception:
+        pass
 
-    for path in candidates:
-        if os.path.isfile(path):
-            try:
-                with open(path, "rb") as f:
-                    return tomllib.load(f)
-            except Exception:
-                pass
-
-    return None
+    if snap_data and disk_data:
+        merged = dict(snap_data)
+        for k in ("guide", "capabilities", "readme", "version", "description"):
+            if k in disk_data and disk_data[k]:
+                merged[k] = disk_data[k]
+        return merged
+    return disk_data or snap_data
 
 
 def _run_introspection(card: ModuleCapabilityCard, plugin_id: str, manifest: dict) -> None:

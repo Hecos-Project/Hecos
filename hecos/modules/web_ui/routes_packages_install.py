@@ -162,6 +162,18 @@ def register_install_routes(app, _hecos_src: str, cfg_mgr, log):
                         snap = _j.loads(snap)
                     except: snap = {}
 
+                # Broadcast official Quick Guide summary to Presenter
+                try:
+                    from hecos.modules.web_ui.extensions.presenter.tips_engine import emit_package_install_guide
+                    emit_package_install_guide(
+                        result.package_id,
+                        manifest=snap,
+                        is_update=getattr(result, "is_update", False),
+                        hecos_src=_hecos_src,
+                    )
+                except Exception:
+                    pass
+
                 # ── Dynamically load API routes for the newly installed package ──
                 try:
                     cp = snap.get("config_panel") or {}
@@ -390,6 +402,16 @@ def register_install_routes(app, _hecos_src: str, cfg_mgr, log):
             for entry in results:
                 if entry.get("ok"):
                     _hpm_event_broadcast("hpm:package_installed", {"id": entry["id"]})
+                    try:
+                        from hecos.modules.web_ui.extensions.presenter.tips_engine import emit_package_install_guide
+                        emit_package_install_guide(
+                            entry["id"],
+                            manifest=None,
+                            is_update=bool(entry.get("is_update", False)),
+                            hecos_src=_hecos_src,
+                        )
+                    except Exception:
+                        pass
             try:
                 from hecos.modules.web_ui.routes_config_core import clear_hpm_panel_cache
                 clear_hpm_panel_cache()

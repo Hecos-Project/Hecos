@@ -89,4 +89,35 @@ When extracting a legacy built-in module to a standalone HPM package, strictly f
    If a package exposes an API route (e.g. `web/routes.py`) that hot-reloads the package logic (`main.py`) after a config change, do **NOT** use relative imports inside `main.py` if you plan to import it directly via `sys.path` hacks. Instead, either use absolute imports across the package, or load `main.py` using `importlib.import_module(f"hpm.{package_id}.main")` to maintain the package context.
 
 3. **Array of Objects in Manifest**:
-   Complex manifest properties like `[[slash_commands]]` or `[[tool_schema]]` must be declared as TOML array of tables. The HPM Installer will automatically read them from `hpkg_manifest.toml` inside the package archive.
+   Complex manifest properties like `[[slash_commands]]` or `[[tool_schema]]` must be declared as TOML array of tables. The HPM Installer will automatically read them from `hpkg_manifest.toml` inside the package archive.
+
+### 12. HPM Official Guide, Quick Reference & Presenter Tips Contract (MANDATORY)
+
+Every operational HPM package (`plugin`, `app`, `core_module`, `widget`, `extension`) **and** every built-in Core module must ship self-contained official documentation so users can discover features, shortcuts, and voice commands without bloating the Hecos Core Wiki.
+
+#### Required files & manifest fields
+
+1. **Official `README.md`** (English, at the package root, declared via `readme = "README.md"`):
+   Must include clear sections for **Overview**, **Key Features**, **Commands / Voice Examples**, **Shortcuts** (when applicable), and **Configuration / Dependencies**. Never ship stub one-line READMEs (< 180 chars) on operational packages.
+2. **Optional Specialist HTML Guide (`guide_html`)**:
+   Only for highly complex modules (e.g. `webcam_feed_pro`, `document_reader`, `net_search`, `flows`, `browser_automation`, `pc_automation`), bundle a self-contained HTML guide (e.g. `docs/guide.html`) and reference it in `[guide]`. `Read Docs` renders the HTML guide automatically (with tab switch to `README.md`), falling back cleanly to `README.md` when omitted.
+3. **Structured `[guide]` block in `hpkg_manifest.toml`**:
+
+```toml
+[guide]
+guide_html     = ""     # Optional relative path inside package, e.g. "docs/guide.html"
+shortcuts      = ["Ctrl+Alt+Space — Read selected text in any app (press again to stop)"]
+voice_examples = ["Read my latest document", "Stop reading"]
+tips           = [
+  "Select text in any Windows app and press Ctrl+Alt+Space to hear it with your active Hecos voice.",
+  "Use the Float button to keep an always-on-top mini-player over your browser or editor."
+]
+```
+
+#### Automatic discovery across Hecos
+
+- **Module Manager → `View Capabilities`**: displays the `Official Quick Reference` card (`shortcuts`, `voice_examples`, `tips`) for both HPM packages and built-in Core modules.
+- **Module Manager → `Read Docs`** (enabled for Core modules too) & **Config Panel `?` button**: opens the official `guide.html` (if declared) or `README.md`, with an optional **Listen in Document Reader** action.
+- **Presenter Welcome & Tip of the Day**: on package install/update, Hecos broadcasts an official welcome summary to the Presenter; the Presenter's **Tip of the Day** engine rotates tips exclusively from currently installed and enabled modules.
+- **Builder Enforcement**: `Hecos_HPM_Builder` (`scaffold.py`, `capabilities_gen.py`, `builder.py`) scaffolds `[guide]` automatically, verifies `guide_html` exists if declared, and warns if an operational package lacks a complete `README.md` or `[guide]`.
+

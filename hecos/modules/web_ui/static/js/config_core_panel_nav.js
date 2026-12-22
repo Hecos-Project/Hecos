@@ -210,6 +210,13 @@
             ? `<span class="hub-footer-bc-pos" title="${_esc(scope)}">${info.idx + 1}/${info.list.length}</span>`
             : '';
 
+        const guideBtnPart = (activeId && activeId !== 'packages' && activeId !== 'hpm-settings' && activeId !== 'welcome')
+            ? `<button type="button" class="hub-footer-bc-link" style="margin-left:6px;padding:2px 8px;border-radius:999px;border:1px solid rgba(16,185,129,0.35);background:rgba(16,185,129,0.12);color:#34d399;font-size:0.85em;" onclick="window.HubPanelNav.openGuide('${_esc(activeId)}','${_esc(modLabel)}')" title="${_esc(_t('hub_bc_guide_tip', 'Read Docs'))}">
+                <i class="fas fa-book"></i>
+                <span>${_esc(_t('hub_bc_guide', 'Docs'))}</span>
+              </button>`
+            : '';
+
         const backName = state.histIndex > 0 ? _moduleLabel(state.history[state.histIndex - 1]) : '';
         const curTip = backName ? `${modLabel} · ${_t('hub_nav_back', 'Back')}: ${backName}` : modLabel;
 
@@ -225,7 +232,30 @@
                 <span>${_esc(modLabel)}</span>
             </span>
             ${posPart}
+            ${guideBtnPart}
         `;
+    }
+
+    function openGuide(moduleId, label) {
+        if (!moduleId) return;
+        const launch = () => {
+            if (typeof window.hpmOpenModuleGuide === 'function') {
+                window.hpmOpenModuleGuide(moduleId, label || moduleId);
+            } else if (typeof window.hpmShowDocs === 'function') {
+                window.hpmShowDocs(moduleId, label || moduleId);
+            }
+        };
+        if (typeof window.hpmOpenModuleGuide === 'function' || typeof window.hpmShowDocs === 'function') {
+            launch();
+            return;
+        }
+        const s = document.createElement('script');
+        s.src = '/static/js/packages_panel_manage_info.js';
+        s.onload = launch;
+        s.onerror = () => {
+            if (window.showToast) window.showToast('Could not load guide viewer.', 'error');
+        };
+        document.head.appendChild(s);
     }
 
     function goHome() {
@@ -547,6 +577,7 @@
         last: goLast,
         goHome,
         openCategory,
+        openGuide,
         toggleWrap,
         setFocusMode,
         syncFocusState,

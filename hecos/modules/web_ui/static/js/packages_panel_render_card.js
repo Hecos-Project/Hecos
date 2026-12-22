@@ -47,18 +47,12 @@ window.hpmRenderWallCard = function (pkg, meta) {
     <i class="fas fa-info-circle" style="color:#3b82f6;"></i>
   </button>`;
 
-  // Docs (ghost for core)
-  if (!isCore) {
-    row1 += `<button type="button" style="${btnActive}"
-      onclick="event.stopPropagation();hpmShowDocs('${pkg.id}','${window._hesc(pkg.name)}')"
-      title="${window.HPM_I18N?.read_docs || _ti('Read Docs','Leggi Docs','Leer Documentación')}">
-      <i class="fas fa-book" style="color:#10b981;"></i>
-    </button>`;
-  } else {
-    row1 += `<span style="${btnGhost}" title="${_ti('Documentation not available for core modules','Non disponibile per moduli core','No disponible para módulos core')}">
-      <i class="fas fa-book"></i>
-    </span>`;
-  }
+  // Docs (enabled for ALL modules including Core built-ins)
+  row1 += `<button type="button" style="${btnActive}"
+    onclick="event.stopPropagation();hpmShowDocs('${pkg.id}','${window._hesc(pkg.name)}')"
+    title="${window.HPM_I18N?.read_docs || _ti('Read Docs','Leggi Docs','Leer Documentación')}">
+    <i class="fas fa-book" style="color:#10b981;"></i>
+  </button>`;
 
   // Verify integrity
   row1 += `<button type="button" style="${btnActive}"

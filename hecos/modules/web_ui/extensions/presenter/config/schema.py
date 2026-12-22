@@ -78,6 +78,9 @@ class PresenterConfig(BaseModel):
     feed_style: str = "console"  # "console" (compact Console Pro) | "cards" (airy Event Feed)
     briefing_on_new_chat: bool = True
     briefing_sections: List[str] = Field(default_factory=lambda: ["system", "backend", "persona", "tips"])
+    install_guide_announcements: bool = True
+    tip_of_day_enabled: bool = True
+    tip_of_day_interval_hours: int = Field(default=24, ge=1, le=168)
     toast_seconds: int = 5
     
     live_commentary: bool = True

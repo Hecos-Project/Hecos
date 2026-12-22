@@ -105,6 +105,30 @@ class CapabilitiesDescriptor(BaseModel):
         extra = "allow"
 
 
+class GuideDescriptor(BaseModel):
+    """Official quick-reference guide metadata for Package Library, Config Hub & Presenter."""
+
+    guide_html: str = Field(
+        "",
+        description="Optional relative path inside the package to a specialist HTML guide (e.g. 'docs/guide.html')."
+    )
+    shortcuts: List[str] = Field(
+        default_factory=list,
+        description="Keyboard or OS shortcuts provided by this module (e.g. 'Ctrl+Alt+Space — Read selection')."
+    )
+    voice_examples: List[str] = Field(
+        default_factory=list,
+        description="Representative voice / chat prompts that invoke this module's tools."
+    )
+    tips: List[str] = Field(
+        default_factory=list,
+        description="Official usage highlights shown on install and rotated in Presenter Tip of the Day."
+    )
+
+    class Config:
+        extra = "allow"
+
+
 # ── Widget Descriptor ───────────────────────────────────────────────────────
 
 class WidgetDescriptor(BaseModel):
@@ -307,6 +331,12 @@ class HpkgManifest(BaseModel):
     capabilities: Optional[CapabilitiesDescriptor] = Field(
         None,
         description="Auto-generated capabilities block. Populated by HPM Builder."
+    )
+
+    # Official Guide & Presenter Tips
+    guide: Optional[GuideDescriptor] = Field(
+        None,
+        description="Official Quick Reference metadata (guide_html, shortcuts, voice_examples, tips)."
     )
 
     # Extra metadata passthrough

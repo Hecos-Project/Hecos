@@ -525,6 +525,17 @@
 
         setTimeout(() => { if (STATE.presenterEnabled) _updatePlaybookStatus(false); }, 800);
 
+        if (!isPopoutVal && !isNetSearchVal) {
+            setTimeout(() => {
+                if (!STATE.presenterEnabled) return;
+                fetch('/api/ext/presenter/tip-of-day', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ check_due: true, session_id: targetSid }),
+                }).catch(() => {});
+            }, 9000);
+        }
+
         setTimeout(() => {
             if (window.HBSPresenterStats && typeof window.HBSPresenterStats.syncFromDOM === 'function') {
                 window.HBSPresenterStats.syncFromDOM();

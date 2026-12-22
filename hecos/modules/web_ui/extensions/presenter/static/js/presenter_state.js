@@ -85,6 +85,8 @@
             system_warning:    { icon: 'fas fa-exclamation-triangle', color: '#ffa726', badge: 'WARN',     label: 'System Warning',   tooltip: 'System Warning' },
             action_confirm:    { icon: 'fas fa-check-circle',         color: '#66bb6a', badge: 'OK',       label: 'Action Confirmed', tooltip: 'Action Confirmed' },
             tip:               { icon: 'fas fa-lightbulb',            color: '#ffd54f', badge: 'TIP',      label: 'Helpful Tip',      tooltip: 'Helpful Tip' },
+            tip_of_day:        { icon: 'fas fa-lightbulb',            color: '#fbbf24', badge: 'TIP·DAY',  label: 'Tip of the Day',   tooltip: 'Official Tip of the Day' },
+            module_guide:      { icon: 'fas fa-book-open',            color: '#34d399', badge: 'GUIDE',    label: 'Module Guide',     tooltip: 'Official Module Quick Guide' },
             package_event:     { icon: 'fas fa-box-open',             color: '#ab47bc', badge: 'PKG',      label: 'Package Event',    tooltip: 'Package Event' },
             log_important:     { icon: 'fas fa-clipboard-list',       color: '#ef5350', badge: 'LOG',      label: 'Important Log',    tooltip: 'Important Log' },
             persona_switched:  { icon: 'fas fa-user-astronaut',       color: '#e040fb', badge: 'AI·SOUL',  label: 'Soul Switched',    tooltip: 'Soul Switched' },

@@ -1631,7 +1631,7 @@
         "commands": {
             "status": "Returns the current status of the Remote Triggers module and PTT bus."
         },
-        "status": "[REMOTE_TRIGGERS] PTT idle. Last source: .",
+        "status": "[REMOTE_TRIGGERS] PTT idle. Last source: keyboard_hotkey.",
         "example": "",
         "routing_instructions": "",
         "is_class_based": true,

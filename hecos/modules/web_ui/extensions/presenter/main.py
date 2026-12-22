@@ -127,6 +127,13 @@ def init_routes(app, root_dir: str = None):
             if 'commentary_on_search' in data: cfg.commentary_on_search = bool(data['commentary_on_search'])
             if 'verbosity' in data: cfg.verbosity = data['verbosity']
             if 'briefing_on_new_chat' in data: cfg.briefing_on_new_chat = bool(data['briefing_on_new_chat'])
+            if 'install_guide_announcements' in data: cfg.install_guide_announcements = bool(data['install_guide_announcements'])
+            if 'tip_of_day_enabled' in data: cfg.tip_of_day_enabled = bool(data['tip_of_day_enabled'])
+            if 'tip_of_day_interval_hours' in data:
+                try:
+                    cfg.tip_of_day_interval_hours = max(1, min(168, int(data['tip_of_day_interval_hours'])))
+                except (TypeError, ValueError):
+                    pass
 
             # Optional convenience mode fields (only applied when explicit booleans are not sent)
             if 'chat_mode' in data and 'notifications_enabled' not in data and 'commentary_on_messages' not in data:
@@ -276,6 +283,23 @@ def init_routes(app, root_dir: str = None):
             logger.error(f"[Presenter] TEST error: {e}")
             import traceback
             return jsonify({"ok": False, "error": str(e), "traceback": traceback.format_exc()}), 500
+
+    @app.route("/api/ext/presenter/tip-of-day", methods=["POST"])
+    def trigger_presenter_tip_of_day():
+        """Emit an official Tip of the Day from installed & enabled modules (or check if due)."""
+        try:
+            import sys as _sys
+            from .tips_engine import emit_tip_of_day
+            data = request.json or {}
+            check_due = bool(data.get("check_due", False))
+            session_id = data.get("session_id")
+            hecos_src = os.path.join(root_dir, "hecos") if root_dir and os.path.isdir(os.path.join(root_dir, "hecos")) else (root_dir or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "..")))
+            cfg_mgr = getattr(_sys, "hecos_config_manager", None)
+            res = emit_tip_of_day(hecos_src, cfg_mgr=cfg_mgr, session_id=session_id, check_due=check_due)
+            return jsonify(res)
+        except Exception as e:
+            logger.error(f"[Presenter] Tip of the Day error: {e}")
+            return jsonify({"ok": False, "error": str(e)}), 500
 
     from .routes_playbook import register_presenter_playbook_routes
     register_presenter_playbook_routes(app, root_dir=root_dir)

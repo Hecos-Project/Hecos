@@ -113,6 +113,37 @@
         <span class="slider"></span>
       </label>
     </div>
+
+    <div class="toggle-row" style="margin-top:12px;">
+      <div class="toggle-info">Module Install Quick Guides<br><small style="color:var(--muted); font-size:10px;">Show an official quick-reference card in the Presenter when a package is installed or updated</small></div>
+      <label class="switch">
+        <input type="checkbox" id="presenter-install-guides" onchange="savePresenterConfig()">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="toggle-row" style="margin-top:12px;">
+      <div class="toggle-info">Tip of the Day (Installed Modules)<br><small style="color:var(--muted); font-size:10px;">Periodically surface one official tip or shortcut exclusively from currently installed &amp; enabled modules</small></div>
+      <label class="switch">
+        <input type="checkbox" id="presenter-tip-of-day" onchange="savePresenterConfig()">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:10px; padding:8px 12px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid var(--border-color);">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <label for="presenter-tip-interval" style="font-size:11.5px; color:var(--muted); margin:0;">Tip Frequency:</label>
+        <select id="presenter-tip-interval" onchange="savePresenterConfig()" style="padding:4px 8px; font-size:11.5px; width:auto;">
+          <option value="4">Every 4 hours</option>
+          <option value="12">Every 12 hours</option>
+          <option value="24" selected>Once per day (24h)</option>
+          <option value="72">Every 3 days (72h)</option>
+        </select>
+      </div>
+      <button type="button" class="btn btn-secondary" style="padding:5px 12px; font-size:11.5px;" onclick="triggerPresenterTipNow()">
+        <i class="fas fa-lightbulb" style="color:#fbbf24; margin-right:5px;"></i>Show Tip Now
+      </button>
+    </div>
   </div>
 
   <!-- Notification Types Catalog Card -->

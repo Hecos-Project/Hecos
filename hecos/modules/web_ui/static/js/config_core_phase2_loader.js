@@ -26,7 +26,7 @@
         [
             `/static/js/config_mapper_utils.js${VER}`,
             `/static/js/config_mapper_llm.js${VER}&avsz=1`,
-            `/static/js/config_mapper_plugins.js${VER}`,
+            `/static/js/config_mapper_plugins.js${VER}&t=20261222_core4`,
             `/static/js/config_mapper_components.js${VER}`,
             `/static/js/config_mapper_extras.js${VER}`,
             `/static/js/config_mapper.js${VER}`,
