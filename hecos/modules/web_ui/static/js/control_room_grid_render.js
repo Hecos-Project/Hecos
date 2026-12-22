@@ -164,11 +164,13 @@
                 const iconClass = (cachedMeta && cachedMeta.iconClass)
                     ? cachedMeta.iconClass
                     : _sanitizeIconClass(w.icon);
+                const isShuttered = (typeof window._roomGridIsShuttered === 'function') && window._roomGridIsShuttered(id);
                 const contentHtml = `
-                    <div class="room-card-topbar">
+                    <div class="room-card-topbar" onclick="_roomGridOnTopbarClick(event, '${_esc(id)}')" title="Click bar to hide/show widget (privacy shutter)">
                         <span class="room-card-topbar-title" title="${_esc(camCode ? `${displayName} (${camCode})` : displayName)}">
                             <span class="room-card-topbar-icon"><i class="${_esc(iconClass)}"></i></span>
                             <span class="room-card-topbar-name">${_esc(displayName)}</span>
+                            <i class="fas fa-chevron-up room-card-shutter-ico" aria-hidden="true"></i>
                         </span>
                         <div class="room-card-topbar-right">
                             <div class="room-card-view-actions">
@@ -208,17 +210,27 @@
                             </div>
                         </div>
                     </div>
-                    <iframe src="${FRAME_URL(id)}?t=${Date.now()}"
-                            class="room-widget-iframe" loading="lazy" scrolling="no"
-                            frameborder="0" allowtransparency="true"
-                            allow="geolocation; camera; microphone; display-capture; autoplay; clipboard-write; fullscreen"></iframe>
+                    <div class="room-card-stage">
+                        <iframe src="${FRAME_URL(id)}?t=${Date.now()}"
+                                class="room-widget-iframe" loading="lazy" scrolling="no"
+                                frameborder="0" allowtransparency="true"
+                                allow="geolocation; camera; microphone; display-capture; autoplay; clipboard-write; fullscreen"></iframe>
+                        <div class="room-card-shutter" onclick="_roomGridToggleShutter('${_esc(id)}', false)" title="Click to reveal widget">
+                            <div class="room-card-shutter-inner">
+                                <i class="fas fa-eye-slash"></i>
+                                <span class="room-card-shutter-name">${_esc(displayName)}</span>
+                                <span class="room-card-shutter-hint">Click bar to reveal</span>
+                            </div>
+                        </div>
+                    </div>
                 `;
 
                 const applyStyles = (node) => {
                     if (!node) return;
                     const baseClasses = 'grid-stack-item-content room-widget-card border-glow';
                     const isAesActive = node.classList.contains('aes-active') ? ' aes-active' : '';
-                    node.className = `${baseClasses} theme-${theme}${isAesActive}`;
+                    const shutterCls = (node.classList.contains('is-shuttered') || isShuttered) ? ' is-shuttered' : '';
+                    node.className = `${baseClasses} theme-${theme}${isAesActive}${shutterCls}`;
 
                     if (w.bg_color) {
                         node.style.setProperty('background-color', w.bg_color, 'important');

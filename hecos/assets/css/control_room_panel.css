@@ -1,5 +1,5 @@
 /* ── Control Room Panel CSS (Modular Entrypoint) ─────────────────────── */
 @import url("./control_room/cr_shell_grid.css?v=20261216_split1");
-@import url("./control_room/cr_cards_themes.css?v=20261216_split1");
+@import url("./control_room/cr_cards_themes.css?v=20261222_shutter1");
 @import url("./control_room/cr_pages_responsive.css?v=20261216_split1");
 @import url("./control_room/cr_modals_popovers.css?v=20261216_split1");

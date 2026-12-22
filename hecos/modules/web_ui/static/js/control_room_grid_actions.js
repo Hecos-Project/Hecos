@@ -174,6 +174,59 @@
         return document.querySelector(`.grid-stack-item[gs-id="${safeId}"], .grid-stack-item[data-id="${safeId}"]`);
     }
 
+    // ── Privacy Rolling Shutter (click anywhere on topbar except buttons) ─────
+    const SHUTTER_LS_KEY = 'hecos_cr_shuttered_widgets';
+
+    function _loadShutterMap() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(SHUTTER_LS_KEY) || '{}');
+            return (parsed && typeof parsed === 'object') ? parsed : {};
+        } catch (_) {
+            return {};
+        }
+    }
+
+    function _saveShutterMap(map) {
+        try {
+            localStorage.setItem(SHUTTER_LS_KEY, JSON.stringify(map || {}));
+        } catch (_) {}
+    }
+
+    global._roomGridIsShuttered = function (id) {
+        if (!id) return false;
+        const map = _loadShutterMap();
+        return Boolean(map[String(id)]);
+    };
+
+    global._roomGridToggleShutter = function (id, forceState) {
+        const cardItem = _findCardById(id);
+        if (!cardItem) return;
+        const inner = cardItem.querySelector('.room-widget-card');
+        if (!inner) return;
+        const next = (typeof forceState === 'boolean')
+            ? forceState
+            : !inner.classList.contains('is-shuttered');
+        inner.classList.toggle('is-shuttered', next);
+        const map = _loadShutterMap();
+        if (next) map[String(id)] = true;
+        else delete map[String(id)];
+        _saveShutterMap(map);
+    };
+
+    global._roomGridOnTopbarClick = function (ev, id) {
+        if (!ev) return;
+        const target = ev.target;
+        // Ignore clicks on buttons, inputs, drag handles, or while in Edit mode
+        if (target && target.closest('button, input, a, .room-card-chrome, .room-card-view-actions')) {
+            return;
+        }
+        const grid = target && target.closest('.room-grid-editing');
+        if (grid) return;
+        const editingName = target && target.closest('.room-card-topbar-name[data-editing="1"]');
+        if (editingName) return;
+        global._roomGridToggleShutter(id);
+    };
+
     global._roomGridToggleExpand = function (id) {
         const cardItem = _findCardById(id);
         if (!cardItem) return;

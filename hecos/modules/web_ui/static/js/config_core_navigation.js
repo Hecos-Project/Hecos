@@ -15,6 +15,10 @@ async function showTab(name, skipScroll = false) {
   if (name && typeof name === "string" && name.startsWith("tab-")) {
     name = name.slice(4);
   }
+  // Legacy alias: media_player was packaged out of core 'media' tab
+  if (name === 'media') {
+    name = 'media_player';
+  }
   let targetId = name;
   const hub = window.CONFIG_HUB;
   const mod = (hub && hub.modules) ? hub.modules.find(m => m.id === name) : null;

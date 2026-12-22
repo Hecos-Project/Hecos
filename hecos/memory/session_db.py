@@ -118,4 +118,11 @@ def migrate_schema():
     except Exception as e:
         logger.warning(f"[SESSION] session_config_db init skipped: {e}")
 
+    # Auto-clean empty, unpinned, auto-titled sessions on boot
+    try:
+        from hecos.memory.session_maintenance import clean_empty_auto_sessions
+        clean_empty_auto_sessions(exclude_session_id=None, include_archived=True)
+    except Exception as e:
+        logger.warning(f"[SESSION] Startup empty-session cleanup skipped: {e}")
+
     logger.info("[SESSION] Schema migration complete.")

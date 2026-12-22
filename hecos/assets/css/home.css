@@ -389,6 +389,112 @@ body.room-has-expanded-widget #home-grid.grid-stack > .grid-stack-item.is-widget
 .room-grid-editing .room-widget-card { cursor: grab; }
 .room-widget-card.dragging { opacity: 0.3; }
 
+/* ── Standalone Home Control Room: Privacy Rolling Shutter ─────────────────── */
+.room-card-stage {
+  position: relative;
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.room-widget-card.is-shuttered .room-widget-iframe {
+  pointer-events: none;
+  visibility: hidden;
+  transition: visibility 0s linear 0.24s;
+}
+.room-card-shutter {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(148, 163, 184, 0.05) 0px,
+      rgba(148, 163, 184, 0.05) 2px,
+      transparent 2px,
+      transparent 10px
+    ),
+    linear-gradient(180deg, rgba(11, 16, 29, 0.98) 0%, rgba(7, 11, 20, 0.99) 100%);
+  border-bottom: 2px solid rgba(var(--accent-rgb, 108, 140, 255), 0.35);
+  transform: translateY(-102%);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+.room-widget-card.is-shuttered .room-card-shutter {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.room-card-shutter-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 16px;
+  text-align: center;
+  color: var(--muted, #94a3b8);
+}
+.room-card-shutter-inner i {
+  font-size: 18px;
+  color: var(--accent, #6c8cff);
+  opacity: 0.72;
+}
+.room-card-shutter-name {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text, #cbd5e1);
+  opacity: 0.82;
+}
+.room-card-shutter-hint {
+  font-size: 10px;
+  opacity: 0.62;
+}
+.room-card-shutter:hover .room-card-shutter-inner i,
+.room-card-shutter:hover .room-card-shutter-hint {
+  opacity: 1;
+}
+.room-card-topbar {
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+.room-card-topbar:hover {
+  background: rgba(18, 26, 46, 0.72);
+}
+.room-grid-editing .room-card-topbar {
+  cursor: default;
+}
+.room-card-shutter-ico {
+  font-size: 8.5px;
+  opacity: 0.52;
+  margin-left: 2px;
+  transition: transform 0.22s ease, opacity 0.15s ease, color 0.15s ease;
+}
+.room-card-topbar:hover .room-card-shutter-ico {
+  opacity: 0.9;
+}
+.room-widget-card.is-shuttered .room-card-shutter-ico {
+  transform: rotate(180deg);
+  color: var(--accent, #6c8cff);
+  opacity: 0.95;
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-card-shutter,
+  .room-widget-iframe {
+    transition: none !important;
+  }
+}
+
 .room-drop-indicator {
   border: 2px dashed var(--accent);
   border-radius: var(--radius);

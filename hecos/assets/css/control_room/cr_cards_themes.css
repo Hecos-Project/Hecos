@@ -12,6 +12,14 @@
   display: flex !important;
   flex-direction: column !important;
 }
+.room-card-stage {
+  position: relative;
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .room-widget-iframe {
   width: 100%;
   flex: 1 1 0%;
@@ -21,9 +29,84 @@
   display: block;
   border-radius: 0;
   background: transparent !important;
+  transition: visibility 0s linear 0s;
+}
+.room-widget-card.is-shuttered .room-widget-iframe {
+  pointer-events: none;
+  visibility: hidden;
+  transition: visibility 0s linear 0.24s;
 }
 .room-grid-editing .room-widget-iframe {
   pointer-events: none; /* Prevent iframe from stealing drag-and-drop events */
+}
+
+/* ── Lightweight GPU Privacy Rolling Shutter ───────────────────────────────── */
+.room-card-shutter {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(148, 163, 184, 0.05) 0px,
+      rgba(148, 163, 184, 0.05) 2px,
+      transparent 2px,
+      transparent 10px
+    ),
+    linear-gradient(180deg, rgba(11, 16, 29, 0.98) 0%, rgba(7, 11, 20, 0.99) 100%);
+  border-bottom: 2px solid rgba(var(--accent-rgb, 108, 140, 255), 0.35);
+  transform: translateY(-102%);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+.room-widget-card.is-shuttered .room-card-shutter {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.room-card-shutter-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 16px;
+  text-align: center;
+  color: var(--muted, #94a3b8);
+}
+.room-card-shutter-inner i {
+  font-size: 18px;
+  color: var(--accent, #6c8cff);
+  opacity: 0.72;
+}
+.room-card-shutter-name {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text, #cbd5e1);
+  opacity: 0.82;
+}
+.room-card-shutter-hint {
+  font-size: 10px;
+  opacity: 0.62;
+}
+.room-card-shutter:hover .room-card-shutter-inner i,
+.room-card-shutter:hover .room-card-shutter-hint {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-card-shutter,
+  .room-widget-iframe {
+    transition: none !important;
+  }
 }
 
 /* ── Dedicated Window Topbar (zero overlap with internal widget headers) ───── */
@@ -39,6 +122,28 @@
   background: rgba(10, 14, 26, 0.48);
   border-bottom: 1px solid rgba(148, 163, 184, 0.12);
   user-select: none;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+.room-card-topbar:hover {
+  background: rgba(18, 26, 46, 0.72);
+}
+.room-grid-editing .room-card-topbar {
+  cursor: default;
+}
+.room-card-shutter-ico {
+  font-size: 8.5px;
+  opacity: 0.52;
+  margin-left: 2px;
+  transition: transform 0.22s ease, opacity 0.15s ease, color 0.15s ease;
+}
+.room-card-topbar:hover .room-card-shutter-ico {
+  opacity: 0.9;
+}
+.room-widget-card.is-shuttered .room-card-shutter-ico {
+  transform: rotate(180deg);
+  color: var(--accent, #6c8cff);
+  opacity: 0.95;
 }
 .room-card-topbar-title {
   display: inline-flex;

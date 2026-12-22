@@ -133,17 +133,7 @@ function _renderSessionItemHtml(s, activeId) {
 }
 
 const _CH_GROUP_STATE_KEY = 'hecos_ch_group_state_v1';
-const _CH_HIDE_EMPTY_KEY = 'hecos_hide_empty_chats_v1';
 const _CH_AUTO_TITLE_RE = /^Chat \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/;
-
-function _isHideEmptyEnabled() {
-    try {
-        const raw = localStorage.getItem(_CH_HIDE_EMPTY_KEY);
-        return raw === null ? true : raw === '1';
-    } catch (_) {
-        return true;
-    }
-}
 
 function _isEmptyAutoSession(s, activeId) {
     if (!s) return false;
@@ -152,64 +142,6 @@ function _isEmptyAutoSession(s, activeId) {
     if ((s.message_count || 0) > 0) return false;
     return _CH_AUTO_TITLE_RE.test(String(s.title || '').trim());
 }
-
-function _syncHideEmptyButtonDom() {
-    const btn = document.getElementById('ch-toggle-empty-btn');
-    if (!btn) return;
-    const hideEmpty = _isHideEmptyEnabled();
-    const icon = btn.querySelector('i');
-    if (icon) {
-        icon.className = hideEmpty ? 'fas fa-eye-slash' : 'fas fa-eye';
-    }
-    const i18n = window.I18N || {};
-    btn.title = hideEmpty
-        ? (i18n.webui_chat_show_empty_tip || 'Empty auto-titled chats hidden — Click to show')
-        : (i18n.webui_chat_hide_empty_tip || 'Showing empty chats — Click to hide');
-    btn.style.opacity = hideEmpty ? '0.9' : '0.5';
-    btn.style.color = hideEmpty ? 'var(--accent)' : '';
-}
-
-window.toggleHideEmptyChats = function () {
-    const next = !_isHideEmptyEnabled();
-    try { localStorage.setItem(_CH_HIDE_EMPTY_KEY, next ? '1' : '0'); } catch (_) {}
-    _syncHideEmptyButtonDom();
-    renderSessionList();
-};
-
-window.cleanEmptyChatSessions = async function () {
-    const i18n = window.I18N || {};
-    const cntRes = await window._historyGet('/api/chat/sessions/empty-count');
-    if (!cntRes || !cntRes.ok) {
-        if (window.showToast) window.showToast('Unable to scan empty chats', 'error');
-        return;
-    }
-    const total = Number(cntRes.total_empty || 0);
-    if (total === 0) {
-        if (window.showToast) {
-            window.showToast(i18n.webui_chat_clean_empty_none || 'No empty auto-titled chats to clean');
-        }
-        return;
-    }
-    const tpl = (i18n.webui_chat_clean_empty_confirm && i18n.webui_chat_clean_empty_confirm !== 'webui_chat_clean_empty_confirm')
-        ? i18n.webui_chat_clean_empty_confirm
-        : 'Delete {total} empty auto-titled chats ({active} active, {archived} archived)? Renamed, pinned, and current chats are never deleted.';
-    const msg = tpl
-        .replace('{total}', String(total))
-        .replace('{active}', String(cntRes.active_empty || 0))
-        .replace('{archived}', String(cntRes.archived_empty || 0));
-    if (!confirm(msg)) return;
-
-    const delRes = await window._historyPost('/api/chat/sessions/clean-empty', { include_archived: true }, 'DELETE');
-    if (delRes && delRes.ok) {
-        const doneTpl = (i18n.webui_chat_clean_empty_done && i18n.webui_chat_clean_empty_done !== 'webui_chat_clean_empty_done')
-            ? i18n.webui_chat_clean_empty_done
-            : 'Cleaned {count} empty chats';
-        if (window.showToast) window.showToast(doneTpl.replace('{count}', String(delRes.deleted || 0)));
-        if (window.loadChatSessions) await window.loadChatSessions();
-    } else if (window.showToast) {
-        window.showToast((delRes && delRes.error) || 'Cleanup failed', 'error');
-    }
-};
 
 function _localTodayKey() {
     const now = new Date();
@@ -384,14 +316,10 @@ function renderSessionList() {
     const container = document.getElementById('chat-history-list');
     if (!container) return;
 
-    _syncHideEmptyButtonDom();
-
     const allSessions = window.chatHistoryState.sessions || [];
     const activeId = window.chatHistoryState.activeSessionId;
-    const hideEmpty = _isHideEmptyEnabled();
-    const sessions = hideEmpty
-        ? allSessions.filter(s => !_isEmptyAutoSession(s, activeId))
-        : allSessions;
+    // Always hide inactive empty auto-titled chats cleanly from the sidebar list
+    const sessions = allSessions.filter(s => !_isEmptyAutoSession(s, activeId));
 
     if (!sessions.length) {
         container.innerHTML = `<div class="history-empty">${window.I18N?.webui_chat_history_empty || 'No conversations saved'}</div>`;

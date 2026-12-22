@@ -1,7 +1,7 @@
 [image_gen]
 enabled = true
 provider = "swarmui"
-model = "pornmasterFlux2Klein_v4TurboFp8"
+model = "PornMaster-色情大師 Flux2 Klein/pornmasterFlux2Klein_v4TurboFp8.safetensors"
 nologo = true
 api_key = "hecos"
 api_key_comment = ""
