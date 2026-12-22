@@ -17,6 +17,9 @@ from hecos.core.vision_core.config.store import is_incognito
 
 _SCENE_CHECKIN_PROMPT = (
     "Inspect this live webcam frame of the user objectively and briefly. "
+    "SPATIAL PERSPECTIVE: This is an unmirrored front-facing camera looking AT the person — "
+    "the LEFT side of the image is the person's RIGHT hand/arm/side, and the RIGHT side of the image "
+    "is the person's LEFT hand/arm/side. Never confuse image-left with the person's left hand. "
     "Return ONLY one compact JSON object with these exact keys: "
     '{"person_visible": true/false, '
     '"expression": "2-4 words e.g. smiling, relaxed, focused, tired, serious", '

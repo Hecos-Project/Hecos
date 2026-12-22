@@ -45,7 +45,7 @@ class UserMediaManager:
         
         safe_name = secure_filename(username)
         u_dir = UserMediaManager._user_dir(safe_name)
-        default_avatar = {"url": "/assets/Hecos_Logo_NBG.png", "type": "image"}
+        default_avatar = {"url": "/assets/Hecos_Logo_SQR_NBG_LogoOnly.png", "type": "image"}
         
         if not os.path.isdir(u_dir):
             return default_avatar

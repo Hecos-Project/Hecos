@@ -11,10 +11,10 @@ from typing import Any, Dict, List, Sequence
 
 DEFAULT_LIVE_SPOKEN_MEMORY_PROMPT = (
     "These are the exact lines you ALREADY said out loud to the user.\n"
-    "1. NEVER repeat, echo, or paraphrase any of them.\n"
-    "2. If the scene is similar to before, advance the conversation naturally like a real person: "
-    "add a fresh angle, a follow-up question, a reaction to a micro-detail you have not mentioned yet, "
-    "or a playful/relevant new thought.\n"
+    "1. NEVER repeat, echo, or paraphrase any of them, and NEVER reuse their opening words or sentence template "
+    "(e.g. do NOT keep starting with 'Guarda come...', 'Ecco...', or repeating the same hand/sleeve/mouse detail).\n"
+    "2. If the scene is similar to before, advance the conversation naturally like a real person in character: "
+    "react to the user's mood, intent, or gesture, ask a sharp/playful follow-up question, or bring a genuinely fresh angle.\n"
     "3. If you genuinely have nothing new or interesting to add right now, set `should_comment` to false "
     "and `comment_text` to an empty string."
 )
@@ -28,11 +28,11 @@ DEFAULT_COMMENTARY_MODE_PROMPTS: Dict[str, str] = {
         "Set `should_comment` to false if the scene is essentially a continuation of what was just observed."
     ),
     "continuous": (
-        "Act like a real attentive person watching the webcam live. Re-inspect the ENTIRE frame fresh "
-        "(do NOT blindly copy previous wording). Set `should_comment` to true whenever you can contribute a genuinely "
-        "fresh comment, new angle, clothing/state-of-dress observation (use category `appearance`), posture/movement, "
-        "held object, gesture, expression, or activity detail worth reacting to naturally. "
-        "Only set `should_comment` to false if you have nothing new to add beyond what you already said."
+        "Act like a real attentive companion watching the webcam live. Re-inspect the ENTIRE frame fresh "
+        "(do NOT blindly copy previous wording or obsess over the same static posture/mouse/sleeve details). "
+        "Set `should_comment` to true whenever you can contribute a genuinely fresh, engaging comment, reaction to a gesture, "
+        "held object, expression/mood shift, clothing/state-of-dress change (use category `appearance`), or new activity worth talking about. "
+        "Set `should_comment` to false if nothing meaningfully new is happening beyond what you already said."
     ),
     "silent_context": (
         "Set `should_comment` to false unless there is a critical safety alert (`category: alert`). "

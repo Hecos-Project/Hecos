@@ -1,4 +1,18 @@
 {
-    "ext_emoticons_title": "Emoticon",
-    "ext_emoticons_desc": "Selettore di emoji interattivo per i tuoi messaggi."
+    "ext_emoticons_title": "Emoji",
+    "ext_emoticons_desc": "Selettore emoji moderno con categorie, ricerca, recenti e stili selezionabili.",
+    "ext_emoticons_search_ph": "Cerca emoji...",
+    "ext_emoticons_clear_search": "Cancella ricerca",
+    "ext_emoticons_search_results": "Risultati",
+    "ext_emoticons_no_results": "Nessuna emoji trovata",
+    "ext_emoticons_no_recent": "Nessuna emoji recente",
+    "ext_emoticons_hint": "Clic: inserisci · Shift+Clic: altre",
+    "ext_emoticons_cat_recent": "Recenti",
+    "ext_emoticons_cat_smileys": "Faccine",
+    "ext_emoticons_cat_people": "Gesti",
+    "ext_emoticons_cat_hearts": "Simboli",
+    "ext_emoticons_cat_nature": "Natura",
+    "ext_emoticons_cat_food": "Cibo",
+    "ext_emoticons_cat_tech": "Tech e Fun",
+    "ext_emoticons_cat_objects": "Oggetti"
 }

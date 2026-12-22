@@ -156,11 +156,15 @@ def classify_audio_backend_metadata(
 
     if raw_tts == "piper":
         tts_mode = "local"
-        onnx_raw = str(ac.get("onnx_model") or "").strip()
-        if onnx_raw:
-            tts_model = os.path.splitext(os.path.basename(onnx_raw))[0]
-        elif eff_voice:
-            tts_model = eff_voice
+        if eff_voice and eff_voice.lower() not in ("default", "unknown", "none"):
+            tts_model = os.path.splitext(os.path.basename(eff_voice))[0]
+            eff_voice = tts_model
+        else:
+            onnx_raw = str(ac.get("onnx_model") or "").strip()
+            if onnx_raw:
+                tts_model = os.path.splitext(os.path.basename(onnx_raw))[0]
+                if not eff_voice:
+                    eff_voice = tts_model
     elif raw_tts == "kokoro":
         tts_mode = "local"
         k_cfg = ac.get("kokoro") if isinstance(ac.get("kokoro"), dict) else {}

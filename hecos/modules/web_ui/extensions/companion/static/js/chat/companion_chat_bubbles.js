@@ -317,7 +317,12 @@
             personaName: personaName,
         });
 
-        try { chatArea.scrollTop = chatArea.scrollHeight; } catch (_) {}
+        try {
+            if (typeof window.updateProactiveToolbarBadge === 'function') {
+                window.updateProactiveToolbarBadge();
+            }
+            chatArea.scrollTop = chatArea.scrollHeight;
+        } catch (_) {}
     };
 
     NS.decorateRestoredProactiveBubbles = function () {
@@ -330,9 +335,13 @@
             try {
                 const mi = JSON.parse(msgEl.dataset.modelInfo || '{}');
                 if (mi && mi.proactive) {
+                    msgEl.classList.add('is-proactive');
                     _decorateProactiveBubble(msgEl, mi, { autoplayAudio: false, isLive: false });
                 }
             } catch (_) {}
         });
+        if (typeof window.updateProactiveToolbarBadge === 'function') {
+            window.updateProactiveToolbarBadge();
+        }
     };
 })();

@@ -44,12 +44,12 @@ def resolve_chat_ui_context(cfg_mgr):
     if active_persona.endswith(".yaml"):
         active_persona = active_persona[:-5]
 
-    active_avatar_url = "/assets/Hecos_Logo_NBG.png"
+    active_avatar_url = "/assets/Hecos_Logo_SQR_NBG_LogoOnly.png"
     active_avatar_type = "image"
     try:
         from hecos.core.persona.persona_media import PersonaMediaManager
         av_info = PersonaMediaManager.resolve_avatar(active_persona)
-        active_avatar_url = av_info.get("url", "/assets/Hecos_Logo_NBG.png")
+        active_avatar_url = av_info.get("url", "/assets/Hecos_Logo_SQR_NBG_LogoOnly.png")
         active_avatar_type = av_info.get("type", "image")
     except Exception:
         pass

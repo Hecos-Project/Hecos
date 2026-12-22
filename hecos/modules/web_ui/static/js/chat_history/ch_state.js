@@ -16,13 +16,16 @@ window.chatHistoryState = {
 
 // ─── API helpers ──────────────────────────────────────────────────────────────
 
-async function _historyGet(url) {
+async function _historyGet(url, opts = {}) {
     if (window.HECOS_DEBUG) console.log(`[HISTORY-DEBUG] GET Request to: ${url}`);
     try {
-        const r = await fetch(url, { cache: 'no-store' });
+        const r = await fetch(url, { cache: 'no-store', ...opts });
         const data = await r.json();
         return data;
     } catch (e) {
+        if (e && e.name === 'AbortError') {
+            return { ok: false, aborted: true, error: 'aborted' };
+        }
         if (window.HECOS_DEBUG) console.error(`[HISTORY-DEBUG] GET Error:`, e);
         return { ok: false, error: e.message };
     }
@@ -67,12 +70,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     let targetSid = null;
 
     if (isRestart) {
-        // Fresh server boot: open a clean empty chat ready to type
+        // Fresh server boot: reuse an existing empty auto-titled chat if present
+        // instead of creating empty-chat spam on every restart.
         if (typeof window.newChatSession === 'function') {
-            await window.newChatSession(defMode);
+            await window.newChatSession(defMode, { reuseEmpty: true });
             return;
         }
-        const created = await _historyPost('/api/chat/sessions', { title: null, privacy_mode: defMode });
+        const created = await _historyPost('/api/chat/sessions', {
+            title: null,
+            privacy_mode: defMode,
+            reuse_empty: true,
+        });
         if (created.ok && created.session_id) {
             targetSid = created.session_id;
             localStorage.setItem('hecos_active_session_id', targetSid);

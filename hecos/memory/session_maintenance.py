@@ -110,23 +110,154 @@ def wipe_session_messages(session_id: str) -> bool:
         return False
 
 
-def auto_limit_history(user_id: str = "admin", max_messages: int = 2000):
-    """Trims the user's chat history to the most recent `max_messages` rows."""
+from hecos.memory.session_classify import (
+    build_proactive_sql_expr,
+    get_history_limits,
+    is_auto_titled_session,
+)
+
+
+def _find_empty_auto_session_ids(
+    *,
+    exclude_session_id: str | None = None,
+    include_archived: bool = True,
+) -> tuple[list[str], list[str]]:
+    """
+    Return (active_empty_ids, archived_empty_ids) for auto-titled, unpinned,
+    normal DB sessions that contain zero messages.
+    Custom-renamed, pinned, and excluded (active) sessions are always spared.
+    """
+    from hecos.memory.session_crud import _get_session_message_counts
+
+    counts = _get_session_message_counts()
+    active_ids: list[str] = []
+    archived_ids: list[str] = []
+    with sqlite3.connect(PATH_DB) as conn:
+        conn.row_factory = sqlite3.Row
+        where = "privacy_mode = 'normal' AND COALESCE(is_pinned, 0) = 0"
+        if not include_archived:
+            where += " AND is_archived = 0"
+        rows = conn.execute(f"SELECT id, title, is_archived FROM sessions WHERE {where}").fetchall()
+    for row in rows:
+        sid = row["id"]
+        if exclude_session_id and sid == exclude_session_id:
+            continue
+        chat_cnt, pro_cnt = counts.get(sid, (0, 0))
+        if chat_cnt == 0 and pro_cnt == 0 and is_auto_titled_session(row["title"]):
+            if int(row["is_archived"] or 0):
+                archived_ids.append(sid)
+            else:
+                active_ids.append(sid)
+    return active_ids, archived_ids
+
+
+def count_empty_auto_sessions(
+    exclude_session_id: str | None = None,
+    include_archived: bool = True,
+) -> dict:
+    """Return counts of safely removable empty auto-titled sessions."""
+    try:
+        active_ids, archived_ids = _find_empty_auto_session_ids(
+            exclude_session_id=exclude_session_id,
+            include_archived=include_archived,
+        )
+        return {
+            "active_empty": len(active_ids),
+            "archived_empty": len(archived_ids),
+            "total_empty": len(active_ids) + len(archived_ids),
+        }
+    except Exception as e:
+        logger.error(f"[SESSION] count_empty_auto_sessions error: {e}")
+        return {"active_empty": 0, "archived_empty": 0, "total_empty": 0}
+
+
+def clean_empty_auto_sessions(
+    exclude_session_id: str | None = None,
+    include_archived: bool = True,
+) -> int:
+    """Delete only empty, unpinned, auto-titled normal sessions (spares renamed & active)."""
+    try:
+        active_ids, archived_ids = _find_empty_auto_session_ids(
+            exclude_session_id=exclude_session_id,
+            include_archived=include_archived,
+        )
+        target_ids = active_ids + archived_ids
+        if not target_ids:
+            return 0
+        with sqlite3.connect(PATH_DB) as conn:
+            cur = conn.cursor()
+            # Chunk deletes to stay well below SQLite's variable limit
+            for i in range(0, len(target_ids), 400):
+                chunk = target_ids[i:i + 400]
+                holders = ",".join("?" for _ in chunk)
+                cur.execute(f"DELETE FROM history WHERE session_id IN ({holders})", chunk)
+                cur.execute(f"DELETE FROM sessions WHERE id IN ({holders})", chunk)
+            conn.commit()
+        logger.info(
+            f"[SESSION] Cleaned {len(target_ids)} empty auto-titled sessions "
+            f"(active={len(active_ids)}, archived={len(archived_ids)})"
+        )
+        return len(target_ids)
+    except Exception as e:
+        logger.error(f"[SESSION] clean_empty_auto_sessions error: {e}")
+        return 0
+
+
+def auto_limit_history(
+    user_id: str = "admin",
+    max_messages: int | None = None,
+    max_proactive_messages: int | None = None,
+):
+    """
+    Trims the user's chat history using SEPARATE quotas for normal chat messages
+    and proactive/vision messages so high-volume proactive commentary never wipes
+    real user conversations.
+    """
     try:
         from hecos.memory.brain_interface import _db_path
+        cfg_chat, cfg_pro = get_history_limits()
+        chat_limit = int(max_messages) if max_messages is not None else cfg_chat
+        pro_limit = int(max_proactive_messages) if max_proactive_messages is not None else cfg_pro
+        pro_expr, pro_params = build_proactive_sql_expr("model_info")
+
         db = _db_path(user_id)
         with sqlite3.connect(db, timeout=10) as conn:
             cur = conn.cursor()
-            cur.execute("SELECT COUNT(*) FROM history")
-            total = cur.fetchone()[0]
-            if total > max_messages:
-                excess = total - max_messages
+            trimmed_chat = 0
+            trimmed_pro = 0
+
+            chat_total = cur.execute(
+                f"SELECT COUNT(*) FROM history WHERE ({pro_expr}) = 0",
+                pro_params,
+            ).fetchone()[0]
+            if chat_total > chat_limit:
+                excess = chat_total - chat_limit
                 cur.execute(
-                    "DELETE FROM history WHERE id IN "
-                    "(SELECT id FROM history ORDER BY id ASC LIMIT ?)",
-                    (excess,)
+                    f"DELETE FROM history WHERE id IN ("
+                    f"SELECT id FROM history WHERE ({pro_expr}) = 0 ORDER BY id ASC LIMIT ?)",
+                    (*pro_params, excess),
                 )
+                trimmed_chat = excess
+
+            pro_total = cur.execute(
+                f"SELECT COUNT(*) FROM history WHERE ({pro_expr}) = 1",
+                pro_params,
+            ).fetchone()[0]
+            if pro_total > pro_limit:
+                excess = pro_total - pro_limit
+                cur.execute(
+                    f"DELETE FROM history WHERE id IN ("
+                    f"SELECT id FROM history WHERE ({pro_expr}) = 1 ORDER BY id ASC LIMIT ?)",
+                    (*pro_params, excess),
+                )
+                trimmed_pro = excess
+
+            if trimmed_chat or trimmed_pro:
                 conn.commit()
-                logger.debug(f"[SESSION] auto_limit_history: trimmed {excess} old rows for '{user_id}'")
+                logger.debug(
+                    f"[SESSION] auto_limit_history: trimmed chat={trimmed_chat}, "
+                    f"proactive={trimmed_pro} for '{user_id}' "
+                    f"(limits: chat={chat_limit}, proactive={pro_limit})"
+                )
     except Exception as e:
         logger.debug(f"[SESSION] auto_limit_history error (non-critical): {e}")

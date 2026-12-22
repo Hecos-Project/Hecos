@@ -51,6 +51,31 @@
             try { localStorage.setItem('hecos_presenter_feed_style', cfg.feed_style); } catch (_) {}
             if (UI && typeof UI.updateFeedStyleUI === 'function') UI.updateFeedStyleUI(cfg.feed_style);
         }
+        if (!isPopoutWin && cfg.ui && typeof cfg.ui === 'object' && typeof presenter.applySavedUIHeight === 'function') {
+            let localState = {};
+            try { localState = JSON.parse(localStorage.getItem('hecos_presenter_ui_state') || '{}') || {}; } catch (_) {}
+            const srvSave = Boolean(cfg.ui.save_ui);
+            const srvLines = Math.max(1, Math.min(500, parseInt(cfg.ui.max_lines, 10) || 4));
+            const srvH = parseInt(cfg.ui.height_px, 10);
+            const validSrvH = (Number.isFinite(srvH) && srvH >= 44) ? srvH : 0;
+
+            if (srvSave || validSrvH > 0 || srvLines !== 4) {
+                const mergedUi = {
+                    save: srvSave,
+                    lines: srvLines,
+                    height: srvSave ? (validSrvH || 0) : '',
+                };
+                try { localStorage.setItem('hecos_presenter_ui_state', JSON.stringify(mergedUi)); } catch (_) {}
+                presenter.applySavedUIHeight(mergedUi);
+            } else {
+                // Keep/enforce local lines height so Presenter never expands to 50vh height:auto
+                presenter.applySavedUIHeight();
+                if (localState.save && typeof presenter.saveUIState === 'function' && opts.applyDisplayMode) {
+                    // One-time migration of existing localStorage Save UI preference to server
+                    presenter.saveUIState({ immediate: true });
+                }
+            }
+        }
         if (UI && typeof UI.updateModeUI === 'function') {
             UI.updateModeUI(resolvedMode);
         }

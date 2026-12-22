@@ -173,6 +173,7 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
             active_preset_id = cfg.get("ai", {}).get("active_global_preset")
             _active_tts_engine = None
             _active_tts_voice = None
+            _active_soul_voice = None
 
             if active_preset_id:
 
@@ -198,8 +199,8 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
 
                         if active_soul.voice and getattr(active_soul.voice, "tts_engine", None):
 
+                            _active_soul_voice = active_soul.voice
                             _active_tts_engine = active_soul.voice.tts_engine
-
                             _active_tts_voice = getattr(active_soul.voice, "tts_voice", None)
 
                 except Exception:
@@ -224,7 +225,7 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
 
             avatar_info = PersonaMediaManager.resolve_avatar(persona)
 
-            avatar_path = avatar_info.get("url", "/assets/Hecos_Logo_NBG.png")
+            avatar_path = avatar_info.get("url", "/assets/Hecos_Logo_SQR_NBG_LogoOnly.png")
 
 
 
@@ -334,7 +335,34 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
             _audio_meta = {}
             try:
                 from hecos.core.audio.device_manager import get_audio_config as _get_acfg
-                _acfg_live = _get_acfg() or {}
+                _acfg_live = dict(_get_acfg() or {})
+                # Resolve engine-specific preset voice fallbacks from active Global Preset when tts_voice is unset
+                if _active_soul_voice is not None and _active_tts_engine:
+                    _eng_l = str(_active_tts_engine).strip().lower()
+                    if not _active_tts_voice:
+                        if _eng_l == "piper":
+                            _pp_name = getattr(_active_soul_voice, "piper_preset", None)
+                            _pp = (_acfg_live.get("piper_presets") or {}).get(_pp_name) if _pp_name else None
+                            if isinstance(_pp, dict) and _pp.get("onnx_model"):
+                                _active_tts_voice = _pp["onnx_model"]
+                        elif _eng_l == "kokoro":
+                            _active_tts_voice = getattr(_active_soul_voice, "kokoro_voice", None)
+                            if not _active_tts_voice:
+                                _kp_name = getattr(_active_soul_voice, "kokoro_preset", None)
+                                _kp = (_acfg_live.get("kokoro_presets") or {}).get(_kp_name) if _kp_name else None
+                                if isinstance(_kp, dict) and _kp.get("voice"):
+                                    _active_tts_voice = _kp["voice"]
+                        elif _eng_l in ("xtts", "xtts2"):
+                            _active_tts_voice = getattr(_active_soul_voice, "xtts_speaker_wav", None)
+                        elif _eng_l in ("fish", "fish_speech"):
+                            _active_tts_voice = (
+                                getattr(_active_soul_voice, "fish_reference_audio", None)
+                                or getattr(_active_soul_voice, "fish_reference_id", None)
+                            )
+                    if _eng_l in ("fish", "fish_speech") and getattr(_active_soul_voice, "fish_api_url", None):
+                        _fs_copy = dict(_acfg_live.get("fish_speech") or {})
+                        _fs_copy["api_url"] = _active_soul_voice.fish_api_url
+                        _acfg_live["fish_speech"] = _fs_copy
                 if classify_audio_backend_metadata is not None:
                     _audio_meta = classify_audio_backend_metadata(
                         audio_cfg=_acfg_live,

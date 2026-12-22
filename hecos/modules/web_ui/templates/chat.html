@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="/assets/css/mobile/responsive.css?v={{ version }}&t=20261106_mob_v2">
   <!-- WEB_UI Sidebar Widget Extensions -->
   <!-- WEB_UI Emoticons Extension -->
-  <link rel="stylesheet" href="/ext/emoticons/static/css/emoticons.css?v={{ version }}">
+  <link rel="stylesheet" href="/ext/emoticons/static/css/emoticons.css?v={{ version }}&t=20261222_emo1">
   <!-- WEB_UI HBS & Presenter Extensions -->
   <link rel="stylesheet" href="/ext/hbs_common/static/css/hbs_base.css?v={{ version }}">
   <link rel="stylesheet" href="/ext/presenter/static/css/presenter.css?v={{ version }}&t=20261216_pr_split1">
@@ -143,7 +143,7 @@
     window.HecosUserAvatar = "{{ profile.avatar_path if (profile and profile.avatar_path) else '' }}";
     window.HecosUserName = "{{ current_user.username if current_user.is_authenticated else t('webui_user_label') }}";
     window.HecosPersonaName = "{{ active_persona if active_persona else 'Hecos System Soul' }}";
-    window.HecosAvatar = "{{ active_avatar_url if active_avatar_url else '/assets/Hecos_Logo_NBG.png' }}";
+    window.HecosAvatar = "{{ active_avatar_url if active_avatar_url else '/assets/Hecos_Logo_SQR_NBG_LogoOnly.png' }}";
     window.HecosAvatarType = "{{ active_avatar_type if active_avatar_type else 'image' }}";
     window._globalPersonaName = window.HecosPersonaName;
     window._globalAvatar = window.HecosAvatar;
@@ -157,7 +157,7 @@
   <script src="/static/js/chat_audio_waveform.js?v={{ version }}&t=20261216_split1"></script>
   <script src="/static/js/chat_audio_player.js?v={{ version }}&t=20261216_split1"></script>
   <script src="/static/js/chat_renderer_markdown.js?v={{ version }}&t=20261216_split2"></script>
-  <script src="/static/js/chat_renderer.js?v={{ version }}&t=20261216_split2"></script>
+  <script src="/static/js/chat_renderer.js?v={{ version }}&t=20261222_tbopt1"></script>
   <link rel="stylesheet" href="/static/css/doc_preview.css?v={{ version }}">
   <script src="/static/js/doc_preview.js?v={{ version }}&t=20261115_bg1"></script>
   <script src="/static/js/agent/agent_traces.js?v={{ version }}&t=20261214_ux1"></script>
@@ -184,7 +184,7 @@
   <script src="/static/js/vision_instant_read/vir_controller.js?v={{ version }}&t=20261215_ir4"></script>
   <script src="/static/js/chat_export.js?v={{ version }}&t=20261206_exp1"></script>
   <script src="/static/js/chat_message_actions.js?v={{ version }}&t=20261119_pf3"></script>
-  <script src="/static/js/chat_input_toolbar.js?v={{ version }}&t=20261216_g2"></script>
+  <script src="/static/js/chat_input_toolbar.js?v={{ version }}&t=20261222_tbopt2"></script>
   <script src="/static/js/modules/hecos_gallery.js?v={{ version }}"></script>
   <script src="/static/js/chat_image_viewer.js?v={{ version }}"></script>
   <script src="/static/js/client_camera.js?v={{ version }}"></script>
@@ -194,11 +194,12 @@
   <script src="/static/js/audio_ui.js?v={{ version }}&t=20261031_pttfix"></script>
   <script src="/static/js/mobile/mobile_logic.js?v={{ version }}"></script>
   <script src="/static/js/pull_to_refresh.js?v={{ version }}"></script>
-  <script src="/static/js/chat_history/ch_state.js?v={{ version }}&t=20261217_ch4"></script>
+  <script src="/static/js/chat_history/ch_state.js?v={{ version }}&t=20261222_tbopt1"></script>
   <script src="/static/js/chat_history/ch_modes.js?v={{ version }}&t=20261120_priv2"></script>
-  <script src="/static/js/chat_history/ch_render.js?v={{ version }}&t=20261217_ch4"></script>
-  <script src="/static/js/chat_history/ch_restore.js?v={{ version }}"></script>
-  <script src="/static/js/chat_history/ch_actions.js?v={{ version }}&t=20261217_ch4"></script>
+  <script src="/static/js/chat_history/ch_menu.js?v={{ version }}&t=20261222_tbopt1"></script>
+  <script src="/static/js/chat_history/ch_render.js?v={{ version }}&t=20261222_tbopt1"></script>
+  <script src="/static/js/chat_history/ch_restore.js?v={{ version }}&t=20261222_tbopt1"></script>
+  <script src="/static/js/chat_history/ch_actions.js?v={{ version }}&t=20261222_tbopt1"></script>
   <!-- WEB_UI Sidebar Widget Extensions -->
   <script src="/static/js/sidebar_widgets.js?v={{ version }}"></script>
   <!-- Core Components -->
@@ -222,7 +223,7 @@
   <script src="/static/js/control_room_grid.js?v={{ version }}&t=20261218_pages1"></script>
   <script src="/static/js/control_room.js?v={{ version }}&t=20261216_scroll1"></script>
   <!-- WEB_UI Emoticons Extension -->
-  <script src="/ext/emoticons/static/js/emoticons.js?v={{ version }}"></script>
+  <script src="/ext/emoticons/static/js/emoticons.js?v={{ version }}&t=20261222_emo1"></script>
   <!-- WEB_UI HBS & Presenter Extensions -->
   <script src="/ext/hbs_common/static/js/hbs_utils.js?v={{ version }}"></script>
   <script src="/ext/presenter/static/js/presenter_state.js?v={{ version }}&t=20261209_pr_mod1"></script>
@@ -233,14 +234,14 @@
   <script src="/ext/presenter/static/js/presenter_detach.js?v={{ version }}&t=20261216_split1"></script>
   <script src="/ext/presenter/static/js/presenter_ui_feed.js?v={{ version }}&t=20261211_split1"></script>
   <script src="/ext/presenter/static/js/presenter_ui_playbook_pill.js?v={{ version }}&t=20261211_split1"></script>
-  <script src="/ext/presenter/static/js/presenter_ui.js?v={{ version }}&t=20261209_pr_mod1"></script>
+  <script src="/ext/presenter/static/js/presenter_ui.js?v={{ version }}&t=20261221_prheight1"></script>
   <script src="/ext/presenter/static/js/presenter_playbook.js?v={{ version }}&t=20261211_split1"></script>
-  <script src="/ext/presenter/static/js/presenter_events.js?v={{ version }}&t=20261211_split1"></script>
+  <script src="/ext/presenter/static/js/presenter_events.js?v={{ version }}&t=20261221_prheight1"></script>
   <script src="/ext/presenter/static/js/presenter_core.js?v={{ version }}&t=20261216_split2"></script>
-  <script src="/ext/presenter/static/js/presenter.js?v={{ version }}&t=20261216_split2"></script>
+  <script src="/ext/presenter/static/js/presenter.js?v={{ version }}&t=20261221_prheight1"></script>
   <!-- Modular Extension Hook: Proactive Companion (Topbar Pill + Live SSE Alerts & Chat Delivery) -->
   <script defer src="/ext/companion/static/js/chat/companion_chat_audio.js?v={{ version }}&t=20261215_ir3"></script>
-  <script defer src="/ext/companion/static/js/chat/companion_chat_bubbles.js?v={{ version }}&t=20261215_tts_sync1"></script>
+  <script defer src="/ext/companion/static/js/chat/companion_chat_bubbles.js?v={{ version }}&t=20261222_tbopt1"></script>
   <script defer src="/ext/companion/static/js/companion_chat_hook.js?v={{ version }}&t=20261215_ir3"></script>
   <!-- HDCS Command Palette (self-contained, no ES modules) -->
   <link rel="stylesheet" href="/assets/css/cmd_palette.css?v={{ version }}">

@@ -216,6 +216,27 @@ class LiveVisionWatcher(_LiveWatcherTickMixin):
                 "text": clean[:360],
             })
 
+    def rollback_suppressed_comment(self, camera_id: str, text: str) -> bool:
+        """
+        Remove an optimistically recorded `comment_text` when ProactiveEngine suppresses
+        delivery (e.g. rule_cooldown / quiet_hours), so unsent lines never pollute spoken memory.
+        """
+        needle = str(text or "").strip()[:360]
+        if not needle:
+            return False
+        cid = str(camera_id or "default")
+        with self._lock:
+            dq = self._spoken_memory.get(cid)
+            if not dq:
+                return False
+            items = list(dq)
+            for idx in range(len(items) - 1, -1, -1):
+                if str(items[idx].get("text") or "").strip() == needle:
+                    del items[idx]
+                    self._spoken_memory[cid] = deque(items, maxlen=12)
+                    return True
+        return False
+
     def start(self) -> None:
         with self._lock:
             if self._thread is not None and self._thread.is_alive():
@@ -369,6 +390,7 @@ class LiveVisionWatcher(_LiveWatcherTickMixin):
                 "category_tags": collect_effective_tags(live_cfg),
                 "category_rules": resolve_effective_category_rules(live_cfg),
                 "use_persona_in_single_pass": bool(getattr(live_cfg, "use_persona_in_single_pass", True)),
+                "mirror_vlm_frames": bool(getattr(live_cfg, "mirror_vlm_frames", False)),
                 "ignore_stale_relay_frames": bool(getattr(live_cfg, "ignore_stale_relay_frames", True)),
                 "observation_focus": list(getattr(live_cfg, "observation_focus", None) or []),
                 "vlm_max_resolution_px": int(getattr(live_cfg, "vlm_max_resolution_px", 640) or 0),

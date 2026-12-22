@@ -27,6 +27,7 @@ from hecos.memory.session_db import (
 
 from hecos.memory.session_crud import (
     create_session,
+    get_or_reuse_empty_session,
     get_sessions,
     get_session,
     get_session_messages,
@@ -45,6 +46,8 @@ from hecos.memory.session_maintenance import (
     delete_all_sessions,
     archive_all_sessions,
     delete_all_archived_sessions,
+    count_empty_auto_sessions,
+    clean_empty_auto_sessions,
     wipe_session_messages,
     auto_limit_history
 )

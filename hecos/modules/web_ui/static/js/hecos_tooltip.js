@@ -527,6 +527,9 @@
                 ttsMode = 'local';
             }
         }
+        if (rawTts === 'piper' && effVoice && !['default', 'unknown', 'none'].includes(effVoice.toLowerCase())) {
+            ttsModel = effVoice;
+        }
         if (!ttsModel && rawTts) {
             if (rawTts === 'piper') ttsModel = effVoice;
             else if (rawTts === 'kokoro') ttsModel = 'Kokoro-82M';
@@ -537,6 +540,9 @@
 
         const ttsModelDisp = ttsModel || effVoice;
         let ttsLabel = o.ttsLabel || o.tts_label || '';
+        if (rawTts === 'piper' && effVoice && ttsLabel && !ttsLabel.includes(effVoice)) {
+            ttsLabel = '';
+        }
         if (!ttsLabel && rawTts) {
             const inner = (rawTts && ttsModelDisp) ? `${rawTts} · ${ttsModelDisp}` : (rawTts || ttsModelDisp);
             if (ttsMode === 'local') ttsLabel = inner ? `Local (${inner})` : 'Local';

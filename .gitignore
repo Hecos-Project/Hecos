@@ -156,7 +156,7 @@ snapshots/*
 !hecos/assets/Urania_9800_Logo.png
 !docs/assets/images/*
 
-# ── PERSONAS: block ALL by default, whitelist ONLY Core souls (Hecos & Urania) ──
+# ── PERSONAS: block ALL by default, whitelist ONLY Core souls (Hecos, Urania & dummy_null) ──
 hecos/personas/*
 !hecos/personas/Hecos_System_Soul/
 !hecos/personas/Hecos_System_Soul/*
@@ -166,6 +166,10 @@ hecos/personas/*
 !hecos/personas/Urania_9800/*
 !hecos/personas/Urania_9800/avatars/
 !hecos/personas/Urania_9800/avatars/*
+!hecos/personas/dummy_null/
+!hecos/personas/dummy_null/*
+!hecos/personas/dummy_null/avatars/
+!hecos/personas/dummy_null/avatars/*
 hecos/personas/*/media/
 !hecos/personas/*/media/.gitkeep
 

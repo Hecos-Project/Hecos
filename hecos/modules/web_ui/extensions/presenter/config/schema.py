@@ -59,6 +59,14 @@ class PresenterFeedConfig(BaseModel):
     max_file_mb: int = 5
     backups: int = 3
 
+class PresenterUIConfig(BaseModel):
+    model_config = ConfigDict(extra='ignore')
+
+    save_ui: bool = False
+    max_lines: int = Field(default=4, ge=1, le=500)
+    height_px: int = Field(default=0, ge=0, le=2000)
+
+
 class PresenterConfig(BaseModel):
     model_config = ConfigDict(extra='ignore')
 
@@ -82,6 +90,7 @@ class PresenterConfig(BaseModel):
 
     voice: PresenterVoiceConfig = Field(default_factory=PresenterVoiceConfig)
     feed: PresenterFeedConfig = Field(default_factory=PresenterFeedConfig)
+    ui: PresenterUIConfig = Field(default_factory=PresenterUIConfig)
 
     @property
     def chat_mode(self) -> str:

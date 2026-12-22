@@ -69,7 +69,7 @@ class PersonaMediaManager:
         
         safe_name = PersonaMediaManager._resolve_safe_name(persona_name)
         p_dir = os.path.join(PersonaMediaManager._personas_dir(), safe_name)
-        default_avatar = {"url": "/assets/Hecos_Logo_NBG.png", "type": "image"}
+        default_avatar = {"url": "/assets/Hecos_Logo_SQR_NBG_LogoOnly.png", "type": "image"}
         
         if not os.path.isdir(p_dir):
             return default_avatar

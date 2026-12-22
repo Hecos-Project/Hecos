@@ -281,6 +281,18 @@ class ProactiveEngine:
             if not decision.allowed:
                 with self._lock:
                     self._stats["suppressed"] += 1
+                if event_type.startswith("vision.live.") and not dry_run:
+                    try:
+                        pl_sup = event.get("payload") or {}
+                        pre_sup = str(pl_sup.get("precomposed_text") or "").strip()
+                        if pre_sup:
+                            from hecos.core.vision_core import get_vision_core
+                            get_vision_core().live_watcher.rollback_suppressed_comment(
+                                str(pl_sup.get("camera_id") or "default"),
+                                pre_sup,
+                            )
+                    except Exception:
+                        pass
                 self._journal.record(
                     event_id=str(event.get("id") or ""),
                     event_type=event_type,

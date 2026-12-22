@@ -266,7 +266,7 @@ window.openUserGallery = async function(url) {
 
   if (!items.length) {
     // If no media, just show the single image passed
-    items = [{ url: url || '/assets/Hecos_Logo_NBG.png', name: 'Avatar', type: 'image' }];
+    items = [{ url: url || '/assets/Hecos_Logo_SQR_NBG_LogoOnly.png', name: 'Avatar', type: 'image' }];
   }
 
   let idx = 0;

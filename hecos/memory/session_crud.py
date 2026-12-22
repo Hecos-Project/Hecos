@@ -9,6 +9,92 @@ from datetime import datetime
 from hecos.core.logging import logger
 from hecos.memory.session_state import PATH_DB, _ram_sessions, _is_ram_mode
 from hecos.memory.session_db import _purge_vault_sessions
+from hecos.memory.session_classify import (
+    build_proactive_sql_expr,
+    is_auto_titled_session,
+    is_proactive_model_info,
+)
+
+
+def _resolve_vault_user_id() -> str:
+    try:
+        from flask_login import current_user
+        if current_user and getattr(current_user, "is_authenticated", False):
+            return current_user.username
+    except Exception:
+        pass
+    return "admin"
+
+
+def _get_session_message_counts(session_ids: list[str] | None = None) -> dict[str, tuple[int, int]]:
+    """
+    Return {session_id: (chat_count, proactive_count)} from the active user vault.
+    Uses a single grouped SQL query for fast sidebar refreshes.
+    """
+    try:
+        from hecos.memory.brain_interface import _db_path
+        db = _db_path(_resolve_vault_user_id())
+        if not os.path.exists(db):
+            return {}
+        pro_expr, pro_params = build_proactive_sql_expr("model_info")
+        sql = (
+            f"SELECT session_id, "
+            f"SUM(CASE WHEN ({pro_expr}) = 0 THEN 1 ELSE 0 END) AS chat_cnt, "
+            f"SUM(CASE WHEN ({pro_expr}) = 1 THEN 1 ELSE 0 END) AS pro_cnt "
+            f"FROM history GROUP BY session_id"
+        )
+        params = pro_params + pro_params
+        with sqlite3.connect(db) as user_conn:
+            rows = user_conn.execute(sql, params).fetchall()
+        out = {}
+        for sid, chat_cnt, pro_cnt in rows:
+            if sid:
+                out[sid] = (int(chat_cnt or 0), int(pro_cnt or 0))
+        return out
+    except Exception as dyn_e:
+        logger.error(f"[SESSION] _get_session_message_counts error: {dyn_e}")
+        return {}
+
+
+def get_or_reuse_empty_session(privacy_mode: str = "normal", title: str = None) -> tuple[str, bool]:
+    """
+    Reuse the most recent active, unpinned, auto-titled session with zero
+    messages (refreshing its title & updated_at) to prevent empty-chat spam.
+    Returns (session_id, reused).
+    """
+    from hecos.core.privacy.privacy_manager import normalize_mode
+    privacy_mode = normalize_mode(privacy_mode)
+    if _is_ram_mode(privacy_mode):
+        return create_session(title=title, privacy_mode=privacy_mode), False
+
+    counts = _get_session_message_counts()
+    now_dt = datetime.now()
+    now = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+    new_title = title or f"Chat {now_dt.strftime('%d/%m/%Y %H:%M')}"
+
+    try:
+        with sqlite3.connect(PATH_DB) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                "SELECT id, title FROM sessions "
+                "WHERE privacy_mode = 'normal' AND is_archived = 0 AND COALESCE(is_pinned, 0) = 0 "
+                "ORDER BY updated_at DESC LIMIT 40"
+            ).fetchall()
+            for row in rows:
+                sid = row["id"]
+                chat_cnt, pro_cnt = counts.get(sid, (0, 0))
+                if chat_cnt == 0 and pro_cnt == 0 and is_auto_titled_session(row["title"]):
+                    conn.execute(
+                        "UPDATE sessions SET title = ?, updated_at = ? WHERE id = ?",
+                        (new_title, now, sid),
+                    )
+                    conn.commit()
+                    logger.info(f"[SESSION] Reused empty DB session: {sid}")
+                    return sid, True
+    except Exception as e:
+        logger.warning(f"[SESSION] get_or_reuse_empty_session fallback to create: {e}")
+
+    return create_session(title=new_title, privacy_mode=privacy_mode), False
 
 def create_session(title: str = None, privacy_mode: str = "normal") -> str:
     """Creates a new chat session. Normal → DB. Incognito → RAM only."""
@@ -71,45 +157,34 @@ def get_sessions(include_archived: bool = False) -> list:
         results = [dict(r) for r in cur.fetchall()]
         conn.close()
         
-        # Hydrate message_count from the dynamic user vault
-        try:
-            try:
-                from flask_login import current_user
-                uid = current_user.username if current_user and current_user.is_authenticated else "admin"
-            except Exception:
-                uid = "admin"
-            from hecos.memory.brain_interface import _db_path
-            db = _db_path(uid)
-            if os.path.exists(db):
-                with sqlite3.connect(db) as user_conn:
-                    user_cur = user_conn.cursor()
-                    for r in results:
-                        cnt = user_cur.execute(
-                            "SELECT COUNT(*) FROM history WHERE session_id = ?", 
-                            (r["id"],)
-                        ).fetchone()[0]
-                        r["message_count"] = cnt
-            else:
-                for r in results: r["message_count"] = 0
-        except Exception as dyn_e:
-            logger.error(f"[SESSION] get_sessions count hydration error: {dyn_e}")
-            for r in results: r.setdefault("message_count", 0)
+        # Hydrate separate chat vs proactive message counts from the active user vault
+        counts_map = _get_session_message_counts()
+        for r in results:
+            chat_cnt, pro_cnt = counts_map.get(r["id"], (0, 0))
+            r["chat_message_count"] = chat_cnt
+            r["proactive_message_count"] = pro_cnt
+            r["message_count"] = chat_cnt + pro_cnt
     except Exception as e:
         logger.error(f"[SESSION] get_sessions DB error: {e}")
 
     # ── RAM sessions
     ram_rows = []
     for sid, sess in _ram_sessions.items():
+        msgs = sess.get("messages", [])
+        pro_cnt = sum(1 for m in msgs if is_proactive_model_info(m.get("model_info")))
+        chat_cnt = len(msgs) - pro_cnt
         ram_rows.append({
-            "id":            sid,
-            "title":         sess["title"],
-            "created_at":    sess["created_at"],
-            "updated_at":    sess["updated_at"],
-            "privacy_mode":  sess["privacy_mode"],
-            "is_incognito":  sess["is_incognito"],
-            "is_archived":   0,
-            "is_pinned":     int(sess.get("is_pinned", 0)),
-            "message_count": len(sess["messages"])
+            "id":                      sid,
+            "title":                   sess["title"],
+            "created_at":              sess["created_at"],
+            "updated_at":              sess["updated_at"],
+            "privacy_mode":            sess["privacy_mode"],
+            "is_incognito":            sess["is_incognito"],
+            "is_archived":             0,
+            "is_pinned":               int(sess.get("is_pinned", 0)),
+            "chat_message_count":      chat_cnt,
+            "proactive_message_count": pro_cnt,
+            "message_count":           len(msgs),
         })
 
     all_sessions = ram_rows + results

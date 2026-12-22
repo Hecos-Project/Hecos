@@ -60,25 +60,107 @@
     const _initOverlay = _core.initOverlay;
     const _initEmbedded = _core.initEmbedded;
 
+    let _uiSaveTimer = null;
+
+    function _readLocalUIState() {
+        try {
+            const raw = JSON.parse(localStorage.getItem('hecos_presenter_ui_state') || '{}') || {};
+            const h = parseInt(raw.height, 10);
+            return {
+                save: Boolean(raw.save),
+                lines: Math.max(1, Math.min(500, parseInt(raw.lines, 10) || 4)),
+                height: (Number.isFinite(h) && h >= 44) ? h : 0,
+            };
+        } catch (_) {
+            return { save: false, lines: 4, height: 0 };
+        }
+    }
+
+    function _computeLinesHeight(lines, feedStyle) {
+        const n = Math.max(1, Math.min(500, parseInt(lines, 10) || 4));
+        const rowPx = (feedStyle === 'cards') ? 60 : 30;
+        const raw = n * rowPx + 12;
+        const maxPx = Math.max(180, Math.round((window.innerHeight || 900) * 0.5));
+        return Math.max(44, Math.min(maxPx, raw));
+    }
+
+    function _persistUIToServer(uiState, immediate = false) {
+        if (_isPopoutWindow()) return;
+        const send = () => {
+            fetch('/api/ext/presenter/config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    ui: {
+                        save_ui: Boolean(uiState.save),
+                        max_lines: Math.max(1, Math.min(500, parseInt(uiState.lines, 10) || 4)),
+                        height_px: uiState.save && uiState.height >= 44 ? Math.round(uiState.height) : 0,
+                    }
+                }),
+                keepalive: true,
+            }).catch(() => {});
+        };
+        if (_uiSaveTimer) { clearTimeout(_uiSaveTimer); _uiSaveTimer = null; }
+        if (immediate) send();
+        else _uiSaveTimer = setTimeout(send, 260);
+    }
+
     // ── Public API ───────────────────────────────────────────────────
     const Presenter = {
         notify: _notify,
 
-        saveUIState: function() {
+        saveUIState: function(opts = {}) {
+            if (_isPopoutWindow()) return;
             const emb = UI.getEmbedded();
             if (!emb) return;
             const cb = emb.querySelector('#hbs-presenter-remember-size');
             const linesInput = emb.querySelector('#hbs-presenter-max-lines');
             const bodyEl = emb.querySelector('.hbs-presenter-body');
+            if (!cb || !linesInput || !bodyEl) return;
 
-            if (cb && linesInput && bodyEl) {
-                const state = {
-                    save: cb.checked,
-                    lines: parseInt(linesInput.value) || 4,
-                    height: cb.checked ? bodyEl.offsetHeight : ''
-                };
-                localStorage.setItem('hecos_presenter_ui_state', JSON.stringify(state));
+            const prev = _readLocalUIState();
+            const lines = Math.max(1, Math.min(500, parseInt(linesInput.value, 10) || prev.lines || 4));
+            const save = Boolean(cb.checked);
+
+            let measuredH = 0;
+            if (typeof opts.heightOverride === 'number' && opts.heightOverride >= 44) {
+                measuredH = Math.round(opts.heightOverride);
+            } else if (emb.classList.contains('active') && !emb.classList.contains('collapsed') && !emb.classList.contains('hbs-presenter-floating')) {
+                const offH = Math.round(bodyEl.offsetHeight || 0);
+                if (offH >= 44) measuredH = offH;
             }
+            // Never clobber a previously saved valid height with 0 when panel is hidden/collapsed
+            const height = save ? (measuredH || prev.height || _computeLinesHeight(lines, STATE.feedStyle)) : '';
+            const state = { save, lines, height: save ? height : '' };
+            try { localStorage.setItem('hecos_presenter_ui_state', JSON.stringify(state)); } catch (_) {}
+
+            if (opts.syncBackend !== false) {
+                _persistUIToServer(state, Boolean(opts.immediate));
+            }
+        },
+
+        applySavedUIHeight: function(uiOverride) {
+            if (_isPopoutWindow()) return;
+            const emb = UI.getEmbedded();
+            if (!emb || emb.classList.contains('hbs-presenter-floating')) return;
+            if (window.innerWidth <= 768) return;
+            const bodyEl = emb.querySelector('.hbs-presenter-body');
+            if (!bodyEl) return;
+
+            const cb = emb.querySelector('#hbs-presenter-remember-size');
+            const linesInput = emb.querySelector('#hbs-presenter-max-lines');
+            const st = uiOverride || _readLocalUIState();
+            const lines = Math.max(1, Math.min(500, parseInt(st.lines, 10) || 4));
+            const save = Boolean(st.save);
+            const h = parseInt(st.height, 10);
+
+            if (cb) cb.checked = save;
+            if (linesInput) linesInput.value = String(lines);
+
+            const targetPx = (save && Number.isFinite(h) && h >= 44)
+                ? h
+                : _computeLinesHeight(lines, STATE.feedStyle);
+            bodyEl.style.height = targetPx + 'px';
         },
 
         trimFeed: function() {
@@ -331,10 +413,10 @@
             const linesInput = emb.querySelector('#hbs-presenter-max-lines');
             const bodyEl = emb.querySelector('.hbs-presenter-body');
             if (bodyEl) {
-                const maxLines = linesInput ? (parseInt(linesInput.value) || 4) : 4;
-                const rowPx = (STATE.feedStyle === 'cards') ? 60 : 30;
-                bodyEl.style.height = (maxLines * rowPx + 12) + 'px';
-                this.saveUIState();
+                const maxLines = linesInput ? Math.max(1, Math.min(500, parseInt(linesInput.value, 10) || 4)) : 4;
+                const px = _computeLinesHeight(maxLines, STATE.feedStyle);
+                bodyEl.style.height = px + 'px';
+                this.saveUIState({ heightOverride: px, immediate: true });
             }
         },
 

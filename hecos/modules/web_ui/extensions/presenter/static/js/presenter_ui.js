@@ -48,8 +48,19 @@
             return;
         }
 
-        const uiState = JSON.parse(localStorage.getItem('hecos_presenter_ui_state') || '{"save":false, "lines":4, "height":""}');
+        const rawUi = (() => {
+            try { return JSON.parse(localStorage.getItem('hecos_presenter_ui_state') || '{}') || {}; } catch (_) { return {}; }
+        })();
+        const uiLines = Math.max(1, Math.min(500, parseInt(rawUi.lines, 10) || 4));
+        const uiHeight = parseInt(rawUi.height, 10);
+        const uiState = {
+            save: Boolean(rawUi.save),
+            lines: uiLines,
+            height: (Number.isFinite(uiHeight) && uiHeight >= 44) ? uiHeight : 0,
+        };
         const state = window.HBSPresenterState;
+        const defaultRowPx = (state.feedStyle === 'cards') ? 60 : 30;
+        const initialBodyPx = uiState.height >= 44 ? uiState.height : (uiState.lines * defaultRowPx + 12);
         const isPopoutWin = Boolean(window.HECOS_PRESENTER_WINDOW || container.dataset.presenterWindow === '1');
         const isNetSearch = !isPopoutWin && (container.classList.contains('netsearch-presenter-embedded') || container.closest('.search-copilot') || (window.location && window.location.pathname.includes('/netsearch')));
         const filterTypes = isNetSearch
@@ -187,18 +198,36 @@
                 </div>
             </div>
 
-            <div class="hbs-presenter-body" style="${(!isPopoutWin && !isMobileView && uiState.save && uiState.height) ? 'height:' + uiState.height + 'px;' : 'height: auto;'}"></div>
+            <div class="hbs-presenter-body" style="${(!isPopoutWin && !isMobileView) ? 'height:' + initialBodyPx + 'px;' : 'height: auto;'}"></div>
             <div class="hbs-presenter-footer" style="display:none;"></div>
             ${!isPopoutWin && !isNetSearch ? '<div id="hbs-presenter-resize-handle" class="hbs-presenter-resize-handle" title="Resize window"></div>' : ''}
         `;
 
         const bodyEl = container.querySelector('.hbs-presenter-body');
         if (bodyEl && !isPopoutWin) {
+            let lastObservedH = (uiState.height >= 44) ? uiState.height : 0;
+            let roTimer = null;
             const ro = new ResizeObserver(() => {
                 if (container.classList.contains('hbs-presenter-floating')) return;
-                if (document.getElementById('hbs-presenter-remember-size')?.checked) {
-                    window.Presenter.saveUIState();
-                }
+                if (container.classList.contains('hbs-presenter-popout-hidden')) return;
+                if (container.classList.contains('collapsed')) return;
+                if (!container.classList.contains('active')) return;
+                const h = Math.round(bodyEl.offsetHeight || 0);
+                // Never overwrite saved height with 0 / collapsed / transient tiny measurements
+                if (h < 44) return;
+                if (lastObservedH && Math.abs(h - lastObservedH) < 2) return;
+                lastObservedH = h;
+                if (!document.getElementById('hbs-presenter-remember-size')?.checked) return;
+                if (roTimer) clearTimeout(roTimer);
+                roTimer = setTimeout(() => {
+                    if (container.classList.contains('hbs-presenter-floating') ||
+                        container.classList.contains('collapsed') ||
+                        !container.classList.contains('active')) return;
+                    const stableH = Math.round(bodyEl.offsetHeight || 0);
+                    if (stableH >= 44) {
+                        window.Presenter.saveUIState({ heightOverride: stableH });
+                    }
+                }, 180);
             });
             ro.observe(bodyEl);
         }

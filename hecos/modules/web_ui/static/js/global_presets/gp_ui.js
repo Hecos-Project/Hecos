@@ -603,5 +603,19 @@ window.sfUpdateTooltip = function(soul, explicitSoulId) {
                 sbGDBtn.title = `${richTip.title} — Click to open Preset Manager [${shortcutKey}]`;
             }
         }
+
+        // Keep sidebar Voice Output / TTS button tooltip immediately synchronized with active Global Preset
+        if (typeof window.updateSidebarAudioTooltips === 'function' && effTtsEngine) {
+            window.updateSidebarAudioTooltips({
+                tts_engine: effTtsEngine,
+                tts_voice: effTtsVoice,
+                tts_mode: !rawTtsEngine ? (liveAud.tts_mode || '') : '',
+                tts_model: !rawTtsEngine ? (liveAud.tts_model || '') : '',
+                stt_engine: effSttEngine,
+                stt_model: effSttModel,
+                stt_mode: liveAud.stt_mode || '',
+                fish_api_url: fishApiUrl,
+            });
+        }
     }
 };

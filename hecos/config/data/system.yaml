@@ -6,16 +6,11 @@ ai:
     '2': Hecos_Coder
     '3': Urania_9800
     '4': antonio_meloni
-    '5': atlas_man
-    '6': dummy_null
-    '7': hecos_presenter
-    '8': hecos_teacher
-    '9': motoko_kusanagi
-    '10': nova_x-01
-    '11': sebastian_pro
-    '12': urania_9800_presenter
-    '13': urania_presenter
-    '14': urania_teacher
+    '5': dummy_null
+    '6': hecos_presenter
+    '7': hecos_teacher
+    '8': urania_9800_presenter
+    '9': urania_presenter
   save_special_instructions: true
   special_instructions: Ricorda che devi sempre parlare in italiano, non in inglese.
     Scrivi sempre e solo in lingua italiana - a meno che non si tratti della generazione
@@ -31,7 +26,7 @@ ai:
     \n\n    Please acknowledge that you have received this narrative protocol by starting\
     \ your response with the word: ''SYNCHRONIZED'', \n    and then CONTINUE with\
     \ your actual character response."
-  avatar_size: medium
+  avatar_size: large
 backend:
   type: ollama
   active_model_source: ollama
@@ -48,7 +43,7 @@ backend:
     request_timeout_sec: 900
   ollama:
     url: http://localhost:11434
-    model: masska129/gemma-4-abliterated:12b-qat
+    model: nandhank/qwen3.5-abliterated-truthful:9b
     available_models:
       '1': huihui_ai/qwen2.5-coder-abliterate:14b
       '2': huihui_ai/qwen3-coder-abliterated:30b
@@ -93,6 +88,13 @@ cognition:
   include_identity_context: true
   include_self_awareness: true
   max_history_messages: 20
+  max_stored_chat_messages: 2000
+  max_stored_proactive_messages: 500
+  proactive_source_prefixes:
+  - PROACTIVE_
+  - VISION_LIVE
+  - VISION_CORE
+  - HECOS_BOOT
   include_thinking_in_history: false
   rag:
     enabled: true

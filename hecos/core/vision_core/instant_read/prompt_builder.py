@@ -43,6 +43,8 @@ def build_instant_read_prompt(
     parts = [
         f"Respond in natural spoken {lang_name} in 1 to 3 concise sentences.",
         directive,
+        "Spatial perspective: this is an unmirrored front-facing camera looking at the person — "
+        "the LEFT side of the image is the person's RIGHT hand/side, and the RIGHT side of the image is their LEFT hand/side.",
         "Reply ONLY with plain spoken prose — no markdown, no bullet points, no asterisks, no emojis.",
     ]
     extra = str(custom_prompt or "").strip()

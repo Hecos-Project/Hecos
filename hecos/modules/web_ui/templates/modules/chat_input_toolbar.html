@@ -1,55 +1,133 @@
 {#
   MODULE: chat_input_toolbar.html
-  PURPOSE: HTML + CSS for the advanced input toolbar (file upload, paste text, drag-and-drop)
-  This file is included by chat.html via Jinja2 {% include %}
+  PURPOSE: Scalable single-line icon-only input toolbar (Option 1: + Attach menu,
+           Emoji, ⋯ More/Plugins menu on the left; icon-only Plan First, Proactive
+           visibility toggle, and Presenter toggle on the right).
 #}
-<link rel="stylesheet" href="/static/css/chat_input_toolbar.css?v={{ version }}&t=20261216_g2">
+{%- set _docreader_cfg = ((zconfig.get('plugins') or {}).get('DOCUMENT_READER') if zconfig else {}) -%}
+{%- set _docreader_enabled = (is_hpm_installed('document_reader') and (_docreader_cfg.get('enabled', True) if _docreader_cfg is mapping else True)) -%}
+{%- set _presenter_cfg = (zconfig.get('plugins', {}).get('PRESENTER', {}) if zconfig else {}) -%}
+{%- set _presenter_enabled = (_presenter_cfg.get('enabled', True) if _presenter_cfg is mapping else True) -%}
+<link rel="stylesheet" href="/static/css/chat_input_toolbar.css?v={{ version }}&t=20261222_tbopt1">
 
 <!-- ── Input Toolbar HTML ── -->
 <div id="upload-preview"></div>
-<div id="input-toolbar">
-  <button class="toolbar-btn" title="Attach a document (PDF, TXT, DOCX, CSV)" onclick="document.getElementById('file-upload-doc').click()">
-    <span class="tb-icon"><i class="fas fa-paperclip"></i></span> {{ t('webui_chat_toolbar_doc') }}
+<div id="input-toolbar" class="tb-single-line">
+  <!-- Left: Insert & Plugins -->
+  <div class="tb-group">
+    <button type="button" id="btn-toolbar-attach" class="toolbar-btn tb-icon-only"
+            title="{{ t('webui_chat_tb_attach_tip') }}"
+            aria-label="{{ t('webui_chat_tb_attach_tip') }}"
+            aria-haspopup="menu"
+            onclick="window.toggleToolbarMenu && window.toggleToolbarMenu('attach', this, event)">
+      <i class="fas fa-plus"></i>
+    </button>
+    <button type="button" id="btn-toolbar-emoji" class="toolbar-btn tb-icon-only emoji-trigger-btn"
+            title="{{ t('webui_chat_tb_emoji_tip') }}"
+            aria-label="{{ t('webui_chat_tb_emoji_tip') }}"
+            onclick="window.closeToolbarMenus && window.closeToolbarMenus(); toggleEmoticonPicker(event)">
+      <i class="fas fa-smile"></i>
+    </button>
+    <button type="button" id="btn-toolbar-more" class="toolbar-btn tb-icon-only"
+            title="{{ t('webui_chat_tb_more_tip') }}"
+            aria-label="{{ t('webui_chat_tb_more_tip') }}"
+            aria-haspopup="menu"
+            onclick="window.toggleToolbarMenu && window.toggleToolbarMenu('more', this, event)">
+      <i class="fas fa-ellipsis-h"></i>
+    </button>
+  </div>
+
+  <div class="tb-spacer"></div>
+
+  <!-- Right: Mode & View Toggles (Icon-Only, labels live in tooltips) -->
+  <div class="tb-group">
+    <button id="btn-toolbar-plan" type="button" class="toolbar-btn tb-icon-only"
+            title="{{ t('webui_chat_tb_plan_off_tip') }}"
+            aria-label="{{ t('webui_chat_tb_plan_off_tip') }}"
+            aria-pressed="false"
+            onclick="window.togglePlanFirstMode && window.togglePlanFirstMode(this)">
+      <span class="tb-icon" style="color: #f59e0b;"><i class="fas fa-list-check"></i></span>
+    </button>
+    <button id="btn-toolbar-proactive" type="button" class="toolbar-btn tb-icon-only proactive-active"
+            title="{{ t('webui_chat_tb_proactive_shown_tip') }}"
+            aria-label="{{ t('webui_chat_tb_proactive_shown_tip') }}"
+            aria-pressed="true"
+            onclick="window.toggleProactiveMessages && window.toggleProactiveMessages()">
+      <span class="tb-icon"><i class="fas fa-bolt"></i></span>
+      <span id="btn-toolbar-proactive-count" class="tb-count-badge" style="display:none;">0</span>
+    </button>
+    <button id="btn-toolbar-presenter" type="button" class="toolbar-btn tb-icon-only"
+            title="{{ t('webui_chat_tb_presenter_tip') }}"
+            aria-label="{{ t('webui_chat_tb_presenter_tip') }}"
+            style="{% if not _presenter_enabled %}display:none;{% endif %}"
+            onclick="
+              if (window._presenterEnabled === false) return;
+              if (window.Presenter && typeof window.Presenter.toggleVisibility === 'function') {
+                  window.Presenter.toggleVisibility(event);
+              } else {
+                  const el = document.getElementById('hbs-presenter-embedded');
+                  if (el) el.classList.toggle('active');
+              }
+            ">
+      <span class="tb-icon" style="color: #ff512f;"><i class="fas fa-tower-broadcast"></i></span>
+    </button>
+  </div>
+</div>
+
+<!-- ── Popover: + Attach & Insert ── -->
+<div id="tb-menu-attach" class="tb-pop-menu" role="menu">
+  <div class="tb-pop-header">{{ t('webui_chat_tb_attach_header') }}</div>
+  <button type="button" class="tb-pop-item" role="menuitem"
+          title="Attach a document (PDF, TXT, DOCX, CSV)"
+          onclick="window.closeToolbarMenus && window.closeToolbarMenus(); document.getElementById('file-upload-doc').click()">
+    <i class="fas fa-paperclip"></i>
+    <span>{{ t('webui_chat_toolbar_doc') }}</span>
+    <span class="tb-pop-hint">PDF/DOCX</span>
   </button>
-  <button class="toolbar-btn" title="Attach an image (PNG, JPG, WebP)" onclick="document.getElementById('file-upload-img').click()">
-    <span class="tb-icon"><i class="fas fa-image"></i></span> {{ t('webui_chat_toolbar_img') }}
+  <button type="button" class="tb-pop-item" role="menuitem"
+          title="Attach an image (PNG, JPG, WebP)"
+          onclick="window.closeToolbarMenus && window.closeToolbarMenus(); document.getElementById('file-upload-img').click()">
+    <i class="fas fa-image"></i>
+    <span>{{ t('webui_chat_toolbar_img') }}</span>
+    <span class="tb-pop-hint">PNG/JPG</span>
   </button>
-  {% set _docreader_cfg = ((zconfig.get('plugins') or {}).get('DOCUMENT_READER') if zconfig else {}) %}
-  {% set _docreader_enabled = (is_hpm_installed('document_reader') and (_docreader_cfg.get('enabled', True) if _docreader_cfg is mapping else True)) %}
-  {% if _docreader_enabled %}
-  <button id="btn-toolbar-reader" class="toolbar-btn" title="Open and read document directly with Document Reader" onclick="if(window.docReaderOpenFilePicker) window.docReaderOpenFilePicker(); else if(window.DocReader) window.DocReader.open();">
-    <span class="tb-icon" style="color: #a78bfa;"><i class="fas fa-book-reader"></i></span> Reader
+  <button type="button" class="tb-pop-item" role="menuitem"
+          title="Paste long text or context (Ctrl+Shift+V)"
+          onclick="window.closeToolbarMenus && window.closeToolbarMenus(); openPasteModal()">
+    <i class="fas fa-paste"></i>
+    <span>{{ t('webui_chat_toolbar_paste') }}</span>
+    <span class="tb-pop-hint">Ctrl+Shift+V</span>
   </button>
-  {% endif %}
-  <button class="toolbar-btn" id="btn-open-media-folder" title="Open Media folder (audio, documents, images, action_plans, video, workspace)" onclick="openMediaFolder(this)">
-    <span class="tb-icon" style="color: #38bdf8;"><i class="fas fa-folder-open"></i></span> Media
-  </button>
-  <button class="toolbar-btn emoji-trigger-btn" title="Insert Emoji" onclick="toggleEmoticonPicker(event)">
-    <span class="tb-icon"><i class="fas fa-smile"></i></span> Emoji
-  </button>
-  <button class="toolbar-btn" title="Paste long text or context (Ctrl+Shift+V)" onclick="openPasteModal()">
-    <span class="tb-icon"><i class="fas fa-paste"></i></span> {{ t('webui_chat_toolbar_paste') }}
-  </button>
-  <button id="btn-toolbar-plan" type="button" class="toolbar-btn" title="Plan First Mode: design a structured Action Plan (code, storyboard, travel, workflow) before executing it with any Global Preset" onclick="window.togglePlanFirstMode && window.togglePlanFirstMode(this)">
-    <span class="tb-icon" style="color: #f59e0b;"><i class="fas fa-list-check"></i></span> <span id="btn-toolbar-plan-label">Plan First</span>
-  </button>
-  
-  <div style="flex: 1;"></div>
-  
-  {% set _presenter_cfg = (zconfig.get('plugins', {}).get('PRESENTER', {}) if zconfig else {}) %}
-  {% set _presenter_enabled = (_presenter_cfg.get('enabled', True) if _presenter_cfg is mapping else True) %}
-  <button id="btn-toolbar-presenter" class="toolbar-btn" title="Show/Hide Chat Presenter" style="{% if not _presenter_enabled %}display:none;{% endif %}" onclick="
-    if (window._presenterEnabled === false) return;
-    if (window.Presenter && typeof window.Presenter.toggleVisibility === 'function') {
-        window.Presenter.toggleVisibility(event);
-    } else {
-        const el = document.getElementById('hbs-presenter-embedded');
-        if (el) el.classList.toggle('active');
-    }
-  ">
-    <span class="tb-icon" style="color: #ff512f;"><i class="fas fa-tower-broadcast"></i></span> Presenter
+  <div class="tb-pop-sep"></div>
+  <button type="button" class="tb-pop-item" role="menuitem"
+          onclick="window.closeToolbarMenus && window.closeToolbarMenus(); openMediaFolder(this)">
+    <i class="fas fa-folder-open" style="color:#38bdf8;"></i>
+    <span>{{ t('webui_chat_tb_media_folder') }}</span>
   </button>
 </div>
+
+<!-- ── Popover: ⋯ Tools & Plugins (extensible) ── -->
+<div id="tb-menu-more" class="tb-pop-menu" role="menu">
+  <div class="tb-pop-header">{{ t('webui_chat_tb_more_header') }}</div>
+  <div id="tb-more-reader-slot">
+    {% if _docreader_enabled %}
+    <button type="button" id="btn-toolbar-reader" class="tb-pop-item" role="menuitem"
+            title="Open Document Reader (Markdown, PDF, DOCX, Code &amp; Floating Player)"
+            onclick="window.closeToolbarMenus && window.closeToolbarMenus(); if(window.docReaderOpenFilePicker) window.docReaderOpenFilePicker(); else if(window.DocReader) window.DocReader.open();">
+      <i class="fas fa-book-reader" style="color:#a78bfa;"></i>
+      <span>{{ t('webui_chat_tb_reader') }}</span>
+    </button>
+    {% endif %}
+  </div>
+  <button type="button" id="btn-open-media-folder" class="tb-pop-item" role="menuitem"
+          title="Open Media folder (audio, documents, images, action_plans, video, workspace)"
+          onclick="window.closeToolbarMenus && window.closeToolbarMenus(); openMediaFolder(this)">
+    <i class="fas fa-folder-open" style="color:#38bdf8;"></i>
+    <span>{{ t('webui_chat_tb_media_folder') }}</span>
+  </button>
+  <div id="tb-more-plugins-slot"></div>
+</div>
+
 <input type="file" id="file-upload-doc" accept=".pdf,.txt,.docx,.csv,.md" multiple>
 <input type="file" id="file-upload-img" accept="image/png,image/jpeg,image/webp" multiple>
 
@@ -81,4 +159,3 @@
   <div class="drop-label">{{ t('webui_chat_toolbar_drop') }}</div>
   <div class="drop-sub">{{ t('webui_chat_toolbar_drop_sub') }}</div>
 </div>
-

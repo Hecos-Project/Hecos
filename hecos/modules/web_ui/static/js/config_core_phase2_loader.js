@@ -25,7 +25,7 @@
         // Batch A: Mapper core (needed by populateUI, which runs at 50ms in initAll)
         [
             `/static/js/config_mapper_utils.js${VER}`,
-            `/static/js/config_mapper_llm.js${VER}`,
+            `/static/js/config_mapper_llm.js${VER}&avsz=1`,
             `/static/js/config_mapper_plugins.js${VER}`,
             `/static/js/config_mapper_components.js${VER}`,
             `/static/js/config_mapper_extras.js${VER}`,
@@ -55,7 +55,7 @@
             `/static/js/config_audio/ca_history.js${VER}`,
             `/static/js/config_media_logic.js${VER}`,
             `/static/js/config_system_logic.js${VER}`,
-            `/static/js/config_persona_logic.js${VER}`,
+            `/static/js/config_persona_logic.js${VER}&avsz=2`,
             `/static/js/soul_yaml_inspector_render.js${VER}&syi=5`,
             `/static/js/soul_yaml_inspector.js${VER}&syi=6`,
             `/static/js/modules/hecos_gallery.js${VER}`,

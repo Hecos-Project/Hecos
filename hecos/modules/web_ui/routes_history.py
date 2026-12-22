@@ -42,14 +42,20 @@ def list_sessions():
 
 @history_bp.route("/api/chat/sessions", methods=["POST"])
 def create_session():
-    """Creates a new chat session. Body: {title?, privacy_mode?}"""
+    """Creates a new chat session (or reuses an empty auto-titled one). Body: {title?, privacy_mode?, reuse_empty?}"""
     try:
         data = request.get_json(silent=True) or {}
         title        = data.get("title")
         privacy_mode = _pm().normalize_mode(data.get("privacy_mode", "normal"))
-        
-        session_id = _sm().create_session(title=title, privacy_mode=privacy_mode)
-        # Set the new session as active in the privacy manager
+        reuse_empty  = bool(data.get("reuse_empty", False)) and not title and privacy_mode == "normal"
+
+        reused = False
+        if reuse_empty:
+            session_id, reused = _sm().get_or_reuse_empty_session(title=title, privacy_mode=privacy_mode)
+        else:
+            session_id = _sm().create_session(title=title, privacy_mode=privacy_mode)
+
+        # Set the session as active in the privacy manager
         _pm().set_session(session_id, privacy_mode)
         
         session_obj = _sm().get_session(session_id)
@@ -57,11 +63,11 @@ def create_session():
         # Notify Presenter about new chat
         try:
             from hecos.core.events import emit
-            emit("new_chat", {"session_id": session_id})
+            emit("new_chat", {"session_id": session_id, "reused": reused})
         except Exception:
             pass
         
-        return jsonify({"ok": True, "session_id": session_id, "session": session_obj})
+        return jsonify({"ok": True, "session_id": session_id, "session": session_obj, "reused": reused})
     except Exception as e:
         logger.error(f"[HISTORY] create_session error: {e}")
         return jsonify({"ok": False, "error": str(e)}), 500
@@ -159,6 +165,39 @@ def delete_all_archived_sessions():
         return jsonify({"ok": ok})
     except Exception as e:
         logger.error(f"[HISTORY] delete_all_archived_sessions error: {e}")
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@history_bp.route("/api/chat/sessions/empty-count", methods=["GET"])
+def get_empty_sessions_count():
+    """Returns counts of safely removable empty auto-titled sessions."""
+    try:
+        active_sid = _pm().get_session_id()
+        include_archived = request.args.get("include_archived", "1") != "0"
+        counts = _sm().count_empty_auto_sessions(
+            exclude_session_id=active_sid,
+            include_archived=include_archived,
+        )
+        return jsonify({"ok": True, **counts})
+    except Exception as e:
+        logger.error(f"[HISTORY] get_empty_sessions_count error: {e}")
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@history_bp.route("/api/chat/sessions/clean-empty", methods=["DELETE"])
+def clean_empty_sessions():
+    """Deletes empty, unpinned, auto-titled sessions (spares renamed & active)."""
+    try:
+        active_sid = _pm().get_session_id()
+        data = request.get_json(silent=True) or {}
+        include_archived = bool(data.get("include_archived", True))
+        deleted = _sm().clean_empty_auto_sessions(
+            exclude_session_id=active_sid,
+            include_archived=include_archived,
+        )
+        return jsonify({"ok": True, "deleted": deleted})
+    except Exception as e:
+        logger.error(f"[HISTORY] clean_empty_sessions error: {e}")
         return jsonify({"ok": False, "error": str(e)}), 500
 
 

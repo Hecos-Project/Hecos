@@ -202,7 +202,11 @@ async function populateBackendUI() {
     if (safetyEl)   safetyEl.value   = ai.safety_instructions   || '';
     if (saveInstEl) saveInstEl.checked = ai.save_special_instructions || false;
     setCheck('ia-enable-safety-instructions', ai.enable_safety_instructions ?? true);
-    setVal('ia-avatar-size', c.ai?.avatar_size || 'medium');
+    const avatarSize = c.ai?.avatar_size || 'medium';
+    setVal('ia-avatar-size', avatarSize);
+    if (typeof window.applyPersonaAvatarPreviewSize === 'function') {
+        window.applyPersonaAvatarPreviewSize(avatarSize);
+    }
 
     if (typeof window.loadPersonaAvatar === 'function') {
         const personaEl = document.getElementById('ia-personality-main');

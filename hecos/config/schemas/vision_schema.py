@@ -47,10 +47,10 @@ DEFAULT_VISION_INSPECTION_PROMPTS = {
 
 DEFAULT_LIVE_SPOKEN_MEMORY_PROMPT = (
     "These are the exact lines you ALREADY said out loud to the user.\n"
-    "1. NEVER repeat, echo, or paraphrase any of them.\n"
-    "2. If the scene is similar to before, advance the conversation naturally like a real person: "
-    "add a fresh angle, a follow-up question, a reaction to a micro-detail you have not mentioned yet, "
-    "or a playful/relevant new thought.\n"
+    "1. NEVER repeat, echo, or paraphrase any of them, and NEVER reuse their opening words or sentence template "
+    "(e.g. do NOT keep starting with 'Guarda come...', 'Ecco...', or repeating the same hand/sleeve/mouse detail).\n"
+    "2. If the scene is similar to before, advance the conversation naturally like a real person in character: "
+    "react to the user's mood, intent, or gesture, ask a sharp/playful follow-up question, or bring a genuinely fresh angle.\n"
     "3. If you genuinely have nothing new or interesting to add right now, set `should_comment` to false "
     "and `comment_text` to an empty string."
 )
@@ -179,6 +179,10 @@ class VisionCameraHubConfig(BaseModel):
         description="Optional OmniStage / go2rtc HTTP frame snapshot URL for zero-conflict shared streaming"
     )
     custom_cameras: List[VisionCameraSourceConfig] = Field(default_factory=list)
+    camera_feed_mirrored: bool = Field(
+        default=False,
+        description="Set True ONLY if the raw incoming camera/OBS driver feed is already horizontally mirrored (standard webcams are False/unmirrored)",
+    )
     ignored_zones: List[VisionIgnoredZoneConfig] = Field(
         default_factory=list,
         description="User-masked false-positive camera zones (e.g. mirrors/posters) excluded from Face, Motion, and Object alerts",
@@ -443,6 +447,10 @@ class VisionLiveVisionConfig(BaseModel):
     use_persona_in_single_pass: bool = Field(
         default=True,
         description="Inject active Global Preset persona name and tone hint into single-pass VLM commentary",
+    )
+    mirror_vlm_frames: bool = Field(
+        default=False,
+        description="Opt-in: horizontally flip only the ephemeral VLM copy so image-left matches the user's left hand on small local VLMs (disable when prioritizing text/OCR)",
     )
     ignore_stale_relay_frames: bool = Field(
         default=True,

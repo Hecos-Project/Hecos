@@ -244,8 +244,8 @@ function setupDragAndDrop() {
 // ── Init ────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   // CRITICAL: Move overlay elements to <body> root so they are NOT
-  // trapped inside #input-bar's stacking context, which breaks fixed positioning.
-  ['paste-modal', 'drop-overlay'].forEach(id => {
+  // trapped inside #input-bar's stacking context (backdrop-filter breaks fixed positioning).
+  ['paste-modal', 'drop-overlay', 'tb-menu-attach', 'tb-menu-more'].forEach(id => {
     const el = document.getElementById(id);
     if (el && el.parentElement !== document.body) {
       document.body.appendChild(el);
@@ -380,10 +380,10 @@ window.openMediaFolder = async function(btnEl) {
   if (icon) icon.className = oldIconClass;
 };
 
-// ── Dynamic Document Reader Toolbar Button Sync ─────────────────
+// ── Dynamic Document Reader Toolbar Button Sync (inside ⋯ More popover) ──
 window.syncDocumentReaderToolbarBtn = function(enabled) {
-  const toolbar = document.getElementById('input-toolbar');
-  if (!toolbar) return;
+  const slot = document.getElementById('tb-more-reader-slot') || document.getElementById('input-toolbar');
+  if (!slot) return;
 
   const existing = document.getElementById('btn-toolbar-reader');
   if (!enabled) {
@@ -399,25 +399,18 @@ window.syncDocumentReaderToolbarBtn = function(enabled) {
 
   if (!existing) {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.id = 'btn-toolbar-reader';
-    btn.className = 'toolbar-btn';
-    btn.title = 'Open and read document directly with Document Reader';
+    btn.className = 'tb-pop-item';
+    btn.setAttribute('role', 'menuitem');
+    btn.title = 'Open Document Reader (Markdown, PDF, DOCX, Code & Floating Player)';
     btn.setAttribute(
       'onclick',
-      'if(window.docReaderOpenFilePicker) window.docReaderOpenFilePicker(); else if(window.DocReader) window.DocReader.open();'
+      'window.closeToolbarMenus && window.closeToolbarMenus(); if(window.docReaderOpenFilePicker) window.docReaderOpenFilePicker(); else if(window.DocReader) window.DocReader.open();'
     );
-    btn.innerHTML = '<span class="tb-icon" style="color: #a78bfa;"><i class="fas fa-book-reader"></i></span> Reader';
-
-    const mediaBtn = document.getElementById('btn-open-media-folder');
-    if (mediaBtn && mediaBtn.parentElement === toolbar) {
-      toolbar.insertBefore(btn, mediaBtn);
-    } else {
-      const spacer = Array.from(toolbar.children).find(
-        el => el.tagName === 'DIV' && el.style && el.style.flex === '1'
-      );
-      if (spacer) toolbar.insertBefore(btn, spacer);
-      else toolbar.appendChild(btn);
-    }
+    const readerLbl = (window.I18N && window.I18N.webui_chat_tb_reader) || 'Reader';
+    btn.innerHTML = `<i class="fas fa-book-reader" style="color:#a78bfa;"></i><span>${readerLbl}</span>`;
+    slot.appendChild(btn);
   }
 
   // Lazy-load the Document Reader chat integration if installed live without page refresh
@@ -431,20 +424,206 @@ window.syncDocumentReaderToolbarBtn = function(enabled) {
   }
 };
 
-// ── Plan First Mode & Open Media Folder (extracted from chat_input_toolbar.html) ──
+// ── Toolbar Popovers (+ Attach / ⋯ More) & Extensible Plugin Registry ──
+(function initToolbarMenus() {
+  const MENU_IDS = { attach: 'tb-menu-attach', more: 'tb-menu-more' };
+  const TRIGGER_IDS = { attach: 'btn-toolbar-attach', more: 'btn-toolbar-more' };
+  let _openKey = null;
+
+  function _tbTr(key, fallback, vars) {
+    let text = (window.I18N && window.I18N[key] && window.I18N[key] !== key)
+      ? window.I18N[key]
+      : fallback;
+    if (vars) {
+      Object.entries(vars).forEach(([k, v]) => {
+        text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
+      });
+    }
+    return text;
+  }
+
+  window.closeToolbarMenus = function () {
+    Object.values(MENU_IDS).forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('is-open');
+    });
+    Object.values(TRIGGER_IDS).forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('tb-menu-open');
+    });
+    _openKey = null;
+  };
+
+  window.toggleToolbarMenu = function (key, anchorEl, event) {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    const menuId = MENU_IDS[key];
+    const menu = menuId ? document.getElementById(menuId) : null;
+    if (!menu) return;
+
+    if (_openKey === key && menu.classList.contains('is-open')) {
+      window.closeToolbarMenus();
+      return;
+    }
+
+    if (window.HecosTooltip && typeof window.HecosTooltip.hide === 'function') {
+      window.HecosTooltip.hide(true);
+    }
+    window.closeToolbarMenus();
+
+    // Ensure popover lives on <body> so #input-bar's backdrop-filter never
+    // creates a fixed-position containing block that pushes the menu off-screen.
+    if (menu.parentElement !== document.body) {
+      document.body.appendChild(menu);
+    }
+
+    menu.classList.add('is-open');
+    if (anchorEl) anchorEl.classList.add('tb-menu-open');
+    _openKey = key;
+
+    const r = anchorEl ? anchorEl.getBoundingClientRect() : { left: 16, top: window.innerHeight - 80, bottom: window.innerHeight - 50 };
+    const mr = menu.getBoundingClientRect();
+    let left = r.left;
+    if (left + mr.width > window.innerWidth - 8) left = window.innerWidth - mr.width - 8;
+    let top = r.top - mr.height - 6;
+    if (top < 8) top = r.bottom + 6;
+    if (top + mr.height > window.innerHeight - 8) top = Math.max(8, window.innerHeight - mr.height - 8);
+    menu.style.left = `${Math.round(Math.max(8, left))}px`;
+    menu.style.top = `${Math.round(Math.max(8, top))}px`;
+  };
+
+  document.addEventListener('click', (e) => {
+    if (!_openKey) return;
+    if (!e.target.closest?.('.tb-pop-menu') && !e.target.closest?.('#btn-toolbar-attach, #btn-toolbar-more')) {
+      window.closeToolbarMenus();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && _openKey) window.closeToolbarMenus();
+  });
+  window.addEventListener('resize', () => {
+    if (_openKey) window.closeToolbarMenus();
+  });
+
+  // Extensible plugin registry so future HPM modules can add items to "⋯ More"
+  window.HecosToolbarRegistry = window.HecosToolbarRegistry || {
+    items: [],
+    registerMoreItem(item) {
+      if (!item || !item.id || !item.label) return;
+      if (this.items.some((x) => x.id === item.id)) return;
+      this.items.push(item);
+      this.renderMoreItems();
+    },
+    renderMoreItems() {
+      const slot = document.getElementById('tb-more-plugins-slot');
+      if (!slot) return;
+      if (!this.items.length) {
+        slot.innerHTML = '';
+        return;
+      }
+      slot.innerHTML = '<div class="tb-pop-sep"></div>';
+      this.items.forEach((it) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tb-pop-item';
+        btn.setAttribute('role', 'menuitem');
+        btn.id = `tb-more-item-${it.id}`;
+        if (it.title) btn.title = it.title;
+        const ic = document.createElement('i');
+        ic.className = it.icon || 'fas fa-puzzle-piece';
+        if (it.color) ic.style.color = it.color;
+        const lbl = document.createElement('span');
+        lbl.textContent = it.label;
+        btn.appendChild(ic);
+        btn.appendChild(lbl);
+        btn.addEventListener('click', (ev) => {
+          window.closeToolbarMenus();
+          if (typeof it.onClick === 'function') it.onClick(ev);
+        });
+        slot.appendChild(btn);
+      });
+    }
+  };
+
+  // ── Proactive messages visibility toggle (persisted per browser) ──
+  const PRO_KEY = 'hecos_hide_proactive_msgs';
+  let _hideProactive = false;
+  try { _hideProactive = localStorage.getItem(PRO_KEY) === '1'; } catch (_) {}
+
+  window.applyProactiveVisibility = function () {
+    const chatArea = document.getElementById('chat-area');
+    const btn = document.getElementById('btn-toolbar-proactive');
+    if (chatArea) {
+      chatArea.classList.toggle('hide-proactive', _hideProactive);
+    }
+    const count = chatArea
+      ? chatArea.querySelectorAll('.msg.is-proactive, .msg.cmp-proactive-msg').length
+      : 0;
+    const badge = document.getElementById('btn-toolbar-proactive-count');
+    if (badge) {
+      if (count > 0) {
+        badge.textContent = count > 99 ? '99+' : String(count);
+        badge.style.display = 'inline-block';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+    if (btn) {
+      btn.classList.toggle('proactive-active', !_hideProactive);
+      btn.setAttribute('aria-pressed', _hideProactive ? 'false' : 'true');
+      const tip = _hideProactive
+        ? _tbTr('webui_chat_tb_proactive_hidden_tip', 'Proactive Messages: Hidden ({count}) — Click to show', { count })
+        : _tbTr('webui_chat_tb_proactive_shown_tip', 'Proactive Messages: Shown ({count}) — Click to hide', { count });
+      btn.title = tip;
+      btn.setAttribute('aria-label', tip);
+    }
+  };
+
+  window.updateProactiveToolbarBadge = function () {
+    window.applyProactiveVisibility();
+  };
+
+  window.toggleProactiveMessages = function () {
+    _hideProactive = !_hideProactive;
+    try { localStorage.setItem(PRO_KEY, _hideProactive ? '1' : '0'); } catch (_) {}
+    window.applyProactiveVisibility();
+    if (typeof window.showToast === 'function') {
+      const msg = _hideProactive
+        ? _tbTr('webui_chat_tb_proactive_toast_off', 'Proactive messages hidden (still saved in DB)')
+        : _tbTr('webui_chat_tb_proactive_toast_on', 'Proactive messages visible');
+      window.showToast(msg);
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      window.applyProactiveVisibility();
+      window.HecosToolbarRegistry.renderMoreItems();
+    });
+  } else {
+    window.applyProactiveVisibility();
+    window.HecosToolbarRegistry.renderMoreItems();
+  }
+})();
+
+// ── Plan First Mode (icon-only button; status communicated via tooltip & glow) ──
 window.hecosPlanFirstMode = false;
 
 window.setPlanFirstMode = function(enabled, silent) {
   window.hecosPlanFirstMode = !!enabled;
   const btn = document.getElementById('btn-toolbar-plan');
-  const lbl = document.getElementById('btn-toolbar-plan-label');
   const input = document.getElementById('user-input');
   if (btn) {
     btn.classList.toggle('plan-first-active', window.hecosPlanFirstMode);
     btn.setAttribute('aria-pressed', window.hecosPlanFirstMode ? 'true' : 'false');
-  }
-  if (lbl) {
-    lbl.textContent = window.hecosPlanFirstMode ? 'Plan First: ON' : 'Plan First';
+    const i18n = window.I18N || {};
+    const tip = window.hecosPlanFirstMode
+      ? (i18n.webui_chat_tb_plan_on_tip || 'Plan First: ON — Click to disable')
+      : (i18n.webui_chat_tb_plan_off_tip || 'Plan First Mode — Design an Action Plan before executing');
+    btn.title = tip;
+    btn.setAttribute('aria-label', tip);
   }
   if (input) {
     if (window.hecosPlanFirstMode) {
@@ -465,70 +644,4 @@ window.setPlanFirstMode = function(enabled, silent) {
 
 window.togglePlanFirstMode = function() {
   window.setPlanFirstMode(!window.hecosPlanFirstMode, false);
-};
-
-window.openMediaFolder = async function(btnEl) {
-  const btn = btnEl || document.getElementById('btn-open-media-folder') || (window.event && window.event.currentTarget);
-  const icon = btn ? btn.querySelector('i') : null;
-  const oldIconClass = icon ? icon.className : '';
-  if (icon) icon.className = 'fas fa-spinner fa-spin';
-
-  const startTime = performance.now();
-  console.group('%c[Hecos Media Debug] 📂 Open Media Folder Request', 'background: #0284c7; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 13px;');
-  console.log('%c⏰ Timestamp:%c ' + new Date().toISOString(), 'font-weight: bold; color: #38bdf8;', 'color: #aaa;');
-  console.log('%c🎯 Button:%c', 'font-weight: bold; color: #38bdf8;', '', btn);
-
-  const endpoints = [
-    { url: '/hecos/api/media/open-folder', label: '1. Primary Endpoint (/hecos/api/media/open-folder)' },
-    { url: '/api/open_media_folder', label: '2. Fallback Endpoint (/api/open_media_folder)' },
-    { url: '/api/system/explorer/open-folder', label: '3. Explorer Endpoint (/api/system/explorer/open-folder)' }
-  ];
-
-  let success = false;
-  let finalResult = null;
-
-  for (const ep of endpoints) {
-    console.log(`%c👉 Calling ${ep.label}...`, 'font-weight: bold; color: #cbd5e1;');
-    try {
-      const t0 = performance.now();
-      const res = await fetch(ep.url, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ target: 'media' })
-      });
-      const elapsed = Math.round(performance.now() - t0);
-      const data = await res.json().catch(() => ({}));
-
-      console.log(`  └─> HTTP Status: %c${res.status} ${res.statusText}%c (${elapsed}ms)`, res.ok ? 'color: #22c55e; font-weight: bold;' : 'color: #ef4444; font-weight: bold;', '');
-      console.log('  └─> Response Data:', data);
-
-      if (res.ok && data && data.ok) {
-        success = true;
-        finalResult = data;
-        console.log(`%c  ✔ SUCCESS with ${ep.label}!`, 'color: #22c55e; font-weight: bold;');
-        if (data.details) {
-          console.table([data.details]);
-        }
-        break;
-      } else {
-        console.warn(`  ✖ Failed with ${ep.label}:`, data ? (data.error || data.message || 'Response ok: false') : 'No response');
-      }
-    } catch (netErr) {
-      console.error(`  ✖ Network error on ${ep.label}:`, netErr);
-    }
-  }
-
-  const totalTime = Math.round(performance.now() - startTime);
-  if (success) {
-    console.log(`%c[Hecos Media Debug] Operation completed successfully in ${totalTime}ms`, 'color: #22c55e; font-weight: bold;');
-    if (window.showToast) window.showToast('📂 Media folder opened');
-  } else {
-    console.error(`%c[Hecos Media Debug] All endpoints failed (${totalTime}ms)`, 'color: #ef4444; font-weight: bold;');
-    const msg = (finalResult && (finalResult.error || finalResult.message)) || 'Unable to open Media folder';
-    if (window.showToast) window.showToast('⚠️ ' + msg, 'error');
-  }
-  console.groupEnd();
-
-  if (icon) icon.className = oldIconClass;
 };

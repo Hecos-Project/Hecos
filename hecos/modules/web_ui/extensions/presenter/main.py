@@ -138,10 +138,26 @@ def init_routes(app, root_dir: str = None):
             # Re-assert Module Manager authority after mode helpers
             cfg.enabled = is_builtin_presenter_enabled()
             
-            if 'voice' in data:
+            if 'voice' in data and isinstance(data['voice'], dict):
                 v = data['voice']
                 if 'preset_id' in v: cfg.voice.preset_id = v['preset_id']
                 if 'max_tokens' in v: cfg.voice.max_tokens = v['max_tokens']
+
+            if 'ui' in data and isinstance(data['ui'], dict):
+                u = data['ui']
+                if 'save_ui' in u:
+                    cfg.ui.save_ui = bool(u['save_ui'])
+                if 'max_lines' in u:
+                    try:
+                        cfg.ui.max_lines = max(1, min(500, int(u['max_lines'])))
+                    except (TypeError, ValueError):
+                        pass
+                if 'height_px' in u:
+                    try:
+                        raw_h = int(round(float(u['height_px'] or 0)))
+                        cfg.ui.height_px = max(0, min(2000, raw_h))
+                    except (TypeError, ValueError):
+                        pass
                 
             save_presenter_config(cfg)
             

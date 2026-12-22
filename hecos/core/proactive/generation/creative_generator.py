@@ -36,17 +36,36 @@ PROFILE_STYLE_HINTS: Dict[str, str] = {
 
 
 class RecentPhrasesMemory:
-    """In-memory RAM-only anti-repetition ring buffer per event topic (Incognito-safe)."""
+    """In-memory RAM-only anti-repetition ring buffer per event topic + global recent openers (Incognito-safe)."""
 
     def __init__(self, max_per_topic: int = 6) -> None:
         self._lock = threading.RLock()
         self._max = max(1, int(max_per_topic))
         self._history: Dict[str, Deque[str]] = {}
+        self._global_recent: Deque[str] = deque(maxlen=8)
 
     def get_recent(self, topic: str) -> List[str]:
         with self._lock:
             dq = self._history.get(topic)
             return list(dq) if dq else []
+
+    def get_recent_openers(self, limit: int = 5) -> List[str]:
+        """Return unique 2-4 word opening phrases used across recent proactive lines."""
+        with self._lock:
+            out: List[str] = []
+            seen = set()
+            for phrase in reversed(self._global_recent):
+                words = str(phrase or "").strip().split()
+                if not words:
+                    continue
+                opener = " ".join(words[:3]).rstrip(",:;.-—")
+                key = opener.lower()
+                if opener and key not in seen:
+                    seen.add(key)
+                    out.append(opener)
+                    if len(out) >= limit:
+                        break
+            return out
 
     def remember(self, topic: str, phrase: str) -> None:
         clean = (phrase or "").strip()
@@ -55,10 +74,12 @@ class RecentPhrasesMemory:
         with self._lock:
             dq = self._history.setdefault(topic, deque(maxlen=self._max))
             dq.append(clean)
+            self._global_recent.append(clean)
 
     def clear(self) -> None:
         with self._lock:
             self._history.clear()
+            self._global_recent.clear()
 
 
 _phrase_memory = RecentPhrasesMemory(max_per_topic=6)
@@ -114,6 +135,53 @@ def _build_facts_summary(event: Dict[str, Any], lang: str) -> str:
     return ", ".join(f"{k}={v}" for k, v in filtered.items())
 
 
+def _resolve_target_user_name(event: Dict[str, Any], decision: PolicyDecision) -> str:
+    """Prefer verified live viewer display name over generic 'Admin' when available."""
+    fallback = str(decision.effective_address_user_as or "Admin").strip() or "Admin"
+    payload = event.get("payload") or {}
+    explicit_viewer = str(payload.get("viewer_name") or "").strip()
+    if explicit_viewer:
+        return explicit_viewer
+    if fallback.lower() == "admin":
+        try:
+            from hecos.core.vision_core import get_vision_core
+            vc = get_vision_core()
+            viewer = vc.get_live_viewer_state() or {}
+            if viewer.get("present") and isinstance(viewer.get("primary_person"), dict):
+                dname = str(viewer["primary_person"].get("display_name") or "").strip()
+                if dname:
+                    return dname
+        except Exception:
+            pass
+    return fallback
+
+
+def _get_optional_live_scene_hint(event_type: str) -> str:
+    """Return a concise grounded live-scene note for social/wellbeing check-ins when Live Vision is active."""
+    if not event_type.startswith(("companion.", "care.")):
+        return ""
+    try:
+        from hecos.core.vision_core import get_vision_core
+        vc = get_vision_core()
+        vcfg = vc.get_config()
+        if not (vcfg.enabled and vcfg.optical_privacy.shutter_open and vcfg.live_vision.enabled):
+            return ""
+        st = vc.live_watcher.get_status() or {}
+        if not st.get("active") or st.get("incognito_active"):
+            return ""
+        scenes = st.get("latest_scenes") or []
+        if not scenes:
+            return ""
+        newest = scenes[0]
+        age = time.time() - float(newest.get("ts") or 0.0)
+        summary = str(newest.get("scene_summary") or "").strip()
+        if summary and 0.0 <= age <= 45.0:
+            return summary
+    except Exception:
+        pass
+    return ""
+
+
 def generate_dynamic_announcement(
     event: Dict[str, Any],
     decision: PolicyDecision,
@@ -135,6 +203,7 @@ def generate_dynamic_announcement(
     lang_name = get_language_display_name(lang_code)
     is_creative = style_mode == "creative_live"
     style_hint = PROFILE_STYLE_HINTS.get(decision.autonomy_profile, PROFILE_STYLE_HINTS["hecos"])
+    target_user = _resolve_target_user_name(event, decision)
 
     run_cfg = copy.deepcopy(effective_cfg)
     run_cfg["disable_tools"] = True
@@ -144,10 +213,10 @@ def generate_dynamic_announcement(
     run_cfg["payload_control"]["send_memory"] = False
     run_cfg.setdefault("ai", {})["skip_chat_playbook"] = True
 
-    token_budget = max(16, int(cfg.max_spoken_tokens or 65))
+    token_budget = max(16, int(cfg.max_spoken_tokens or 110))
     # Give Ollama/Kobold headroom above the target budget (for SYNCHRONIZED prefix & Italian BPE)
-    # so the model finishes its sentence cleanly without mid-word truncation.
-    hard_cap = max(token_budget + 32, int(token_budget * 1.6))
+    # so the model finishes its sentences cleanly without mid-word truncation.
+    hard_cap = max(token_budget + 40, int(token_budget * 1.65))
     if backend_type in run_cfg.get("backend", {}):
         b_dict = run_cfg["backend"][backend_type]
         b_dict["max_tokens"] = hard_cap
@@ -169,26 +238,31 @@ def generate_dynamic_announcement(
                     orig_b[k] = b_dict[k]
 
     if token_budget <= 55:
-        brevity_rule = "STRICT LIMIT: Reply with ONE single short sentence (max 10-16 words), ending with a period or exclamation mark. Do NOT add a second sentence."
-        prompt_len_hint = "1 single short sentence (max 10-16 words)"
+        brevity_rule = "Keep it crisp: 1 expressive spoken sentence (12-20 words), ending cleanly with punctuation."
+        prompt_len_hint = "1 crisp expressive sentence"
         max_sentences = 1
-    elif token_budget <= 85:
-        brevity_rule = "Keep it concise: 1 complete sentence (max 18-26 words), zero fluff."
-        prompt_len_hint = "1 concise sentence"
-        max_sentences = 1
-    else:
-        brevity_rule = "Keep it natural, vivid, and concise (1 to 2 spoken sentences)."
-        prompt_len_hint = "1-2 sentence spoken line"
+    elif token_budget <= 95:
+        brevity_rule = "Keep it natural and expressive: 1 to 2 complete spoken sentences (roughly 20-38 words) with real personality."
+        prompt_len_hint = "1-2 expressive conversational sentences"
         max_sentences = 2
+    else:
+        brevity_rule = (
+            "Write a vivid, genuinely engaging 2 to 3 sentence spoken remark in character (roughly 32-62 words): "
+            "deliver the event facts naturally, add a witty/warm personal touch or brief follow-up hook when appropriate."
+        )
+        prompt_len_hint = "2-3 vivid, natural conversational sentences"
+        max_sentences = 3
 
     sys_directive = (
         f"You are Hecos Proactive System Companion (profile: {decision.autonomy_profile}). "
         f"{style_hint} "
-        f"Address the user as '{decision.effective_address_user_as}'. "
+        f"Address the user directly in 2nd person ('you'/'tu') as '{target_user}' — NEVER speak about them in 3rd person. "
         f"MANDATORY OUTPUT LANGUAGE: Write and speak EXCLUSIVELY in {lang_name} ({lang_code.upper()}). "
         f"Never mix languages unless quoting technical identifiers like IP addresses or drive letters. "
         f"{brevity_rule} "
-        f"Focus purely on the event in your persona's voice — never mention your own physical appearance, skin, hair, or body. "
+        f"Sound like a real, sharp, living companion in your active Persona's voice — avoid stiff notification clichés "
+        f"(never start with 'Notizia:', 'Avviso:', 'Sistema online:', 'Guarda come...', or robotic status logs unless critical). "
+        f"Focus purely on the moment and facts — never mention your own physical appearance, skin, hair, or body. "
         f"Do NOT output markdown, bullet lists, emojis, or tool tags. Keep factual numbers accurate."
     )
     if decision.effective_instructions:
@@ -198,22 +272,34 @@ def generate_dynamic_announcement(
 
     run_cfg["ai"]["special_instructions"] = sys_directive
     facts = _build_facts_summary(event, lang_code)
+    live_scene_hint = _get_optional_live_scene_hint(event_type) if is_creative else ""
+    scene_line = (
+        f"Current live desk ambiance (verified, optional subtle context — do not invent extra details): {live_scene_hint}\n"
+        if live_scene_hint
+        else ""
+    )
 
     if is_creative:
         recent = _phrase_memory.get_recent(event_type)
+        recent_openers = _phrase_memory.get_recent_openers(limit=5)
         avoid_block = ""
         if recent:
             lines = "\n".join(f"- {p}" for p in recent[-5:])
-            avoid_block = (
+            avoid_block += (
                 f"\nPhrases you ALREADY said recently (do NOT repeat their opening, structure, or wording — "
                 f"invent a completely fresh angle):\n{lines}\n"
+            )
+        if recent_openers:
+            avoid_block += (
+                f"Recent opening words to AVOID reusing: {', '.join(repr(o) for o in recent_openers)}.\n"
             )
         user_prompt = (
             f"Live system event: '{event_type}' (severity: {decision.severity}, time of day: {_time_of_day_label()}).\n"
             f"Observed facts: {facts}\n"
+            f"{scene_line}"
             f"{avoid_block}"
-            f"React spontaneously in character in {lang_name} with a brand-new original {prompt_len_hint} "
-            f"that communicates the facts clearly."
+            f"React spontaneously in character in {lang_name} with a brand-new, engaging {prompt_len_hint} "
+            f"that communicates the facts naturally and invites real conversation."
         )
     else:
         user_prompt = (

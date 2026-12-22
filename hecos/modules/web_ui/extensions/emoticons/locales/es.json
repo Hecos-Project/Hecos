@@ -1,4 +1,18 @@
 {
-    "ext_emoticons_title": "Emoticones",
-    "ext_emoticons_desc": "Selector de emoji interactivo para tus mensajes de chat."
+    "ext_emoticons_title": "Emoji",
+    "ext_emoticons_desc": "Selector de emoji moderno con categorías, búsqueda, recientes y estilos seleccionables.",
+    "ext_emoticons_search_ph": "Buscar emoji...",
+    "ext_emoticons_clear_search": "Limpiar búsqueda",
+    "ext_emoticons_search_results": "Resultados",
+    "ext_emoticons_no_results": "No se encontraron emojis",
+    "ext_emoticons_no_recent": "Aún no hay emojis recientes",
+    "ext_emoticons_hint": "Clic: insertar · Shift+Clic: más",
+    "ext_emoticons_cat_recent": "Recientes",
+    "ext_emoticons_cat_smileys": "Caritas",
+    "ext_emoticons_cat_people": "Gestos",
+    "ext_emoticons_cat_hearts": "Símbolos",
+    "ext_emoticons_cat_nature": "Naturaleza",
+    "ext_emoticons_cat_food": "Comida",
+    "ext_emoticons_cat_tech": "Tech y Ocio",
+    "ext_emoticons_cat_objects": "Objetos"
 }

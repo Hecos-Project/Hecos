@@ -36,6 +36,7 @@ def analyze_ephemeral_scene(
     num_ctx: Optional[int] = None,
     temperature: Optional[float] = None,
     repeat_penalty: Optional[float] = None,
+    flip_horizontal: bool = False,
 ) -> Dict[str, Any]:
     """Run privacy-gated visual inspection on a RAM-only EphemeralFrame."""
     if frame is None or not frame.jpeg_bytes:
@@ -78,6 +79,7 @@ def analyze_ephemeral_scene(
             "live_optical_frame.jpg",
             max_px=px_limit,
             jpeg_quality=q_val,
+            flip_horizontal=bool(flip_horizontal),
         )
         desc = inspect_image(img_dict, custom_prompt=prompt, config=raw_cfg)
         if desc:

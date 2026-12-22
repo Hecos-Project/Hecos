@@ -94,47 +94,15 @@ function _renderSessionItemHtml(s, activeId) {
         ? '<i class="fas fa-user-secret is-incognito"></i>'
         : '<i class="far fa-comment-dots"></i>';
     const msgCount    = s.message_count || 0;
+    const chatCount   = (s.chat_message_count !== undefined && s.chat_message_count !== null)
+        ? Number(s.chat_message_count)
+        : msgCount;
+    const proCount    = Number(s.proactive_message_count || 0);
+    const metaCounts  = proCount > 0
+        ? (chatCount > 0 ? `${chatCount} msg · ⚡${proCount}` : `⚡${proCount}`)
+        : `${chatCount} msg`;
     const timeStr     = s.updated_at ? s.updated_at.slice(11, 16) : '';
-    const title       = escapeHistoryHtml(s.title || 'Chat senza titolo');
-    const isNormal    = normMode === 'normal';
-
-    let actionsHtml = '';
-
-    if (!window.chatHistoryState.showArchived) {
-        const pinTitle = isPinned
-            ? (window.I18N?.webui_chat_unpin || 'Unpin conversation')
-            : (window.I18N?.webui_chat_pin || 'Pin conversation');
-        const pinFn = `window.pinChatSession(event, '${s.id}', ${!isPinned})`;
-        actionsHtml += `<button class="history-action-btn is-pin${isPinned ? ' is-active' : ''}" title="${escapeHistoryHtml(pinTitle)}" aria-pressed="${isPinned ? 'true' : 'false'}" onclick="${pinFn}"><i class="fas fa-thumbtack"></i></button>`;
-    }
-
-    const expTitle = window.I18N?.webui_chat_export_item || 'Export conversation';
-    const expFn    = `event.stopPropagation(); window.HecosChatExport && window.HecosChatExport.exportSessionById('${s.id}')`;
-    actionsHtml += `<button class="history-action-btn" title="${expTitle}" onclick="${expFn}"><i class="fas fa-file-export"></i></button>`;
-
-    const editTitle = window.I18N?.webui_chat_rename_hint || 'Rename';
-    const editFn    = `window.startRenameSession(event, '${s.id}')`;
-    actionsHtml += `<button class="history-action-btn" style="margin-left:2px;" title="${editTitle}" onclick="${editFn}"><i class="fas fa-pen"></i></button>`;
-
-    if (isNormal) {
-        if (window.chatHistoryState.showArchived) {
-            const restoreTitle = window.I18N?.webui_chat_archive_restore || 'Restore';
-            const restoreFn    = `window.archiveChatSession(event, '${s.id}', false)`;
-            actionsHtml += `<button class="history-action-btn" style="margin-left:2px;" title="${restoreTitle}" onclick="${restoreFn}"><i class="fas fa-rotate-left"></i></button>`;
-
-            const delTitle = window.I18N?.webui_chat_delete || 'Delete forever';
-            const delFn    = `window.deleteChatSession(event, '${s.id}')`;
-            actionsHtml += `<button class="history-action-btn is-danger" style="margin-left:2px;" title="${delTitle}" onclick="${delFn}"><i class="fas fa-trash-can"></i></button>`;
-        } else {
-            const arcTitle = window.I18N?.webui_chat_archive_close || 'Archive';
-            const arcFn    = `window.archiveChatSession(event, '${s.id}', true)`;
-            actionsHtml += `<button class="history-action-btn" style="margin-left:2px;" title="${arcTitle}" onclick="${arcFn}"><i class="fas fa-box-archive"></i></button>`;
-        }
-    } else {
-        const descTitle = window.I18N?.webui_chat_delete || 'Delete';
-        const descFn    = `window.deleteChatSession(event, '${s.id}')`;
-        actionsHtml += `<button class="history-action-btn is-danger" style="margin-left:2px;" title="${descTitle}" onclick="${descFn}"><i class="fas fa-trash-can"></i></button>`;
-    }
+    const title       = escapeHistoryHtml(s.title || window.I18N?.webui_chat_untitled || 'Untitled chat');
 
     const st = window.HecosChatStatus && typeof window.HecosChatStatus.getSessionState === 'function'
         ? window.HecosChatStatus.getSessionState(s.id)
@@ -143,8 +111,10 @@ function _renderSessionItemHtml(s, activeId) {
     const ledTitle = _getChatLedLabel(ledStatus);
     const statusCls = ledStatus !== 'idle' ? ` status-${ledStatus}` : '';
     const pinBadge = isPinned
-        ? `<button type="button" class="history-pin-indicator" title="${escapeHistoryHtml(window.I18N?.webui_chat_unpin || 'Unpin conversation')}" onclick="window.pinChatSession(event, '${s.id}', false)"><i class="fas fa-thumbtack"></i></button>`
+        ? `<span class="history-pin-indicator" aria-label="${escapeHistoryHtml(window.I18N?.webui_chat_pinned_group || 'Pinned')}"><i class="fas fa-thumbtack"></i></span>`
         : '';
+    const menuTitle = escapeHistoryHtml(window.I18N?.webui_chat_actions_menu || 'Chat actions');
+    const speakingTitle = escapeHistoryHtml(window.I18N?.webui_chat_speaking_active || 'Audio active');
 
     return `
         <div class="history-item${isActive ? ' active' : ''}${isPinned ? ' is-pinned' : ''}${statusCls}" data-id="${s.id}" data-pinned="${isPinned ? '1' : '0'}" onclick="window.activateChatSession('${s.id}')">
@@ -152,19 +122,94 @@ function _renderSessionItemHtml(s, activeId) {
             <span class="chat-status-led is-${ledStatus}" data-session-led="${s.id}" title="${ledTitle}"></span>
             <span class="history-icon">${modeIconHtml}</span>
             <div class="history-item-info">
-              <div class="history-title" title="${window.I18N?.webui_chat_rename_hint || 'Double click to rename'}" ondblclick="window.startRenameSession(event, '${s.id}')">${title}</div>
-              <div class="history-meta">${timeStr} · ${msgCount} msg</div>
+              <div class="history-title" ondblclick="window.startRenameSession(event, '${s.id}')">${title}</div>
+              <div class="history-meta">${timeStr} · ${metaCounts}</div>
             </div>
             ${pinBadge}
-            <span class="history-speaking-tag" data-session-speaking-tag="${s.id}" style="display:${ledStatus === 'speaking' ? 'inline-flex' : 'none'};" title="Audio attivo"><i class="fas fa-volume-up"></i></span>
-          </div>
-          <div class="history-item-actions">
-            ${actionsHtml}
+            <span class="history-speaking-tag" data-session-speaking-tag="${s.id}" style="display:${ledStatus === 'speaking' ? 'inline-flex' : 'none'};" title="${speakingTitle}"><i class="fas fa-volume-up"></i></span>
+            <button type="button" class="history-action-btn history-menu-btn" title="${menuTitle}" aria-haspopup="menu" onclick="window.openChatSessionMenu(event, '${s.id}', this)"><i class="fas fa-ellipsis-v"></i></button>
           </div>
         </div>`;
 }
 
 const _CH_GROUP_STATE_KEY = 'hecos_ch_group_state_v1';
+const _CH_HIDE_EMPTY_KEY = 'hecos_hide_empty_chats_v1';
+const _CH_AUTO_TITLE_RE = /^Chat \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/;
+
+function _isHideEmptyEnabled() {
+    try {
+        const raw = localStorage.getItem(_CH_HIDE_EMPTY_KEY);
+        return raw === null ? true : raw === '1';
+    } catch (_) {
+        return true;
+    }
+}
+
+function _isEmptyAutoSession(s, activeId) {
+    if (!s) return false;
+    if (s.id === activeId) return false;
+    if (Boolean(Number(s.is_pinned))) return false;
+    if ((s.message_count || 0) > 0) return false;
+    return _CH_AUTO_TITLE_RE.test(String(s.title || '').trim());
+}
+
+function _syncHideEmptyButtonDom() {
+    const btn = document.getElementById('ch-toggle-empty-btn');
+    if (!btn) return;
+    const hideEmpty = _isHideEmptyEnabled();
+    const icon = btn.querySelector('i');
+    if (icon) {
+        icon.className = hideEmpty ? 'fas fa-eye-slash' : 'fas fa-eye';
+    }
+    const i18n = window.I18N || {};
+    btn.title = hideEmpty
+        ? (i18n.webui_chat_show_empty_tip || 'Empty auto-titled chats hidden — Click to show')
+        : (i18n.webui_chat_hide_empty_tip || 'Showing empty chats — Click to hide');
+    btn.style.opacity = hideEmpty ? '0.9' : '0.5';
+    btn.style.color = hideEmpty ? 'var(--accent)' : '';
+}
+
+window.toggleHideEmptyChats = function () {
+    const next = !_isHideEmptyEnabled();
+    try { localStorage.setItem(_CH_HIDE_EMPTY_KEY, next ? '1' : '0'); } catch (_) {}
+    _syncHideEmptyButtonDom();
+    renderSessionList();
+};
+
+window.cleanEmptyChatSessions = async function () {
+    const i18n = window.I18N || {};
+    const cntRes = await window._historyGet('/api/chat/sessions/empty-count');
+    if (!cntRes || !cntRes.ok) {
+        if (window.showToast) window.showToast('Unable to scan empty chats', 'error');
+        return;
+    }
+    const total = Number(cntRes.total_empty || 0);
+    if (total === 0) {
+        if (window.showToast) {
+            window.showToast(i18n.webui_chat_clean_empty_none || 'No empty auto-titled chats to clean');
+        }
+        return;
+    }
+    const tpl = (i18n.webui_chat_clean_empty_confirm && i18n.webui_chat_clean_empty_confirm !== 'webui_chat_clean_empty_confirm')
+        ? i18n.webui_chat_clean_empty_confirm
+        : 'Delete {total} empty auto-titled chats ({active} active, {archived} archived)? Renamed, pinned, and current chats are never deleted.';
+    const msg = tpl
+        .replace('{total}', String(total))
+        .replace('{active}', String(cntRes.active_empty || 0))
+        .replace('{archived}', String(cntRes.archived_empty || 0));
+    if (!confirm(msg)) return;
+
+    const delRes = await window._historyPost('/api/chat/sessions/clean-empty', { include_archived: true }, 'DELETE');
+    if (delRes && delRes.ok) {
+        const doneTpl = (i18n.webui_chat_clean_empty_done && i18n.webui_chat_clean_empty_done !== 'webui_chat_clean_empty_done')
+            ? i18n.webui_chat_clean_empty_done
+            : 'Cleaned {count} empty chats';
+        if (window.showToast) window.showToast(doneTpl.replace('{count}', String(delRes.deleted || 0)));
+        if (window.loadChatSessions) await window.loadChatSessions();
+    } else if (window.showToast) {
+        window.showToast((delRes && delRes.error) || 'Cleanup failed', 'error');
+    }
+};
 
 function _localTodayKey() {
     const now = new Date();
@@ -339,8 +384,14 @@ function renderSessionList() {
     const container = document.getElementById('chat-history-list');
     if (!container) return;
 
-    const sessions = window.chatHistoryState.sessions;
+    _syncHideEmptyButtonDom();
+
+    const allSessions = window.chatHistoryState.sessions || [];
     const activeId = window.chatHistoryState.activeSessionId;
+    const hideEmpty = _isHideEmptyEnabled();
+    const sessions = hideEmpty
+        ? allSessions.filter(s => !_isEmptyAutoSession(s, activeId))
+        : allSessions;
 
     if (!sessions.length) {
         container.innerHTML = `<div class="history-empty">${window.I18N?.webui_chat_history_empty || 'No conversations saved'}</div>`;
@@ -422,17 +473,21 @@ function renderSessionList() {
     if (typeof window.updateChatSessionLeds === 'function') {
         window.updateChatSessionLeds();
     }
+    if (typeof window.attachChatSessionTooltips === 'function') {
+        window.attachChatSessionTooltips();
+    }
 }
 
 window.renderSessionList = renderSessionList;
 
 function _getChatLedLabel(status) {
+    const i18n = window.I18N || {};
     const labels = {
         idle: 'Idle',
-        running: 'In esecuzione…',
-        speaking: 'Voce attiva…',
-        stopped: 'Interrotta',
-        error: 'Errore'
+        running: i18n.webui_chat_status_running || 'Running',
+        speaking: i18n.webui_chat_status_speaking || 'Speaking',
+        stopped: i18n.webui_chat_status_stopped || 'Stopped',
+        error: i18n.webui_chat_status_error || 'Error'
     };
     return labels[status] || 'Idle';
 }

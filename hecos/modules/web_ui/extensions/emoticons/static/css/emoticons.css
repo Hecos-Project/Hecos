@@ -1,55 +1,334 @@
+/* Hecos Modern Emoticon Picker — Dark-Glass Theme & Custom Scrollbars */
+
 #emoticon-picker {
   display: none;
-  position: absolute;
-  bottom: 60px;
-  right: 20px;
+  position: fixed;
+  z-index: 9600;
+  width: 344px;
+  max-width: calc(100vw - 16px);
   background: var(--bg2);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-  z-index: 9005;
-  padding: 10px;
-  width: 280px;
+  border-radius: 14px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  overflow: hidden;
+  flex-direction: column;
+  user-select: none;
+  color: var(--text);
 }
+
 #emoticon-picker.active {
-  display: block;
+  display: flex;
+  animation: emoPickerIn 0.14s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+@keyframes emoPickerIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ── Header ── */
+.emoji-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 6px;
+}
+
+.emoji-picker-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--text);
+}
+
+.emoji-picker-title i {
+  color: var(--accent);
+}
+
+.emoji-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+
+.emoji-close-btn:hover {
+  color: var(--red, #f87171);
+  background: rgba(var(--red-rgb, 248, 113, 113), 0.14);
+  border-color: rgba(var(--red-rgb, 248, 113, 113), 0.35);
+}
+
+/* ── Search Bar ── */
+.emoji-search-wrap {
+  position: relative;
+  margin: 0 10px 8px;
+}
+
+.emoji-search-wrap i.emoji-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+#emoji-search-input {
+  width: 100%;
+  height: 31px;
+  padding: 0 28px 0 30px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+#emoji-search-input::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+#emoji-search-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.18);
+}
+
+.emoji-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.emoji-search-clear.visible { display: inline-flex; }
+.emoji-search-clear:hover { color: var(--text); background: var(--glass-b); }
+
+/* ── Category Tabs ── */
+.emoji-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px 6px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.emoji-tabs::-webkit-scrollbar { display: none; }
+
+.emoji-tab-btn {
+  flex: 1;
+  min-width: 30px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+
+.emoji-tab-btn:hover {
+  color: var(--text);
+  background: var(--glass-b);
+}
+
+.emoji-tab-btn.active {
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.14);
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+
+/* ── Scrollable Grid (Custom Hecos Dark-Glass Scrollbar) ── */
 #emoticon-picker-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
-  max-height: 250px;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+  padding: 8px;
+  height: 236px;
   overflow-y: auto;
+  overflow-x: hidden;
+  align-content: start;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--accent-rgb), 0.42) transparent;
 }
-.emoji-btn {
+
+#emoticon-picker-grid::-webkit-scrollbar {
+  width: 6px;
+}
+
+#emoticon-picker-grid::-webkit-scrollbar-track {
   background: transparent;
-  border: none;
-  font-size: 22px;
-  cursor: pointer;
-  transition: transform 0.2s;
-  padding: 4px;
+  margin: 4px 0;
 }
-.emoji-btn:hover {
-  transform: scale(1.3);
-  background: rgba(var(--accent-rgb), 0.2);
-  border-radius: 4px;
+
+#emoticon-picker-grid::-webkit-scrollbar-thumb {
+  background: rgba(var(--accent-rgb), 0.38);
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background-clip: content-box;
 }
-.emoji-picker-header {
+
+#emoticon-picker-grid::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--accent-rgb), 0.7);
+}
+
+.emoji-section-label {
+  grid-column: 1 / -1;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.55px;
+  color: var(--muted);
+  padding: 4px 4px 2px;
+  opacity: 0.85;
+}
+
+.emoji-empty-state {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 36px 12px;
   font-size: 12px;
-  font-weight: 600;
   color: var(--muted);
-  margin-bottom: 8px;
-  display: flex;
-  justify-content: space-between;
+}
+
+.emoji-btn {
+  display: inline-flex;
   align-items: center;
-}
-.emoji-close-btn {
-  background: none;
-  border: none;
-  color: var(--muted);
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 21px;
+  line-height: 1;
   cursor: pointer;
-  font-size: 16px;
+  padding: 3px;
+  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
 }
-.emoji-close-btn:hover {
-  color: var(--red);
+
+.emoji-btn:hover {
+  transform: scale(1.18);
+  background: rgba(var(--accent-rgb), 0.18);
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+
+.emoji-btn img.emoji-img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  pointer-events: none;
+  display: block;
+}
+
+/* ── Footer: Hover Preview + Style Switcher ── */
+.emoji-picker-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.12);
+  min-height: 36px;
+}
+
+.emoji-preview-info {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.emoji-preview-glyph {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.emoji-preview-glyph img {
+  width: 21px;
+  height: 21px;
+  object-fit: contain;
+}
+
+.emoji-preview-name {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.emoji-style-switch {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.emoji-style-btn {
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 600;
+  font-family: inherit;
+  padding: 2px 6px;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.emoji-style-btn:hover {
+  color: var(--text);
+}
+
+.emoji-style-btn.active {
+  background: var(--accent);
+  color: #fff;
 }

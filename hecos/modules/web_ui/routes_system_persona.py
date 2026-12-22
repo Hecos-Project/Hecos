@@ -116,7 +116,7 @@ def init_system_persona_routes(app, root_dir, logger):
         
         return jsonify({
             "ok": True, 
-            "avatar_path": avatar_info.get("url", "/assets/Hecos_Logo_NBG.png"),
+            "avatar_path": avatar_info.get("url", "/assets/Hecos_Logo_SQR_NBG_LogoOnly.png"),
             "avatar_type": avatar_info.get("type", "image")
         })
 

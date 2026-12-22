@@ -130,6 +130,11 @@ class CognitionConfig(BaseModel):
     include_identity_context: bool = True
     include_self_awareness: bool = True
     max_history_messages: int = 20
+    max_stored_chat_messages: int = 2000
+    max_stored_proactive_messages: int = 500
+    proactive_source_prefixes: List[str] = Field(
+        default_factory=lambda: ["PROACTIVE_", "VISION_LIVE", "VISION_CORE", "HECOS_BOOT"]
+    )
     include_thinking_in_history: bool = False
     rag: RAGConfig = Field(default_factory=RAGConfig)
 

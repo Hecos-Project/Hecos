@@ -2,7 +2,7 @@
   <span class="tooltip-icon ia-help-tip"{% if title %} data-hecos-tip-title="{{ title }}"{% endif %} data-hecos-tip="{{ text }}" aria-label="{{ text }}" onclick="event.preventDefault(); event.stopPropagation();">?</span>
 {%- endmacro -%}
 <!-- PERSONA / SOUL PANEL -->
-<link rel="stylesheet" href="/static/css/config_persona.css?v={{ version }}&t=20261216_cp1">
+<link rel="stylesheet" href="/static/css/config_persona.css?v={{ version }}&t=20261222_avsz2">
 <div id="tab-ia" class="panel" data-search="intelligence persona avatar personality soul instructions custom ai">
   <div class="card">
     <div class="card-title" style="display:flex; align-items:center;">
@@ -10,9 +10,9 @@
       {{ ia_tip('Sets the default AI Soul identity (character, tone, avatar, and media library) used across Hecos when no Global Preset overrides it. Technically stored as YAML persona profiles inside hecos/personas/.', 'Hecos System Soul') }}
       <span class="badge-pill badge-neutral" style="margin-left: 8px;" data-hecos-tip-title="Global Defaults" data-hecos-tip="Baseline settings applied whenever a chat or module uses the Base Configuration without a specific Global Preset."><i class="fas fa-globe"></i> GLOBAL DEFAULTS</span>
     </div>
-    <div style="display: flex; align-items: center; gap: 20px; margin-bottom: 16px;">
-        <div id="ia-avatar-wrapper" style="position: relative; width: 64px; height: 64px;" data-hecos-tip-title="Active Soul Avatar" data-hecos-tip="Current visual avatar shown in Chat, Welcome Screen, and Control Room for the selected Soul.">
-            <img id="ia-avatar-preview" src="/assets/Hecos_Logo_SQR_NBG_LogoOnly.png" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%; border: 2px solid var(--border); background: var(--bg3);">
+    <div class="ia-avatar-header">
+        <div id="ia-avatar-wrapper" class="ia-avatar-wrapper ia-avatar-size-medium" data-hecos-tip-title="Active Soul Avatar" data-hecos-tip="Current visual avatar shown in Chat, Welcome Screen, and Control Room for the selected Soul. Double-click to enlarge (ESC to close).">
+            <img id="ia-avatar-preview" src="/assets/Hecos_Logo_SQR_NBG_LogoOnly.png" onerror="this.onerror=null;this.src='/assets/Hecos_Logo_SQR_NBG_LogoOnly.png';" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%; border: 2px solid var(--border); background: var(--bg3);">
             <div id="ia-avatar-loading" style="display: none; position: absolute; inset: 0; background: var(--glass-b); border-radius: 50%; align-items: center; justify-content: center; font-size: 10px;">...</div>
         </div>
         <div style="flex: 1;">
@@ -26,8 +26,8 @@
             </div>
             <div style="display: flex; gap: 10px; align-items: center;">
                 <button type="button" class="btn btn-secondary" style="flex: 1;" onclick="document.getElementById('ia-avatar-input').click()" data-hecos-tip-title="Change Avatar" data-hecos-tip="Upload a custom image to immediately replace the active Soul avatar.">{{ t('label_change_avatar') }}</button>
-                <div class="field" style="margin: 0; flex: 1;" data-hecos-tip-title="Chat Avatar Size" data-hecos-tip="Controls how large the Soul avatar appears next to messages in the Chat interface (Small, Medium, or Large).">
-                    <select id="ia-avatar-size" class="config-input" style="padding: 4px; font-size: 11px;">
+                <div class="field" style="margin: 0; flex: 1;" data-hecos-tip-title="Avatar Size" data-hecos-tip="Controls how large the Soul avatar appears next to messages in Chat and in the preview here (Small: 40px, Medium: 64px, Large: 96px).">
+                    <select id="ia-avatar-size" class="config-input" style="padding: 4px; font-size: 11px;" onchange="if(window.applyPersonaAvatarPreviewSize) window.applyPersonaAvatarPreviewSize(this.value);">
                         <option value="small">{{ t('label_size_small') }}</option>
                         <option value="medium" selected>{{ t('label_size_medium') }}</option>
                         <option value="large">{{ t('label_size_large') }}</option>
@@ -229,6 +229,10 @@
     }
     if (window.SoulYamlInspector && typeof window.SoulYamlInspector.init === 'function') {
       window.SoulYamlInspector.init();
+    }
+    var _avSizeSel = document.getElementById('ia-avatar-size');
+    if (_avSizeSel && typeof window.applyPersonaAvatarPreviewSize === 'function') {
+      window.applyPersonaAvatarPreviewSize(_avSizeSel.value);
     }
   })();
 </script>

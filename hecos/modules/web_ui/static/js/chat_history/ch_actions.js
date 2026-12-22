@@ -6,6 +6,31 @@
  */
 
 let _newChatSeq = 0;
+let _activateSeq = 0;
+let _activateAbortCtrl = null;
+
+function _applyOptimisticActiveItem(sessionId, isSwitching = false) {
+    const list = document.getElementById('chat-history-list');
+    if (!list) return;
+    list.querySelectorAll('.history-item.active, .history-item.is-switching').forEach((el) => {
+        el.classList.remove('active', 'is-switching');
+    });
+    if (!sessionId) return;
+    const target = Array.from(list.querySelectorAll('.history-item[data-id]'))
+        .find((el) => el.dataset.id === sessionId);
+    if (target) {
+        target.classList.add('active');
+        if (isSwitching) target.classList.add('is-switching');
+    }
+}
+
+function _abortPendingActivation() {
+    _activateSeq += 1;
+    if (_activateAbortCtrl) {
+        try { _activateAbortCtrl.abort(); } catch (_) {}
+        _activateAbortCtrl = null;
+    }
+}
 
 function _syncArchiveControlsToActiveView() {
     const btn = document.getElementById('toggle-archive-btn');
@@ -42,15 +67,22 @@ function _buildOptimisticSession(res, privMode) {
         is_incognito: privMode === 'incognito' ? 1 : 0,
         is_archived: 0,
         is_pinned: 0,
+        chat_message_count: 0,
+        proactive_message_count: 0,
         message_count: 0,
     };
 }
 
-window.newChatSession = async function (mode = null) {
+window.newChatSession = async function (mode = null, opts = {}) {
+    _abortPendingActivation();
     const seq = ++_newChatSeq;
     const defaultMode = window.getDefaultPrivacyMode ? window.getDefaultPrivacyMode() : 'normal';
     const privMode = window.normalizePrivacyMode ? window.normalizePrivacyMode(mode || defaultMode) : (mode || defaultMode);
-    const res = await window._historyPost('/api/chat/sessions', { privacy_mode: privMode });
+    const reuseEmpty = opts && opts.reuseEmpty !== undefined ? Boolean(opts.reuseEmpty) : true;
+    const res = await window._historyPost('/api/chat/sessions', {
+        privacy_mode: privMode,
+        reuse_empty: reuseEmpty,
+    });
     
     if (!res.ok) {
         alert(`Errore creazione sessione: ${res.error || 'Unknown'}`);
@@ -123,14 +155,38 @@ window.newChatSession = async function (mode = null) {
     if (window.HecosChatSearch && typeof window.HecosChatSearch.clearHighlights === 'function') {
         window.HecosChatSearch.clearHighlights();
     }
+    if (typeof window.updateProactiveToolbarBadge === 'function') {
+        window.updateProactiveToolbarBadge();
+    }
 };
 
 
 window.activateChatSession = async function (sessionId) {
-    if (sessionId === window.chatHistoryState.activeSessionId && window.chatHistoryState.isUIRendered) return;
+    if (!sessionId) return;
+    if (sessionId === window.chatHistoryState.activeSessionId && window.chatHistoryState.isUIRendered) {
+        _applyOptimisticActiveItem(sessionId, false);
+        return;
+    }
 
-    const res = await window._historyGet(`/api/chat/sessions/${sessionId}/messages`);
+    const prevActiveId = window.chatHistoryState.activeSessionId;
+    _abortPendingActivation();
+    const seq = _activateSeq;
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    _activateAbortCtrl = ctrl;
+
+    // Immediately highlight ONLY the clicked tab so switching feels instant
+    // and two tabs never stay highlighted as active simultaneously.
+    _applyOptimisticActiveItem(sessionId, true);
+
+    const res = await window._historyGet(
+        `/api/chat/sessions/${sessionId}/messages`,
+        ctrl ? { signal: ctrl.signal } : {}
+    );
+    if (seq !== _activateSeq || res.aborted) return;
+    _activateAbortCtrl = null;
+
     if (!res.ok) {
+        _applyOptimisticActiveItem(prevActiveId, false);
         alert(`Errore caricamento messaggi: ${res.error || 'Unknown'}`);
         return;
     }
@@ -139,16 +195,32 @@ window.activateChatSession = async function (sessionId) {
     const rawMode = session?.privacy_mode || 'normal';
     const mode    = window.normalizePrivacyMode ? window.normalizePrivacyMode(rawMode) : rawMode;
 
-    await window._historyPost('/api/chat/sessions/active', { session_id: sessionId, privacy_mode: mode });
-
+    // Update client state and render immediately before secondary network sync
     window.chatHistoryState.activeSessionId     = sessionId;
     window.chatHistoryState.activeMode          = mode;
     window.chatHistoryState.chatModeHasMessages = (res.messages || []).length > 0;
     localStorage.setItem('hecos_active_session_id', sessionId);
-    if (window.soLoadActiveSessionState) window.soLoadActiveSessionState();
+    _applyOptimisticActiveItem(sessionId, false);
 
     if (window._clearChatDOM) window._clearChatDOM();
     else if (window.chatArea) window.chatArea.innerHTML = '';
+
+    if (window.renderHistoryMessages) window.renderHistoryMessages(res.messages || []);
+
+    const overlay = document.getElementById('mobile-overlay');
+    if (overlay && overlay.classList.contains('active')) {
+        const sidebar = document.getElementById('sidebar');
+        if (sidebar) sidebar.classList.remove('open');
+        overlay.classList.remove('active');
+    }
+
+    // Sync active session server-side, then refresh sidebar & side panels without blocking
+    await window._historyPost('/api/chat/sessions/active', { session_id: sessionId, privacy_mode: mode });
+    if (seq !== _activateSeq) return;
+
+    if (window.soLoadActiveSessionState) {
+        Promise.resolve(window.soLoadActiveSessionState()).catch(() => {});
+    }
 
     // Load the Presenter feed for the switched-to session
     if (window.Presenter && typeof window.Presenter.loadSessionFeed === 'function') {
@@ -157,9 +229,15 @@ window.activateChatSession = async function (sessionId) {
         window.Presenter.updatePlaybookStatus(false);
     }
 
-    if (window.renderHistoryMessages) window.renderHistoryMessages(res.messages || []);
-    if (window.loadChatSessions) await window.loadChatSessions();
-    if (typeof window.ensureSessionVisibleInHistory === 'function') {
+    if (window.loadChatSessions) {
+        Promise.resolve(window.loadChatSessions()).then(() => {
+            if (seq !== _activateSeq) return;
+            _applyOptimisticActiveItem(sessionId, false);
+            if (typeof window.ensureSessionVisibleInHistory === 'function') {
+                window.ensureSessionVisibleInHistory(sessionId);
+            }
+        }).catch(() => {});
+    } else if (typeof window.ensureSessionVisibleInHistory === 'function') {
         window.ensureSessionVisibleInHistory(sessionId);
     }
     if (window.HecosChatStatus && typeof window.HecosChatStatus.syncActiveViewControls === 'function') {
@@ -170,13 +248,6 @@ window.activateChatSession = async function (sessionId) {
     }
     if (window.ActionPlanChat && typeof window.ActionPlanChat.refreshForSession === 'function') {
         window.ActionPlanChat.refreshForSession(sessionId);
-    }
-
-    const overlay = document.getElementById('mobile-overlay');
-    if (overlay && overlay.classList.contains('active')) {
-        const sidebar = document.getElementById('sidebar');
-        if (sidebar) sidebar.classList.remove('open');
-        overlay.classList.remove('active');
     }
 };
 
@@ -258,6 +329,9 @@ window.toggleShowArchived = async function() {
     }
     if (window.HecosChatSearch && typeof window.HecosChatSearch.clearHighlights === 'function') {
         window.HecosChatSearch.clearHighlights();
+    }
+    if (typeof window.updateProactiveToolbarBadge === 'function') {
+        window.updateProactiveToolbarBadge();
     }
 };
 

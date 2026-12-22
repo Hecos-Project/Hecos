@@ -191,7 +191,7 @@
                         </div>
                     </div>
 
-                    <div class="vc-grid-2" style="margin-top:10px;">
+                    <div class="vc-grid-3" style="margin-top:10px;">
                         <div class="toggle-row">
                             <div class="toggle-info">
                                 Single-Pass VLM Commentary
@@ -209,6 +209,16 @@
                             </div>
                             <label class="switch">
                                 <input type="checkbox" id="vc-live-pause-commentary" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                Mirror Frame for VLM (Fix L/R)
+                                ${tip('Opt-in: horizontally flips only the Live Vision VLM image copy so image-left matches your left hand (fixes stubborn left/right swaps on small local VLMs). Leave OFF if you primarily read text/OCR in Live Vision (prompt spatial rules still apply when OFF).', 'Mirror Frame for VLM')}
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-live-mirror-vlm" onchange="window.vcSaveConfig()">
                                 <span class="slider"></span>
                             </label>
                         </div>
@@ -458,6 +468,7 @@
             history_window: histVal,
             enforce_category_cooldowns: getChk('vc-live-enforce-cat-cd', true),
             use_persona_in_single_pass: getChk('vc-live-single-pass-persona', true),
+            mirror_vlm_frames: getChk('vc-live-mirror-vlm', false),
             ignore_stale_relay_frames: getChk('vc-live-ignore-stale-relay', true),
             commentary_mode: getVal('vc-live-commentary-mode', 'selective') || 'selective',
             single_pass_commentary: getChk('vc-live-single-pass', false),
@@ -509,6 +520,7 @@
         setVal('vc-live-history-win', lv.history_window ?? 4);
         setChk('vc-live-enforce-cat-cd', lv.enforce_category_cooldowns !== false);
         setChk('vc-live-single-pass-persona', lv.use_persona_in_single_pass !== false);
+        setChk('vc-live-mirror-vlm', Boolean(lv.mirror_vlm_frames));
         setChk('vc-live-ignore-stale-relay', lv.ignore_stale_relay_frames !== false);
         setVal('vc-live-commentary-mode', lv.commentary_mode || 'selective');
         setVal('vc-live-dup-window', lv.duplicate_window_sec ?? 60);

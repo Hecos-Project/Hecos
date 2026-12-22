@@ -129,6 +129,20 @@ function addBubble(role, text, id, opts) {
 
       window.attachModelInfoTooltip(bubble, opts.model_info);
 
+      // Tag proactive/vision bubbles so the toolbar filter can hide/show them instantly
+      if (parsedModelInfo) {
+          const src = String(parsedModelInfo.source || '').toUpperCase();
+          if (
+              parsedModelInfo.proactive === true ||
+              src.startsWith('PROACTIVE_') ||
+              src.startsWith('VISION_LIVE') ||
+              src.startsWith('VISION_CORE') ||
+              src.startsWith('HECOS_BOOT')
+          ) {
+              msg.classList.add('is-proactive');
+          }
+      }
+
       // Restore persisted Agent Trace timeline if present in model_info
       if (parsedModelInfo && parsedModelInfo.agent_trace && window.AgentUI && typeof window.AgentUI.renderHistoricalTrace === 'function') {
           window.AgentUI.renderHistoricalTrace(parsedModelInfo.agent_trace, msg);

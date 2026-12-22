@@ -109,7 +109,7 @@ class CompanionConfig(BaseModel):
     language: str = "auto"  # "auto" (infer from TTS voice / system) | "it" | "en" | "es" | "fr" | "de" | "pt"
     voice_output: VoiceOutputMode = "auto"  # auto | browser | pc_speakers | both
     address_user_as: str = "Admin"
-    max_spoken_tokens: int = Field(default=65, ge=16, le=300)
+    max_spoken_tokens: int = Field(default=110, ge=16, le=300)
     custom_instructions: str = ""
     journal_retention: JournalRetention = "3_months"
 

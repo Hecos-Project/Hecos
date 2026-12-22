@@ -46,8 +46,9 @@ class EphemeralFrame:
         name: str = "ephemeral_camera.jpg",
         max_px: int = 0,
         jpeg_quality: int = 85,
+        flip_horizontal: bool = False,
     ) -> dict:
-        """Encode frame in RAM as base64 JPEG (fast BGR OpenCV resize when available)."""
+        """Encode frame in RAM as base64 JPEG (fast BGR OpenCV resize/flip when available)."""
         from hecos.core.vision_core.camera.frame_encoder import encode_frame_to_b64_dict
 
         return encode_frame_to_b64_dict(
@@ -58,6 +59,7 @@ class EphemeralFrame:
             name=name,
             max_px=max_px,
             jpeg_quality=jpeg_quality,
+            flip_horizontal=flip_horizontal,
         )
 
     def wipe(self) -> None:

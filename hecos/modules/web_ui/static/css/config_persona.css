@@ -1,5 +1,42 @@
 /* Config Persona & Soul YAML Inspector styles (extracted from config_persona.html) */
 
+#tab-ia .ia-avatar-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 16px;
+  min-height: 96px;
+}
+#tab-ia .ia-avatar-wrapper {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  cursor: zoom-in;
+  transition: width 0.2s ease, height 0.2s ease;
+}
+#tab-ia .ia-avatar-wrapper img,
+#tab-ia .ia-avatar-wrapper video {
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+#tab-ia .ia-avatar-wrapper:hover img,
+#tab-ia .ia-avatar-wrapper:hover video {
+  border-color: var(--accent) !important;
+  transform: scale(1.04);
+}
+#tab-ia .ia-avatar-wrapper.ia-avatar-size-small {
+  width: 40px;
+  height: 40px;
+}
+#tab-ia .ia-avatar-wrapper.ia-avatar-size-medium {
+  width: 64px;
+  height: 64px;
+}
+#tab-ia .ia-avatar-wrapper.ia-avatar-size-large {
+  width: 96px;
+  height: 96px;
+}
+
 #tab-ia .ia-help-tip {
   display: inline-flex;
   align-items: center;

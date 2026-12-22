@@ -4,6 +4,8 @@ Per-camera motion gate, VLM prompt builder, and commentary gating mixin for Live
 """
 from __future__ import annotations
 
+import difflib
+import re
 import sys
 import time
 from collections import deque
@@ -31,6 +33,29 @@ from hecos.core.vision_core.scene.scene_analyzer import analyze_ephemeral_scene
 
 def _lw_mod():
     return sys.modules[__package__ + ".live_watcher"]
+
+
+def _normalize_comment_tokens(text: str) -> List[str]:
+    return re.findall(r"[a-z0-9à-öø-ÿ]{2,}", str(text or "").lower())
+
+
+def _comments_too_similar(candidate: str, previous: str) -> bool:
+    """Return True when two spoken commentary lines are near-duplicates lexically."""
+    c_clean = re.sub(r"\s+", " ", str(candidate or "").strip().lower())
+    p_clean = re.sub(r"\s+", " ", str(previous or "").strip().lower())
+    if not c_clean or not p_clean:
+        return False
+    if c_clean == p_clean:
+        return True
+    if difflib.SequenceMatcher(None, c_clean, p_clean).ratio() >= 0.76:
+        return True
+    c_toks = set(_normalize_comment_tokens(c_clean))
+    p_toks = set(_normalize_comment_tokens(p_clean))
+    if len(c_toks) >= 4 and len(p_toks) >= 4:
+        jaccard = len(c_toks & p_toks) / float(len(c_toks | p_toks))
+        if jaccard >= 0.72:
+            return True
+    return False
 
 
 class _LiveWatcherTickMixin:
@@ -88,6 +113,7 @@ class _LiveWatcherTickMixin:
         live_cfg: Any,
         tuning: Dict[str, float],
         now_mono: float,
+        now_wall: Optional[float] = None,
     ) -> Tuple[bool, str, str, str]:
         """Return (should_emit, norm_category, norm_urgency, suppress_reason)."""
         cat_map = get_effective_category_map(live_cfg)
@@ -144,6 +170,19 @@ class _LiveWatcherTickMixin:
                 last_fp = self._last_fingerprint_ts.get(fp, 0.0)
                 if last_fp > 0 and (now_mono - last_fp) < min(max(cat_cd, float(dup_floor)), 300.0):
                     return False, cat, urgency, "duplicate_subject_action"
+
+                # Lexical near-duplicate guard for single-pass comment_text (prevents 1-word repeats)
+                cand_text = str(parsed.get("comment_text") or "").strip()
+                if cand_text:
+                    recent_sp = list(self._spoken_memory.get(camera_id) or [])[-5:]
+                    now_w_cmp = float(now_wall) if now_wall is not None else _lw_mod().time.time()
+                    lex_win = max(float(dup_floor), 90.0)
+                    for prev_item in recent_sp:
+                        prev_ts = float(prev_item.get("ts") or 0.0)
+                        if prev_ts > 0 and (now_w_cmp - prev_ts) > lex_win:
+                            continue
+                        if _comments_too_similar(cand_text, str(prev_item.get("text") or "")):
+                            return False, cat, urgency, "similar_recent_comment"
 
         return True, cat, urgency, "ok"
 
@@ -327,6 +366,7 @@ class _LiveWatcherTickMixin:
                 vlm_ctx = int(getattr(live_cfg, "vlm_num_ctx", 0) or 0)
                 vlm_temp = getattr(live_cfg, "vlm_temperature", 0.15)
                 vlm_rp = getattr(live_cfg, "vlm_repeat_penalty", 1.0)
+                vlm_flip = bool(getattr(live_cfg, "mirror_vlm_frames", False))
                 vlm_res = self._analyze_fn(
                     frame,
                     cfg,
@@ -338,6 +378,7 @@ class _LiveWatcherTickMixin:
                     num_ctx=vlm_ctx if vlm_ctx > 0 else None,
                     temperature=float(vlm_temp) if vlm_temp is not None else None,
                     repeat_penalty=float(vlm_rp) if vlm_rp is not None else None,
+                    flip_horizontal=vlm_flip,
                 ) or {}
             else:
                 vlm_res = self._analyze_fn(frame, cfg, custom_prompt=prompt) or {}
@@ -372,6 +413,7 @@ class _LiveWatcherTickMixin:
                 live_cfg=live_cfg,
                 tuning=tuning,
                 now_mono=now_m,
+                now_wall=now_w,
             )
             obs_entry = {
                 "ts": now_w,

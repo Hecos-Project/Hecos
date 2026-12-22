@@ -92,6 +92,27 @@ def _resolve_guard_line(cfg_obj: Any) -> str:
         return ""
 
 
+def _format_spatial_perspective_block(*, effective_mirrored: bool) -> str:
+    """Return an explicit left/right spatial grounding rule matching the frame orientation sent to the VLM."""
+    if effective_mirrored:
+        return (
+            "SPATIAL PERSPECTIVE (MIRRORED VIEW):\n"
+            "- This frame is horizontally mirrored like a bathroom mirror: "
+            "the LEFT side of the image is the person's LEFT side (left hand/arm), "
+            "and the RIGHT side of the image is the person's RIGHT side (right hand/arm).\n"
+        )
+    return (
+        "SPATIAL PERSPECTIVE (CRITICAL — UNMIRRORED FRONT CAMERA):\n"
+        "- The camera faces the person directly (NOT mirrored):\n"
+        "  * LEFT side of the image = the person's anatomical RIGHT side (their RIGHT hand, RIGHT arm, RIGHT shoulder).\n"
+        "  * RIGHT side of the image = the person's anatomical LEFT side (their LEFT hand, LEFT arm, LEFT shoulder).\n"
+        "- Example: if a hand on the LEFT edge of the photo is holding a mouse, that is their RIGHT hand; "
+        "if a hand on the RIGHT edge of the photo is making an OK/thumbs-up gesture, that is their LEFT hand.\n"
+        "- ALWAYS translate to the person's own left/right (never confuse image-left with the person's left). "
+        "If unsure of laterality, describe the hand or gesture naturally without guessing left/right.\n"
+    )
+
+
 def build_live_vlm_prompt(
     *,
     camera_id: str,
@@ -114,6 +135,7 @@ def build_live_vlm_prompt(
     category_rules_block: str = "",
     spoken_memory_block: str = "",
     commentary_rule_prompt: str = "",
+    frame_is_mirrored: Optional[bool] = None,
 ) -> str:
     """Build a structured, fully configurable Live Vision VLM prompt."""
     win = max(0, min(5, int(history_window if history_window is not None else 4)))
@@ -155,6 +177,14 @@ def build_live_vlm_prompt(
     if extra:
         custom_line = f"Additional user focus instruction: {extra}\n"
 
+    if frame_is_mirrored is None:
+        raw_mirrored = bool(getattr(getattr(cfg_obj, "camera_hub", None), "camera_feed_mirrored", False))
+        vlm_flipped = bool(getattr(getattr(cfg_obj, "live_vision", None), "mirror_vlm_frames", False))
+        effective_mirrored = raw_mirrored ^ vlm_flipped
+    else:
+        effective_mirrored = bool(frame_is_mirrored)
+    spatial_block = _format_spatial_perspective_block(effective_mirrored=effective_mirrored)
+
     persona_line = ""
     comment_field = ""
     if single_pass_commentary:
@@ -168,15 +198,22 @@ def build_live_vlm_prompt(
             except Exception:
                 pctx = {}
         lang = str(language_name or "").strip() or pctx.get("language_name") or _resolve_comment_language_name()
+        target_user = viewer_name or "the user"
         if use_persona_in_single_pass and pctx.get("persona_name"):
             pname = pctx["persona_name"]
-            hint = f" Tone hint: {pctx['style_hint']}" if pctx.get("style_hint") else ""
+            hint = f" Character voice & traits: {pctx['style_hint']}" if pctx.get("style_hint") else ""
             persona_line = (
-                f"Active persona voice for `comment_text`: speak in first person as '{pname}' "
-                f"directly to {viewer_name or 'the user'} like a real companion in the room (never like a CCTV log).{hint}\n"
+                f"Active persona voice for `comment_text`: speak in 1st person as '{pname}' "
+                f"directly to {target_user} (ALWAYS address them in 2nd person 'you'/'tu', NEVER 3rd person 'he/him/lui') "
+                f"like a witty, genuinely present companion in the room — never like a CCTV narrator.{hint}\n"
             )
+        persona_line += (
+            f"MANDATORY OUTPUT LANGUAGE FOR `comment_text`: Write `comment_text` EXCLUSIVELY in {lang}. "
+            f"Never switch to English or mix languages. Avoid robotic/repetitive openers (like 'Guarda come...', 'Ecco...', 'Notizia:') "
+            f"and avoid obsessing over minor static details (sleeves, elbows, mouse grip) — react to the meaning, gesture, mood, or vibe with real personality!\n"
+        )
         comment_field = (
-            f'  "comment_text": "1 short natural conversational sentence in {lang} reacting directly to what is visible (empty string if should_comment is false)",\n'
+            f'  "comment_text": "1-2 vivid, natural, expressive conversational sentences in {lang} in character reacting directly to what is happening (empty string if should_comment is false)",\n'
         )
 
     return (
@@ -184,6 +221,7 @@ def build_live_vlm_prompt(
         f"Camera: '{camera_name}' (id={camera_id}) | Time of day: {time_of_day}\n"
         f"{viewer_line}"
         f"{persona_line}"
+        f"{spatial_block}"
         f"Recent visual observations on this camera:\n{hist_block}\n\n"
         "Inspect the CURRENT frame carefully from scratch (face, body, clothing/state of dress, hands, held objects, background).\n"
         f"{focus_line}"
@@ -195,11 +233,11 @@ def build_live_vlm_prompt(
         f"{guard_line}\n"
         "Return ONLY one compact JSON object with these exact keys:\n"
         "{\n"
-        '  "scene_summary": "concise factual description in <= 28 words (include current clothing/state of dress when visible)",\n'
+        '  "scene_summary": "concise factual description in <= 28 words (using the person\'s anatomical left/right and visible clothing/activity)",\n'
         '  "notable_change": "what changed compared to recent observations, or none",\n'
         f'  "category": "{cat_union}",\n'
         '  "subject": "main subject e.g. user, cat, coffee mug, package, none",\n'
-        '  "action": "short present action e.g. eating pasta, holding a book, changed clothes, waving",\n'
+        '  "action": "short present action e.g. eating pasta, holding a book, making OK sign, waving",\n'
         '  "should_comment": true,\n'
         '  "urgency": "info|important|critical",\n'
         '  "suggested_reaction": "bon_appetit|react_pet|inspect_object|greet_wave|casual_comment|safety_alert|none"'
