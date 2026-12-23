@@ -356,6 +356,12 @@
             recording: (typeof VC.collectRecordingPayload === 'function')
                 ? VC.collectRecordingPayload()
                 : undefined,
+            episodes: {
+                enabled: getChk('vc-ep-enabled', true),
+                delivery_mode: getVal('vc-ep-delivery', 'chat_message') || 'chat_message',
+                auto_record_on_alert: getChk('vc-ep-auto-rec', false),
+                auto_escalate: getChk('vc-ep-auto-escalate', true),
+            },
             optical_hud: {
                 enabled: getChk('vc-hud-enabled', true),
                 show_face_reticles: getChk('vc-hud-reticles', true),

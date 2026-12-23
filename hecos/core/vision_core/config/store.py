@@ -69,7 +69,7 @@ def update_vision_core_sections(patch: Dict[str, Any]) -> VisionConfig:
     """
     with _LOCK:
         current = load_vision_core_config(force_reload=True).model_dump(mode="json")
-        for key in ("camera_hub", "optical_privacy", "face_identity", "live_vision", "optical_hud", "instant_read", "bridge", "net_search"):
+        for key in ("camera_hub", "optical_privacy", "face_identity", "live_vision", "optical_hud", "instant_read", "recording", "episodes", "bridge", "net_search"):
             if key in patch and isinstance(patch[key], dict):
                 merged_sub = dict(current.get(key) or {})
                 if key == "live_vision":

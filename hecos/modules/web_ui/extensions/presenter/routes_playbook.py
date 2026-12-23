@@ -51,25 +51,38 @@ def _append_infra_briefing_items(config: dict, items: list) -> None:
 
     try:
         backend_type = config.get("backend", {}).get("type", "ollama")
-        model = config.get("backend", {}).get(backend_type, {}).get("model", "unknown")
-        items.append({"type": "system_status", "text": f"Backend: {backend_type} · Model: {model}"})
-    except Exception as e:
-        logger.debug(f"[Presenter] Briefing backend error: {e}")
-
-    try:
-        if config.get("backend", {}).get("type", "ollama") == "ollama":
+        eff_bt = backend_type
+        if eff_bt == "hybrid":
+            eff_bt = config.get("backend", {}).get("active_model_source", "ollama")
+        model = config.get("backend", {}).get(eff_bt, {}).get("model", "unknown")
+        # Follow active Global Preset override when set
+        active_preset_id = (config.get("ai") or {}).get("active_global_preset")
+        if active_preset_id:
             try:
-                import requests as _req
-                r = _req.get("http://localhost:11434/api/tags", timeout=2)
-                if r.status_code == 200:
-                    models = r.json().get("models", [])
-                    items.append({"type": "system_status", "text": f"Ollama online — {len(models)} models available"})
-                else:
-                    items.append({"type": "system_warning", "text": "Ollama responded with an error"})
+                from hecos.core.global_presets import get_soul
+                soul = get_soul(active_preset_id)
+                if soul and soul.model:
+                    if soul.model.backend_type:
+                        eff_bt = soul.model.backend_type
+                    if soul.model.model_name:
+                        model = soul.model.model_name
             except Exception:
-                items.append({"type": "system_warning", "text": "Ollama unreachable on localhost:11434"})
+                pass
+
+        from hecos.core.llm.payload_tracker import classify_backend_metadata
+        from hecos.core.llm.backend_health import check_active_backend_health
+        b_meta = classify_backend_metadata(eff_bt, model)
+        bh = check_active_backend_health(config, eff_bt, model, b_meta)
+        b_label = bh.get("label") or b_meta.get("backend_label") or eff_bt
+        items.append({"type": "system_status", "text": f"Backend: {b_label} · Model: {model}"})
+        if bh.get("online"):
+            ep = f" ({bh['endpoint']})" if bh.get("endpoint") else ""
+            items.append({"type": "system_status", "text": f"AI Backend online{ep} — {bh.get('detail') or 'Ready'}"})
+        else:
+            ep = f" on {bh['endpoint']}" if bh.get("endpoint") else ""
+            items.append({"type": "system_warning", "text": f"AI Backend offline{ep} — {bh.get('detail') or 'Check backend configuration'}"})
     except Exception as e:
-        logger.debug(f"[Presenter] Briefing Ollama error: {e}")
+        logger.debug(f"[Presenter] Briefing backend health error: {e}")
 
     try:
         import socket

@@ -285,16 +285,83 @@ window.refreshStatus = async function() {
         }
     }
 
-    const isConnected = !!d.model;
-    if (tbM) {
-        tbM.textContent = isConnected ? 'Online' : (window.I18N?.webui_chat_offline || 'Offline');
-        tbM.style.color = isConnected ? 'var(--green)' : 'var(--red)';
-    }
+    // Compact topbar pill 1: Hecos Server reachability (tooltip carries details, no text clutter)
+    const serverPill = document.getElementById('tb-server-pill');
     const tbDot = document.getElementById('tb-status-dot');
+    if (window._lastServerOnline === false && window.Presenter && typeof window.Presenter.notify === 'function') {
+        window.Presenter.notify({
+            type: 'system_status',
+            text: 'Hecos Server is back Online.',
+            title: 'Server Monitor',
+            duration: 5000,
+            persist: false,
+        });
+    }
+    window._lastServerOnline = true;
+    const isServerOnline = true; // We just got a valid /hecos/status response
+    if (serverPill) {
+        serverPill.classList.remove('is-online', 'is-offline', 'is-unknown');
+        serverPill.classList.add(isServerOnline ? 'is-online' : 'is-offline');
+        serverPill.title = isServerOnline
+            ? `Hecos Server: Online\nLast config save: ${d.config || '—'}`
+            : `Hecos Server: ${window.I18N?.webui_chat_offline || 'Offline'}`;
+    }
     if (tbDot) {
-        tbDot.style.background = isConnected ? 'var(--green)' : 'var(--red)';
-        tbDot.style.boxShadow = isConnected ? '0 0 8px var(--green)' : '0 0 8px var(--red)';
-        tbDot.className = isConnected ? 'pulsing' : '';
+        tbDot.style.background = '';
+        tbDot.style.boxShadow = '';
+        tbDot.className = isServerOnline ? 'tb-status-dot pulsing' : 'tb-status-dot';
+    }
+    if (tbM) {
+        tbM.textContent = isServerOnline ? 'Online' : (window.I18N?.webui_chat_offline || 'Offline');
+        tbM.style.color = isServerOnline ? 'var(--green)' : 'var(--red)';
+    }
+
+    // Compact topbar pill 2: Active AI Backend reachability (auto-detects selected local/cloud backend)
+    const backendPill = document.getElementById('tb-backend-pill');
+    const backendDot = document.getElementById('tb-backend-dot');
+    const backendIcon = document.getElementById('tb-backend-icon');
+    const bh = d.backend_health || null;
+    if (backendPill) {
+        backendPill.classList.remove('is-online', 'is-offline', 'is-unknown');
+        if (bh && typeof bh.online === 'boolean') {
+            backendPill.classList.add(bh.online ? 'is-online' : 'is-offline');
+            if (backendDot) {
+                backendDot.className = bh.online ? 'tb-status-dot pulsing' : 'tb-status-dot';
+            }
+            if (backendIcon) {
+                backendIcon.className = (bh.backend_mode === 'cloud')
+                    ? 'fas fa-cloud tb-status-icon'
+                    : 'fas fa-microchip tb-status-icon';
+            }
+            const bLabel = bh.label || d.backend_label || d.backend || 'Unknown';
+            const bState = bh.online ? 'Online' : (window.I18N?.webui_chat_offline || 'Offline');
+            const lines = [`AI Backend: ${bLabel} — ${bState}`];
+            if (bh.model && bh.model !== '?') lines.push(`Model: ${bh.model}`);
+            if (bh.endpoint) lines.push(`Endpoint: ${bh.endpoint}`);
+            if (bh.detail) lines.push(`Status: ${bh.detail}`);
+            backendPill.title = lines.join('\n');
+
+            // Notify Presenter once on live backend online/offline transitions
+            if (typeof window._lastBackendOnline === 'boolean' && window._lastBackendOnline !== bh.online) {
+                if (window.Presenter && typeof window.Presenter.notify === 'function') {
+                    window.Presenter.notify({
+                        type: bh.online ? 'system_status' : 'system_warning',
+                        text: bh.online
+                            ? `AI Backend online: ${bLabel}${bh.model ? ' · ' + bh.model : ''}`
+                            : `AI Backend offline: ${bLabel} — ${bh.detail || 'Unreachable'}`,
+                        title: 'Backend Monitor',
+                        duration: 6000,
+                        persist: false,
+                    });
+                }
+            }
+            window._lastBackendOnline = bh.online;
+        } else {
+            const hasModel = !!(d.model && d.model !== '?');
+            backendPill.classList.add(hasModel ? 'is-unknown' : 'is-offline');
+            if (backendDot) backendDot.className = 'tb-status-dot';
+            backendPill.title = `AI Backend: ${d.backend_label || d.backend || 'Unknown'}\nStatus: Checking...`;
+        }
     }
     
     if (d.avatar_size) {
@@ -346,16 +413,42 @@ window.refreshStatus = async function() {
     if (!window._originalTitle) window._originalTitle = document.title;
     document.title = `(${window._offlineCount}) Restarting... | ${window._originalTitle.replace(/^\(\d+\) Restarting\.\.\. \| /, '')}`;
 
+    if (window._lastServerOnline !== false && window.Presenter && typeof window.Presenter.notify === 'function') {
+        window.Presenter.notify({
+            type: 'system_warning',
+            text: 'Hecos Server offline or restarting — retrying...',
+            title: 'Server Monitor',
+            duration: 6000,
+            persist: false,
+        });
+    }
+    window._lastServerOnline = false;
+    const serverPill = document.getElementById('tb-server-pill');
     const tbM = document.getElementById('tb-model');
     const tbDot = document.getElementById('tb-status-dot');
+    const backendPill = document.getElementById('tb-backend-pill');
+    const backendDot = document.getElementById('tb-backend-dot');
+    if (serverPill) {
+        serverPill.classList.remove('is-online', 'is-unknown');
+        serverPill.classList.add('is-offline');
+        serverPill.title = `Hecos Server: ${window.I18N?.webui_chat_offline || 'Offline'} (reconnecting...)`;
+    }
     if (tbM) {
         tbM.textContent = (window.I18N && window.I18N.webui_chat_offline) ? window.I18N.webui_chat_offline : 'Offline';
         tbM.style.color = 'var(--red)';
     }
     if (tbDot) {
-        tbDot.style.background = 'var(--red)';
-        tbDot.style.boxShadow = '0 0 8px var(--red)';
-        tbDot.className = '';
+        tbDot.style.background = '';
+        tbDot.style.boxShadow = '';
+        tbDot.className = 'tb-status-dot';
+    }
+    if (backendPill) {
+        backendPill.classList.remove('is-online', 'is-offline');
+        backendPill.classList.add('is-unknown');
+        backendPill.title = 'AI Backend: Unknown (Hecos Server offline)';
+    }
+    if (backendDot) {
+        backendDot.className = 'tb-status-dot';
     }
   }
 };

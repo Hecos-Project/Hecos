@@ -332,6 +332,22 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
                 _b_meta = {"backend_mode": "", "provider": "", "backend_label": backend}
                 classify_audio_backend_metadata = None
 
+            _backend_health = None
+            try:
+                from hecos.core.llm.backend_health import check_active_backend_health
+                _backend_health = check_active_backend_health(cfg, backend, active_model, _b_meta)
+            except Exception as _bh_exc:
+                _backend_health = {
+                    "online": False,
+                    "backend_type": str(backend or "").lower(),
+                    "backend_mode": _b_meta.get("backend_mode", ""),
+                    "provider": _b_meta.get("provider", ""),
+                    "label": _b_meta.get("backend_label", backend),
+                    "model": str(active_model or ""),
+                    "endpoint": "",
+                    "detail": f"Check error: {str(_bh_exc)[:80]}",
+                }
+
             _audio_meta = {}
             try:
                 from hecos.core.audio.device_manager import get_audio_config as _get_acfg
@@ -381,6 +397,8 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
                 "provider":      _b_meta["provider"],
 
                 "backend_label": _b_meta["backend_label"],
+
+                "backend_health": _backend_health,
 
                 "audio_backend": _audio_meta,
 

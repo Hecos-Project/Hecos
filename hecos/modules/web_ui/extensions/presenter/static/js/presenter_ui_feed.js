@@ -297,7 +297,7 @@
                         msgEl.innerHTML = '<div class="hbs-presenter-empty-search" style="color:var(--muted);font-size:11px;font-style:italic;padding:14px 6px;text-align:center;opacity:0.7;"><i class="fas fa-satellite-dish" style="margin-right:6px;"></i>Waiting for search events &amp; live commentary...</div>';
                     }
                 } else if (!isNetSearch && !hasEntries) {
-                    if (window.Presenter && window.Presenter.updatePlaybookStatus) window.Presenter.updatePlaybookStatus(true);
+                    _triggerBriefingSequence(notifyFn, 'Presenter core online.');
                 }
                 saveCurrentSessionFeed(sessionId);
                 applyFilters();

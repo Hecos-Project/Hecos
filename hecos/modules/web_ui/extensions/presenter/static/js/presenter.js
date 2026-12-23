@@ -160,7 +160,9 @@
             const targetPx = (save && Number.isFinite(h) && h >= 44)
                 ? h
                 : _computeLinesHeight(lines, STATE.feedStyle);
+            bodyEl.style.flex = '0 0 auto';
             bodyEl.style.height = targetPx + 'px';
+            bodyEl.style.maxHeight = targetPx + 'px';
         },
 
         trimFeed: function() {
@@ -180,7 +182,6 @@
             const linesInput = emb.querySelector('#hbs-presenter-max-lines');
             if (linesInput) {
                 linesInput.value = num;
-                this.saveUIState();
                 this.adaptHeight();
             }
         },
@@ -342,6 +343,9 @@
             STATE.feedStyle = validStyle;
             try { localStorage.setItem('hecos_presenter_feed_style', validStyle); } catch (_) {}
             if (UI && typeof UI.updateFeedStyleUI === 'function') UI.updateFeedStyleUI(validStyle);
+            if (!_isPopoutWindow()) {
+                this.adaptHeight();
+            }
             if (opts.broadcast !== false && window.HBSPresenterDetach) {
                 window.HBSPresenterDetach.broadcastStyleChanged(validStyle);
             }
@@ -415,7 +419,9 @@
             if (bodyEl) {
                 const maxLines = linesInput ? Math.max(1, Math.min(500, parseInt(linesInput.value, 10) || 4)) : 4;
                 const px = _computeLinesHeight(maxLines, STATE.feedStyle);
+                bodyEl.style.flex = '0 0 auto';
                 bodyEl.style.height = px + 'px';
+                bodyEl.style.maxHeight = px + 'px';
                 this.saveUIState({ heightOverride: px, immediate: true });
             }
         },

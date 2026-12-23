@@ -14,11 +14,21 @@ def speak(text, state=None, _run_id=None, _timeout=0, _start=0, session_override
     global is_speaking
     is_speaking = True
     try:
+        from hecos.core.audio.perception import get_audio_perception
+        get_audio_perception().record_tts_text(str(text or ""))
+    except Exception:
+        pass
+    try:
         TTSManager.speak(text, state=state, _run_id=_run_id, _timeout=_timeout, _start=_start, session_overrides=session_overrides)
     except Exception as e:
         logger.error("VOICE", f"speak() error: {e}")
     finally:
         is_speaking = False
+        try:
+            from hecos.core.audio.perception import get_audio_perception
+            get_audio_perception().mark_tts_finished()
+        except Exception:
+            pass
 
 
 def stop_voice():

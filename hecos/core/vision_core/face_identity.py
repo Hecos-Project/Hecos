@@ -274,20 +274,31 @@ class _VisionFaceIdentityMixin:
             ghost_ttl = 600.0 if solo_home else 180.0
             ghost_iou = 0.40 if solo_home else 0.45
             rejected_phantoms: List[Dict[str, Any]] = []
+            ignored_zones = list(getattr(getattr(cfg, "camera_hub", None), "ignored_zones", []) or [])
+            detect_face_bgr = frame.bgr
+            applied_face_mask_ids: List[str] = []
+            if ignored_zones:
+                from hecos.core.vision_core.contour_mask import apply_ignored_zones_mask
+                detect_face_bgr, applied_face_mask_ids = apply_ignored_zones_mask(
+                    frame.bgr,
+                    ignored_zones,
+                    camera_id=frame.source_id,
+                    kind="face",
+                )
             try:
                 raw_detected = self._engine.detect_and_embed(
-                    frame.bgr,
+                    detect_face_bgr,
                     max_faces=5,
                     use_native_crop=use_native_crop,
                     rejected_out=rejected_phantoms,
                 )
             except TypeError:
                 raw_detected = self._engine.detect_and_embed(
-                    frame.bgr,
+                    detect_face_bgr,
                     max_faces=5,
                     use_native_crop=use_native_crop,
                 )
-            ignored_zones = list(getattr(getattr(cfg, "camera_hub", None), "ignored_zones", []) or [])
+            blocked_face_zone_ids: List[str] = []
             if ignored_zones and raw_detected:
                 from hecos.config.schemas.vision_schema import match_ignored_zone
                 fh_f, fw_f = frame.bgr.shape[:2]
@@ -299,6 +310,9 @@ class _VisionFaceIdentityMixin:
                     nb = [bx / fw_i, by / fh_i, bw / fw_i, bh / fh_i]
                     z_hit = match_ignored_zone(nb, ignored_zones, camera_id=frame.source_id, kind="face")
                     if z_hit is not None:
+                        zid = z_hit.get("id") if isinstance(z_hit, dict) else getattr(z_hit, "id", "")
+                        if zid:
+                            blocked_face_zone_ids.append(str(zid))
                         rejected_phantoms.append({
                             "bbox": list(det.bbox),
                             "det_score": round(float(det.det_score), 4),
@@ -307,6 +321,11 @@ class _VisionFaceIdentityMixin:
                         continue
                     kept_after_zones.append(det)
                 raw_detected = kept_after_zones
+            if applied_face_mask_ids or blocked_face_zone_ids:
+                get_vision_monitor().record_mask_activity(
+                    applied_zone_ids=applied_face_mask_ids or None,
+                    blocked_zone_ids=blocked_face_zone_ids,
+                )
 
             faces, minor_rejected = self._partition_faces(raw_detected)
             rejected_phantoms.extend(minor_rejected)

@@ -136,6 +136,8 @@ def build_live_vlm_prompt(
     spoken_memory_block: str = "",
     commentary_rule_prompt: str = "",
     frame_is_mirrored: Optional[bool] = None,
+    episode_context_block: str = "",
+    audio_context_block: str = "",
 ) -> str:
     """Build a structured, fully configurable Live Vision VLM prompt."""
     win = max(0, min(5, int(history_window if history_window is not None else 4)))
@@ -171,6 +173,8 @@ def build_live_vlm_prompt(
     from hecos.core.vision_core.scene.live_spoken_memory import resolve_commentary_mode_prompt
     comment_rule = resolve_commentary_mode_prompt(commentary_mode, commentary_rule_prompt)
     spoken_section = f"\n{spoken_memory_block.rstrip()}\n" if str(spoken_memory_block or "").strip() else ""
+    episode_section = f"\n{episode_context_block.rstrip()}\n" if str(episode_context_block or "").strip() else ""
+    audio_section = f"\n{audio_context_block.rstrip()}\n" if str(audio_context_block or "").strip() else ""
 
     custom_line = ""
     extra = str(custom_focus_prompt or "").strip()
@@ -222,7 +226,9 @@ def build_live_vlm_prompt(
         f"{viewer_line}"
         f"{persona_line}"
         f"{spatial_block}"
-        f"Recent visual observations on this camera:\n{hist_block}\n\n"
+        f"Recent visual observations on this camera:\n{hist_block}\n"
+        f"{episode_section}"
+        f"{audio_section}\n"
         "Inspect the CURRENT frame carefully from scratch (face, body, clothing/state of dress, hands, held objects, background).\n"
         f"{focus_line}"
         f"{custom_line}"

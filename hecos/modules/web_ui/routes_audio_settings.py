@@ -41,7 +41,7 @@ def register_audio_settings_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                     "active_engine", "kokoro", "kokoro_presets", "kokoro_inference_presets",
                     "xtts", "xtts_presets", "xtts_inference_presets", "fish_speech",
                     "fish_speech_presets", "fish_speech_inference_presets", "voice_status",
-                    "listening_status", "stt_engine", "stt_allow_cloud", "stt_language", "stt_whisper", "piper_autostart", "piper_path", "onnx_model", "speed", "noise_scale",
+                    "listening_status", "stt_engine", "stt_allow_cloud", "stt_language", "stt_whisper", "ambient_perception", "audio_sources", "piper_autostart", "piper_path", "onnx_model", "speed", "noise_scale",
                     "noise_w", "sentence_silence", "volume", "piper_timeout", "energy_threshold",
                     "silence_timeout", "phrase_limit", "tts_history_max_files", "push_to_talk",
                     "ptt_hotkey", "ptt_sources", "custom_ptt_key",
@@ -60,6 +60,16 @@ def register_audio_settings_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                             continue
                         if k == "stt_whisper" and isinstance(data[k], dict):
                             merged = dict(cfg.get("stt_whisper") or {})
+                            merged.update(data[k])
+                            cfg[k] = merged
+                            continue
+                        if k == "ambient_perception" and isinstance(data[k], dict):
+                            merged = dict(cfg.get("ambient_perception") or {})
+                            merged.update(data[k])
+                            cfg[k] = merged
+                            continue
+                        if k == "audio_sources" and isinstance(data[k], dict):
+                            merged = dict(cfg.get("audio_sources") or {})
                             merged.update(data[k])
                             cfg[k] = merged
                             continue
@@ -265,5 +275,73 @@ def register_audio_settings_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
             return jsonify({"ok": False, "error": f"Unknown STT runtime action: {action}"}), 400
         except Exception as exc:
             logger.error(f"[WebUI] stt_engine_runtime error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    # ── Shared Audio Perception Core (Ambient Filter, Silero VAD & Live Debug) ──
+
+    @app.route("/api/audio/perception/status", methods=["GET"])
+    def get_audio_perception_status():
+        try:
+            from hecos.core.audio.perception import get_audio_perception
+            return jsonify(get_audio_perception().get_status())
+        except Exception as exc:
+            logger.error(f"[WebUI] perception/status error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/audio/perception/vad-download", methods=["POST"])
+    def download_audio_perception_vad():
+        try:
+            from hecos.core.audio.perception import download_silero_vad
+            return jsonify(download_silero_vad(blocking=False))
+        except Exception as exc:
+            logger.error(f"[WebUI] perception/vad-download error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/audio/perception/clear", methods=["POST"])
+    def clear_audio_perception_context():
+        try:
+            from hecos.core.audio.perception import get_audio_perception
+            get_audio_perception().clear_context()
+            return jsonify({"ok": True, "status": get_audio_perception().get_status()})
+        except Exception as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/audio/perception/journal/retention", methods=["POST"])
+    def set_audio_perception_journal_retention():
+        """Update Audio Perception Journal retention and immediately prune older records."""
+        try:
+            from hecos.core.audio.device_manager import get_audio_config, _save_audio_config
+            from hecos.core.audio.perception import get_audio_perception
+            from hecos.core.audio.perception.journal import VALID_PERCEPTION_RETENTIONS
+
+            data = request.get_json(silent=True) or {}
+            retention = str(data.get("retention") or "").strip().lower()
+            if retention not in VALID_PERCEPTION_RETENTIONS:
+                return jsonify({"ok": False, "error": f"Invalid retention '{retention}'"}), 400
+
+            cfg = get_audio_config() or {}
+            ap = dict(cfg.get("ambient_perception") or {})
+            ap["journal_retention"] = retention
+            cfg["ambient_perception"] = ap
+            _save_audio_config(cfg)
+
+            svc = get_audio_perception()
+            purged = svc.journal.apply_retention(retention)
+            status = svc.get_status()
+            return jsonify({"ok": True, "retention": retention, "purged": purged, "status": status})
+        except Exception as exc:
+            logger.error(f"[WebUI] perception/journal/retention error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/audio/perception/journal/clear", methods=["POST"])
+    def clear_audio_perception_journal():
+        """Permanently delete all stored Audio Perception Journal logs."""
+        try:
+            from hecos.core.audio.perception import get_audio_perception
+            svc = get_audio_perception()
+            svc.clear_journal()
+            return jsonify({"ok": True, "status": svc.get_status()})
+        except Exception as exc:
+            logger.error(f"[WebUI] perception/journal/clear error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
 

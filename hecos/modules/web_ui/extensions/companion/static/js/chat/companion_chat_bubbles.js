@@ -42,6 +42,8 @@
         'vision.live.commentary': 'Live Vision',
         'vision.live.interaction': 'Visual Interaction',
         'vision.live.alert': 'Visual Alert',
+        'audio.ambient.reaction': 'Audio Cue',
+        'audio.ambient.alert': 'Audio Alert',
         'hpm.updates_available': 'HPM Updates',
     };
 

@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from hecos.core.logging import logger
+from hecos.core.vision_core.config.store import is_incognito
 from hecos.core.vision_core.monitor import get_vision_monitor
 from hecos.core.vision_core.scene.motion_detector import (
     compute_frame_motion_score,
@@ -81,6 +82,14 @@ class _LiveWatcherTickMixin:
             prompt_enabled=bool(getattr(live_cfg, "spoken_memory_prompt_enabled", True)),
             custom_prompt=str(getattr(live_cfg, "spoken_memory_prompt", "") or ""),
         )
+        ep_mgr = getattr(self, "_episode_manager", None)
+        ep_block = ep_mgr.format_prompt_context_block() if (ep_mgr is not None and ep_mgr.is_watching()) else ""
+        audio_block = ""
+        try:
+            from hecos.core.audio.perception import get_audio_perception
+            audio_block = get_audio_perception().format_context_for_vision()
+        except Exception:
+            pass
         return build_live_vlm_prompt(
             camera_id=camera_id,
             camera_name=camera_name,
@@ -103,6 +112,8 @@ class _LiveWatcherTickMixin:
             category_rules_block=format_category_rules_prompt_block(live_cfg) if live_cfg is not None else "",
             spoken_memory_block=spoken_block,
             commentary_rule_prompt=str(getattr(live_cfg, "commentary_rule_prompt", "") or ""),
+            episode_context_block=ep_block,
+            audio_context_block=audio_block,
         )
 
     def _evaluate_comment_gate(
@@ -140,6 +151,7 @@ class _LiveWatcherTickMixin:
         if urgency != "critical" and cat_rule and not bool(cat_rule.get("enabled", True)):
             return False, cat, urgency, f"category_disabled:{cat}"
 
+        ep_watching = bool(getattr(self, "_episode_manager", None) and self._episode_manager.is_watching())
         bypass_global = bool(cat_rule.get("bypass_global_cooldown", False))
         if urgency != "critical":
             min_global = float(tuning.get("min_comment_sec", 35.0))
@@ -150,7 +162,9 @@ class _LiveWatcherTickMixin:
                 cooldowns = getattr(live_cfg, "category_cooldowns", None) or {}
                 base_cd = float(cat_rule.get("cooldown_sec", cooldowns.get(cat, 180)))
                 profile = str(getattr(live_cfg, "reactivity_profile", "balanced") or "balanced").lower()
-                if profile == "live":
+                if ep_watching:
+                    cat_cd = min(base_cd, 6.0) if base_cd > 0 else 0.0
+                elif profile == "live":
                     scale = float(getattr(live_cfg, "live_category_cooldown_scale", 0.25) or 0.25)
                     scale = max(0.05, min(1.0, scale))
                     cat_cd = max(4.0, base_cd * scale) if base_cd > 0 else 0.0
@@ -163,6 +177,8 @@ class _LiveWatcherTickMixin:
                 cat_cd = 0.0
 
             dup_floor = int(getattr(live_cfg, "duplicate_window_sec", 60) if getattr(live_cfg, "duplicate_window_sec", None) is not None else 60)
+            if ep_watching and dup_floor > 0:
+                dup_floor = min(dup_floor, 15)
             if dup_floor > 0:
                 subj = str(parsed.get("subject") or "").strip().lower()
                 act = str(parsed.get("action") or "").strip().lower()
@@ -201,7 +217,9 @@ class _LiveWatcherTickMixin:
         now_m = time.monotonic() if now_mono is None else float(now_mono)
         now_w = _lw_mod().time.time() if now_wall is None else float(now_wall)
 
-        if not cfg.enabled or not live_cfg.enabled:
+        ep_mgr = getattr(self, "_episode_manager", None)
+        is_watching = bool(ep_mgr is not None and ep_mgr.is_watching())
+        if not cfg.enabled or (not live_cfg.enabled and not is_watching):
             return {"ok": False, "skipped": True, "reason": "disabled"}
         if not cfg.optical_privacy.shutter_open:
             return {"ok": False, "skipped": True, "reason": "shutter_closed"}
@@ -209,10 +227,21 @@ class _LiveWatcherTickMixin:
             self.clear_memory()
             get_vision_monitor().clear()
             return {"ok": False, "skipped": True, "reason": "incognito_paused"}
-        if live_cfg.pause_when_llm_busy and self._is_busy_fn():
+        if live_cfg.pause_when_llm_busy and not is_watching and self._is_busy_fn():
             get_vision_monitor().record_pause_reason("system_busy")
             return {"ok": False, "skipped": True, "reason": "system_busy"}
-        if bool(getattr(live_cfg, "pause_when_commentary_active", True)) and is_live_commentary_active():
+        if is_watching:
+            # In Watch Mode, NEVER skip frame inspection while only TTS audio is playing (GPU is free!);
+            # only yield if an active Chat LLM inference is currently using the GPU.
+            try:
+                from hecos.modules.web_ui.server import get_state_manager
+                sm = get_state_manager()
+                if sm is not None and bool(getattr(sm, "is_generating", False)):
+                    get_vision_monitor().record_pause_reason("llm_generating")
+                    return {"ok": False, "skipped": True, "reason": "llm_generating"}
+            except Exception:
+                pass
+        if bool(getattr(live_cfg, "pause_when_commentary_active", True)) and not is_watching and is_live_commentary_active():
             get_vision_monitor().record_pause_reason("commentary_busy")
             return {"ok": False, "skipped": True, "reason": "commentary_busy"}
 
@@ -228,7 +257,13 @@ class _LiveWatcherTickMixin:
             cam_id = str(camera_id)
             cam_label = camera_name or next((c["name"] for c in cams if c["id"] == cam_id), cam_id)
 
-        tuning = self.resolve_tuning(live_cfg)
+        tuning = dict(self.resolve_tuning(live_cfg))
+        if is_watching:
+            ep_cfg = getattr(cfg, "episodes", None)
+            watch_min = float(getattr(ep_cfg, "watch_min_vlm_sec", 0.8) or 0.8)
+            tuning["min_vlm_sec"] = min(float(tuning["min_vlm_sec"]), watch_min)
+            tuning["min_comment_sec"] = min(float(tuning["min_comment_sec"]), 3.5)
+            tuning["motion_threshold"] = 0.0  # Frame-by-frame continuous scan (never drop subtle changes!)
         frame = self._capture_fn(
             cfg.camera_hub,
             camera_id=cam_id,
@@ -287,7 +322,7 @@ class _LiveWatcherTickMixin:
             heartbeat_sec = float(getattr(live_cfg, "heartbeat_vlm_sec", 45.0) or 0.0)
             elapsed_vlm = (now_m - last_vlm) if last_vlm > 0 else 999999.0
 
-            motion_hit = is_first or (motion_score >= float(tuning["motion_threshold"]))
+            motion_hit = is_first or is_watching or (motion_score >= float(tuning["motion_threshold"]))
             heartbeat_hit = heartbeat_sec > 0 and (elapsed_vlm >= heartbeat_sec)
 
             if callable(self._on_motion_frame_fn):
@@ -361,6 +396,39 @@ class _LiveWatcherTickMixin:
             with self._lock:
                 self._last_vlm_ts[cam_id] = now_m
                 self._total_vlm_calls += 1
+
+            # Apply user's ignored_zones mask onto frame BEFORE full-res VLM inspection
+            if ignored_zones and getattr(frame, "bgr", None) is not None:
+                try:
+                    from hecos.core.vision_core.contour_mask import apply_ignored_zones_mask
+                    import cv2
+                    masked_bgr, _ = apply_ignored_zones_mask(
+                        frame.bgr,
+                        ignored_zones,
+                        camera_id=cam_id,
+                        kind="object",
+                    )
+                    if masked_bgr is not frame.bgr:
+                        ok_e, buf_e = cv2.imencode(".jpg", masked_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), int(getattr(live_cfg, "vlm_jpeg_quality", 90) or 90)])
+                        if ok_e:
+                            frame.bgr = masked_bgr
+                            frame.jpeg_bytes = buf_e.tobytes()
+                except Exception:
+                    pass
+
+            ep_frame_jpeg: Optional[bytes] = None
+            if is_watching and not is_incognito():
+                try:
+                    raw_jb = getattr(frame, "jpeg_bytes", None)
+                    if raw_jb:
+                        ep_frame_jpeg = bytes(raw_jb)
+                    elif getattr(frame, "bgr", None) is not None:
+                        import cv2
+                        ok_ep, buf_ep = cv2.imencode(".jpg", frame.bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 82])
+                        if ok_ep:
+                            ep_frame_jpeg = buf_ep.tobytes()
+                except Exception:
+                    ep_frame_jpeg = None
 
             if self._analyze_fn is analyze_ephemeral_scene:
                 vlm_ctx = int(getattr(live_cfg, "vlm_num_ctx", 0) or 0)
@@ -523,6 +591,30 @@ class _LiveWatcherTickMixin:
                 )
             except Exception as exc:
                 logger.debug(f"[VISION:LIVE] Event emit failed: {exc}")
+
+        # Record EVERY full-res Live Vision observation into active Episode timeline (or auto-escalate on alert)
+        if ep_mgr is not None:
+            if is_watching:
+                ep_mgr.record_live_observation(
+                    camera_id=cam_id,
+                    category=cat,
+                    subject=subject,
+                    action=action,
+                    summary=summary,
+                    notable_change=notable_change,
+                    urgency=urgency,
+                    comment_text=str(parsed.get("comment_text") or ""),
+                    motion_score=motion_score,
+                    frame_jpeg=ep_frame_jpeg,
+                )
+            elif should_emit and ep_mgr.should_auto_escalate(category=cat, urgency=urgency):
+                ep_mgr.start_episode(
+                    trigger="auto_alert",
+                    topic=notable_change or summary[:80],
+                    camera_id=cam_id,
+                    temp_live_enabled=False,
+                    risk_level="high" if (urgency == "critical" or cat == "alert") else "low",
+                )
 
         get_vision_monitor().record_vlm_result(
             ok=True,

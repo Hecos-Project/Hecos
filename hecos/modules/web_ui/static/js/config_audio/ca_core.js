@@ -255,6 +255,9 @@ function populateAudioUI() {
         setVal('a-timeout', a.silence_timeout ?? 5);
         setVal('a-limit', a.phrase_limit ?? 15);
     }
+    if (typeof window.populateAmbientPerceptionUI === 'function') {
+        window.populateAmbientPerceptionUI(a);
+    }
 
     setCheck('sys-mic-status', a.listening_status ?? false);
     setCheck('sys-voice-status', a.voice_status ?? false);
@@ -547,6 +550,9 @@ function buildAudioPayload() {
                 silence_timeout: parseInt(getV('a-timeout', v.silence_timeout)) || 5,
                 phrase_limit: parseInt(getV('a-limit', v.phrase_limit)) || 15
             }),
+        ambient_perception: (typeof window.collectAmbientPerceptionPayload === 'function')
+            ? window.collectAmbientPerceptionPayload(v)
+            : (v.ambient_perception || {}),
         _allow_empty_presets: !!v._allow_empty_presets
     };
 }

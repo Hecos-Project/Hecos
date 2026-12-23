@@ -14,6 +14,8 @@ EVT_VISION_SCENE_CHECKIN = "vision.scene.user_checkin"
 EVT_VISION_LIVE_COMMENTARY = "vision.live.commentary"
 EVT_VISION_LIVE_INTERACTION = "vision.live.interaction"
 EVT_VISION_LIVE_ALERT = "vision.live.alert"
+EVT_VISION_EPISODE_STARTED = "vision.episode.started"
+EVT_VISION_EPISODE_ENDED = "vision.episode.ended"
 
 VISION_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
     EVT_VISION_RECOGNIZED: {
@@ -218,6 +220,52 @@ VISION_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
             "it": "Attenzione {user}: rilevato evento visivo su {camera_name} — {scene_summary}",
             "en": "Attention {user}: visual alert on {camera_name} — {scene_summary}",
             "es": "Atención {user}: alerta visual en {camera_name} — {scene_summary}",
+        },
+    },
+    EVT_VISION_EPISODE_STARTED: {
+        "id": EVT_VISION_EPISODE_STARTED,
+        "category": "vision",
+        "severity": "info",
+        "offline_safe": True,
+        "is_builtin": True,
+        "default_enabled": False,
+        "default_cooldown_sec": 15,
+        "default_channels": ["webui_toast"],
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "label_en": "Scene Episode Watch Started",
+        "label_it": "Monitoraggio Episodio Scena Avviato",
+        "label_es": "Seguimiento de Episodio Iniciado",
+        "description": "Emitted when Watch / Episode Mode begins tracking a multi-frame scene sequence.",
+        "templates": {
+            "it": "Osservazione episodio avviata ({topic}).",
+            "en": "Episode Watch Mode started ({topic}).",
+            "es": "Seguimiento de episodio iniciado ({topic}).",
+        },
+    },
+    EVT_VISION_EPISODE_ENDED: {
+        "id": EVT_VISION_EPISODE_ENDED,
+        "category": "vision",
+        "severity": "important",
+        "offline_safe": True,
+        "is_builtin": True,
+        "default_enabled": True,
+        "default_cooldown_sec": 5,
+        "default_channels": ["voice_tts", "webui_chat", "webui_toast"],
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "label_en": "Scene Episode Summary Completed",
+        "label_it": "Resoconto Finale Episodio Scena",
+        "label_es": "Resumen Final de Episodio",
+        "description": "Delivers the full timeline summary when an Episode / Watch Mode session completes.",
+        "templates": {
+            "it": "Episodio concluso ({duration_str}): {scene_summary}",
+            "en": "Episode completed ({duration_str}): {scene_summary}",
+            "es": "Episodio finalizado ({duration_str}): {scene_summary}",
         },
     },
 }

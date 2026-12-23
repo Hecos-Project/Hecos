@@ -400,6 +400,11 @@ class TTSManager:
         text = sanitize_text(text)
         if not text:
             return
+        try:
+            from hecos.core.audio.perception import get_audio_perception
+            get_audio_perception().record_tts_text(text)
+        except Exception:
+            pass
         engine = get_engine_for_session(session_overrides)
         try:
             engine.speak(text, state=state, _run_id=_run_id, _timeout=_timeout, _start=_start, session_overrides=session_overrides)
@@ -418,6 +423,11 @@ class TTSManager:
         text = sanitize_text(text, engine=engine_name)
         if not text:
             return False
+        try:
+            from hecos.core.audio.perception import get_audio_perception
+            get_audio_perception().record_tts_text(text)
+        except Exception:
+            pass
 
         # Fast TTSCache lookup
         if not engine_name:
@@ -471,6 +481,11 @@ class TTSManager:
         text = sanitize_text(text, engine=engine_name)
         if not text:
             return False
+        try:
+            from hecos.core.audio.perception import get_audio_perception
+            get_audio_perception().record_tts_text(text)
+        except Exception:
+            pass
 
         if not engine_name:
             try:

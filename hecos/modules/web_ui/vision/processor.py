@@ -80,6 +80,20 @@ def bytes_to_b64_dict(
     if not raw_bytes:
         return None
 
+    # Reject obvious non-image payloads (HTML error pages, SVG, JSON) before hitting Ollama
+    head_low = raw_bytes[:128].lstrip().lower()
+    if head_low.startswith((b"<!doctype", b"<html", b"<?xml", b"<svg", b"{", b"[")):
+        logger.debug(f"[VisionProcessor] Skipping non-image payload for '{name}'.")
+        return None
+
+    if _PIL_OK:
+        try:
+            with _PILImage.open(io.BytesIO(raw_bytes)) as _probe:
+                _probe.verify()
+        except Exception as e:
+            logger.debug(f"[VisionProcessor] Dropping invalid/corrupt image '{name}': {e}")
+            return None
+
     try:
         opt_bytes, mime = optimize_image_bytes(raw_bytes, max_px=max_px, quality=quality)
         b64 = base64.b64encode(opt_bytes).decode("utf-8")
@@ -93,12 +107,22 @@ def bytes_to_b64_dict(
         return None
 
 
-def fetch_image_from_url(url: str, timeout: int = 5, use_proxy: bool = True) -> Optional[bytes]:
+def fetch_image_from_url(url: str, timeout: int = 5, use_proxy: bool = True, max_bytes: int = 8 * 1024 * 1024) -> Optional[bytes]:
     """
     Downloads an image from a URL with browser headers and server proxy fallback.
+    Rejects non-image Content-Type responses (e.g. HTML error pages) and oversized bodies.
     """
     if not url or not isinstance(url, str):
         return None
+
+    def _is_acceptable_resp(resp) -> bool:
+        ctype = str(resp.headers.get("Content-Type") or "").lower()
+        if ctype and any(bad in ctype for bad in ("text/html", "text/plain", "application/json", "image/svg")):
+            return False
+        clen = resp.headers.get("Content-Length")
+        if clen and str(clen).isdigit() and int(clen) > max_bytes:
+            return False
+        return True
 
     # Try via server-side media proxy first if enabled
     if use_proxy and not url.startswith("http://127.0.0.1") and not url.startswith("http://localhost"):
@@ -106,9 +130,10 @@ def fetch_image_from_url(url: str, timeout: int = 5, use_proxy: bool = True) -> 
             proxy_url = f"http://127.0.0.1:5000/api/hsearch/media_proxy?url={urllib.parse.quote(url, safe='')}"
             req = urllib.request.Request(proxy_url, headers={"User-Agent": "HecosVision/1.0"})
             with urllib.request.urlopen(req, timeout=timeout) as resp:
-                data = resp.read()
-                if len(data) >= 512:
-                    return data
+                if _is_acceptable_resp(resp):
+                    data = resp.read(max_bytes + 1)
+                    if 512 <= len(data) <= max_bytes:
+                        return data
         except Exception:
             pass  # Fall back to direct fetch below
 
@@ -120,9 +145,10 @@ def fetch_image_from_url(url: str, timeout: int = 5, use_proxy: bool = True) -> 
     try:
         req = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = resp.read()
-            if len(data) >= 512:
-                return data
+            if _is_acceptable_resp(resp):
+                data = resp.read(max_bytes + 1)
+                if 512 <= len(data) <= max_bytes:
+                    return data
     except Exception as e:
         logger.debug(f"[VisionProcessor] Direct download failed for {url[:70]}: {e}")
 

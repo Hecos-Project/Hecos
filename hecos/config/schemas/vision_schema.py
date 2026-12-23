@@ -97,7 +97,7 @@ class VisionCameraSourceConfig(BaseModel):
 
 
 class VisionIgnoredZoneConfig(BaseModel):
-    """Normalized camera-space rectangle masked out as a known false-positive zone (e.g. mirror, reflection, poster)."""
+    """Normalized camera-space rectangle or polygon masked out as a known false-positive / privacy zone (e.g. mirror, TV, poster)."""
     id: str = Field(min_length=1, max_length=64)
     camera_id: str = Field(default="", description="Optional camera ID filter; empty = applies to active/all cameras")
     label: str = Field(default="False Positive Zone", max_length=120)
@@ -105,9 +105,51 @@ class VisionIgnoredZoneConfig(BaseModel):
         min_length=4, max_length=4,
         description="Normalized [x, y, w, h] coordinates in camera frame space [0.0 .. 1.0]",
     )
+    polygon: List[List[float]] = Field(
+        default_factory=list,
+        description="Optional normalized contour polygon [[x, y], ...] for exact shape masking",
+    )
+    privacy_blur: bool = Field(default=False, description="Visually obscure/blur this zone on live stage & recordings")
     ignore_faces: bool = Field(default=True)
     ignore_objects: bool = Field(default=True)
     ignore_motion: bool = Field(default=True)
+
+
+def _point_in_polygon(px: float, py: float, poly: Any) -> bool:
+    """Fast 2D ray-casting point-in-polygon test on normalized [[x, y], ...] vertices."""
+    if not poly or len(poly) < 3:
+        return False
+    inside = False
+    n = len(poly)
+    j = n - 1
+    for i in range(n):
+        try:
+            xi, yi = float(poly[i][0]), float(poly[i][1])
+            xj, yj = float(poly[j][0]), float(poly[j][1])
+        except Exception:
+            return False
+        if ((yi > py) != (yj > py)) and (px < (xj - xi) * (py - yi) / ((yj - yi) or 1e-12) + xi):
+            inside = not inside
+        j = i
+    return inside
+
+
+_LOCAL_PRIMARY_CAMERA_IDS = frozenset({
+    "browser", "browser_relay", "browser_upload",
+    "usb_0", "usb0", "local", "default",
+    "webcam", "webcam_feed", "webcam_feed_pro",
+})
+
+
+def camera_ids_compatible(zone_cam: str, frame_cam: str) -> bool:
+    """Return True if an ignored zone's camera_id applies to the given captured frame source_id."""
+    zc = str(zone_cam or "").strip().lower()
+    fc = str(frame_cam or "").strip().lower()
+    if not zc or not fc or zc == fc:
+        return True
+    if zc in _LOCAL_PRIMARY_CAMERA_IDS and fc in _LOCAL_PRIMARY_CAMERA_IDS:
+        return True
+    return False
 
 
 def match_ignored_zone(
@@ -135,7 +177,16 @@ def match_ignored_zone(
         if not bool(z_get(flag_key, True)):
             continue
         z_cam = str(z_get("camera_id", "") or "").strip().lower()
-        if z_cam and cam and z_cam != cam:
+        if not camera_ids_compatible(z_cam, cam):
+            continue
+        z_poly = z_get("polygon", None)
+        if z_poly and len(z_poly) >= 3:
+            if _point_in_polygon(cx, cy, z_poly):
+                return zone
+            # Also check 4 box corners against polygon (2+ corners inside = masked)
+            corners = ((bx, by), (bx + bw, by), (bx + bw, by + bh), (bx, by + bh))
+            if sum(1 for (qx, qy) in corners if _point_in_polygon(qx, qy, z_poly)) >= 2:
+                return zone
             continue
         zb = z_get("norm_bbox", None)
         if not zb or len(zb) < 4:
@@ -517,6 +568,10 @@ class VisionOpticalHudConfig(BaseModel):
         default=False,
         description="Run local CPU multi-object detection (YOLOv8n ONNX) to draw labeled tracking reticles across visible objects and people",
     )
+    show_person_body: bool = Field(
+        default=True,
+        description="Include YOLO full-body 'person' tracking boxes alongside face reticles (turn off at desk to show only face + non-person objects)",
+    )
     object_det_confidence: float = Field(
         default=0.42, ge=0.15, le=0.90,
         description="Minimum confidence score (0.15-0.90) for local YOLOv8n multi-object tracking reticles",
@@ -644,6 +699,41 @@ class VisionRecordingConfig(BaseModel):
     )
 
 
+class VisionEpisodesConfig(BaseModel):
+    """Configuration for Episode / Watch Mode inside LiveVisionWatcher (full-res frame-by-frame scene tracking)."""
+    enabled: bool = Field(
+        default=True,
+        description="Enable Episode / Watch Mode (double-press SNAP / F2 or /watch start|stop)",
+    )
+    delivery_mode: Literal["chat_message", "proactive_companion", "both"] = Field(
+        default="chat_message",
+        description="Where the final episode summary is delivered: 'chat_message' (default), 'proactive_companion', or 'both'",
+    )
+    auto_record_on_alert: bool = Field(
+        default=False,
+        description="Opt-in: automatically start NVR MP4 recording when an alert/high-risk episode opens",
+    )
+    auto_escalate: bool = Field(
+        default=True,
+        description="Automatically open an episode when Live Vision detects an alert or critical event",
+    )
+    watch_min_vlm_sec: float = Field(
+        default=0.8, ge=0.2, le=10.0,
+        description="Minimum gap between consecutive full-resolution VLM frame inspections while Watch Mode is active",
+    )
+    auto_end_idle_sec: float = Field(
+        default=90.0, ge=20.0, le=600.0,
+        description="Auto-close an active episode after N seconds with no camera activity",
+    )
+    double_press_ms: int = Field(
+        default=320, ge=180, le=500,
+        description="Double-click / double-F2 detection window on the SNAP button and F2 shortcut (ms)",
+    )
+
+    class Config:
+        extra = "ignore"
+
+
 class VisionConfig(BaseModel):
     """Root schema for config/vision.yaml (Multimodal Perception + Shared Vision Core)."""
     enabled: bool = Field(default=True, description="Master switch for vision / multimodal perception")
@@ -664,6 +754,7 @@ class VisionConfig(BaseModel):
     optical_hud: VisionOpticalHudConfig = Field(default_factory=VisionOpticalHudConfig)
     instant_read: VisionInstantReadConfig = Field(default_factory=VisionInstantReadConfig)
     recording: VisionRecordingConfig = Field(default_factory=VisionRecordingConfig)
+    episodes: VisionEpisodesConfig = Field(default_factory=VisionEpisodesConfig)
     anti_hallucination_guard_enabled: bool = Field(
         default=True,
         description="Inject strict visual-grounding and anti-hallucination rules across Vision Bridge, Native Chat Vision, Live Vision, and Instant Optical Read"

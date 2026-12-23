@@ -40,9 +40,16 @@ from hecos.core.proactive.events.catalog_sentinel import (
     EVT_SYS_VRAM_CRITICAL,
     SENTINEL_EVENT_CATALOG,
 )
+from hecos.core.proactive.events.catalog_audio import (
+    AUDIO_EVENT_CATALOG,
+    EVT_AUDIO_AMBIENT_ALERT,
+    EVT_AUDIO_AMBIENT_REACTION,
+)
 from hecos.core.proactive.events.catalog_vision import (
     EVT_VISION_CHANGED,
     EVT_VISION_LEFT,
+    EVT_VISION_EPISODE_ENDED,
+    EVT_VISION_EPISODE_STARTED,
     EVT_VISION_LIVE_ALERT,
     EVT_VISION_LIVE_COMMENTARY,
     EVT_VISION_LIVE_INTERACTION,
@@ -62,6 +69,7 @@ PROACTIVE_PREFIXES: Tuple[str, ...] = (
     "routine.",
     "custom.",
     "vision.",
+    "audio.",
     "hpm.",
 )
 
@@ -131,6 +139,14 @@ CATEGORY_CATALOG: Dict[str, Dict[str, Any]] = {
         "label_it": "Visione & Identità",
         "label_es": "Visión e Identidad",
     },
+    "audio": {
+        "order": 9,
+        "icon": "fa-wave-square",
+        "color": "#a78bfa",
+        "label_en": "Audio Perception & Ambient",
+        "label_it": "Percezione Audio & Ambiente",
+        "label_es": "Percepción de Audio y Ambiente",
+    },
     "other": {
         "order": 99,
         "icon": "fa-bolt",
@@ -145,6 +161,7 @@ BUILTIN_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
     **SENTINEL_EVENT_CATALOG,
     **CARE_EVENT_CATALOG,
     **VISION_EVENT_CATALOG,
+    **AUDIO_EVENT_CATALOG,
 }
 
 __all__ = [
@@ -178,8 +195,12 @@ __all__ = [
     "EVT_SYS_THERMAL_HIGH",
     "EVT_SYS_USB_MOUNTED",
     "EVT_SYS_VRAM_CRITICAL",
+    "EVT_AUDIO_AMBIENT_ALERT",
+    "EVT_AUDIO_AMBIENT_REACTION",
     "EVT_VISION_CHANGED",
     "EVT_VISION_LEFT",
+    "EVT_VISION_EPISODE_STARTED",
+    "EVT_VISION_EPISODE_ENDED",
     "EVT_VISION_LIVE_ALERT",
     "EVT_VISION_LIVE_COMMENTARY",
     "EVT_VISION_LIVE_INTERACTION",

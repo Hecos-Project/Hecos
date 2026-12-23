@@ -132,11 +132,11 @@
                     </div>
                     ${!isPopoutWin ? `
                     <label class="hbs-presenter-ctrl-label" title="Remember height and max lines for next sessions">
-                        <input type="checkbox" id="hbs-presenter-remember-size" ${uiState.save ? 'checked' : ''} onchange="window.Presenter.saveUIState()"> Save UI
+                        <input type="checkbox" id="hbs-presenter-remember-size" ${uiState.save ? 'checked' : ''} onchange="window.Presenter.saveUIState({ immediate: true })"> Save UI
                     </label>
                     <div class="hbs-presenter-max-lines-box">
                         <span>Max lines:</span>
-                        <input type="number" id="hbs-presenter-max-lines" class="presenter-dark-input" value="${uiState.lines}" min="1" max="500" onchange="window.Presenter.saveUIState(); window.Presenter.adaptHeight();">
+                        <input type="number" id="hbs-presenter-max-lines" class="presenter-dark-input" value="${uiState.lines}" min="1" max="500" onchange="window.Presenter.adaptHeight()">
                         <button onclick="window.Presenter.adaptHeight()" title="Fit height to visible lines">Adapt</button>
                     </div>` : ''}
                     <button id="hbs-presenter-reset-btn" onclick="window.Presenter.resetFeed(event)" title="Reset &amp; reload Presenter feed" style="background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1); color: var(--muted); font-size: 10px; padding: 2px 8px; border-radius: 3px; cursor: pointer; display:flex; align-items:center; gap:4px; transition: all 0.2s; white-space:nowrap; flex-shrink:0;" onmouseover="this.style.background='rgba(255,255,255,0.15)'; this.style.color='var(--text)';" onmouseout="this.style.background='rgba(255,255,255,0.07)'; this.style.color='var(--muted)';">
@@ -198,38 +198,39 @@
                 </div>
             </div>
 
-            <div class="hbs-presenter-body" style="${(!isPopoutWin && !isMobileView) ? 'height:' + initialBodyPx + 'px;' : 'height: auto;'}"></div>
+            <div class="hbs-presenter-body" style="${(!isPopoutWin && !isMobileView) ? 'flex:0 0 auto; overflow-y:auto; height:' + initialBodyPx + 'px; max-height:' + initialBodyPx + 'px;' : 'height: auto;'}"></div>
             <div class="hbs-presenter-footer" style="display:none;"></div>
             ${!isPopoutWin && !isNetSearch ? '<div id="hbs-presenter-resize-handle" class="hbs-presenter-resize-handle" title="Resize window"></div>' : ''}
         `;
 
         const bodyEl = container.querySelector('.hbs-presenter-body');
         if (bodyEl && !isPopoutWin) {
-            let lastObservedH = (uiState.height >= 44) ? uiState.height : 0;
-            let roTimer = null;
-            const ro = new ResizeObserver(() => {
-                if (container.classList.contains('hbs-presenter-floating')) return;
-                if (container.classList.contains('hbs-presenter-popout-hidden')) return;
-                if (container.classList.contains('collapsed')) return;
-                if (!container.classList.contains('active')) return;
+            // Only persist resized height after an actual USER drag — never on boot/reflow/style switch!
+            let _userResizing = false;
+            const _markResizeStart = () => {
+                _userResizing = true;
+                bodyEl.style.maxHeight = '';
+            };
+            const _markResizeEnd = () => {
+                if (!_userResizing) return;
+                _userResizing = false;
+                if (container.classList.contains('hbs-presenter-floating') ||
+                    container.classList.contains('hbs-presenter-popout-hidden') ||
+                    container.classList.contains('collapsed') ||
+                    !container.classList.contains('active')) return;
                 const h = Math.round(bodyEl.offsetHeight || 0);
-                // Never overwrite saved height with 0 / collapsed / transient tiny measurements
-                if (h < 44) return;
-                if (lastObservedH && Math.abs(h - lastObservedH) < 2) return;
-                lastObservedH = h;
-                if (!document.getElementById('hbs-presenter-remember-size')?.checked) return;
-                if (roTimer) clearTimeout(roTimer);
-                roTimer = setTimeout(() => {
-                    if (container.classList.contains('hbs-presenter-floating') ||
-                        container.classList.contains('collapsed') ||
-                        !container.classList.contains('active')) return;
-                    const stableH = Math.round(bodyEl.offsetHeight || 0);
-                    if (stableH >= 44) {
-                        window.Presenter.saveUIState({ heightOverride: stableH });
+                if (h >= 44) {
+                    bodyEl.style.maxHeight = h + 'px';
+                    if (document.getElementById('hbs-presenter-remember-size')?.checked) {
+                        window.Presenter.saveUIState({ heightOverride: h, immediate: true });
                     }
-                }, 180);
-            });
-            ro.observe(bodyEl);
+                }
+            };
+            bodyEl.addEventListener('pointerdown', _markResizeStart);
+            const rHandle = container.querySelector('#hbs-presenter-resize-handle');
+            if (rHandle) rHandle.addEventListener('pointerdown', _markResizeStart);
+            window.addEventListener('pointerup', _markResizeEnd);
+            window.addEventListener('pointercancel', _markResizeEnd);
         }
         updateModeUI(state.mode || 'notifications');
         updateFeedStyleUI(state.feedStyle || 'console');

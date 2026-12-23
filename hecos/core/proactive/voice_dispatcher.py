@@ -245,6 +245,11 @@ class ProactiveVoiceDispatcher:
                 more_queued = len(cls._pc_queue) > 0
             if not more_queued:
                 cls._set_backend_speaking(False)
+                try:
+                    from hecos.core.audio.perception import get_audio_perception
+                    get_audio_perception().mark_tts_finished()
+                except Exception:
+                    pass
 
     @classmethod
     def _is_user_ptt_active(cls) -> bool:

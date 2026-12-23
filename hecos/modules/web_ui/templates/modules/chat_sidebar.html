@@ -118,7 +118,7 @@
       <button class="audio-toggle-btn off" id="vision-profile-btn" onclick="cycleVisionProfile && cycleVisionProfile()" title="Live Vision Reactivity (Quiet / Balanced / Live)">
         <i class="fas fa-bolt"></i> <span id="vision-profile-label">BAL</span>
       </button>
-      <button class="audio-toggle-btn off" id="vision-instant-btn" onclick="triggerInstantVisionRead && triggerInstantVisionRead()" title="Instant Optical Read — Capture &amp; inspect camera frame [F2]">
+      <button class="audio-toggle-btn off" id="vision-instant-btn" onclick="window.handleVisionSnapPress ? window.handleVisionSnapPress() : (window.triggerInstantVisionRead && window.triggerInstantVisionRead())" title="Instant Optical Read — 1× Snap · 2× Watch Mode (Follow Whole Scene) [F2]">
         <i class="fas fa-crosshairs" id="vision-instant-icon"></i> <span id="vision-instant-label">SNAP</span>
       </button>
     </div>

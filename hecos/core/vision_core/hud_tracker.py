@@ -15,6 +15,7 @@ from hecos.core.vision_core.monitor import get_vision_monitor
 def run_hud_tracker_loop(service: Any) -> None:
     """Continuously scan for object & motion reticles while Optical HUD overlays are active."""
     from hecos.config.schemas.vision_schema import match_ignored_zone
+    from hecos.core.vision_core.contour_mask import apply_ignored_zones_mask
     from hecos.core.vision_core.scene.motion_detector import (
         compute_frame_motion_score,
         compute_motion_regions,
@@ -42,16 +43,35 @@ def run_hud_tracker_loop(service: Any) -> None:
                 try:
                     ignored = list(getattr(getattr(cfg, "camera_hub", None), "ignored_zones", []) or [])
                     if do_obj:
-                        objs = get_object_detector().detect(
+                        detect_bgr, applied_mask_ids = apply_ignored_zones_mask(
                             frame.bgr,
+                            ignored,
+                            camera_id=frame.source_id,
+                            kind="object",
+                        )
+                        objs = get_object_detector().detect(
+                            detect_bgr,
                             conf_threshold=float(getattr(hud, "object_det_confidence", 0.42) or 0.42),
                             allowed_classes=list(getattr(hud, "object_det_classes", []) or []),
                         )
+                        if not bool(getattr(hud, "show_person_body", True)):
+                            objs = [o for o in objs if str(o.get("label") or "").strip().lower() != "person"]
+                        blocked_ids = []
                         if ignored:
-                            objs = [
-                                o for o in objs
-                                if match_ignored_zone(o.get("norm_bbox"), ignored, camera_id=frame.source_id, kind="object") is None
-                            ]
+                            kept_objs = []
+                            for o in objs:
+                                z_hit = match_ignored_zone(o.get("norm_bbox"), ignored, camera_id=frame.source_id, kind="object")
+                                if z_hit is not None:
+                                    zid = z_hit.get("id") if isinstance(z_hit, dict) else getattr(z_hit, "id", "")
+                                    if zid:
+                                        blocked_ids.append(str(zid))
+                                else:
+                                    kept_objs.append(o)
+                            objs = kept_objs
+                        get_vision_monitor().record_mask_activity(
+                            applied_zone_ids=applied_mask_ids,
+                            blocked_zone_ids=blocked_ids,
+                        )
                         get_vision_monitor().record_object_detections(
                             camera_id=frame.source_id,
                             objects=objs,

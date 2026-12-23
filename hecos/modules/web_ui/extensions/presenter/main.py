@@ -55,6 +55,11 @@ def init_routes(app, root_dir: str = None):
     else:
         from .engine import get_engine
         get_engine().start()
+        try:
+            from .log_bridge import install_presenter_log_bridge
+            install_presenter_log_bridge()
+        except Exception as _lb_err:
+            logger.debug(f"[Presenter] Log bridge setup skipped: {_lb_err}")
         logger.info(f"[Presenter] Engine started (chat_mode={cfg.chat_mode}, search_mode={cfg.search_mode}).")
     
     _static_dir = os.path.join(os.path.dirname(__file__), "static")

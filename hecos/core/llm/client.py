@@ -207,7 +207,20 @@ def generate(
             if "401" in error_msg or "403" in error_msg or "429" in error_msg:
                 continue
 
-            if backend_type == "ollama" and ("Connection" in error_type or "ConnectError" in error_type or "connection refused" in error_msg.lower() or "target machine actively refused it" in error_msg.lower()):
+            _is_http_err = (
+                error_type == "HTTPError"
+                or any(code in error_msg for code in ("400 Server Error", "400 Client Error", "404 ", "413 ", "422 ", "500 Server Error", "503 "))
+            )
+            if (
+                backend_type == "ollama"
+                and not _is_http_err
+                and (
+                    "Connection" in error_type
+                    or "ConnectError" in error_type
+                    or "connection refused" in error_msg.lower()
+                    or "target machine actively refused it" in error_msg.lower()
+                )
+            ):
                 _url = params.get("api_base", "http://localhost:11434")
                 return (
                     f"⚠️ **Ollama Connection Failed**\n"

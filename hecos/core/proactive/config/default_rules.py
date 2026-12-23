@@ -7,6 +7,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Dict
 
 from hecos.core.proactive.events_catalog import (
+    EVT_AUDIO_AMBIENT_ALERT,
+    EVT_AUDIO_AMBIENT_REACTION,
     EVT_CARE_ANTISCAM,
     EVT_CARE_EVENING_CALM,
     EVT_CARE_HYDRATION,
@@ -305,6 +307,20 @@ def build_default_rules() -> Dict[str, "RuleConfig"]:
             severity="info",
             cooldown_sec=43200,
             channels=["webui_toast"],
+            fallback_template="",
+        ),
+        EVT_AUDIO_AMBIENT_REACTION: RuleConfig(
+            enabled=True,
+            severity="info",
+            cooldown_sec=20,
+            channels=["voice_tts", "webui_chat", "webui_toast"],
+            fallback_template="",
+        ),
+        EVT_AUDIO_AMBIENT_ALERT: RuleConfig(
+            enabled=True,
+            severity="critical",
+            cooldown_sec=8,
+            channels=["voice_tts", "webui_chat", "webui_toast"],
             fallback_template="",
         ),
     }

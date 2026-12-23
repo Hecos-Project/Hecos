@@ -36,6 +36,7 @@ def compute_frame_motion_score(
             return 1.0, blurred
         diff = np.abs(blurred.astype(np.float32) - prev_gray.astype(np.float32))
         if ignored_zones:
+            from hecos.config.schemas.vision_schema import camera_ids_compatible
             gh, gw = diff.shape[:2]
             cam = str(camera_id or "").strip().lower()
             for zone in ignored_zones:
@@ -43,7 +44,15 @@ def compute_frame_motion_score(
                 if not bool(z_get("ignore_motion", True)):
                     continue
                 z_cam = str(z_get("camera_id", "") or "").strip().lower()
-                if z_cam and cam and z_cam != cam:
+                if not camera_ids_compatible(z_cam, cam):
+                    continue
+                z_poly = z_get("polygon", None)
+                if z_poly and len(z_poly) >= 3:
+                    pts = np.array(
+                        [[int(round(max(0.0, min(1.0, float(p[0]))) * gw)), int(round(max(0.0, min(1.0, float(p[1]))) * gh))] for p in z_poly],
+                        dtype=np.int32,
+                    )
+                    cv2.fillPoly(diff, [pts], 0.0)
                     continue
                 zb = z_get("norm_bbox", None)
                 if zb and len(zb) >= 4:

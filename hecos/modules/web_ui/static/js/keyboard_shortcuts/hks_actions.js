@@ -69,13 +69,15 @@
 
         {
             id: 'vision.instant_read',
-            label: 'Instant Optical Read',
+            label: 'Instant Optical Read / Watch Mode',
             icon: 'fas fa-crosshairs',
             category: 'chat',
-            description: 'Stop active responses, capture a camera frame, and inspect visible text or objects immediately',
+            description: '1× press: Snap single frame · 2× press: Toggle Episode Watch Mode (follow whole scene & summarize)',
             contexts: ['global', 'chat', 'hub', 'home'],
             handler: function () {
-                if (typeof window.triggerInstantVisionRead === 'function') {
+                if (typeof window.handleVisionSnapPress === 'function') {
+                    window.handleVisionSnapPress();
+                } else if (typeof window.triggerInstantVisionRead === 'function') {
                     window.triggerInstantVisionRead();
                 } else {
                     fetch('/api/ext/vision_core/instant-read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});

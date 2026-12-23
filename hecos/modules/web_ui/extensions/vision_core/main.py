@@ -30,6 +30,9 @@ from hecos.core.vision_core.identity.model_manager import (
 )
 from hecos.core.vision_core.monitor import get_vision_monitor
 from hecos.core.vision_core.presets import list_vision_presets
+from hecos.modules.web_ui.extensions.vision_core.routes_episodes import (
+    init_vision_episode_routes,
+)
 from hecos.modules.web_ui.extensions.vision_core.routes_identity import (
     init_vision_identity_routes,
 )
@@ -383,3 +386,4 @@ def init_routes(app):
 
     init_vision_preset_routes(app)
     init_vision_recording_routes(app)
+    init_vision_episode_routes(app)

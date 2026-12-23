@@ -153,6 +153,7 @@ class LiveVisionWatcher(_LiveWatcherTickMixin):
         emit_event_fn: Optional[Callable[..., Any]] = None,
         on_motion_frame_fn: Optional[Callable[[str, Any], Any]] = None,
         on_motion_hit_fn: Optional[Callable[[str], Any]] = None,
+        episode_manager: Any = None,
     ) -> None:
         self._get_cfg = get_cfg_fn
         self._capture_fn = capture_fn or capture_ephemeral_frame
@@ -162,6 +163,7 @@ class LiveVisionWatcher(_LiveWatcherTickMixin):
         self._emit_fn = emit_event_fn or event_bus.emit
         self._on_motion_frame_fn = on_motion_frame_fn
         self._on_motion_hit_fn = on_motion_hit_fn
+        self._episode_manager = episode_manager
 
         self._lock = threading.RLock()
         self._stop_ev = threading.Event()
@@ -409,6 +411,7 @@ class LiveVisionWatcher(_LiveWatcherTickMixin):
                 "last_error": self._last_status_error,
                 "total_vlm_calls": self._total_vlm_calls,
                 "total_events_emitted": self._total_events_emitted,
+                "episode_status": self._episode_manager.get_status() if self._episode_manager is not None else {"watching": False, "state": "idle"},
             }
 
     def _run_loop(self) -> None:
@@ -417,12 +420,16 @@ class LiveVisionWatcher(_LiveWatcherTickMixin):
             live_cfg = cfg.live_vision
             tuning = self.resolve_tuning(live_cfg)
             cams = self.resolve_watched_cameras(cfg)
-            step_wait = max(0.8, float(tuning["poll_sec"]) / max(1, len(cams)))
+            step_wait = (
+                0.35
+                if (self._episode_manager is not None and self._episode_manager.is_watching())
+                else max(0.8, float(tuning["poll_sec"]) / max(1, len(cams)))
+            )
             try:
                 can_run = (
                     cfg.enabled
                     and cfg.optical_privacy.shutter_open
-                    and live_cfg.enabled
+                    and (live_cfg.enabled or (self._episode_manager is not None and self._episode_manager.is_watching()))
                     and not (cfg.optical_privacy.pause_in_incognito and is_incognito())
                 )
                 if can_run:

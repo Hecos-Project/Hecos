@@ -1,0 +1,90 @@
+<div class="card" id="audio-sources-card">
+  <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+    <div><i class="fas fa-satellite-dish"></i> Audio Input Sources &amp; Satellites <span style="font-size:11px; font-weight:400; color:var(--muted);">(PC · USB · Bluetooth · Phone · Watch · ESP32)</span></div>
+    <span id="as-sat-pill" class="badge-pill badge-neutral">Web Satellite: OFF</span>
+  </div>
+  <p style="font-size:12px; color:var(--muted); margin-bottom:14px;">
+    Select which local microphone listens on this PC, enable continuous listening from your phone/browser with native echo cancellation,
+    or register external devices (smartwatch shortcuts, ESP32, LAN webhooks) routed through the same Wake Word, Alert Keywords &amp; Journal pipeline.
+  </p>
+
+  <!-- 1. Local PC / USB / Webcam / Bluetooth HFP Microphone -->
+  <div class="grid-2" style="margin-bottom:14px;">
+    <div class="field">
+      <label><i class="fas fa-microphone"></i> Active Local Input Device (PC / USB / BT)</label>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <select id="as-local-mic" style="flex:1;" onchange="if(window.asSelectLocalMic) window.asSelectLocalMic(this.value)">
+          <option value="default">System Default Microphone (OS)</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="if(window.asRefreshSources) window.asRefreshSources()" title="Re-scan connected PC / USB / Bluetooth microphones">
+          <i class="fas fa-sync-alt"></i>
+        </button>
+      </div>
+      <div id="as-local-info" style="font-size:10.5px; color:var(--muted); margin-top:4px;">Automatically falls back to OS default if a USB/Bluetooth mic is disconnected.</div>
+    </div>
+
+    <!-- 2. Browser / Phone Web Satellite (uses WebRTC echoCancellation: true!) -->
+    <div class="field">
+      <label><i class="fas fa-mobile-alt"></i> This Browser / Phone as Wake Word Satellite</label>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <input type="text" id="as-sat-name" value="" placeholder="Device label (e.g. Phone, Tablet)" style="flex:1; min-width:130px;">
+        <button type="button" class="btn btn-secondary btn-sm" id="as-sat-toggle-btn" onclick="if(window.asToggleWebSatellite) window.asToggleWebSatellite()">
+          <i class="fas fa-broadcast-tower"></i> Start Satellite
+        </button>
+      </div>
+      <div id="as-sat-info" style="font-size:10.5px; color:var(--muted); margin-top:4px;">
+        Uses browser hardware/WebRTC echo cancellation (<code>echoCancellation: true</code>) and sends speech bursts to <code>/api/audio/sources/ingest</code>.
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Registered Remote / Manual Satellites & Webhook Endpoint -->
+  <div style="padding-top:12px; border-top:1px solid var(--border);">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+      <div style="font-size:12px; font-weight:600; color:var(--text);">
+        <i class="fas fa-network-wired"></i> Registered Satellites &amp; Manual Devices
+        <span style="font-size:10.5px; font-weight:400; color:var(--muted); margin-left:6px;">Ingest URL: <code id="as-ingest-url">/api/audio/sources/ingest</code></span>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="if(window.asToggleAddForm) window.asToggleAddForm()">
+        <i class="fas fa-plus"></i> Add Device
+      </button>
+    </div>
+
+    <div id="as-add-form" style="display:none; padding:10px; margin-bottom:10px; border:1px solid var(--border); border-radius:8px; background:rgba(0,0,0,0.2);">
+      <div class="grid-3" style="gap:8px;">
+        <div class="field" style="margin:0;">
+          <label>Device Name / ID</label>
+          <input type="text" id="as-new-name" placeholder="e.g. Watch Shortcut">
+        </div>
+        <div class="field" style="margin:0;">
+          <label>Type</label>
+          <select id="as-new-kind">
+            <option value="web_satellite">Web Satellite (Phone / Tablet)</option>
+            <option value="smartwatch">Smartwatch (App / Shortcut)</option>
+            <option value="webhook">HTTP Webhook (Tasker / curl)</option>
+            <option value="esp32">ESP32 / LAN Mic</option>
+            <option value="bluetooth">Bluetooth Device</option>
+          </select>
+        </div>
+        <div class="field" style="margin:0;">
+          <label>Bearer Token (optional)</label>
+          <input type="text" id="as-new-token" placeholder="Leave blank for LAN open">
+        </div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px;">
+        <div style="display:flex; gap:12px; font-size:11px; color:var(--muted);">
+          <label style="display:inline-flex; gap:4px; align-items:center; margin:0;"><input type="checkbox" id="as-new-wake" checked> Wake Word</label>
+          <label style="display:inline-flex; gap:4px; align-items:center; margin:0;"><input type="checkbox" id="as-new-alerts" checked> Alerts</label>
+          <label style="display:inline-flex; gap:4px; align-items:center; margin:0;"><input type="checkbox" id="as-new-vision" checked> Share w/ Vision</label>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="if(window.asSaveNewDevice) window.asSaveNewDevice()">
+          <i class="fas fa-save"></i> Save Device
+        </button>
+      </div>
+    </div>
+
+    <div id="as-devices-list" style="display:flex; flex-direction:column; gap:6px; font-size:11.5px;">
+      <div style="color:var(--muted); padding:6px;">No remote satellites registered yet. Start Satellite on your phone/browser or click Add Device.</div>
+    </div>
+  </div>
+</div>

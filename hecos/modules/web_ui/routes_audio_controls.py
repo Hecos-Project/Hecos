@@ -38,9 +38,16 @@ def register_audio_controls_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
             src_lbl = str(data.get("source") or "").strip()
             if src_lbl:
                 sm.speaking_source = src_lbl
+            spoken_text = str(data.get("text") or "").strip()
+            if spoken_text:
+                try:
+                    from hecos.core.audio.perception import get_audio_perception
+                    get_audio_perception().record_tts_text(spoken_text)
+                except Exception:
+                    pass
             logger.debug(
                 f"[WebUI] Audio speaking started (session={getattr(sm, 'speaking_session_id', None)}, "
-                f"source={getattr(sm, 'speaking_source', 'chat')}), pausing system mic."
+                f"source={getattr(sm, 'speaking_source', 'chat')})."
             )
             if _speaking_timer:
                 try:
@@ -82,6 +89,11 @@ def register_audio_controls_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
             sm.speaking_session_id = None
             sm.speaking_persona = ""
             sm.speaking_source = ""
+            try:
+                from hecos.core.audio.perception import get_audio_perception
+                get_audio_perception().mark_tts_finished()
+            except Exception:
+                pass
             logger.debug("[WebUI] Audio speaking stopped on browser, resuming system mic.")
         return jsonify({"ok": True})
 

@@ -41,6 +41,9 @@ class VisionMonitorHub:
         self._motion_regions: List[Dict[str, Any]] = []
         self._objects: List[Dict[str, Any]] = []
         self._objects_updated_ts: float = 0.0
+        self._mask_active_zone_ids: List[str] = []
+        self._mask_blocked_by_zone: Dict[str, int] = {}
+        self._mask_updated_ts: float = 0.0
         self._motion: Dict[str, Any] = {
             "score": 0.0,
             "threshold": 0.024,
@@ -419,6 +422,25 @@ class VisionMonitorHub:
                     camera_id=camera_id,
                 )
 
+    def record_mask_activity(
+        self,
+        applied_zone_ids: Optional[List[str]] = None,
+        blocked_zone_ids: Optional[List[str]] = None,
+    ) -> None:
+        """Track which ignored zones are actively masking the live vision feed and count suppressed hits."""
+        with self._lock:
+            now_w = time.time()
+            if applied_zone_ids is not None:
+                self._mask_active_zone_ids = list(dict.fromkeys(str(z) for z in applied_zone_ids if z))
+                self._mask_updated_ts = now_w
+            if blocked_zone_ids:
+                for zid in blocked_zone_ids:
+                    if not zid:
+                        continue
+                    key = str(zid)
+                    self._mask_blocked_by_zone[key] = int(self._mask_blocked_by_zone.get(key, 0)) + 1
+                self._mask_updated_ts = now_w
+
     def get_cmd_seq(self) -> int:
         with self._lock:
             return self._cmd_seq
@@ -558,6 +580,9 @@ class VisionMonitorHub:
             active_motion_regions = list(self._motion_regions) if motion_fresh else []
             obj_fresh = (now_w - self._objects_updated_ts) <= 6.0
             active_objects = list(self._objects) if obj_fresh else []
+            mask_fresh = (now_w - self._mask_updated_ts) <= 10.0
+            mask_active_ids = list(self._mask_active_zone_ids) if mask_fresh else []
+            mask_blocked = dict(self._mask_blocked_by_zone)
             ev_list = [e for e in self._events if int(e.get("seq", 0)) > int(since_seq)]
             if max_events > 0 and len(ev_list) > max_events:
                 ev_list = ev_list[-max_events:]
@@ -579,6 +604,11 @@ class VisionMonitorHub:
                 "phantom_faces": active_phantoms,
                 "motion_regions": active_motion_regions,
                 "objects": active_objects,
+                "mask_stats": {
+                    "active_zone_ids": mask_active_ids,
+                    "blocked_by_zone": mask_blocked,
+                    "total_blocked": sum(mask_blocked.values()),
+                },
                 "motion": dict(self._motion),
                 "vlm": dict(self._vlm),
                 "events": ev_list,

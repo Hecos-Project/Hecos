@@ -82,8 +82,9 @@ window._HBSPresenterCreateCore = function (ctx) {
             msgEl.appendChild(line);
             msgEl.scrollTop = msgEl.scrollHeight;
 
-            if (window.getPresenter().trimFeed) {
-                window.getPresenter().trimFeed();
+            const _p = (typeof getPresenter === 'function' ? getPresenter() : window.Presenter);
+            if (_p && typeof _p.trimFeed === 'function') {
+                _p.trimFeed();
             }
             _saveCurrentSessionFeed();
         }

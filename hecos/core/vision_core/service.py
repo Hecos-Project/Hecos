@@ -62,11 +62,18 @@ class VisionCoreService(_VisionFaceIdentityMixin):
             get_cfg_fn=lambda: self.get_config(),
         )
         self._recorder = VideoRecorderManager(get_cfg_fn=lambda: self.get_config())
+        from hecos.core.vision_core.scene.episode_manager import EpisodeManager
+        self.episodes = EpisodeManager(
+            get_cfg_fn=lambda: self.get_config(),
+            recorder=self._recorder,
+            enable_live_fn=lambda en: self.set_live_vision_enabled(en, open_shutter=en),
+        )
         self._live_watcher = LiveVisionWatcher(
             get_cfg_fn=lambda: self.get_config(),
             get_viewer_fn=lambda: self._tracker.get_state(),
             on_motion_frame_fn=self._recorder.push_preroll_frame,
             on_motion_hit_fn=lambda cid: self._recorder.notify_event_trigger("motion", camera_id=cid),
+            episode_manager=self.episodes,
         )
         self._hud_stop_ev = threading.Event()
         self._hud_thread: Optional[threading.Thread] = None
@@ -116,7 +123,7 @@ class VisionCoreService(_VisionFaceIdentityMixin):
         should_run_live = (
             cfg.enabled
             and cfg.optical_privacy.shutter_open
-            and cfg.live_vision.enabled
+            and (cfg.live_vision.enabled or self.episodes.is_watching())
         )
         if should_run_live:
             self._live_watcher.start()
@@ -211,6 +218,7 @@ class VisionCoreService(_VisionFaceIdentityMixin):
                 "error": "incognito_active",
                 "message": "Cannot enable Live Vision while Incognito mode is active.",
                 "live_vision": self._live_watcher.get_status(),
+            "episodes": self.episodes.get_status(),
             }
 
         patch: Dict[str, Any] = {
@@ -241,6 +249,7 @@ class VisionCoreService(_VisionFaceIdentityMixin):
             "ok": True,
             "enabled": target,
             "live_vision": self._live_watcher.get_status(),
+            "episodes": self.episodes.get_status(),
             "status": self.get_status(probe_cameras=False),
         }
 
@@ -263,6 +272,7 @@ class VisionCoreService(_VisionFaceIdentityMixin):
             ),
             "presence_running": self._tracker.is_running(),
             "live_vision": self._live_watcher.get_status(),
+            "episodes": self.episodes.get_status(),
             "recording": self._recorder.get_status(),
             "models": get_models_status(),
             "object_model": get_object_model_status(),

@@ -1631,7 +1631,7 @@
         "commands": {
             "status": "Returns the current status of the Remote Triggers module and PTT bus."
         },
-        "status": "[REMOTE_TRIGGERS] PTT idle. Last source: keyboard_hotkey.",
+        "status": "[REMOTE_TRIGGERS] PTT idle. Last source: .",
         "example": "",
         "routing_instructions": "",
         "is_class_based": true,
@@ -1865,7 +1865,7 @@
         "slash_commands": []
     },
     "WEBCAM_PRO": {
-        "description": "Pro multi-camera WebRTC & NVR widget + autonomous AI/voice tool suite (`WEBCAM_PRO__*`) and HDCS direct commands (`/cam`, `/camzoom`, `/camphoto`, `/scatta`, `/rec`, `/vlog`, `/playback`, `/clips`, `/hud`).",
+        "description": "Pro multi-camera WebRTC & NVR widget with Smart Masking 2.0 (OpenCV auto-contour, drag/resize, privacy blackout), Sci-Fi Optical Vision Modes (Tactical Red, Thermal, NVG, Cyber Noir), Target Trails, Laser Tripwire, Tactical SFX, VLOG/MP4 recording, AI tools (`WEBCAM_PRO__*`) and HDCS slash commands.",
         "commands": {
             "camera_power": "Turn Webcam Feed Pro camera on/off, check status, or switch video device.",
             "view_control": "Adjust zoom, fit, horizontal mirror, framing, video/log height or collapse, and monitor layout.",
@@ -1878,7 +1878,7 @@
         },
         "status": "ONLINE (DORMANT)",
         "example": "",
-        "routing_instructions": "WEBCAM_PRO CONTROL RULE: When the user asks to control the Webcam Feed widget, turn cameras on/off, switch camera sources, rename cameras (e.g. CAM-01 / Camera Ufficio), zoom, mirror, collapse video/logs, start/stop MP4 video recording or record a VLOG / video diary / video note (use `WEBCAM_PRO__recording_control(action='start', vlog=True, audio=True, title=...)` so mic audio is enabled automatically), switch to Playback mode, find or replay VLOGs/clips by date (e.g. 'today', 'yesterday', 'YYYY-MM-DD') or topic (`WEBCAM_PRO__playback_control` / `WEBCAM_PRO__recordings_library`), or toggle Optical HUD reticles/YOLO objects/motion/privacy shutter, ALWAYS use `WEBCAM_PRO__*` tools. Use `WEBCAM__desktop_screenshot` only when asked to look at the computer screen.",
+        "routing_instructions": "WEBCAM_PRO CONTROL RULE: When the user asks to control the Webcam Feed widget, turn cameras on/off, switch camera sources, rename cameras (e.g. CAM-01 / Camera Ufficio), zoom, mirror, collapse video/logs, start/stop MP4 video recording or record a VLOG / video diary / video note (use `WEBCAM_PRO__recording_control(action='start', vlog=True, audio=True, title=...)` so mic audio is enabled automatically), switch to Playback mode, find or replay VLOGs/clips by date (e.g. 'today', 'yesterday', 'YYYY-MM-DD') or topic (`WEBCAM_PRO__playback_control` / `WEBCAM_PRO__recordings_library`), return to LIVE mode (`WEBCAM_PRO__playback_control(action='live')`), or toggle Optical HUD reticles/YOLO objects/motion/privacy shutter/sci-fi optical modes (`tactical_red`, `thermal`, `nvg`, `cyber_noir`, `normal`)/HUD colors/trails/telemetry/SFX, ALWAYS use `WEBCAM_PRO__*` tools. Use `WEBCAM__desktop_screenshot` only when asked to look at the computer screen.",
         "is_class_based": true,
         "is_lazy": true,
         "icon": "📹",
@@ -1994,9 +1994,9 @@
                     "/camhud",
                     "/hud"
                 ],
-                "description": "Control Optical HUD overlays, YOLO objects, speed & shutter",
-                "usage": "/hud [on|off|reticles|objects|clear|quiet|balanced|live|shutter open|close]",
-                "example": "/hud objects on",
+                "description": "Control Optical HUD overlays, sci-fi vision modes, HUD colors, trails, SFX, YOLO objects & shutter",
+                "usage": "/hud [on|off|optic <normal|red|thermal|nvg|noir>|color <auto|cyan|red|green|amber|white>|trails|telemetry|sfx|blur|reticles|objects|tripwire clear|clear|quiet|balanced|live|shutter open|close]",
+                "example": "/hud optic thermal",
                 "icon": "🎯",
                 "method": "_slash_camhud",
                 "requires_args": false,
@@ -2016,6 +2016,23 @@
                 "example": "/vlog start Morning ideas",
                 "icon": "🎥",
                 "method": "_slash_vlog",
+                "requires_args": false,
+                "args_schema": {
+                    "args": "str?"
+                }
+            },
+            {
+                "id": "camwatch",
+                "manifest_version": "1",
+                "aliases": [
+                    "/watch",
+                    "/episode"
+                ],
+                "description": "Start/stop Episode Watch Mode (follows full scene using 2x2 temporal grids & summarizes on stop)",
+                "usage": "/watch [start [topic]|stop|status]",
+                "example": "/watch start Repairing radio",
+                "icon": "👁️",
+                "method": "_slash_watch",
                 "requires_args": false,
                 "args_schema": {
                     "args": "str?"

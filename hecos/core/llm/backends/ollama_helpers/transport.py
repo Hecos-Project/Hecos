@@ -229,7 +229,7 @@ def post_json_cancellable(
             raise requests.HTTPError(f"{resp.status} Server Error: {resp.reason} for url: {url}")
 
         return json.loads(raw_text) if raw_text.strip() else {}
-    except OllamaAbortedError:
+    except (OllamaAbortedError, requests.HTTPError):
         raise
     except (TimeoutError, socket.timeout, requests.Timeout, OSError, http.client.HTTPException) as exc:
         raise _translate_network_error(exc, eff_event, "Ollama request aborted by user/new turn") from exc
@@ -384,7 +384,7 @@ def post_ollama_chat_stream_cancellable(
             "prompt_eval_count": prompt_eval_count,
             "eval_count": eval_count,
         }
-    except OllamaAbortedError:
+    except (OllamaAbortedError, requests.HTTPError):
         raise
     except (TimeoutError, socket.timeout, requests.Timeout, OSError, http.client.HTTPException) as exc:
         raise _translate_network_error(exc, eff_event, "Ollama stream aborted by user/new turn") from exc

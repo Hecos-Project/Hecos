@@ -64,9 +64,30 @@ def _pcm16_rms(raw_bytes: bytes) -> float:
 def listen(state=None):
     global _is_calibrated, _recognizer, _persistent_source
 
-    # Redundant check: if system is speaking, don't listen at all
-    if (state and state.system_speaking) or voice.is_speaking:
-        return ""
+    try:
+        from hecos.core.audio.device_manager import get_audio_config
+        conf = get_audio_config()
+    except Exception:
+        conf = {}
+
+    try:
+        from hecos.core.audio.perception import get_audio_perception
+        _ap = get_audio_perception()
+    except Exception:
+        _ap = None
+
+    is_ptt_early = state.push_to_talk if state else conf.get("push_to_talk", False)
+    _echo_mode = _ap.get_echo_mode(conf if conf else None) if _ap is not None else "mute_while_speaking"
+    _mute_on_tts = bool(is_ptt_early or _echo_mode == "mute_while_speaking")
+
+    # In mute_while_speaking (or PTT), hard-pause mic capture while TTS is speaking / in echo tail.
+    # In smart_barge_in continuous mode, keep the mic open so the user can interrupt or comment,
+    # and let SemanticEchoGuard filter Hecos's own speaker output after STT.
+    if _mute_on_tts:
+        if (state and state.system_speaking) or voice.is_speaking:
+            return ""
+        if _ap is not None and _ap.is_in_post_tts_cooldown(conf if conf else None):
+            return ""
 
     # If the microphone is MUTED from the UI, completely close the audio stream 
     # so the Windows 11 Privacy Icon disappears completely from the taskbar.
@@ -79,20 +100,36 @@ def listen(state=None):
             _persistent_source = None
         return ""
 
-    try:
-        from hecos.core.audio.device_manager import get_audio_config
-        conf = get_audio_config()
-    except Exception:
-        conf = {}
-
     # Update recognizer settings from config if needed
     _recognizer.energy_threshold = conf.get("energy_threshold", 450)
 
+    # Resolve user-selected local microphone (PC/USB/Webcam/Bluetooth HFP); falls back to OS default
+    _sel_idx, _sel_src_id, _sel_src_label = None, "local:default", "System Default Mic"
+    try:
+        from hecos.core.audio.sources import get_sources_registry
+        _sel_idx, _sel_src_id, _sel_src_label = get_sources_registry().resolve_active_local_device_index(conf if conf else None)
+    except Exception:
+        pass
+
+    # If user changed selected microphone, cleanly reopen the persistent stream
+    if _persistent_source is not None and getattr(_persistent_source, "_hecos_src_id", None) != _sel_src_id:
+        try:
+            _persistent_source.__exit__(None, None, None)
+        except Exception:
+            pass
+        _persistent_source = None
+
     try:
         if _persistent_source is None:
-            _persistent_source = sr.Microphone()
+            try:
+                _persistent_source = sr.Microphone(device_index=_sel_idx) if _sel_idx is not None else sr.Microphone()
+            except Exception:
+                _persistent_source = sr.Microphone()
+                _sel_src_id, _sel_src_label = "local:default", "System Default Mic (fallback)"
+            _persistent_source._hecos_src_id = _sel_src_id
             _persistent_source.__enter__()
-            logger.debug("[LISTEN-DEBUG] Successfully created NEW microphone source.")
+            _is_calibrated = False
+            logger.info("LISTEN", f"Opened microphone source: {_sel_src_label} (index={_sel_idx}).")
         
         source = _persistent_source
         
@@ -104,20 +141,23 @@ def listen(state=None):
                 _recognizer.adjust_for_ambient_noise(source, duration=0.5)
                 _is_calibrated = True
 
-            # Small delay to avoid hearing the echo of the system's own voice
-            if (state and state.system_speaking) or voice.is_speaking:
+            # Small delay to avoid hearing the echo of the system's own voice (only in mute mode / PTT)
+            if _mute_on_tts and ((state and state.system_speaking) or voice.is_speaking):
                 return ""
 
             is_ptt = state.push_to_talk if state else conf.get("push_to_talk", False)
+            tts_active_during_capture = bool((state and state.system_speaking) or voice.is_speaking)
 
             if not is_ptt:
                 # ── CONTINUOUS LISTENING MODE ─────────────────────────────
-                logger.debug("LISTEN", f"Continuous listening active (Threshold: {int(_recognizer.energy_threshold)})...")
+                logger.debug("LISTEN", f"Continuous listening active (Threshold: {int(_recognizer.energy_threshold)}, echo={_echo_mode})...")
                 while True:
-                    if (state and state.system_speaking) or voice.is_speaking:
+                    if _mute_on_tts and ((state and state.system_speaking) or voice.is_speaking):
                         return ""
                     if state and (not state.listening_status or state.push_to_talk):
                         return ""
+                    if (state and state.system_speaking) or voice.is_speaking:
+                        tts_active_during_capture = True
                         
                     try:
                         audio = _recognizer.listen(
@@ -125,6 +165,8 @@ def listen(state=None):
                             timeout=conf.get("silence_timeout", 5),
                             phrase_time_limit=conf.get("phrase_limit", 15)
                         )
+                        if (state and state.system_speaking) or voice.is_speaking:
+                            tts_active_during_capture = True
                         logger.debug("LISTEN", "Phrase captured. Processing...")
                         break
                     except sr.WaitTimeoutError:
@@ -207,9 +249,24 @@ def listen(state=None):
                 logger.info("VOICE", "[PTT] Sending audio to STT...")
                 audio = sr.AudioData(bytes(audio_data), source.SAMPLE_RATE, source.SAMPLE_WIDTH)
 
-            # If system started speaking WHILE listening, discard everything
-            if (state and state.system_speaking) or voice.is_speaking:
+            # If system started speaking WHILE listening, discard only in mute_while_speaking / PTT mode
+            if _mute_on_tts and ((state and state.system_speaking) or voice.is_speaking):
                 return ""
+
+            # Stage 1: Acoustic & Silero VAD Gate (pre-STT) in continuous listening mode
+            ac_info = None
+            if not is_ptt and _ap is not None:
+                ac_info = _ap.evaluate_raw_audio(audio, audio_cfg=conf if conf else None)
+                ac_info["source_id"] = _sel_src_id
+                ac_info["source_label"] = _sel_src_label
+                ac_info["tts_active_during_capture"] = bool(
+                    tts_active_during_capture or (state and state.system_speaking) or voice.is_speaking
+                )
+                if not ac_info.get("should_transcribe", True):
+                    return ""
+                if ac_info.get("kind") == "soft_sigh":
+                    routed = _ap.route_capture(transcript="", acoustics=ac_info, is_ptt=False, audio_cfg=conf if conf else None)
+                    return routed.get("text", "")
 
             try:
                 from hecos.core.audio.stt import transcribe_audio_data
@@ -222,6 +279,14 @@ def listen(state=None):
                     logger.info("VOICE", f"[STT] No speech detected (engine={stt_engine}, lang={stt_lang}).")
                     return ""
                 logger.info("VOICE", f"[STT] Transcribed ({stt_engine}, {stt_lang}): '{clean_text}'")
+                if _ap is not None:
+                    routed = _ap.route_capture(
+                        transcript=clean_text,
+                        acoustics=ac_info,
+                        is_ptt=is_ptt,
+                        audio_cfg=conf if conf else None,
+                    )
+                    return routed.get("text", "")
                 return clean_text
             except sr.UnknownValueError:
                 logger.info("VOICE", "[PTT] STT: speech not understood.")

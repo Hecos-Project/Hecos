@@ -232,6 +232,42 @@
                     ${(typeof VC.renderSpokenMemorySection === 'function') ? VC.renderSpokenMemorySection() : ''}
                     ${(typeof VC.renderLiveTagsSection === 'function') ? VC.renderLiveTagsSection() : ''}
                     ${(typeof VC.renderCategoryRulesSection === 'function') ? VC.renderCategoryRulesSection() : ''}
+                    <div class="vc-sub-panel" style="margin-top:12px; padding:10px 12px; border:1px solid rgba(56,189,248,0.25); border-radius:8px;">
+                        <div style="font-size:11px; font-weight:700; color:#7dd3fc; margin-bottom:8px;">
+                            <i class="fas fa-film"></i> Episode / Watch Mode <span style="font-weight:400; color:var(--muted);">(2× SNAP / 2× F2 or /watch start|stop)</span>
+                        </div>
+                        <div class="vc-grid-3">
+                            <div class="field">
+                                <label for="vc-ep-delivery">Final Summary Delivery ${tip('Choose where completed scene episode summaries are sent (default: Chat message).', 'Episode Summary Delivery')}</label>
+                                <select id="vc-ep-delivery" class="config-input" onchange="window.vcSaveConfig()">
+                                    <option value="chat_message" selected>Chat Message (Default)</option>
+                                    <option value="proactive_companion">Proactive Companion (Voice + Bubble)</option>
+                                    <option value="both">Both (Chat + Proactive Companion)</option>
+                                </select>
+                            </div>
+                            <div class="toggle-row">
+                                <div class="toggle-info">
+                                    Auto-Record NVR on Alert
+                                    ${tip('Opt-in: automatically start MP4 NVR recording when an alert/high-risk episode opens.', 'Auto-Record on Alert')}
+                                </div>
+                                <label class="switch">
+                                    <input type="checkbox" id="vc-ep-auto-rec" onchange="window.vcSaveConfig()">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            <div class="toggle-row">
+                                <div class="toggle-info">
+                                    Auto-Escalate Alerts
+                                    ${tip('Automatically open a multi-frame Episode when Live Vision detects an alert/critical event.', 'Auto-Escalate Alerts')}
+                                </div>
+                                <label class="switch">
+                                    <input type="checkbox" id="vc-ep-auto-escalate" checked onchange="window.vcSaveConfig()">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                        <input type="checkbox" id="vc-ep-enabled" checked style="display:none;">
+                    </div>
                 </details>
 
                 <div class="vc-grid-3" style="margin-top:10px;">
@@ -536,6 +572,12 @@
         setChk('vc-live-chat-inject', lv.inject_scene_in_chat !== false);
         setChk('vc-live-pause-busy', lv.pause_when_llm_busy !== false);
         setChk('vc-live-bus', lv.emit_bus_events !== false);
+
+        const ep = (cfg && cfg.episodes) || {};
+        setChk('vc-ep-enabled', ep.enabled !== false);
+        setVal('vc-ep-delivery', ep.delivery_mode || 'chat_message');
+        setChk('vc-ep-auto-rec', Boolean(ep.auto_record_on_alert));
+        setChk('vc-ep-auto-escalate', ep.auto_escalate !== false);
 
         if (typeof VC.applySpokenMemoryToUI === 'function') {
             VC.applySpokenMemoryToUI(lv, status && status.live_vision);

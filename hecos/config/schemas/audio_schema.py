@@ -75,8 +75,41 @@ class SttWhisperConfig(BaseModel):
     backend: str = "auto"              # 'auto' (faster-whisper -> transformers), 'faster_whisper', 'transformers'
 
 
+class AmbientPerceptionConfig(BaseModel):
+    """Shared Audio Perception Core settings for continuous listening, PTT, Vision & Episode Watch Mode."""
+    enabled: bool = True
+    mode: str = "ai_discretion"          # 'ai_discretion' (default) | 'smart_filter' | 'wake_word' | 'passive_only'
+    share_with_vision: bool = True       # ON by default: inject [RECENT AMBIENT AUDIO] into Live Vision & Episodes
+    context_window_sec: int = 45         # RAM-only rolling context duration (seconds, wiped in Incognito)
+    merge_window_sec: float = 1.8        # Stitch consecutive fragments spoken closer than N seconds
+    min_words_smart: int = 3             # Minimum words to trigger chat_reply in 'smart_filter' mode
+    wake_words_enabled: bool = True      # Toggle wake-word matching ON/OFF
+    wake_words: str = ""                 # Empty = auto ('hecos', 'haicos' + active persona name); or CSV
+    alert_keywords: str = ""             # Empty = auto multilingual preset (EN + active audio/TTS/UI langs); or CSV
+    log_retention_sec: int = 900         # Legacy RAM monitor retention (kept for backward compatibility)
+    journal_retention: str = "1_day"     # Live Perception Journal retention: 'today_only' | '1_day' | '1_month' | '3_months' | '6_months' | 'forever'
+    echo_mode: str = "smart_barge_in"    # 'smart_barge_in' (semantic echo filter, mic stays open) | 'mute_while_speaking'
+    post_tts_cooldown_sec: float = 0.7   # Echo tail after TTS finishes speaking (mute mode & stricter echo window)
+    silero_vad_enabled: bool = True      # Use Silero VAD ONNX (~2 MB) for human speech vs noise/impulse gating
+    silero_vad_auto_download: bool = True # Auto-download Silero VAD ONNX when missing (with explicit UI/log status)
+    silero_vad_threshold: float = 0.45   # Speech probability threshold (0.2..0.85)
+    filter_whisper_hallucinations: bool = True
+    debug_log_enabled: bool = True       # Emit clear [AUDIO:PERCEPTION] decision logs for transparency
+
+
+class AudioSourcesConfig(BaseModel):
+    """Multi-device audio input & satellite router settings."""
+    active_local_device: str = "default"   # 'default' or local:<slug>
+    web_satellite_enabled: bool = True
+    devices: list = []
+
+
 class AudioConfig(BaseModel):
     """Root schema for config/audio.yaml"""
+
+    # --- Audio Perception & Sources ---
+    ambient_perception: AmbientPerceptionConfig = AmbientPerceptionConfig()
+    audio_sources: AudioSourcesConfig = AudioSourcesConfig()
 
     # --- TTS Engine Routing ---
     active_engine: str = "piper"  # 'piper', 'kokoro', 'xtts2', 'fish_speech'
@@ -138,6 +171,7 @@ class AudioConfig(BaseModel):
 
     # --- STT / Listening ---
     listening_status: bool = False
+    ambient_perception: AmbientPerceptionConfig = AmbientPerceptionConfig()
     stt_engine: str = "whisper_local"  # Local-first default: 'whisper_local' (offline) or 'google' (cloud opt-in)
     stt_allow_cloud: bool = False      # Explicit user consent required before sending audio to Google Cloud STT
     stt_language: str = "auto"         # 'auto' (System Language), 'tts' (Follow TTS Voice), or BCP-47 locale

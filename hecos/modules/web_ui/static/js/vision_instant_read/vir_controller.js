@@ -181,7 +181,8 @@
                 }
             }
             if (combo === 'f2') {
-                NS.trigger();
+                if (typeof NS.handleSnapPress === 'function') NS.handleSnapPress();
+                else NS.trigger();
             }
         });
     }
