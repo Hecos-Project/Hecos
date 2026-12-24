@@ -141,6 +141,9 @@ function _notifySpeakingEnd(audioMeta) {
 function _wireStandardAudioHandlers(audioEl, audioMeta, { notifyServerStop = true, isSingleton = false } = {}) {
   audioEl._audioMeta = audioMeta;
   audioEl.onplay = () => {
+    if (window.HecosCompanionChat && typeof window.HecosCompanionChat.markChatAudioStarting === 'function') {
+      window.HecosCompanionChat.markChatAudioStarting(false);
+    }
     if (window.HecosCompanionChat && typeof window.HecosCompanionChat.dequeueBubbleAudio === 'function') {
       const parentBubble = audioEl.closest ? audioEl.closest('.msg-bubble') : null;
       if (parentBubble) window.HecosCompanionChat.dequeueBubbleAudio(parentBubble);
@@ -240,6 +243,9 @@ async function tryLoadAudio(bubble, autoplay = true, forceUrl = null, meta = nul
     return;
   }
 
+  if (autoplay && window.HecosCompanionChat && typeof window.HecosCompanionChat.markChatAudioStarting === 'function') {
+    window.HecosCompanionChat.markChatAudioStarting(true);
+  }
   const wfData = await _extractAudioWaveform(blob, 110);
 
   if (audioId) {
@@ -409,7 +415,15 @@ function _stopLocalChatAudioOnly() {
 
 if (window.HecosAudioBus) {
   window.HecosAudioBus.onClaim((msg) => {
-    console.log(`[Audio] Remote tab (${msg.owner}) claimed audio — pausing Main Chat player.`);
+    // Never let a background Proactive/system message cut off an active user-initiated Chat TTS reply (e.g. /status)
+    const owner = msg && msg.owner;
+    const chatPlaying = (window.currentAudio && !window.currentAudio.paused && !window.currentAudio.ended)
+      || (window.HecosTTSPlayer && !window.HecosTTSPlayer.paused && !window.HecosTTSPlayer.ended);
+    if (owner === 'companion_chat' && chatPlaying) {
+      console.log("[Audio] Ignoring companion_chat claim while Main Chat TTS is actively playing.");
+      return;
+    }
+    console.log(`[Audio] Remote tab (${owner}) claimed audio — pausing Main Chat player.`);
     _stopLocalChatAudioOnly();
   });
   window.HecosAudioBus.onStopAll(() => {

@@ -141,6 +141,11 @@
 
     function _updateSummaryBadge(totalEntries, totalDays, totalMonths) {
         const badge = document.getElementById('ap-journal-count-badge');
+        const tabBadge = document.getElementById('stt-tab-badge-journal');
+        if (tabBadge) {
+            tabBadge.textContent = String(totalEntries || 0);
+            tabBadge.classList.toggle('is-zero', !totalEntries);
+        }
         if (!badge) return;
         if (!totalEntries) {
             badge.textContent = '0 events';
@@ -353,6 +358,9 @@
         _setVal('ap-wake-words', ap.wake_words ?? '');
         apSyncWakeState();
         _setVal('ap-alert-keywords', ap.alert_keywords ?? '');
+        _setChk('ap-stt-corrections-enabled', ap.stt_corrections_enabled !== false);
+        _setVal('ap-stt-corrections', ap.stt_corrections ?? '');
+        _setVal('ap-cross-dedup-sec', ap.cross_source_dedup_sec ?? 2.5);
         _setVal('ap-context-win', ap.context_window_sec ?? 45);
         _setVal('ap-merge-win', ap.merge_window_sec ?? 1.8);
         _setVal('ap-min-words', ap.min_words_smart ?? 3);
@@ -375,6 +383,9 @@
             wake_words_enabled: _getChk('ap-wake-enabled', f.wake_words_enabled !== false),
             wake_words: String(_getVal('ap-wake-words', f.wake_words ?? '') || '').trim(),
             alert_keywords: String(_getVal('ap-alert-keywords', f.alert_keywords ?? '') || '').trim(),
+            stt_corrections_enabled: _getChk('ap-stt-corrections-enabled', f.stt_corrections_enabled !== false),
+            stt_corrections: String(_getVal('ap-stt-corrections', f.stt_corrections ?? '') || '').trim(),
+            cross_source_dedup_sec: Math.max(0, Math.min(10, parseFloat(_getVal('ap-cross-dedup-sec', f.cross_source_dedup_sec ?? 2.5)) || 0)),
             journal_retention: String(_getVal('ap-journal-retention', f.journal_retention || _currentRetention || '1_day') || '1_day'),
             silero_vad_enabled: f.silero_vad_enabled !== false,
             silero_vad_auto_download: f.silero_vad_auto_download !== false,
@@ -452,16 +463,34 @@
         }
         if (statsEl && data.stats) {
             const s = data.stats;
-            statsEl.textContent = `${s.total || 0} heard · ${s.chat_reply || 0} chat · ${s.proactive_react || 0} react · ${s.context_only || 0} ctx · ${s.ignored || 0} ignored`;
+            statsEl.textContent = `${s.total || 0} heard · ${s.voice_alias || 0} alias · ${s.chat_reply || 0} chat · ${s.proactive_react || 0} react · ${s.context_only || 0} ctx · ${s.ignored || 0} ignored`;
         }
-        _renderJournal(data.recent_events || [], Boolean(forceJournal));
+        if (Array.isArray(data.recent_events)) {
+            _renderJournal(data.recent_events, Boolean(forceJournal));
+        } else if (typeof data.journal_total === 'number') {
+            const jTabBadge = document.getElementById('stt-tab-badge-journal');
+            if (jTabBadge) {
+                jTabBadge.textContent = String(data.journal_total);
+                jTabBadge.classList.toggle('is-zero', data.journal_total === 0);
+            }
+        }
+        if (typeof window.vaApplyStatus === 'function') window.vaApplyStatus(data);
+    }
+
+    function _isJournalTabVisible() {
+        const jCard = document.getElementById('perception-journal-card');
+        return Boolean(!document.hidden && jCard && jCard.offsetParent !== null);
     }
 
     async function refreshAudioPerceptionStatus(force) {
         if (_inFlight && !force) return;
         _inFlight = true;
         try {
-            const res = await fetch('/api/audio/perception/status', { cache: 'no-store' });
+            const needJournal = Boolean(force || _isJournalTabVisible());
+            const url = needJournal
+                ? '/api/audio/perception/status?include_journal=1&limit=300'
+                : '/api/audio/perception/status?include_journal=0';
+            const res = await fetch(url, { cache: 'no-store' });
             if (!res.ok) return;
             const data = await res.json();
             _renderStatus(data, Boolean(force));
@@ -473,15 +502,45 @@
 
     function _isMonitorVisible() {
         if (document.hidden) return false;
-        const card = document.getElementById('ambient-perception-card');
-        return Boolean(card && card.offsetParent !== null);
+        const jCard = document.getElementById('perception-journal-card');
+        const pCard = document.getElementById('ambient-perception-card');
+        return Boolean((jCard && jCard.offsetParent !== null) || (pCard && pCard.offsetParent !== null));
+    }
+
+    const STT_SUBTAB_KEY = 'hecos_voice_stt_subtab';
+    const VALID_STT_SUBTABS = ['engine', 'sources', 'perception', 'aliases', 'journal'];
+
+    function switchListeningSubTab(tab) {
+        const target = VALID_STT_SUBTABS.includes(tab) ? tab : 'engine';
+        VALID_STT_SUBTABS.forEach((t) => {
+            const btn = document.getElementById(`stt-tab-btn-${t}`);
+            const pane = document.getElementById(`stt-tab-pane-${t}`);
+            const active = (t === target);
+            if (btn) {
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-selected', active ? 'true' : 'false');
+            }
+            if (pane) pane.classList.toggle('is-active', active);
+        });
+        try { localStorage.setItem(STT_SUBTAB_KEY, target); } catch (_) {}
+        if (target === 'journal' || target === 'perception' || target === 'aliases') refreshAudioPerceptionStatus(target === 'journal');
+        if (target === 'sources' && typeof window.asRefreshSources === 'function') window.asRefreshSources();
+    }
+
+    function _restoreListeningSubTab() {
+        let saved = 'engine';
+        try {
+            const raw = localStorage.getItem(STT_SUBTAB_KEY);
+            if (VALID_STT_SUBTABS.includes(raw)) saved = raw;
+        } catch (_) {}
+        switchListeningSubTab(saved);
     }
 
     function _startAutoPoll() {
         if (_pollTimer) return;
         _pollTimer = setInterval(() => {
             if (_isMonitorVisible()) refreshAudioPerceptionStatus(false);
-        }, 1500);
+        }, 3000);
     }
 
     function _stopAutoPoll() {
@@ -551,8 +610,10 @@
     window.addEventListener('pagehide', _stopAutoPoll);
     window.addEventListener('beforeunload', _stopAutoPoll);
     _restoreMonitorHeight();
+    _restoreListeningSubTab();
     _startAutoPoll();
 
+    window.switchListeningSubTab = switchListeningSubTab;
     window.populateAmbientPerceptionUI = populateAmbientPerceptionUI;
     window.collectAmbientPerceptionPayload = collectAmbientPerceptionPayload;
     window.refreshAudioPerceptionStatus = refreshAudioPerceptionStatus;

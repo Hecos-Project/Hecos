@@ -3,6 +3,8 @@ MODULE: Audio Config Schema
 DESCRIPTION: Pydantic v2 model for config/audio.yaml
 """
 
+from typing import Any, List, Optional
+
 from pydantic import BaseModel
 
 
@@ -86,6 +88,12 @@ class AmbientPerceptionConfig(BaseModel):
     wake_words_enabled: bool = True      # Toggle wake-word matching ON/OFF
     wake_words: str = ""                 # Empty = auto ('hecos', 'haicos' + active persona name); or CSV
     alert_keywords: str = ""             # Empty = auto multilingual preset (EN + active audio/TTS/UI langs); or CSV
+    stt_corrections_enabled: bool = True # Toggle transparent user-configured STT word corrections ON/OFF
+    stt_corrections: str = ""            # Empty by default (no hidden rules); CSV/multiline 'wrong=right'
+    cross_source_dedup_sec: float = 2.5  # Deduplicate identical phrases across different mics (0 = disabled)
+    voice_aliases_enabled: bool = True   # Toggle zero-LLM instant Voice Aliases ON/OFF
+    voice_alias_preset: str = "active"   # 'active' (Global Preset) | 'system' (audio.yaml/Piper) | <preset_id>
+    voice_aliases: Optional[List[dict[str, Any]]] = None  # None = dynamic multilingual defaults; list = user-customized
     log_retention_sec: int = 900         # Legacy RAM monitor retention (kept for backward compatibility)
     journal_retention: str = "1_day"     # Live Perception Journal retention: 'today_only' | '1_day' | '1_month' | '3_months' | '6_months' | 'forever'
     echo_mode: str = "smart_barge_in"    # 'smart_barge_in' (semantic echo filter, mic stays open) | 'mute_while_speaking'

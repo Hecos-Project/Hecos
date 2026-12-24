@@ -180,5 +180,13 @@
     "cmd_desc_auto_weather_on_load": "Called automatically by Hecos ModuleLoader",
     "cmd_desc_meteo": "Shows current weather or forecast",
     "cmd_desc_auto_webcam_take_snapshot": "Takes a photo. Use target='server' for PC webcam, target='client' for the user's own phone or browser.",
-    "cmd_desc_auto_webcam_desktop_screenshot": "Captures the entire desktop screen (or a specific monitor) and saves it as an image file for visual analysis."
+    "cmd_desc_auto_webcam_desktop_screenshot": "Captures the entire desktop screen (or a specific monitor) and saves it as an image file for visual analysis.",
+    "cmd_status_title": "## 🖥️ Hecos System Status",
+    "cmd_status_model": "**Model:** `{model}` via `{provider}`",
+    "cmd_status_model_na": "**Model:** N/A",
+    "cmd_status_plugins": "**Active plugins:** {total} ({eager} eager + {lazy} lazy)",
+    "cmd_status_plugins_na": "**Plugins:** N/A",
+    "cmd_status_commands": "**Slash commands:** {count}",
+    "cmd_status_ram": "**RAM:** {percent}% used ({avail_mb} MB free)",
+    "cmd_status_version": "**Hecos version:** `{version}`"
 }

@@ -19,6 +19,7 @@
     let _queueTimer = null;
     let _queueEpoch = 0;
     let _draining = false;
+    let _pendingAutoplayUntil = 0; // Guards the async fetch/decode window before audioEl.onplay fires
 
     function _clearUnlockListeners() {
         if (typeof _pendingUnlockCleanup === 'function') {
@@ -42,7 +43,20 @@
     }
 
     function _isMainAudioPlaying() {
-        return _isAudioElPlaying(window.currentAudio) || _isAudioElPlaying(window.HecosTTSPlayer);
+        return Boolean(
+            _isAudioElPlaying(window.currentAudio)
+            || _isAudioElPlaying(window.HecosTTSPlayer)
+            || _isAudioElPlaying(window._hecosAckAudio)
+            || (window._lastAiBubble && window._lastAiBubble._isCurrentlyPlaying)
+        );
+    }
+
+    function _isChatBusyOrStreaming() {
+        return Boolean(
+            _isMainAudioPlaying()
+            || window.isStreaming
+            || Date.now() < _pendingAutoplayUntil
+        );
     }
 
     function _isUserUsingMic() {
@@ -51,7 +65,7 @@
 
     function _isAnyTtsBusy() {
         return Boolean(
-            _isMainAudioPlaying()
+            _isChatBusyOrStreaming()
             || _isAudioElPlaying(_activeAudio)
             || _isUserUsingMic()
             || _pendingUnlockCleanup
@@ -59,6 +73,14 @@
             || _queueTimer !== null
         );
     }
+
+    NS.markChatAudioStarting = function (active) {
+        if (active) {
+            _pendingAutoplayUntil = Date.now() + 4500;
+        } else {
+            _pendingAutoplayUntil = 0;
+        }
+    };
 
     function _syncStopButtons() {
         const active = _isMainAudioPlaying() || window.companionIsAudioPlaying();
@@ -88,6 +110,12 @@
     function _playNowDirect(audioUrl, meta, epochAtStart) {
         if (!audioUrl || epochAtStart !== _queueEpoch) return;
         if (window.currentTTSOn === false) return;
+        // Final safety guard: never interrupt active/loading chat TTS!
+        if (_isChatBusyOrStreaming()) {
+            _proactiveQueue.unshift({ type: 'direct', audioUrl, audioMeta: meta || {} });
+            _scheduleNextDrain(600);
+            return;
+        }
         const m = (meta && typeof meta === 'object') ? meta : {};
         const sid = m.sessionId || (window.chatHistoryState && window.chatHistoryState.activeSessionId) || null;
         try {
@@ -178,7 +206,11 @@
             _syncStopButtons();
             return;
         }
-        if (_draining || _isMainAudioPlaying() || _isAudioElPlaying(_activeAudio) || _isUserUsingMic()) {
+        if (_draining || _isChatBusyOrStreaming() || _isAudioElPlaying(_activeAudio) || _isUserUsingMic()) {
+            // Keep polling gently if chat is still streaming/loading so queued items never stall
+            if (_proactiveQueue.length > 0 && !_isAudioElPlaying(_activeAudio) && !_isMainAudioPlaying()) {
+                _scheduleNextDrain(700);
+            }
             return;
         }
         const next = _proactiveQueue.shift();
@@ -204,11 +236,13 @@
                     }
                     el.currentTime = 0;
                     _draining = false;
+                    NS.markChatAudioStarting(true);
                     try {
                         await el.play();
                         _syncStopButtons();
                         return;
                     } catch (_) {
+                        NS.markChatAudioStarting(false);
                         // Browser blocked autoplay or element couldn't play; advance cleanly
                         if (expectedEpoch === _queueEpoch) {
                             NS.onAudioTrackEnded();
@@ -305,6 +339,7 @@
         _queueEpoch += 1;
         _proactiveQueue = [];
         _draining = false;
+        _pendingAutoplayUntil = 0;
         _clearQueueTimer();
         _clearUnlockListeners();
         if (_activeAudio) {
@@ -399,7 +434,8 @@
                 });
                 return;
             }
-            // Nothing is currently speaking — load & play right away using bubble's waveform player
+            // Nothing is currently speaking — mark pending guard immediately so rapid follow-ups queue instead of interrupting!
+            NS.markChatAudioStarting(true);
             window.tryLoadAudio(bubble, true, audioUrl, audioMeta);
             return;
         }

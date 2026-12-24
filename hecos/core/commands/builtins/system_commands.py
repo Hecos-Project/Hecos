@@ -74,31 +74,35 @@ def _cmd_author(raw_args_str="", **kwargs) -> str:
 
 
 def _cmd_status(raw_args_str="", config=None, config_manager=None, **kwargs) -> str:
-    """Return a system status summary."""
+    """Return a localized system status summary (EN / IT / ES via i18n, English default)."""
+    from hecos.core.i18n.translator import t as _t
+
     cfg = config or (config_manager.config if config_manager else {})
-    lines = ["## 🖥️ Hecos System Status\n"]
+    lines = [_t("cmd_status_title", default="## 🖥️ Hecos System Status") + "\n"]
 
     # Model info
     try:
         model = cfg.get("ai", {}).get("model", "Unknown")
         provider = cfg.get("ai", {}).get("provider", "Unknown")
-        lines.append(f"**Modello:** `{model}` via `{provider}`")
+        lines.append(_t("cmd_status_model", model=model, provider=provider, default=f"**Model:** `{model}` via `{provider}`"))
     except Exception:
-        lines.append("**Modello:** N/A")
+        lines.append(_t("cmd_status_model_na", default="**Model:** N/A"))
 
     # Plugin count
     try:
         from hecos.core.system.module_state import _loaded_plugins, _lazy_plugins_paths
-        total = len(_loaded_plugins) + len(_lazy_plugins_paths)
-        lines.append(f"**Plugin attivi:** {total} ({len(_loaded_plugins)} eager + {len(_lazy_plugins_paths)} lazy)")
+        eager = len(_loaded_plugins)
+        lazy = len(_lazy_plugins_paths)
+        total = eager + lazy
+        lines.append(_t("cmd_status_plugins", total=total, eager=eager, lazy=lazy, default=f"**Active plugins:** {total} ({eager} eager + {lazy} lazy)"))
     except Exception:
-        lines.append("**Plugin:** N/A")
+        lines.append(_t("cmd_status_plugins_na", default="**Plugins:** N/A"))
 
     # Command count
     try:
         from hecos.core.commands.registry import get_registry
         n = len(get_registry(config=cfg).get_all())
-        lines.append(f"**Comandi slash:** {n}")
+        lines.append(_t("cmd_status_commands", count=n, default=f"**Slash commands:** {n}"))
     except Exception:
         pass
 
@@ -106,14 +110,16 @@ def _cmd_status(raw_args_str="", config=None, config_manager=None, **kwargs) -> 
     try:
         import psutil
         mem = psutil.virtual_memory()
-        lines.append(f"**RAM:** {mem.percent:.1f}% usata ({mem.available // 1024 // 1024} MB liberi)")
+        pct = f"{mem.percent:.1f}"
+        avail = mem.available // 1024 // 1024
+        lines.append(_t("cmd_status_ram", percent=pct, avail_mb=avail, default=f"**RAM:** {pct}% used ({avail} MB free)"))
     except Exception:
         pass
 
     # Version
     try:
         from hecos.core.system.version import VERSION
-        lines.append(f"**Versione Hecos:** `{VERSION}`")
+        lines.append(_t("cmd_status_version", version=VERSION, default=f"**Hecos version:** `{VERSION}`"))
     except Exception:
         pass
 
@@ -230,6 +236,77 @@ def _cmd_info(raw_args_str: str = "", config=None, config_manager=None, **kwargs
     except Exception as e:
         _log.error(f"[/info] Error building card for '{plugin_id}': {e}")
         return f"❌ Error retrieving info for **{plugin_id}**: {e}"
+
+
+def _apply_voice_status_action(action: str, config_manager=None) -> str:
+    """Toggle/set global Hecos voice output (`voice_status`, mirrors F6) and sync runtime + UI."""
+    act = str(action or "status").strip().lower()
+    from hecos.core.audio.device_manager import get_audio_config, _save_audio_config
+
+    acfg = dict(get_audio_config() or {})
+    cur = bool(acfg.get("voice_status", True))
+    if act in ("status", ""):
+        return f"🔊 **Voice Output (F6):** `{'ON' if cur else 'OFF'}` *(use `/voice on`, `/voice off`, `/mute`, or `/unmute`)*"
+
+    if act in ("on", "enable", "unmute", "true", "1"):
+        new_val = True
+    elif act in ("off", "disable", "mute", "false", "0"):
+        new_val = False
+    elif act in ("toggle", "switch"):
+        new_val = not cur
+    else:
+        return "**Usage:** `/voice [on|off|toggle|status]` (aliases: `/mute`, `/unmute`)"
+
+    acfg["voice_status"] = new_val
+    _save_audio_config(acfg)
+
+    try:
+        from hecos.modules.web_ui.server import get_state_manager
+        sm = get_state_manager()
+        if sm is not None:
+            sm.voice_status = new_val
+            sm.add_event("stt_notice", {
+                "message": f"🔊 Voice Output (F6): {'ON' if new_val else 'OFF'}",
+                "offline": False,
+            })
+    except Exception:
+        pass
+
+    if not new_val:
+        try:
+            from hecos.core.audio.tts_manager import TTSManager
+            TTSManager.stop()
+        except Exception:
+            pass
+        try:
+            from hecos.core.proactive.voice_dispatcher import ProactiveVoiceDispatcher
+            ProactiveVoiceDispatcher.stop_active_playback()
+        except Exception:
+            pass
+
+    if config_manager is not None:
+        try:
+            from hecos.core.processing import processore
+            processore.configure(config_manager.config)
+        except Exception:
+            pass
+
+    return f"🔊 **Voice Output (F6):** `{'ON' if new_val else 'OFF'}`"
+
+
+def _cmd_voice(raw_args_str: str = "", config_manager=None, **kwargs) -> str:
+    """Control or inspect global Hecos Voice Output (F6)."""
+    return _apply_voice_status_action(raw_args_str or "status", config_manager=config_manager)
+
+
+def _cmd_mute(raw_args_str: str = "", config_manager=None, **kwargs) -> str:
+    """Immediately mute global Hecos Voice Output (F6)."""
+    return _apply_voice_status_action("off", config_manager=config_manager)
+
+
+def _cmd_unmute(raw_args_str: str = "", config_manager=None, **kwargs) -> str:
+    """Immediately unmute/enable global Hecos Voice Output (F6)."""
+    return _apply_voice_status_action("on", config_manager=config_manager)
 
 
 def _cmd_nightmode(raw_args_str: str = "", **kwargs) -> str:
@@ -386,6 +463,45 @@ CORE_COMMANDS: List[Dict[str, Any]] = [
         "requires_args": True,
         "save_to_memory": True,
         "_handler": _cmd_speak,
+    },
+    {
+        "id": "voice",
+        "aliases": ["/voice", "/audio"],
+        "description": "Enable, disable, toggle, or inspect global Voice Output (F6)",
+        "usage": "/voice [on|off|toggle|status]",
+        "example": "/voice on",
+        "icon": "🔊",
+        "category": "AUDIO",
+        "requires_auth": "any",
+        "requires_args": False,
+        "save_to_memory": False,
+        "_handler": _cmd_voice,
+    },
+    {
+        "id": "mute",
+        "aliases": ["/mute", "/silenzio"],
+        "description": "Mute global Voice Output (F6) immediately",
+        "usage": "/mute",
+        "example": "/mute",
+        "icon": "🔇",
+        "category": "AUDIO",
+        "requires_auth": "any",
+        "requires_args": False,
+        "save_to_memory": False,
+        "_handler": _cmd_mute,
+    },
+    {
+        "id": "unmute",
+        "aliases": ["/unmute", "/smuta"],
+        "description": "Enable/unmute global Voice Output (F6) immediately",
+        "usage": "/unmute",
+        "example": "/unmute",
+        "icon": "🔊",
+        "category": "AUDIO",
+        "requires_auth": "any",
+        "requires_args": False,
+        "save_to_memory": False,
+        "_handler": _cmd_unmute,
     },
     {
         "id": "nightmode",

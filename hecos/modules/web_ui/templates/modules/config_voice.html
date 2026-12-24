@@ -1,16 +1,148 @@
-<!-- VOICE & LISTENING PANEL -->
+<!-- VOICE & LISTENING PANEL (Modernized Central Hub Style) -->
 <div id="tab-voice" class="panel">
-  {% include 'modules/voice/card_system.html' %}
+  <style>
+    .av-hero-card {
+      margin-bottom: 14px;
+      padding: 14px 18px;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.09), rgba(139, 92, 246, 0.06), var(--bg2));
+      border: 1px solid rgba(108, 140, 255, 0.24);
+    }
+    .av-hero-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .av-hero-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .av-icon-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
+    }
+    .av-icon-box i { color: #fff; font-size: 18px; }
+    .av-hero-title { font-weight: 700; color: var(--text); font-size: 1.12em; line-height: 1.2; }
+    .av-hero-sub { font-size: 0.78em; color: var(--muted); margin-top: 3px; }
+    .av-master-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .av-master-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 11px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid var(--border, rgba(255,255,255,0.12));
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .av-subtabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding: 6px;
+      border-radius: 11px;
+      background: rgba(15, 23, 42, 0.42);
+      border: 1px solid var(--border, rgba(255,255,255,0.1));
+    }
+    .av-tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .av-tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+    .av-tab-btn.is-active {
+      background: linear-gradient(135deg, rgba(59,130,246,0.22), rgba(139,92,246,0.18));
+      border-color: rgba(108,140,255,0.48);
+      color: var(--text);
+      box-shadow: 0 2px 10px rgba(59,130,246,0.18);
+    }
+    .av-tab-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(108,140,255,0.2);
+      color: var(--accent, #6c8cff);
+    }
+    .av-tab-badge.is-zero {
+      background: rgba(148,163,184,0.14);
+      color: var(--muted);
+    }
+    .av-tab-pane { display: none; }
+    .av-tab-pane.is-active { display: block; }
+  </style>
+
+  <!-- Modern Hero Header Banner + Inline Master Switches (F4 / F6) -->
+  <div class="card av-hero-card">
+    <div class="av-hero-row">
+      <div class="av-hero-left">
+        <div class="av-icon-box">
+          <i class="fas fa-headphones-alt"></i>
+        </div>
+        <div>
+          <div class="av-hero-title">{{ t('webui_conf_voice_hub_title', default='Audio & Voice Studio') }}</div>
+          <div class="av-hero-sub">{{ t('webui_conf_voice_hub_sub', default='Speech synthesis (TTS), speech recognition (STT), multi-device satellites, Wake Word & Perception Journal') }}</div>
+        </div>
+      </div>
+      <div class="av-master-controls">
+        <div class="av-master-pill" title="Toggle desktop &amp; continuous speech recognition globally [F4]">
+          <i class="fas fa-microphone" style="color:var(--accent);"></i>
+          <span>{{ t('webui_conf_voice_system_listening', default='Listening (F4)') }}</span>
+          <label class="switch" style="margin:0;">
+            <input type="checkbox" id="sys-mic-status" onchange="window.onSystemListeningToggle && window.onSystemListeningToggle(this.checked)">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="av-master-pill" title="Toggle Hecos spoken voice output globally [F6]">
+          <i class="fas fa-volume-up" style="color:#a78bfa;"></i>
+          <span>{{ t('webui_conf_voice_system_voice', default='Voice (F6)') }}</span>
+          <label class="switch" style="margin:0;">
+            <input type="checkbox" id="sys-voice-status" onchange="window.onSystemVoiceToggle && window.onSystemVoiceToggle(this.checked)">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Macro Section Switcher: Voice (TTS) vs Listening (STT) -->
-  <div id="voice-macro-tabs" style="display:flex; gap:8px; margin-bottom:16px; border-bottom:2px solid var(--border); padding-bottom:0; flex-wrap:wrap;">
+  <div id="voice-macro-tabs" style="display:flex; gap:8px; margin-bottom:14px; border-bottom:2px solid var(--border); padding-bottom:0; flex-wrap:wrap;">
     <button type="button" id="btn-voice-macro-tts" class="btn btn-secondary active"
+            title="Configure text-to-speech engines (Piper, Kokoro, XTTS, Fish Speech), filters, and audio history."
             onclick="window.switchVoiceSectionTab && window.switchVoiceSectionTab('tts')"
             style="border-bottom-left-radius:0; border-bottom-right-radius:0; padding:10px 20px; font-weight:600; background:var(--bg3); color:var(--accent); border-bottom:2px solid var(--accent); margin-bottom:-2px;">
       <i class="fas fa-volume-up"></i> {{ t('webui_conf_voice_macro_tts', default='Voice') }}
       <span id="badge-voice-macro-tts-off" class="badge-pill badge-neutral" style="display:none; margin-left:6px; font-size:10px; padding:2px 7px; min-height:18px; line-height:1;">OFF</span>
     </button>
     <button type="button" id="btn-voice-macro-stt" class="btn btn-secondary"
+            title="Configure speech recognition (STT), input microphones &amp; satellites, Wake Word perception, and live audio journal."
             onclick="window.switchVoiceSectionTab && window.switchVoiceSectionTab('stt')"
             style="border-bottom-left-radius:0; border-bottom-right-radius:0; padding:10px 20px; font-weight:600; background:transparent; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-2px;">
       <i class="fas fa-microphone"></i> {{ t('webui_conf_voice_macro_stt', default='Listening') }}
@@ -35,18 +167,96 @@
     </div>
   </div>
 
-  <!-- MACRO TAB 2: LISTENING (STT) -->
+  <!-- MACRO TAB 2: LISTENING (STT) — Split into 4 Modular Sub-Tabs -->
   <div id="voice-macro-stt" style="display:none;">
     <div id="stt-disabled-banner" style="display:none; background:rgba(71, 85, 105, 0.25); border:1px solid rgba(148, 163, 184, 0.35); border-radius:8px; padding:12px 16px; margin-bottom:14px; color:var(--muted); font-size:12px; font-weight:600;">
       <i class="fas fa-microphone-slash" style="margin-right:8px;"></i>
       {{ t('webui_conf_voice_stt_disabled_banner', default='System Listening (F4) is disabled — desktop listening, microphones, and speech recognition are inactive until re-enabled.') }}
     </div>
     <div id="voice-macro-stt-body">
-      {% include 'modules/voice/card_microphone.html' %}
-      {% include 'modules/voice/card_audio_sources.html' %}
-      {% include 'modules/voice/card_ambient_perception.html' %}
+      <div class="av-subtabs" role="tablist" aria-label="Listening Workspace Tabs">
+        <button type="button" id="stt-tab-btn-engine" class="av-tab-btn is-active" data-stt-tab="engine"
+                title="Choose the STT engine (Whisper Local or Google), language, mic sensitivity thresholds, and WebUI mic button behavior."
+                onclick="window.switchListeningSubTab && window.switchListeningSubTab('engine')" role="tab" aria-selected="true">
+          <i class="fas fa-microphone"></i>
+          <span>STT &amp; Capture</span>
+        </button>
+        <button type="button" id="stt-tab-btn-sources" class="av-tab-btn" data-stt-tab="sources"
+                title="Pick the active PC/USB/Bluetooth microphone, enable Browser/Phone Web Satellite mode, or register Watch/ESP32/Webhook devices."
+                onclick="window.switchListeningSubTab && window.switchListeningSubTab('sources')" role="tab" aria-selected="false">
+          <i class="fas fa-satellite-dish"></i>
+          <span>Input Sources</span>
+        </button>
+        <button type="button" id="stt-tab-btn-perception" class="av-tab-btn" data-stt-tab="perception"
+                title="Configure continuous listening filters, Silero VAD, Echo Guard (barge-in), Wake Words, and Urgent Alert Keywords."
+                onclick="window.switchListeningSubTab && window.switchListeningSubTab('perception')" role="tab" aria-selected="false">
+          <i class="fas fa-wave-square"></i>
+          <span>Perception &amp; Wake Word</span>
+        </button>
+        <button type="button" id="stt-tab-btn-aliases" class="av-tab-btn" data-stt-tab="aliases"
+                title="Create instant zero-LLM spoken shortcuts mapped to quick replies or direct slash commands, with Proactive-style output channels."
+                onclick="window.switchListeningSubTab && window.switchListeningSubTab('aliases')" role="tab" aria-selected="false">
+          <i class="fas fa-headset" style="color:#22d3ee;"></i>
+          <span>Voice Aliases</span>
+          <span class="av-tab-badge is-zero" id="stt-tab-badge-aliases">0</span>
+        </button>
+        <button type="button" id="stt-tab-btn-journal" class="av-tab-btn" data-stt-tab="journal"
+                title="Browse, filter by retention period, and manage the chronological log of heard audio events and AI routing decisions."
+                onclick="window.switchListeningSubTab && window.switchListeningSubTab('journal')" role="tab" aria-selected="false">
+          <i class="fas fa-book-open"></i>
+          <span>Live Journal</span>
+          <span class="av-tab-badge is-zero" id="stt-tab-badge-journal">0</span>
+        </button>
+      </div>
+
+      <div id="stt-tab-pane-engine" class="av-tab-pane is-active" data-stt-pane="engine">
+        {% include 'modules/voice/card_microphone.html' %}
+      </div>
+      <div id="stt-tab-pane-sources" class="av-tab-pane" data-stt-pane="sources">
+        {% include 'modules/voice/card_audio_sources.html' %}
+      </div>
+      <div id="stt-tab-pane-perception" class="av-tab-pane" data-stt-pane="perception">
+        {% include 'modules/voice/card_ambient_perception.html' %}
+      </div>
+      <div id="stt-tab-pane-aliases" class="av-tab-pane" data-stt-pane="aliases">
+        {% include 'modules/voice/card_voice_aliases.html' %}
+      </div>
+      <div id="stt-tab-pane-journal" class="av-tab-pane" data-stt-pane="journal">
+        {% include 'modules/voice/card_perception_journal.html' %}
+      </div>
     </div>
   </div>
+  <script>
+    (function () {
+      var KEY = 'hecos_voice_stt_subtab';
+      var TABS = ['engine', 'sources', 'perception', 'aliases', 'journal'];
+      window.switchListeningSubTab = function (tab) {
+        var target = TABS.indexOf(tab) !== -1 ? tab : 'engine';
+        for (var i = 0; i < TABS.length; i++) {
+          var t = TABS[i];
+          var btn = document.getElementById('stt-tab-btn-' + t);
+          var pane = document.getElementById('stt-tab-pane-' + t);
+          var active = (t === target);
+          if (btn) {
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          }
+          if (pane) pane.classList.toggle('is-active', active);
+        }
+        try { localStorage.setItem(KEY, target); } catch (e) {}
+        if ((target === 'journal' || target === 'perception' || target === 'aliases') && typeof window.refreshAudioPerceptionStatus === 'function') {
+          window.refreshAudioPerceptionStatus(target === 'journal');
+        }
+        if (target === 'sources' && typeof window.asRefreshSources === 'function') {
+          window.asRefreshSources();
+        }
+      };
+      try {
+        var saved = localStorage.getItem(KEY);
+        if (saved && TABS.indexOf(saved) !== -1) window.switchListeningSubTab(saved);
+      } catch (e) {}
+    })();
+  </script>
 </div>
 
 {% include 'modules/voice/voice_scripts.html' %}

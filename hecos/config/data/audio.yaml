@@ -6,10 +6,42 @@ ambient_perception:
   merge_window_sec: 1.8
   min_words_smart: 3
   wake_words_enabled: true
-  wake_words: puttanella, zoccola
+  wake_words: puttanella, zoccola, hicos, hecos, ecos, aicos
   alert_keywords: orologio
+  stt_corrections_enabled: true
+  stt_corrections: iqos che=haicos check, i post che=haicos check, iqos=haicos, i
+    post=haicos, aicos=haicos, ecos=haicos
+  cross_source_dedup_sec: 2.5
+  voice_aliases_enabled: true
+  voice_aliases:
+  - id: preset_operational
+    enabled: true
+    triggers: hecos check, haicos check, ecos check, aicos check, hecos operativo,
+      haicos operativo, ecos operativo, aicos operativo
+    action_type: reply
+    value: Operativo.
+    channels:
+    - voice_tts
+    - webui_toast
+    - webui_chat
+    speak: true
+    show_chat: true
+    sound: bleep-confirmation-2520.wav
+  - id: preset_ready
+    enabled: true
+    triggers: hecos rispondi, haicos rispondi, ecos rispondi, aicos rispondi, hecos
+      pronto, haicos pronto, ecos pronto, aicos pronto
+    action_type: reply
+    value: Eccomi, pronto e in ascolto.
+    channels:
+    - voice_tts
+    - webui_toast
+    - webui_chat
+    speak: true
+    show_chat: true
+    sound: high-tech-bleep-2521.wav
   log_retention_sec: 900
-  journal_retention: 1_day
+  journal_retention: 1_month
   echo_mode: smart_barge_in
   post_tts_cooldown_sec: 0.7
   silero_vad_enabled: true
@@ -20,9 +52,18 @@ ambient_perception:
 audio_sources:
   active_local_device: default
   web_satellite_enabled: true
-  devices: []
+  devices:
+  - id: web_phone_bag87
+    name: Phone Satellite
+    kind: web_satellite
+    enabled: true
+    allow_wake_word: true
+    allow_alerts: true
+    share_with_vision: true
+    audio_output: both
+    token: ''
 active_engine: piper
-voice_status: false
+voice_status: true
 piper_autostart: true
 piper_path: C:\Hecos\bin\piper\piper.exe
 onnx_model: C:\Hecos\bin\piper\it_IT-paola-medium.onnx
@@ -590,7 +631,7 @@ stt_whisper:
 energy_threshold: 450
 silence_timeout: 5
 phrase_limit: 15
-push_to_talk: false
+push_to_talk: true
 ptt_hotkey: ctrl+shift
 ptt_sources:
   keyboard_hotkey: true

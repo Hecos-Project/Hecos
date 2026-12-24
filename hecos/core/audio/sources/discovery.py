@@ -97,9 +97,9 @@ def list_local_microphones() -> List[Dict[str, Any]]:
         except Exception:
             default_idx = None
 
-        # Prefer MME / DirectSound / WASAPI cleanly and deduplicate identical names
+        # Prefer WASAPI / DirectSound / MME cleanly; WDM-KS frequently fails on Windows with Errno -9999
         by_name: Dict[str, Dict[str, Any]] = {}
-        host_rank = {"Windows WASAPI": 3, "Windows DirectSound": 2, "MME": 1}
+        host_rank = {"Windows WASAPI": 3, "Windows DirectSound": 2, "MME": 1, "Windows WDM-KS": -1}
 
         for idx in range(int(pa.get_device_count() or 0)):
             try:
@@ -152,10 +152,11 @@ def list_local_microphones() -> List[Dict[str, Any]]:
                     "channels": max_in,
                     "is_default": bool(default_idx is not None and idx == default_idx),
                     "online": True,
+                    "likely_unavailable": (api_name == "Windows WDM-KS"),
                     "_rank": rank,
                 }
 
-        for item in sorted(by_name.values(), key=lambda d: (not d["is_default"], d["name"].lower())):
+        for item in sorted(by_name.values(), key=lambda d: (not d["is_default"], bool(d.get("likely_unavailable")), d["name"].lower())):
             item.pop("_rank", None)
             devices.append(item)
     except Exception:

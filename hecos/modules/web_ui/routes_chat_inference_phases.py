@@ -347,6 +347,26 @@ def handle_tts_delivery(sess: dict, session_id: str, sender_tab_id, full_text: s
             "tab_id": sender_tab_id or "",
         })
         if audio_id:
+            # Mirror chat / direct-command (e.g. /status) TTS to any online satellite set to 'satellite' or 'both'
+            # using the exact same synthesized WAV (/api/audio?id=...) — zero extra TTS synthesis!
+            try:
+                from hecos.core.audio.sources.output_router import (
+                    emit_satellite_audio_event,
+                    get_online_satellite_targets,
+                )
+                sat_targets = get_online_satellite_targets(("satellite", "both"))
+                if sat_targets:
+                    sat_url = f"/api/audio?id={audio_id}"
+                    for sat_id in sat_targets:
+                        emit_satellite_audio_event(
+                            target_source_id=sat_id,
+                            audio_url=sat_url,
+                            clip_id=f"chat_{audio_id}",
+                            text=voice_text_target[:240],
+                            origin="chat",
+                        )
+            except Exception as _sre:
+                _chat_log.debug(f"[INFERENCE] Satellite audio mirror skipped: {_sre}")
             try:
                 if incognito:
                     from hecos.memory import session_manager as _sm

@@ -12,6 +12,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from hecos.core.audio.sources.discovery import list_local_microphones
+from hecos.core.audio.sources.output_router import DEFAULT_REMOTE_AUDIO_OUTPUT, normalize_audio_output
 from hecos.core.logging import logger
 
 VALID_SOURCE_KINDS = ("local", "usb", "webcam", "bluetooth", "web_satellite", "webhook", "esp32", "smartwatch")
@@ -61,22 +62,148 @@ class AudioSourcesRegistry:
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        # Volatile presence map: source_id -> {last_seen_ts, last_event_ts, event_count, name, kind}
+        # Volatile presence map: source_id -> {last_seen_ts, last_event_ts, event_count, name, kind, locked}
         self._live: Dict[str, Dict[str, Any]] = {}
+        # Remote disconnect commands queued from another device (e.g. PC unlocking iPhone)
+        self._disconnect_requested: set[str] = set()
 
-    def mark_seen(self, source_id: str, *, name: str = "", kind: str = "web_satellite", is_event: bool = False) -> None:
+    def mark_seen(
+        self,
+        source_id: str,
+        *,
+        name: str = "",
+        kind: str = "web_satellite",
+        is_event: bool = False,
+        locked: Optional[bool] = None,
+        audio_output: Optional[str] = None,
+    ) -> None:
         sid = _sanitize_source_id(source_id)
         now = time.time()
         with self._lock:
-            rec = self._live.setdefault(sid, {"last_seen_ts": 0.0, "last_event_ts": 0.0, "event_count": 0, "name": "", "kind": kind})
+            rec = self._live.setdefault(sid, {
+                "last_seen_ts": 0.0,
+                "last_event_ts": 0.0,
+                "event_count": 0,
+                "name": "",
+                "kind": kind,
+                "locked": False,
+                "audio_output": DEFAULT_REMOTE_AUDIO_OUTPUT,
+            })
             rec["last_seen_ts"] = now
             if name:
                 rec["name"] = str(name)[:64]
             if kind in VALID_SOURCE_KINDS:
                 rec["kind"] = kind
+            if locked is not None:
+                rec["locked"] = bool(locked)
+            if audio_output is not None:
+                rec["audio_output"] = normalize_audio_output(audio_output)
             if is_event:
                 rec["last_event_ts"] = now
                 rec["event_count"] = int(rec.get("event_count") or 0) + 1
+
+    def _persist_locked_satellite_if_needed(self, sid: str, *, name: str, kind: str, audio_output: str) -> None:
+        """Auto-persist locked web satellites once in audio.yaml so they never vanish across server restarts."""
+        try:
+            scfg = get_sources_cfg()
+            devices = list(scfg.get("devices") or [])
+            for d in devices:
+                if str(d.get("id") or "") == sid:
+                    return  # Already registered — avoid unnecessary disk writes
+            devices.append({
+                "id": sid,
+                "name": str(name or sid).strip()[:64],
+                "kind": kind if kind in VALID_SOURCE_KINDS else "web_satellite",
+                "enabled": True,
+                "allow_wake_word": True,
+                "allow_alerts": True,
+                "share_with_vision": True,
+                "audio_output": normalize_audio_output(audio_output, default=DEFAULT_REMOTE_AUDIO_OUTPUT),
+                "token": "",
+            })
+            scfg["devices"] = devices
+            _save_sources_cfg(scfg)
+            logger.info(f"[AUDIO:SOURCES] Auto-registered locked satellite '{sid}' ({name or sid}) in audio.yaml.")
+        except Exception as exc:
+            logger.debug(f"[AUDIO:SOURCES] Auto-register satellite skipped: {exc}")
+
+    def heartbeat(
+        self,
+        source_id: str,
+        *,
+        name: str = "",
+        kind: str = "web_satellite",
+        locked: bool = False,
+        starting: bool = False,
+        audio_output: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Keep a Web Satellite marked online and deliver any remote disconnect command."""
+        sid = _sanitize_source_id(source_id)
+        with self._lock:
+            if starting:
+                # User explicitly clicked Start Satellite on that device -> clear old remote unlock
+                self._disconnect_requested.discard(sid)
+            if sid in self._disconnect_requested:
+                self._disconnect_requested.discard(sid)
+                rec = self._live.get(sid)
+                if rec is not None:
+                    rec["locked"] = False
+                    rec["last_seen_ts"] = 0.0
+                return {"ok": True, "source_id": sid, "disconnect": True, "locked": False}
+            existing_out = (self._live.get(sid) or {}).get("audio_output")
+        self.mark_seen(sid, name=name, kind=kind, is_event=False, locked=locked, audio_output=audio_output)
+        eff_policy = self.get_device_policy(sid)
+        eff_out = normalize_audio_output(eff_policy.get("audio_output") or existing_out, default=DEFAULT_REMOTE_AUDIO_OUTPUT)
+        # Persist locked/started satellites so they stay visible across restarts (showing offline until reconnect)
+        if locked or starting:
+            self._persist_locked_satellite_if_needed(sid, name=name, kind=kind, audio_output=eff_out)
+        return {"ok": True, "source_id": sid, "disconnect": False, "locked": bool(locked), "audio_output": eff_out}
+
+    def set_device_audio_output(self, source_id: str, audio_output: str) -> Dict[str, Any]:
+        """Update `audio_output` routing ('both' | 'satellite' | 'server' | 'silent') for any device."""
+        sid = _sanitize_source_id(source_id)
+        mode = normalize_audio_output(audio_output, default=DEFAULT_REMOTE_AUDIO_OUTPUT)
+        updated_saved = False
+        scfg = get_sources_cfg()
+        devices = list(scfg.get("devices") or [])
+        for d in devices:
+            if str(d.get("id") or "") == sid:
+                d["audio_output"] = mode
+                updated_saved = True
+                break
+        if updated_saved:
+            scfg["devices"] = devices
+            _save_sources_cfg(scfg)
+        with self._lock:
+            rec = self._live.setdefault(sid, {
+                "last_seen_ts": 0.0,
+                "last_event_ts": 0.0,
+                "event_count": 0,
+                "name": sid,
+                "kind": "web_satellite",
+                "locked": False,
+                "audio_output": mode,
+            })
+            rec["audio_output"] = mode
+        logger.info(f"[AUDIO:SOURCES] Audio output routing for '{sid}' set to '{mode}'.")
+        return {"ok": True, "source_id": sid, "audio_output": mode, "status": self.get_status()}
+
+    def request_disconnect(self, source_id: str) -> Dict[str, Any]:
+        """Queue a remote disconnect/unlock command for a satellite from any other device."""
+        sid = _sanitize_source_id(source_id)
+        with self._lock:
+            self._disconnect_requested.add(sid)
+            rec = self._live.get(sid)
+            if rec is not None:
+                rec["locked"] = False
+                rec["last_seen_ts"] = 0.0
+        logger.info(f"[AUDIO:SOURCES] Remote disconnect/unlock requested for '{sid}'.")
+        return {"ok": True, "disconnected": sid, "status": self.get_status()}
+
+    def is_disconnect_pending(self, source_id: str) -> bool:
+        sid = _sanitize_source_id(source_id)
+        with self._lock:
+            return sid in self._disconnect_requested
 
     def get_active_local_device_id(self, audio_cfg: Optional[Dict[str, Any]] = None) -> str:
         return str(get_sources_cfg(audio_cfg).get("active_local_device") or "default").strip() or "default"
@@ -127,6 +254,7 @@ class AudioSourcesRegistry:
             "allow_wake_word": bool(payload.get("allow_wake_word", True)),
             "allow_alerts": bool(payload.get("allow_alerts", True)),
             "share_with_vision": bool(payload.get("share_with_vision", True)),
+            "audio_output": normalize_audio_output(payload.get("audio_output"), default=DEFAULT_REMOTE_AUDIO_OUTPUT),
             "token": str(payload.get("token") or "").strip()[:128],
         }
 
@@ -155,17 +283,22 @@ class AudioSourcesRegistry:
         scfg["devices"] = devices
         _save_sources_cfg(scfg)
         with self._lock:
+            self._disconnect_requested.add(sid)
             self._live.pop(sid, None)
         logger.info(f"[AUDIO:SOURCES] Deleted device '{sid}'.")
         return {"ok": True, "deleted": sid, "status": self.get_status()}
 
     def get_device_policy(self, source_id: str, audio_cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """Look up policy for a configured source; returns permissive defaults for auto-discovered web satellites."""
+        """Look up policy for a configured source; returns permissive defaults ('both' audio_output) for remote satellites."""
         sid = _sanitize_source_id(source_id)
         scfg = get_sources_cfg(audio_cfg)
+        with self._lock:
+            live_out = (self._live.get(sid) or {}).get("audio_output")
         for d in scfg.get("devices") or []:
             if str(d.get("id") or "") == sid:
-                return dict(d)
+                out = dict(d)
+                out["audio_output"] = normalize_audio_output(out.get("audio_output") or live_out, default=DEFAULT_REMOTE_AUDIO_OUTPUT)
+                return out
         return {
             "id": sid,
             "name": sid,
@@ -174,6 +307,7 @@ class AudioSourcesRegistry:
             "allow_wake_word": True,
             "allow_alerts": True,
             "share_with_vision": True,
+            "audio_output": normalize_audio_output(live_out, default=DEFAULT_REMOTE_AUDIO_OUTPUT),
             "token": "",
         }
 
@@ -191,8 +325,10 @@ class AudioSourcesRegistry:
             "allow_wake_word": bool(d.get("allow_wake_word", True)),
             "allow_alerts": bool(d.get("allow_alerts", True)),
             "share_with_vision": bool(d.get("share_with_vision", True)),
+            "audio_output": normalize_audio_output(d.get("audio_output") or live.get("audio_output"), default=DEFAULT_REMOTE_AUDIO_OUTPUT),
             "has_token": bool(d.get("token")),
             "online": (now - last_seen) < _ONLINE_WINDOW_SEC if last_seen > 0 else False,
+            "locked": bool(live.get("locked", False)),
             "last_seen_ts": last_seen,
             "event_count": int(live.get("event_count") or 0),
         }
@@ -219,9 +355,11 @@ class AudioSourcesRegistry:
                     "allow_wake_word": True,
                     "allow_alerts": True,
                     "share_with_vision": True,
+                    "audio_output": normalize_audio_output(live.get("audio_output"), default=DEFAULT_REMOTE_AUDIO_OUTPUT),
                     "has_token": False,
                     "ephemeral": True,
                     "online": (now - last_seen) < _ONLINE_WINDOW_SEC if last_seen > 0 else False,
+                    "locked": bool(live.get("locked", False)),
                     "last_seen_ts": last_seen,
                     "event_count": int(live.get("event_count") or 0),
                 })

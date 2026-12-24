@@ -9,7 +9,7 @@ Thin Flask routes for Multi-Device Audio Input & Satellite Router:
 """
 from __future__ import annotations
 
-from flask import jsonify, request
+from flask import Response, jsonify, request, send_file
 
 
 def register_audio_sources_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
@@ -53,6 +53,77 @@ def register_audio_sources_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
             return jsonify(get_sources_registry().delete_device(source_id))
         except Exception as exc:
             logger.error(f"[WebUI] DELETE /api/audio/sources/device error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/audio/sources/device/<source_id>/disconnect", methods=["POST"])
+    def api_audio_sources_disconnect_device(source_id: str):
+        """Remotely unlock / stop an active satellite from any other device."""
+        try:
+            from hecos.core.audio.sources import get_sources_registry
+            return jsonify(get_sources_registry().request_disconnect(source_id))
+        except Exception as exc:
+            logger.error(f"[WebUI] POST /api/audio/sources/device/disconnect error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/audio/sources/heartbeat", methods=["POST"])
+    def api_audio_sources_heartbeat():
+        """Keep a locked Web Satellite marked online and return any pending remote disconnect."""
+        try:
+            from hecos.core.audio.sources import get_sources_registry
+            data = request.get_json(silent=True) or {}
+            sid = str(data.get("source_id") or "").strip()
+            if not sid:
+                return jsonify({"ok": False, "error": "source_id is required"}), 400
+            res = get_sources_registry().heartbeat(
+                sid,
+                name=str(data.get("source_label") or ""),
+                kind=str(data.get("source_kind") or "web_satellite"),
+                locked=bool(data.get("locked", False)),
+                starting=bool(data.get("starting", False)),
+                audio_output=data.get("audio_output"),
+            )
+            return jsonify(res)
+        except Exception as exc:
+            logger.error(f"[WebUI] POST /api/audio/sources/heartbeat error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/audio/sources/device/<source_id>/output", methods=["POST"])
+    def api_audio_sources_set_output(source_id: str):
+        """Update per-satellite audio output routing ('both' | 'satellite' | 'server' | 'silent')."""
+        try:
+            from hecos.core.audio.sources import get_sources_registry
+            data = request.get_json(silent=True) or {}
+            mode = str(data.get("audio_output") or "both").strip().lower()
+            return jsonify(get_sources_registry().set_device_audio_output(source_id, mode))
+        except Exception as exc:
+            logger.error(f"[WebUI] POST /api/audio/sources/device/output error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/audio/sources/tts/<clip_id>", methods=["GET"])
+    def api_audio_sources_get_tts_clip(clip_id: str):
+        """Serve short-lived synthesized WAV clip for satellite playback."""
+        try:
+            from hecos.core.audio.sources import get_clip
+            item = get_clip(clip_id)
+            if not item:
+                return jsonify({"ok": False, "error": "Clip expired or not found"}), 404
+            data, mime = item
+            return Response(data, mimetype=mime, headers={"Cache-Control": "no-store"})
+        except Exception as exc:
+            logger.error(f"[WebUI] GET /api/audio/sources/tts error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/audio/sources/chime/<path:filename>", methods=["GET"])
+    def api_audio_sources_get_chime(filename: str):
+        """Serve validated short WAV confirmation chime from assets/sounds for satellite playback."""
+        try:
+            from hecos.core.audio.sources import get_chime_path
+            full = get_chime_path(filename)
+            if not full:
+                return jsonify({"ok": False, "error": "Chime not found"}), 404
+            return send_file(full, mimetype="audio/wav", conditional=False)
+        except Exception as exc:
+            logger.error(f"[WebUI] GET /api/audio/sources/chime error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
 
     @app.route("/api/audio/sources/ingest", methods=["POST"])

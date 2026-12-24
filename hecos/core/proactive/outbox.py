@@ -207,6 +207,9 @@ class ProactiveOutbox:
         }
 
         # 3. WebUI SSE (toast / chat / audio trigger)
+        # Note: Every open WebUI browser (including Phone Satellites) already receives
+        # `companion_event` and plays `audio_url` via `companion_chat_hook.js`, so we must
+        # NOT also emit `satellite_audio_play` here (that would double-play the same audio!).
         sse_pushed = False
         if any(ch in channels for ch in ("webui_toast", "webui_chat", "voice_tts")):
             sse_pushed = self._emit_webui_sse("companion_event", sse_payload)

@@ -10,7 +10,11 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Any, Callable, Dict, Optional
+
+_LANGS_CACHE: Optional[tuple[float, list[str]]] = None
+_LANGS_CACHE_TTL_SEC = 5.0
 
 VALID_DECISIONS = ("ignore", "context_only", "proactive_react", "chat_reply")
 
@@ -31,7 +35,13 @@ def resolve_active_audio_langs() -> list[str]:
       2. Configured STT / Audio language (`resolve_stt_language` tuple)
       3. Active TTS voice locale (e.g. Piper/Kokoro Italian voice even when UI is English!)
       4. Active Persona / UI language
+    Cached briefly (5s) so repeated status polls don't re-read configs/persona 4x per request.
     """
+    global _LANGS_CACHE
+    now_m = time.monotonic()
+    if _LANGS_CACHE is not None and (now_m - _LANGS_CACHE[0]) < _LANGS_CACHE_TTL_SEC:
+        return list(_LANGS_CACHE[1])
+
     langs: list[str] = ["en"]
 
     def _add(raw: Any) -> None:
@@ -74,6 +84,7 @@ def resolve_active_audio_langs() -> list[str]:
     except Exception:
         pass
 
+    _LANGS_CACHE = (now_m, list(langs))
     return langs
 
 

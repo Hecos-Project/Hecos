@@ -6,6 +6,7 @@ Shared Audio Perception Core singleton orchestrating:
 """
 from __future__ import annotations
 
+import re
 import threading
 import time
 from typing import Any, Callable, Dict, Optional
@@ -18,6 +19,30 @@ from hecos.core.audio.perception.journal import AudioPerceptionJournal, VALID_PE
 from hecos.core.audio.perception.vad_manager import ensure_silero_vad_async, get_vad_status
 from hecos.core.events import bus as event_bus
 from hecos.core.logging import logger
+
+
+def _extract_slash_after_wake_word(transcript: str, wake_word: str) -> str:
+    """
+    If `transcript` has `<wake_word> [punct/space] (slash|barra|/) <cmd...>`,
+    strip the wake-word prefix and return the normalized `/<cmd...>` string.
+    Example: 'haicos slash status' -> '/status', 'urania barra unmute' -> '/unmute'.
+    Returns '' when the utterance is not a wake-word + slash command.
+    """
+    text = str(transcript or "").strip()
+    ww = str(wake_word or "").strip()
+    if not text or not ww:
+        return ""
+    m = re.search(
+        rf"\b{re.escape(ww)}\b[\s,.:;!?-]*(?:slash\s+|barra\s+|/\s*)(\S.*)$",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if not m:
+        return ""
+    rest = m.group(1).strip()
+    if not rest:
+        return ""
+    return "/" + rest.lstrip("/").strip()
 
 
 def _is_incognito_active() -> bool:
@@ -46,6 +71,12 @@ def _load_perception_cfg(audio_cfg: Optional[Dict[str, Any]] = None) -> Dict[str
         "wake_words_enabled": True,
         "wake_words": "",
         "alert_keywords": "",
+        "stt_corrections_enabled": True,
+        "stt_corrections": "",
+        "cross_source_dedup_sec": 2.5,
+        "voice_aliases_enabled": True,
+        "voice_alias_preset": "active",
+        "voice_aliases": None,
         "log_retention_sec": 900,
         "journal_retention": "1_day",
         "echo_mode": "smart_barge_in",
@@ -68,7 +99,7 @@ class AudioPerceptionService:
         self.buffer = AudioContextBuffer(max_events=80)
         self.echo_guard = SemanticEchoGuard(max_items=24, default_window_sec=25.0)
         self.journal = AudioPerceptionJournal()
-        self._stats = {"total": 0, "ignored": 0, "context_only": 0, "proactive_react": 0, "chat_reply": 0}
+        self._stats = {"total": 0, "ignored": 0, "context_only": 0, "proactive_react": 0, "chat_reply": 0, "voice_alias": 0}
         self._last_tts_end_ts: float = 0.0
         self._backend_error: str = ""
         self._backend_error_ts: float = 0.0
@@ -168,13 +199,13 @@ class AudioPerceptionService:
     def clear_journal(self) -> bool:
         ok = self.journal.clear()
         with self._lock:
-            self._stats = {"total": 0, "ignored": 0, "context_only": 0, "proactive_react": 0, "chat_reply": 0}
+            self._stats = {"total": 0, "ignored": 0, "context_only": 0, "proactive_react": 0, "chat_reply": 0, "voice_alias": 0}
         logger.info("[AUDIO:PERCEPTION] Cleared Audio Perception Journal.")
         return ok
 
     def _record_event(self, **kwargs: Any) -> None:
         """Record into both the short 45s Vision RAM buffer and the persistent SQLite journal."""
-        buf_kwargs = {k: v for k, v in kwargs.items() if k not in ("source_id", "source_label")}
+        buf_kwargs = {k: v for k, v in kwargs.items() if k != "source_label"}
         self.buffer.record(**buf_kwargs)
         self.journal.record(
             acoustic_kind=kwargs.get("acoustic_kind", "speech"),
@@ -325,9 +356,126 @@ class AudioPerceptionService:
                 logger.info(f"[AUDIO:PERCEPTION] Dropped STT hallucination: {clean!r}")
             return {"decision": "ignore", "text": "", "reason": "stt_hallucination"}
 
-        # Merge split fragments before judging
+        # Source identity for isolated stitching & cross-device deduplication
+        src_id = str(ac.get("source_id") or "local:default")
+        src_label = str(ac.get("source_label") or "")
+
+        # Merge split fragments PER SOURCE before judging (never merges PC + Phone!)
         if clean and kind == "speech":
-            clean = self.buffer.stitch_fragment(clean, merge_window_sec=float(cfg.get("merge_window_sec", 1.8) or 1.8))
+            clean = self.buffer.stitch_fragment(
+                clean,
+                source_id=src_id,
+                merge_window_sec=float(cfg.get("merge_window_sec", 1.8) or 1.8),
+            )
+
+        # Apply ONLY explicit, user-configured STT word corrections (zero hidden hardcoded words)
+        applied_fixes: list[str] = []
+        if clean and cfg.get("stt_corrections_enabled", True):
+            try:
+                from hecos.core.audio.perception.stt_corrections import apply_stt_corrections
+                fixed_text, applied_fixes = apply_stt_corrections(clean, cfg)
+                if applied_fixes:
+                    if cfg.get("debug_log_enabled", True):
+                        logger.info(
+                            f"[AUDIO:PERCEPTION] STT correction ({', '.join(applied_fixes)}): {clean!r} -> {fixed_text!r}"
+                        )
+                    clean = fixed_text
+            except Exception as _ce:
+                logger.debug(f"[AUDIO:PERCEPTION] STT correction error: {_ce}")
+        fix_suffix = f" | stt_fix:{','.join(applied_fixes)}" if applied_fixes else ""
+
+        # Atomic cross-source dedup AFTER explicit corrections so two mics finishing STT
+        # at the exact same millisecond (like PC + Phone on '/status') NEVER both dispatch!
+        dedup_win = float(cfg.get("cross_source_dedup_sec", 2.5) or 0.0)
+        if clean and kind == "speech" and dedup_win > 0:
+            dup_src = self.buffer.claim_if_not_duplicate(clean, source_id=src_id, window_sec=dedup_win)
+            if dup_src:
+                self._record_event(
+                    acoustic_kind=kind,
+                    transcript=clean,
+                    decision="ignore",
+                    reason=f"cross_source_duplicate:{dup_src}{fix_suffix}",
+                    mode=mode,
+                    vad_prob=ac.get("vad_prob"),
+                    vad_used=bool(ac.get("vad_used")),
+                    rms=float(ac.get("rms") or 0.0),
+                    duration_sec=float(ac.get("duration_sec") or 0.0),
+                    source_id=src_id,
+                    source_label=src_label,
+                )
+                self._bump_stat("ignore")
+                if cfg.get("debug_log_enabled", True):
+                    logger.info(
+                        f"[AUDIO:PERCEPTION] Dropped cross-source duplicate from '{src_label or src_id}' "
+                        f"(already handled by '{dup_src}'): {clean!r}"
+                    )
+                return {"decision": "ignore", "text": "", "transcript": clean, "reason": f"cross_source_duplicate:{dup_src}{fix_suffix}"}
+
+        # Instant zero-LLM Voice Aliases (runs BEFORE Wake Words / AI Discretion; works even when Ollama is offline)
+        if clean and cfg.get("voice_aliases_enabled", True):
+            try:
+                from hecos.core.audio.perception.voice_aliases import execute_voice_alias, match_voice_alias
+                matched_alias = match_voice_alias(clean, cfg)
+            except Exception as _ae:
+                logger.debug(f"[AUDIO:ALIAS] Match check error: {_ae}")
+                matched_alias = None
+            if matched_alias is not None:
+                res_alias = execute_voice_alias(
+                    matched_alias,
+                    transcript=clean,
+                    source_id=src_id,
+                    source_label=src_label,
+                    voice_preset=str(cfg.get("voice_alias_preset") or "active"),
+                )
+                a_type = str(res_alias.get("action_type") or "reply")
+                a_reason = f"alias_{a_type}:{res_alias.get('alias_id') or matched_alias.get('id')}{fix_suffix}"
+                self.buffer.clear_pending_fragment(src_id)
+                self._record_event(
+                    acoustic_kind=kind,
+                    transcript=clean,
+                    decision="voice_alias",
+                    reason=a_reason,
+                    mode=mode,
+                    vad_prob=ac.get("vad_prob"),
+                    vad_used=bool(ac.get("vad_used")),
+                    rms=float(ac.get("rms") or 0.0),
+                    duration_sec=float(ac.get("duration_sec") or 0.0),
+                    source_id=src_id,
+                    source_label=src_label,
+                )
+                self._bump_stat("voice_alias")
+                if cfg.get("debug_log_enabled", True):
+                    logger.info(
+                        f"[AUDIO:ALIAS] Triggered '{res_alias.get('matched_trigger')}' ({a_type}) "
+                        f"-> {(res_alias.get('command') or res_alias.get('reply'))!r}"
+                    )
+                if a_type == "command":
+                    return {
+                        "decision": "chat_reply",
+                        "text": str(res_alias.get("command") or ""),
+                        "transcript": clean,
+                        "reason": a_reason,
+                        "severity": "info",
+                        "acoustic_kind": kind,
+                        "alias_id": str(res_alias.get("alias_id") or ""),
+                        "action_type": "command",
+                    }
+                return {
+                    "decision": "voice_alias",
+                    "text": "",
+                    "reply": str(res_alias.get("reply") or ""),
+                    "audio_output": str(res_alias.get("audio_output") or ""),
+                    "audio_url": str(res_alias.get("audio_url") or ""),
+                    "chime_url": str(res_alias.get("chime_url") or ""),
+                    "clip_id": str(res_alias.get("clip_id") or ""),
+                    "played_on": list(res_alias.get("played_on") or []),
+                    "transcript": clean,
+                    "reason": a_reason,
+                    "severity": "info",
+                    "acoustic_kind": kind,
+                    "alias_id": str(res_alias.get("alias_id") or ""),
+                    "action_type": "reply",
+                }
 
         recent_ctx = self.buffer.format_context_for_vision(window_sec=float(cfg.get("context_window_sec", 45) or 45))
         if mode == "ai_discretion":
@@ -342,7 +490,7 @@ class AudioPerceptionService:
             verdict = decide_deterministic(acoustic_kind=kind, transcript=clean, cfg=cfg)
 
         dec = str(verdict.get("decision") or "ignore")
-        reason = str(verdict.get("reason") or "")
+        reason = str(verdict.get("reason") or "") + fix_suffix
         severity = str(verdict.get("severity") or "info")
         b_err = str(verdict.get("backend_error") or "")
         b_state = str(verdict.get("backend_state") or ("ok" if not b_err else "offline"))
@@ -368,7 +516,18 @@ class AudioPerceptionService:
                     self._backend_error = ""
                     self._backend_error_ts = 0.0
         if dec in ("chat_reply", "proactive_react"):
-            self.buffer.clear_pending_fragment()
+            self.buffer.clear_pending_fragment(src_id)
+
+        # Wake word + spoken slash command normalization (e.g. 'haicos slash status' -> '/status')
+        # Keeps HDCS direct commands working cleanly over continuous Wake Word & remote satellites!
+        if dec == "chat_reply" and reason.startswith("wake_word:"):
+            hit_ww = reason.split(":", 1)[1].split("|", 1)[0].strip()
+            norm_cmd = _extract_slash_after_wake_word(clean, hit_ww)
+            if norm_cmd:
+                if cfg.get("debug_log_enabled", True):
+                    logger.info(f"[AUDIO:PERCEPTION] Wake-word slash command extracted: {clean!r} -> {norm_cmd!r}")
+                clean = norm_cmd
+                reason = f"{reason} | slash_cmd"
 
         self._record_event(
             acoustic_kind=kind,
@@ -430,7 +589,31 @@ class AudioPerceptionService:
             return ""
         return self.buffer.format_context_for_vision(window_sec=float(cfg.get("context_window_sec", 45) or 45))
 
-    def get_status(self) -> Dict[str, Any]:
+    def _get_effective_aliases(self, cfg: Dict[str, Any]) -> list:
+        try:
+            from hecos.core.audio.perception.voice_aliases import resolve_effective_voice_aliases
+            return resolve_effective_voice_aliases(cfg)
+        except Exception:
+            return []
+
+    def _get_alias_sounds(self) -> list:
+        try:
+            from hecos.core.audio.perception.voice_aliases import list_available_alias_sounds
+            return list_available_alias_sounds()
+        except Exception:
+            return []
+
+    def _get_voice_preset_choices(self) -> list:
+        try:
+            from hecos.core.audio.sources.voice_resolver import list_voice_preset_choices
+            return list_voice_preset_choices()
+        except Exception:
+            return [
+                {"id": "active", "label": "Follow Active Global Preset (Default)"},
+                {"id": "system", "label": "System Default (audio.yaml / Piper)"},
+            ]
+
+    def get_status(self, *, include_journal: bool = True, journal_limit: int = 300) -> Dict[str, Any]:
         cfg = _load_perception_cfg()
         from hecos.core.audio.perception.decision_gate import (
             resolve_effective_alert_keywords,
@@ -442,8 +625,14 @@ class AudioPerceptionService:
         ret = str(cfg.get("journal_retention") or "1_day").strip().lower()
         if ret not in VALID_PERCEPTION_RETENTIONS:
             ret = "1_day"
-        journal_entries = self.journal.get_recent(limit=1000, retention=ret)
-        return {
+        lim = max(1, min(1000, int(journal_limit or 300)))
+        if include_journal:
+            journal_entries = self.journal.get_recent(limit=lim, retention=ret)
+            journal_total = len(journal_entries)
+        else:
+            journal_entries = None
+            journal_total = self.journal.count_recent(retention=ret) if hasattr(self.journal, "count_recent") else 0
+        payload = {
             "ok": True,
             "enabled": bool(cfg.get("enabled", True)),
             "mode": str(cfg.get("mode") or "ai_discretion"),
@@ -457,14 +646,24 @@ class AudioPerceptionService:
             "wake_words_enabled": bool(cfg.get("wake_words_enabled", True)),
             "effective_wake_words": resolve_effective_wake_words(cfg),
             "effective_alert_keywords": resolve_effective_alert_keywords(cfg),
+            "stt_corrections_enabled": bool(cfg.get("stt_corrections_enabled", True)),
+            "stt_corrections": str(cfg.get("stt_corrections") or ""),
+            "cross_source_dedup_sec": float(cfg.get("cross_source_dedup_sec", 2.5) or 0.0),
+            "voice_aliases_enabled": bool(cfg.get("voice_aliases_enabled", True)),
+            "voice_alias_preset": str(cfg.get("voice_alias_preset") or "active"),
+            "voice_preset_choices": self._get_voice_preset_choices(),
+            "voice_aliases": self._get_effective_aliases(cfg),
+            "available_alias_sounds": self._get_alias_sounds(),
             "backend_error": self._backend_error,
             "backend_online": not bool(self._backend_error),
             "vad": get_vad_status(),
             "stats": stats,
-            "recent_events": journal_entries,
-            "journal_total": len(journal_entries),
+            "journal_total": journal_total,
             "vision_context_preview": self.format_context_for_vision(cfg),
         }
+        if include_journal:
+            payload["recent_events"] = journal_entries
+        return payload
 
 
 _SINGLETON = AudioPerceptionService()

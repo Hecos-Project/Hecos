@@ -1,0 +1,130 @@
+<div class="card" id="voice-aliases-card">
+  <style>
+    .va-list { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+    .va-row {
+      display:flex; flex-direction:column; gap:9px;
+      padding:11px 13px; border-radius:10px;
+      border:1px solid var(--border);
+      background:rgba(0,0,0,0.2);
+      transition:border-color 0.2s ease;
+    }
+    .va-row:hover { border-color:rgba(var(--accent-rgb), 0.3); }
+    .va-row.is-disabled { opacity:0.55; }
+    .va-row-top {
+      display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+    }
+    .va-field-trig { flex:1.3; min-width:170px; }
+    .va-field-type { width:142px; flex-shrink:0; }
+    .va-field-val { flex:1.2; min-width:155px; }
+    .va-field-sound { width:180px; flex-shrink:0; }
+    #voice-aliases-card .va-row input[type="text"],
+    #voice-aliases-card .va-row select,
+    #voice-aliases-card #va-voice-preset {
+      height:34px; font-size:12.5px; padding:0 11px;
+      background:var(--bg3);
+      border:1px solid var(--border);
+      border-radius:10px;
+      color:var(--text);
+      font-family:inherit;
+      transition:all 0.2s;
+      outline:none;
+      box-sizing:border-box;
+    }
+    #voice-aliases-card .va-row input[type="text"]::placeholder {
+      color:var(--muted); opacity:0.75;
+    }
+    #voice-aliases-card .va-row input[type="text"]:focus,
+    #voice-aliases-card .va-row select:focus,
+    #voice-aliases-card #va-voice-preset:focus {
+      border-color:var(--accent);
+      box-shadow:0 0 0 2px rgba(var(--accent-rgb), 0.1);
+    }
+    #voice-aliases-card .va-row select option,
+    #voice-aliases-card #va-voice-preset option {
+      background:var(--bg3);
+      color:var(--text);
+    }
+    #voice-aliases-card .va-row input[type="checkbox"] {
+      accent-color:var(--accent);
+      cursor:pointer;
+    }
+    #voice-aliases-card #va-voice-preset {
+      height:32px; font-size:12px; width:auto; min-width:210px;
+    }
+    .va-channels-row {
+      display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+      padding-top:7px; border-top:1px solid var(--border);
+    }
+    .va-channels-lbl {
+      font-size:10.5px; font-weight:700; text-transform:uppercase;
+      letter-spacing:0.4px; color:var(--muted, #94a3b8); margin-right:4px;
+    }
+    /* Exact visual match to Proactive Companion Events Rule Matrix (.cmp-ch-pill) */
+    .va-ch-pill {
+      display:inline-flex; align-items:center; justify-content:center; gap:5px;
+      font-family:inherit; font-size:11.5px; font-weight:600; line-height:1.2;
+      min-height:26px; padding:4px 9px; border-radius:6px;
+      cursor:pointer; user-select:none;
+      background:var(--bg3, rgba(255,255,255,0.05));
+      border:1px solid var(--border, rgba(255,255,255,0.12));
+      color:var(--muted, #94a3b8);
+      transition:all 0.16s ease; box-sizing:border-box;
+    }
+    .va-ch-pill:hover {
+      color:var(--text, #f8fafc);
+      border-color:rgba(var(--accent-rgb, 108, 140, 255), 0.5);
+      background:var(--glass-b, rgba(108, 140, 255, 0.08));
+    }
+    .va-ch-pill.is-active {
+      background:rgba(var(--accent-rgb, 108, 140, 255), 0.16);
+      border-color:var(--accent, #6c8cff);
+      color:var(--accent, #6c8cff);
+    }
+    .va-actions { display:inline-flex; align-items:center; gap:5px; margin-left:auto; }
+  </style>
+
+  <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+    <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+      <i class="fas fa-headset" style="color:#22d3ee;"></i>
+      <span>Voice Aliases (Instant Commands)</span>
+      <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Map spoken trigger phrases to instant replies or direct slash commands with ZERO LLM latency. Works even when Ollama is offline, on PC mic and remote satellites (e.g. iPhone Web Satellite or shortcuts)."></i>
+      <span id="va-count-pill" class="badge-pill badge-neutral" style="font-size:10px;">0 aliases</span>
+    </div>
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="if(window.vaResetDefaults) window.vaResetDefaults()" title="Restore default multilingual robot-style check/ready aliases.">
+        <i class="fas fa-undo"></i> Defaults
+      </button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="if(window.vaAddRow) window.vaAddRow()" title="Add a new spoken trigger phrase mapped to an instant reply or direct command.">
+        <i class="fas fa-plus"></i> Add Alias
+      </button>
+    </div>
+  </div>
+
+  <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
+    Associate short trigger phrases (e.g. <code>hecos check, haicos rispondi</code>) with an <strong>instant reply</strong> (e.g. <em>&ldquo;Operational.&rdquo;</em>) or a <strong>direct command</strong> (e.g. <code>/stop</code>, <code>/snap</code>). Output channels match <strong>Proactive Companion</strong> (<code>TTS</code>, <code>Toast</code>, <code>Chat</code>, <code>Presenter</code>, <code>Tray</code>) — defaults to <strong>TTS + Toast</strong>.
+  </p>
+
+  <div class="toggle-row" style="margin-bottom:8px; flex-wrap:wrap; gap:10px;">
+    <div class="toggle-info">
+      <strong style="font-size:12.5px;">Enable Instant Voice Aliases <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Checked BEFORE Wake Words and AI Discretion on every captured phrase (server mic, Web Satellite, webhooks). Turn OFF to disable all voice shortcuts without deleting them."></i></strong>
+      <div style="font-size:11px; color:var(--muted);">Responds immediately without calling Ollama / cloud LLMs. Plays optional confirmation chime from <code>assets/sounds</code>.</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <label style="display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:var(--muted); margin:0;" title="Choose which voice profile speaks instant aliases. 'Follow Active Global Preset' uses your current preset voice (e.g. Serena) and automatically falls back to System Default / Piper if unavailable.">
+        <i class="fas fa-bolt" style="color:var(--accent);"></i><span>Voice Preset:</span>
+        <select id="va-voice-preset" onchange="if(window.vaSaveAll) window.vaSaveAll()">
+          <option value="active">Follow Active Global Preset (Default)</option>
+          <option value="system">System Default (audio.yaml / Piper)</option>
+        </select>
+      </label>
+      <label class="switch" style="margin:0;">
+        <input type="checkbox" id="va-enabled" checked onchange="if(window.vaSaveAll) window.vaSaveAll()">
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <div id="va-list" class="va-list">
+    <div style="color:var(--muted); font-size:12px; padding:6px;">Loading voice aliases...</div>
+  </div>
+</div>

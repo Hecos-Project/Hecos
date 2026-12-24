@@ -60,14 +60,22 @@ def _has_package(name: str) -> bool:
     return importlib.util.find_spec(name) is not None
 
 
+_cuda_cache: Optional[Tuple[bool, str]] = None
+
+
 def _cuda_info() -> Tuple[bool, str]:
+    global _cuda_cache
+    if _cuda_cache is not None:
+        return _cuda_cache
+    res = (False, "")
     try:
         import torch
         if torch.cuda.is_available():
-            return True, torch.cuda.get_device_name(0)
+            res = (True, torch.cuda.get_device_name(0))
     except Exception:
         pass
-    return False, ""
+    _cuda_cache = res
+    return res
 
 
 def _resolve_device(requested: str) -> str:

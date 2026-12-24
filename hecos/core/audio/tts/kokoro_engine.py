@@ -90,10 +90,10 @@ class KokoroEngine(BaseTTSEngine):
 
     @staticmethod
     def is_available() -> bool:
-        _ensure_kokoro_compat()
+        # Fast spec check (~0.1ms) instead of importing kokoro/torch/spacy (~4.5s) on panel open!
         try:
-            import kokoro  # noqa: F401
-            return True
+            import importlib.util
+            return importlib.util.find_spec("kokoro") is not None
         except Exception:
             return False
 

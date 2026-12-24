@@ -283,7 +283,13 @@ def register_audio_settings_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
     def get_audio_perception_status():
         try:
             from hecos.core.audio.perception import get_audio_perception
-            return jsonify(get_audio_perception().get_status())
+            inc_raw = str(request.args.get("include_journal", "1")).strip().lower()
+            inc_journal = inc_raw not in ("0", "false", "no")
+            try:
+                j_limit = int(request.args.get("limit", "300"))
+            except Exception:
+                j_limit = 300
+            return jsonify(get_audio_perception().get_status(include_journal=inc_journal, journal_limit=j_limit))
         except Exception as exc:
             logger.error(f"[WebUI] perception/status error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
@@ -343,5 +349,63 @@ def register_audio_settings_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
             return jsonify({"ok": True, "status": svc.get_status()})
         except Exception as exc:
             logger.error(f"[WebUI] perception/journal/clear error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    # ── Instant Zero-LLM Voice Aliases ──
+
+    @app.route("/api/audio/perception/aliases/save", methods=["POST"])
+    def save_audio_voice_aliases():
+        """Persist `voice_aliases_enabled` and `voice_aliases` list (or reset to defaults)."""
+        try:
+            from hecos.core.audio.device_manager import get_audio_config, _save_audio_config
+            from hecos.core.audio.perception import get_audio_perception
+            from hecos.core.audio.perception.voice_aliases import default_voice_aliases, sanitize_alias_list
+
+            data = request.get_json(silent=True) or {}
+            cfg = get_audio_config() or {}
+            ap = dict(cfg.get("ambient_perception") or {})
+            if "voice_aliases_enabled" in data:
+                ap["voice_aliases_enabled"] = bool(data.get("voice_aliases_enabled"))
+            if "voice_alias_preset" in data:
+                ap["voice_alias_preset"] = str(data.get("voice_alias_preset") or "active").strip() or "active"
+            if data.get("reset_defaults"):
+                ap["voice_aliases"] = default_voice_aliases()
+            elif "voice_aliases" in data:
+                ap["voice_aliases"] = sanitize_alias_list(data.get("voice_aliases"))
+            cfg["ambient_perception"] = ap
+            _save_audio_config(cfg)
+            return jsonify({"ok": True, "status": get_audio_perception().get_status()})
+        except Exception as exc:
+            logger.error(f"[WebUI] perception/aliases/save error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/audio/perception/aliases/test", methods=["POST"])
+    def test_audio_voice_alias():
+        """Trigger a single voice alias immediately from the WebUI for live testing."""
+        try:
+            from hecos.core.audio.device_manager import get_audio_config
+            from hecos.core.audio.perception.voice_aliases import execute_voice_alias, sanitize_alias_entry
+            data = request.get_json(silent=True) or {}
+            clean = sanitize_alias_entry(data.get("alias") or data)
+            if not clean or not clean.get("value"):
+                return jsonify({"ok": False, "error": "Alias value is required."}), 400
+            clean["matched_trigger"] = (str(clean.get("triggers") or "test").split(",")[0]).strip() or "test"
+            ap_cfg = (get_audio_config() or {}).get("ambient_perception") or {}
+            vp = str(data.get("voice_preset") or ap_cfg.get("voice_alias_preset") or "active")
+            res = execute_voice_alias(
+                clean,
+                transcript=clean["matched_trigger"],
+                source_id="webui_test",
+                source_label="UI Test",
+                voice_preset=vp,
+            )
+            if res.get("action_type") == "command" and res.get("command"):
+                from hecos.modules.web_ui.server import get_state_manager
+                sm = get_state_manager()
+                if sm is not None:
+                    sm.add_event("voice_detected", {"text": res["command"], "standalone": True, "source_id": "webui_test"})
+            return jsonify(res)
+        except Exception as exc:
+            logger.error(f"[WebUI] perception/aliases/test error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
 

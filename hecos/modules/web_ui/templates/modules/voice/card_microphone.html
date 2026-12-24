@@ -47,7 +47,7 @@
   <div id="stt-cloud-panel" style="display:none; background:rgba(245, 158, 11, 0.08); border:1px solid rgba(245, 158, 11, 0.35); border-radius:8px; padding:12px 14px; margin:14px 0;">
     <div class="toggle-row" style="margin:0;">
       <div class="toggle-info">
-        <strong style="font-size:13px;"><i class="fas fa-shield-alt" style="color:#f59e0b;"></i> {{ t('webui_conf_voice_stt_cloud_consent_title', default='Allow Cloud Speech Recognition (Google)') }}</strong>
+        <strong style="font-size:13px;"><i class="fas fa-shield-alt" style="color:#f59e0b;"></i> {{ t('webui_conf_voice_stt_cloud_consent_title', default='Allow Cloud Speech Recognition (Google)') }} <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="{{ t('webui_conf_voice_stt_cloud_consent_tt', default='Required opt-in when using Google Web Speech. Sends audio clips over the internet and is automatically disabled in Incognito mode.') }}"></i></strong>
         <div style="font-size:11px; color:var(--muted); margin-top:3px;">{{ t('webui_conf_voice_stt_cloud_consent_desc', default='Cloud STT sends captured audio to Google servers for transcription. Blocked automatically during Incognito sessions.') }}</div>
       </div>
       <label class="switch">
@@ -69,10 +69,10 @@
         </div>
       </div>
       <div style="display:flex; gap:6px; align-items:center;">
-        <button type="button" class="btn btn-primary btn-sm" id="btn-stt-whisper-preload" onclick="if(window.sttRuntimeAction) window.sttRuntimeAction('preload')">
+        <button type="button" class="btn btn-primary btn-sm" id="btn-stt-whisper-preload" title="Download (if needed) and load the selected Whisper model into RAM/VRAM right now." onclick="if(window.sttRuntimeAction) window.sttRuntimeAction('preload')">
           <i class="fas fa-play"></i> {{ t('webui_conf_voice_stt_btn_preload', default='Load Model') }}
         </button>
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-stt-whisper-unload" onclick="if(window.sttRuntimeAction) window.sttRuntimeAction('unload')">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-stt-whisper-unload" title="Unload Whisper from memory to immediately free GPU VRAM and RAM." onclick="if(window.sttRuntimeAction) window.sttRuntimeAction('unload')">
           <i class="fas fa-power-off"></i> {{ t('webui_conf_voice_stt_btn_unload', default='Unload (Free VRAM)') }}
         </button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="if(window.refreshSttStatus) window.refreshSttStatus()" title="Refresh STT runtime status">
@@ -83,7 +83,7 @@
 
     <div class="toggle-row" style="margin:0 0 12px 0; padding-bottom:10px; border-bottom:1px dashed var(--border);">
       <div class="toggle-info">
-        <strong style="font-size:12px;">{{ t('webui_conf_voice_stt_autostart', default='Load Model on Startup (Auto-load at Hecos Boot)') }}</strong>
+        <strong style="font-size:12px;">{{ t('webui_conf_voice_stt_autostart', default='Load Model on Startup (Auto-load at Hecos Boot)') }} <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="When ON, Hecos preloads Whisper at startup so the first voice command has zero loading delay. Turn OFF to save RAM/VRAM until you speak."></i></strong>
         <div style="font-size:11px; color:var(--muted);">{{ t('webui_conf_voice_stt_autostart_desc', default='If ON, checks dependencies, downloads the Whisper model if missing, and preloads it in RAM/VRAM on startup. Turn OFF to load on demand only when you use the mic.') }}</div>
       </div>
       <label class="switch">
@@ -121,7 +121,7 @@
       </div>
 
       <div class="field">
-        <label>{{ t('webui_conf_voice_stt_device', default='Compute Device') }}</label>
+        <label>{{ t('webui_conf_voice_stt_device', default='Compute Device') }} <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Select GPU (CUDA) for much faster transcription, CPU if you want to save VRAM for LLMs, or Auto to pick the best available device."></i></label>
         <select id="a-stt-whisper-device">
           <option value="auto">{{ t('webui_conf_voice_stt_device_auto', default='Auto (GPU CUDA if available, else CPU)') }}</option>
           <option value="cuda">GPU (CUDA)</option>
@@ -130,7 +130,7 @@
       </div>
 
       <div class="field">
-        <label>{{ t('webui_conf_voice_stt_compute', default='Precision / Compute Type') }}</label>
+        <label>{{ t('webui_conf_voice_stt_compute', default='Precision / Compute Type') }} <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Numeric precision for Whisper inference. int8 uses the least memory and is fastest on CPU; float16 is ideal on CUDA GPUs; float32 maximizes precision."></i></label>
         <select id="a-stt-whisper-compute">
           <option value="auto">{{ t('webui_conf_voice_stt_compute_auto', default='Auto (Optimal for device)') }}</option>
           <option value="int8">int8 (Fast · Low RAM/VRAM)</option>
@@ -140,7 +140,7 @@
       </div>
 
       <div class="field">
-        <label>{{ t('webui_conf_voice_stt_backend', default='Whisper Backend') }}</label>
+        <label>{{ t('webui_conf_voice_stt_backend', default='Whisper Backend') }} <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Inference runtime. faster-whisper (CTranslate2) is usually faster and lighter on VRAM; Transformers uses PyTorch directly. Auto picks the best installed backend."></i></label>
         <select id="a-stt-whisper-backend">
           <option value="auto">{{ t('webui_conf_voice_stt_backend_auto', default='Auto (faster-whisper if installed, else transformers)') }}</option>
           <option value="transformers">Transformers (PyTorch Built-in)</option>
@@ -188,7 +188,7 @@
   </p>
   <div class="toggle-row">
     <div class="toggle-info">
-      <strong>{{ t('webui_voice_ptt_mode', default='PTT Mode') }}</strong> <span style="font-size:11px;color:var(--muted);">{{ t('webui_voice_ptt_hint', default='(hold to talk)') }}</span>
+      <strong>{{ t('webui_voice_ptt_mode', default='PTT Mode') }} <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Hold-to-talk behavior on the chat microphone button: ON places transcribed text in the input box first so you can review/edit; OFF sends immediately on release."></i></strong> <span style="font-size:11px;color:var(--muted);">{{ t('webui_voice_ptt_hint', default='(hold to talk)') }}</span>
       <div style="font-size:11px;color:var(--muted);margin-top:2px;">{{ t('webui_voice_preview_label', default='Show text in textarea before sending (off = send instantly)') }}</div>
     </div>
     <label class="switch">
@@ -199,7 +199,7 @@
   </div>
   <div class="toggle-row" style="margin-top:10px;">
     <div class="toggle-info">
-      <strong>{{ t('webui_voice_toggle_mode', default='Toggle Mode') }}</strong> <span style="font-size:11px;color:var(--muted);">{{ t('webui_voice_toggle_hint', default='(short tap to lock)') }}</span>
+      <strong>{{ t('webui_voice_toggle_mode', default='Toggle Mode') }} <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Tap-to-record behavior on the chat microphone button: ON previews transcribed text before sending; OFF submits immediately when you stop recording."></i></strong> <span style="font-size:11px;color:var(--muted);">{{ t('webui_voice_toggle_hint', default='(short tap to lock)') }}</span>
       <div style="font-size:11px;color:var(--muted);margin-top:2px;">{{ t('webui_voice_preview_label', default='Show text in textarea before sending (off = send instantly)') }}</div>
     </div>
     <label class="switch">

@@ -1,7 +1,30 @@
 <div class="card" id="audio-sources-card">
+  <style>
+    #audio-sources-card #as-new-output,
+    #audio-sources-card #as-devices-list select {
+      background:var(--bg3);
+      border:1px solid var(--border);
+      border-radius:8px;
+      color:var(--text);
+      font-family:inherit;
+      transition:all 0.2s;
+      outline:none;
+      box-sizing:border-box;
+    }
+    #audio-sources-card #as-new-output:focus,
+    #audio-sources-card #as-devices-list select:focus {
+      border-color:var(--accent);
+      box-shadow:0 0 0 2px rgba(var(--accent-rgb), 0.1);
+    }
+    #audio-sources-card #as-new-output option,
+    #audio-sources-card #as-devices-list select option {
+      background:var(--bg3);
+      color:var(--text);
+    }
+  </style>
   <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-    <div><i class="fas fa-satellite-dish"></i> Audio Input Sources &amp; Satellites <span style="font-size:11px; font-weight:400; color:var(--muted);">(PC · USB · Bluetooth · Phone · Watch · ESP32)</span></div>
-    <span id="as-sat-pill" class="badge-pill badge-neutral">Web Satellite: OFF</span>
+    <div><i class="fas fa-satellite-dish"></i> Audio Input Sources &amp; Satellites <span style="font-size:11px; font-weight:400; color:var(--muted);">(PC · USB · Bluetooth · Phone · Watch · ESP32)</span> <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Central router for local microphones and remote audio satellites. All sources share the same Wake Word, Alert Keywords, Echo Guard, and Live Journal rules."></i></div>
+    <span id="as-sat-pill" class="badge-pill badge-neutral" title="Shows whether this browser or phone tab is currently streaming speech bursts to Hecos.">Web Satellite: OFF</span>
   </div>
   <p style="font-size:12px; color:var(--muted); margin-bottom:14px;">
     Select which local microphone listens on this PC, enable continuous listening from your phone/browser with native echo cancellation,
@@ -11,9 +34,9 @@
   <!-- 1. Local PC / USB / Webcam / Bluetooth HFP Microphone -->
   <div class="grid-2" style="margin-bottom:14px;">
     <div class="field">
-      <label><i class="fas fa-microphone"></i> Active Local Input Device (PC / USB / BT)</label>
+      <label><i class="fas fa-microphone"></i> Active Local Input Device (PC / USB / BT) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Select which microphone attached to this PC Hecos uses for Listening and PTT. Switching takes effect immediately; if a device fails or is unplugged, Hecos falls back to the OS default microphone. Note: WDM-KS Bluetooth HFP devices (like iPhone) often cannot be opened outside an active call on Windows."></i></label>
       <div style="display:flex; gap:6px; align-items:center;">
-        <select id="as-local-mic" style="flex:1;" onchange="if(window.asSelectLocalMic) window.asSelectLocalMic(this.value)">
+        <select id="as-local-mic" style="flex:1;" title="Active PC microphone source used for continuous listening and push-to-talk." onchange="if(window.asSelectLocalMic) window.asSelectLocalMic(this.value)">
           <option value="default">System Default Microphone (OS)</option>
         </select>
         <button type="button" class="btn btn-secondary btn-sm" onclick="if(window.asRefreshSources) window.asRefreshSources()" title="Re-scan connected PC / USB / Bluetooth microphones">
@@ -25,15 +48,30 @@
 
     <!-- 2. Browser / Phone Web Satellite (uses WebRTC echoCancellation: true!) -->
     <div class="field">
-      <label><i class="fas fa-mobile-alt"></i> This Browser / Phone as Wake Word Satellite</label>
+      <label><i class="fas fa-mobile-alt"></i> This Device as Wake Word Satellite <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Uses the microphone of the CURRENT device where this Hecos WebUI page is open (this PC browser, phone, tablet, or smartwatch browser). Turn it ON from that device, keep the tab open, and it streams speech bursts with native WebRTC echo cancellation to /api/audio/sources/ingest. Remote devices require HTTPS."></i></label>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-        <input type="text" id="as-sat-name" value="" placeholder="Device label (e.g. Phone, Tablet)" style="flex:1; min-width:130px;">
-        <button type="button" class="btn btn-secondary btn-sm" id="as-sat-toggle-btn" onclick="if(window.asToggleWebSatellite) window.asToggleWebSatellite()">
+        <input type="text" id="as-sat-name" value="" placeholder="Device label (e.g. Phone, Tablet, Watch)" title="Friendly name shown in the satellites list and Live Journal for audio captured by this device." style="flex:1; min-width:130px;">
+        <button type="button" class="btn btn-secondary btn-sm" id="as-sat-toggle-btn" title="Start or stop using the microphone of THIS device (the one viewing this page) as a wireless Wake Word satellite." onclick="if(window.asToggleWebSatellite) window.asToggleWebSatellite()">
           <i class="fas fa-broadcast-tower"></i> Start Satellite
         </button>
       </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px; font-size:11px; color:var(--muted);">
+        <label style="display:inline-flex; align-items:center; gap:5px; margin:0; cursor:pointer;" title="When ON, reopening or reloading the WebUI on this device automatically reconnects the satellite (iOS Safari may ask for one tap on the page to unlock audio). Turn OFF to disconnect when you close the page.">
+          <input type="checkbox" id="as-sat-lock" checked onchange="if(window.asToggleSatLock) window.asToggleSatLock(this.checked)">
+          Keep locked (auto-reconnect)
+        </label>
+        <label style="display:inline-flex; align-items:center; gap:5px; margin:0;" title="Choose where spoken replies play when you speak from THIS device: Both (Satellite + Server, default), This Satellite only, Server speakers only, or Silent.">
+          <span><i class="fas fa-volume-high"></i> Output:</span>
+          <select id="as-sat-output" style="height:26px; font-size:11px; padding:0 6px; width:auto;" onchange="if(window.asSetSatOutput) window.asSetSatOutput(this.value)">
+            <option value="both" selected>Both (Satellite + Server)</option>
+            <option value="satellite">This Satellite Only</option>
+            <option value="server">Server Speakers</option>
+            <option value="silent">Silent (No Audio)</option>
+          </select>
+        </label>
+      </div>
       <div id="as-sat-info" style="font-size:10.5px; color:var(--muted); margin-top:4px;">
-        Uses browser hardware/WebRTC echo cancellation (<code>echoCancellation: true</code>) and sends speech bursts to <code>/api/audio/sources/ingest</code>.
+        <strong>This device</strong> = whichever device has this Hecos WebUI open right now (PC browser, phone, tablet, or watch browser). Uses WebRTC <code>echoCancellation: true</code> and sends speech bursts to <code>/api/audio/sources/ingest</code> (HTTPS required remotely). You can remotely unlock/stop it from any other device in the list below.
       </div>
     </div>
   </div>
@@ -43,9 +81,10 @@
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
       <div style="font-size:12px; font-weight:600; color:var(--text);">
         <i class="fas fa-network-wired"></i> Registered Satellites &amp; Manual Devices
-        <span style="font-size:10.5px; font-weight:400; color:var(--muted); margin-left:6px;">Ingest URL: <code id="as-ingest-url">/api/audio/sources/ingest</code></span>
+        <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="External devices (phone shortcuts, smartwatches, ESP32 mics, LAN scripts) that POST audio or JSON text to the ingest endpoint below."></i>
+        <span style="font-size:10.5px; font-weight:400; color:var(--muted); margin-left:6px;">Ingest URL: <code id="as-ingest-url" title="POST multipart/form-data with 'audio_file' (WAV/FLAC/AIFF/OGG) or JSON {text, source_id, token} to this URL.">/api/audio/sources/ingest</code></span>
       </div>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="if(window.asToggleAddForm) window.asToggleAddForm()">
+      <button type="button" class="btn btn-secondary btn-sm" title="Register a manual satellite device with optional Bearer token and custom Wake/Alert/Vision permissions." onclick="if(window.asToggleAddForm) window.asToggleAddForm()">
         <i class="fas fa-plus"></i> Add Device
       </button>
     </div>
@@ -53,11 +92,11 @@
     <div id="as-add-form" style="display:none; padding:10px; margin-bottom:10px; border:1px solid var(--border); border-radius:8px; background:rgba(0,0,0,0.2);">
       <div class="grid-3" style="gap:8px;">
         <div class="field" style="margin:0;">
-          <label>Device Name / ID</label>
+          <label>Device Name / ID <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Human label used to generate the unique source_id (e.g. 'Watch Shortcut' -> 'Watch_Shortcut')."></i></label>
           <input type="text" id="as-new-name" placeholder="e.g. Watch Shortcut">
         </div>
         <div class="field" style="margin:0;">
-          <label>Type</label>
+          <label>Type <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Category tag displayed in the satellites list and journal logs."></i></label>
           <select id="as-new-kind">
             <option value="web_satellite">Web Satellite (Phone / Tablet)</option>
             <option value="smartwatch">Smartwatch (App / Shortcut)</option>
@@ -67,17 +106,26 @@
           </select>
         </div>
         <div class="field" style="margin:0;">
-          <label>Bearer Token (optional)</label>
+          <label>Bearer Token (optional) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Optional secret required in Authorization: Bearer <token> or form/JSON 'token' field when ingesting from this device. Recommended if accessible outside localhost."></i></label>
           <input type="text" id="as-new-token" placeholder="Leave blank for LAN open">
         </div>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px;">
-        <div style="display:flex; gap:12px; font-size:11px; color:var(--muted);">
-          <label style="display:inline-flex; gap:4px; align-items:center; margin:0;"><input type="checkbox" id="as-new-wake" checked> Wake Word</label>
-          <label style="display:inline-flex; gap:4px; align-items:center; margin:0;"><input type="checkbox" id="as-new-alerts" checked> Alerts</label>
-          <label style="display:inline-flex; gap:4px; align-items:center; margin:0;"><input type="checkbox" id="as-new-vision" checked> Share w/ Vision</label>
+        <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; font-size:11px; color:var(--muted);">
+          <label style="display:inline-flex; gap:4px; align-items:center; margin:0;" title="Allow this device to trigger chat replies via Wake Words."><input type="checkbox" id="as-new-wake" checked> Wake Word</label>
+          <label style="display:inline-flex; gap:4px; align-items:center; margin:0;" title="Allow this device to trigger urgent Proactive Alerts when Alert Keywords are spoken."><input type="checkbox" id="as-new-alerts" checked> Alerts</label>
+          <label style="display:inline-flex; gap:4px; align-items:center; margin:0;" title="Include audio context captured by this device in Live Vision and Episode summaries."><input type="checkbox" id="as-new-vision" checked> Share w/ Vision</label>
+          <label style="display:inline-flex; gap:4px; align-items:center; margin:0;" title="Default audio output routing when this device triggers a reply.">
+            <i class="fas fa-volume-high"></i> Output:
+            <select id="as-new-output" style="height:26px; font-size:11px; padding:0 6px; width:auto;">
+              <option value="both" selected>Both (Satellite + Server)</option>
+              <option value="satellite">Satellite Only</option>
+              <option value="server">Server Speakers</option>
+              <option value="silent">Silent</option>
+            </select>
+          </label>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" onclick="if(window.asSaveNewDevice) window.asSaveNewDevice()">
+        <button type="button" class="btn btn-primary btn-sm" title="Save this device and its permissions to audio.yaml." onclick="if(window.asSaveNewDevice) window.asSaveNewDevice()">
           <i class="fas fa-save"></i> Save Device
         </button>
       </div>

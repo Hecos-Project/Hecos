@@ -82,9 +82,15 @@ def register_audio_engines_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
             logger.error(f"[WebUI] install_tts_engine error: {e}")
             return jsonify({"ok": False, "error": str(e)}), 500
 
+    _tts_status_cache = {"ts": 0.0, "payload": None}
+
     @app.route('/api/audio/tts-status', methods=['GET'])
     def tts_engine_status():
-        """Returns availability status for each TTS engine so the UI can show badges."""
+        """Returns availability status for each TTS engine (cached 15s to keep panel open instant)."""
+        import time as _t
+        now_m = _t.monotonic()
+        if _tts_status_cache["payload"] is not None and (now_m - _tts_status_cache["ts"]) < 15.0:
+            return jsonify(_tts_status_cache["payload"])
         status = {"piper": False, "kokoro": False, "xtts2": False, "fish_speech": False, "fish_speech_ready": False}
         try:
             import shutil
@@ -113,7 +119,10 @@ def register_audio_engines_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
             status["fish_speech_diag"] = diag
         except Exception:
             pass
-        return jsonify({"ok": True, **status})
+        payload = {"ok": True, **status}
+        _tts_status_cache["ts"] = now_m
+        _tts_status_cache["payload"] = payload
+        return jsonify(payload)
 
     @app.route('/api/audio/engines/status', methods=['GET'])
     def tts_all_engines_runtime_status():

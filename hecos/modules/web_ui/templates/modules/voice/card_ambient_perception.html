@@ -1,7 +1,7 @@
 <div class="card" id="ambient-perception-card">
   <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-    <div><i class="fas fa-wave-square"></i> Shared Audio Perception Core <span style="font-size:11px; font-weight:400; color:var(--muted);">(Continuous Mic · Vision · Episodes)</span></div>
-    <span id="ap-vad-pill" class="badge-pill badge-neutral">Silero VAD: Checking...</span>
+    <div><i class="fas fa-wave-square"></i> Shared Audio Perception Core <span style="font-size:11px; font-weight:400; color:var(--muted);">(Continuous Mic · Vision · Episodes)</span> <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Central filter that sits between raw microphone capture and Chat/Vision. Combines DSP + Silero VAD, Echo Guard, Wake Words, Urgent Alerts, and optional LLM discretion."></i></div>
+    <span id="ap-vad-pill" class="badge-pill badge-neutral" title="Status of the local Silero VAD neural voice detector ONNX model.">Silero VAD: Checking...</span>
   </div>
   <div id="ap-backend-alert" style="display:none; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.45); color:#fecaca; border-radius:7px; padding:8px 12px; font-size:11.5px; margin-bottom:12px;"></div>
   <p style="font-size:12px; color:var(--muted); margin-bottom:14px;">
@@ -11,7 +11,7 @@
 
   <div class="toggle-row" style="margin-bottom:12px;">
     <div class="toggle-info">
-      <strong style="font-size:13px;">Enable Smart Ambient Perception Filter</strong>
+      <strong style="font-size:13px;">Enable Smart Ambient Perception Filter <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Turn ON to filter noise/fragments before they reach Chat and log ambient cues for Vision. Turn OFF to pass raw continuous STT directly to Chat."></i></strong>
       <div style="font-size:11px; color:var(--muted);">Pre-filters raw mic audio (DSP + Silero VAD) and applies semantic routing before sending anything to Chat.</div>
     </div>
     <label class="switch">
@@ -22,8 +22,8 @@
 
   <div class="grid-3">
     <div class="field">
-      <label><i class="fas fa-brain"></i> Continuous Listening Mode</label>
-      <select id="ap-mode" onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
+      <label><i class="fas fa-brain"></i> Continuous Listening Mode <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="AI Discretion lets the active LLM decide if heard speech deserves a reply. Smart Filter uses fast zero-GPU rules. Wake Word Only responds strictly to wake/alert words. Passive Black Box never replies and only records context."></i></label>
+      <select id="ap-mode" title="Choose how continuous non-PTT audio is routed to Chat, Proactive Alerts, or silent context." onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
         <option value="ai_discretion" selected>AI Discretion (Default — Autonomous LLM Gate)</option>
         <option value="smart_filter">Smart Filter (Deterministic Rules · Zero GPU)</option>
         <option value="wake_word">Wake Word Only (Legacy — also controlled by switch below)</option>
@@ -32,7 +32,7 @@
     </div>
 
     <div class="field">
-      <label><i class="fas fa-assistive-listening-systems"></i> Echo Guard (While TTS Speaks)</label>
+      <label><i class="fas fa-assistive-listening-systems"></i> Echo Guard (While TTS Speaks) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Smart Echo Filter keeps the mic open for barge-in while discarding Hecos's own spoken output semantically. Mute While Speaking pauses microphone capture completely during TTS playback."></i></label>
       <select id="ap-echo-mode" title="Smart Echo Filter keeps the mic open for barge-in while filtering Hecos's own voice semantically; Mute pauses the mic while speaking." onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
         <option value="smart_barge_in" selected>Smart Echo Filter (Barge-in)</option>
         <option value="mute_while_speaking">Mute While Speaking (Classic)</option>
@@ -40,10 +40,10 @@
     </div>
 
     <div class="field">
-      <label><i class="fas fa-shield-alt"></i> Silero VAD ONNX (~2.2 MB, CPU)</label>
+      <label><i class="fas fa-shield-alt"></i> Silero VAD ONNX (~2.2 MB, CPU) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Lightweight neural Voice Activity Detector run on CPU. Raise the threshold (0.55–0.75) in noisy rooms; lower it (0.25–0.40) to catch softer speech."></i></label>
       <div style="display:flex; gap:6px; align-items:center;">
         <input type="number" id="ap-vad-threshold" min="0.2" max="0.85" step="0.05" value="0.45" style="width:90px;" title="Speech probability threshold (0.20 - 0.85)" onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
-        <button type="button" class="btn btn-secondary btn-sm" id="ap-vad-dl-btn" onclick="if(window.apDownloadVad) window.apDownloadVad()">
+        <button type="button" class="btn btn-secondary btn-sm" id="ap-vad-dl-btn" title="Check if Silero VAD ONNX is installed locally and download it (~2.2 MB) if missing." onclick="if(window.apDownloadVad) window.apDownloadVad()">
           <i class="fas fa-download"></i> Check / Download VAD
         </button>
       </div>
@@ -54,7 +54,7 @@
   <div class="grid-2" style="margin-top:10px; gap:12px;">
     <div class="toggle-row" style="margin:0; gap:12px; align-items:flex-start;">
       <div class="toggle-info" style="flex:1; min-width:0; padding-right:6px;">
-        <strong style="font-size:12px;">Share Ambient Audio with Live Vision &amp; Watch Mode</strong>
+        <strong style="font-size:12px;">Share Ambient Audio with Live Vision &amp; Watch Mode <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Provides recent heard phrases and audio cues to Live Vision and Episode Watch Mode so visual commentary reflects what is also being said. Automatically cleared in Incognito."></i></strong>
         <div style="font-size:11px; color:var(--muted); margin-top:2px; line-height:1.4;">
           Injects recent heard speech/cues into Live Vision and Episode summaries.<br>
           <span>(wiped in Incognito)</span>
@@ -68,7 +68,7 @@
 
     <div class="toggle-row" style="margin:0; gap:12px; align-items:flex-start;">
       <div class="toggle-info" style="flex:1; min-width:0; padding-right:6px;">
-        <strong style="font-size:12px;">Auto-Download Silero VAD &amp; Verbose Logs</strong>
+        <strong style="font-size:12px;">Auto-Download Silero VAD &amp; Verbose Logs <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Allows automatic download of the ~2.2 MB Silero VAD model when missing and prints detailed [AUDIO:PERCEPTION] and [AUDIO:VAD] trace lines in Hecos real-time logs."></i></strong>
         <div style="font-size:11px; color:var(--muted); margin-top:2px; line-height:1.4;">Shows clear <code>[AUDIO:PERCEPTION]</code> / <code>[AUDIO:VAD]</code> decision logs in real time.</div>
       </div>
       <label class="switch" style="flex-shrink:0; margin-top:2px;">
@@ -81,8 +81,8 @@
   <div class="grid-2" style="margin-top:12px;">
     <div class="field">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-        <label style="margin:0;">Wake Words (optional CSV)</label>
-        <label style="display:inline-flex; align-items:center; gap:5px; font-size:11px; color:var(--muted); margin:0; cursor:pointer;">
+        <label style="margin:0;">Wake Words (optional CSV) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Comma-separated trigger names/phrases (e.g. 'hecos, haicos, jarvis'). Leave blank to auto-use Hecos, Haicos, and your active persona name. Ignored in Passive Black Box mode."></i></label>
+        <label style="display:inline-flex; align-items:center; gap:5px; font-size:11px; color:var(--muted); margin:0; cursor:pointer;" title="When ON, Hecos only sends continuous speech to Chat if a Wake Word or Urgent Alert Keyword is heard. When OFF, all valid speech passes to your selected Listening Mode.">
           <input type="checkbox" id="ap-wake-enabled" checked onchange="if(window.apSyncWakeState) window.apSyncWakeState(); if(window.saveAudioConfig) window.saveAudioConfig()">
           Enabled
         </label>
@@ -92,7 +92,7 @@
       <div style="font-size:10px; color:var(--muted); margin-top:2px; opacity:0.85;">When ON, Hecos replies ONLY to Wake Words or Urgent Alert Keywords (other speech is saved silently for context).</div>
     </div>
     <div class="field">
-      <label>Urgent / Alert Keywords (optional CSV)</label>
+      <label>Urgent / Alert Keywords (optional CSV) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Comma-separated critical words that ALWAYS bypass Wake Words and the AI gate to trigger an urgent Proactive Alert (Chat + Toast + Voice when TTS is ON). Leave empty for automatic multilingual presets."></i></label>
       <input type="text" id="ap-alert-keywords" value="" placeholder="Auto: EN + system language preset" onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
       <div id="ap-alert-effective" style="font-size:10px; color:var(--muted); margin-top:3px;">Active: auto (leave empty for automatic multilingual preset)</div>
       <div style="font-size:10px; color:var(--muted); margin-top:2px; opacity:0.85;">Always bypasses wake word &amp; AI gate → fires critical Proactive Alert (Chat + Toast + Voice when TTS is ON).</div>
@@ -101,83 +101,36 @@
 
   <div class="grid-3" style="margin-top:8px;">
     <div class="field">
-      <label>Context Window (sec)</label>
-      <input type="number" id="ap-context-win" min="15" max="180" step="5" value="45" onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
+      <label>Context Window (sec) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="How many seconds of recent heard speech remain in RAM for Live Vision, Episode summaries, and follow-up conversational context (15–180s)."></i></label>
+      <input type="number" id="ap-context-win" min="15" max="180" step="5" value="45" title="RAM rolling window duration in seconds." onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
     </div>
     <div class="field">
-      <label>Fragment Merge (sec)</label>
-      <input type="number" id="ap-merge-win" min="0.5" max="5.0" step="0.1" value="1.8" onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
+      <label>Fragment Merge (sec) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Maximum pause allowed between two short speech bursts from the SAME microphone to merge them into one utterance (0.5–5.0s). Never merges different microphones."></i></label>
+      <input type="number" id="ap-merge-win" min="0.5" max="5.0" step="0.1" value="1.8" title="Per-source merge window in seconds." onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
     </div>
     <div class="field">
-      <label>Min Words (Smart Filter)</label>
-      <input type="number" id="ap-min-words" min="1" max="10" step="1" value="3" onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
+      <label>Min Words (Smart Filter) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="In Smart Filter mode, utterances shorter than this word count are ignored unless they contain a Wake Word or Urgent Alert Keyword (1–10 words)."></i></label>
+      <input type="number" id="ap-min-words" min="1" max="10" step="1" value="3" title="Minimum word count required in Smart Filter mode." onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
     </div>
   </div>
 
-  <!-- Live Perception Journal (matches Proactive Event Journal visually & functionally) -->
-  <style>
-    .ap-j-list { display:flex; flex-direction:column; gap:10px; height:320px; min-height:110px; max-height:760px; resize:vertical; overflow-y:auto; padding-right:4px; }
-    .ap-j-ret-select { height:30px; padding:0 10px; border-radius:7px; border:1px solid var(--border, rgba(255,255,255,0.14)); background:var(--bg3, rgba(10,14,26,0.72)); color:var(--text, #eef2ff); font-family:inherit; font-size:0.78rem; font-weight:600; cursor:pointer; }
-    .ap-j-badge { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:600; background:rgba(108,140,255,0.16); color:var(--accent, #6c8cff); border:1px solid rgba(108,140,255,0.3); }
-    .ap-j-badge.is-zero { background:rgba(148,163,184,0.12); color:var(--muted, #94a3b8); border-color:rgba(148,163,184,0.2); }
-    .ap-j-month-group { border:1px solid var(--border, rgba(255,255,255,0.08)); border-radius:10px; padding:4px 6px 8px 6px; background:rgba(255,255,255,0.015); }
-    .ap-j-head-bar { display:flex; align-items:center; gap:8px; padding:7px 10px; cursor:pointer; user-select:none; }
-    .ap-j-head-bar:hover { background:rgba(255,255,255,0.03); border-radius:7px; }
-    .ap-j-toggle-btn { background:none; border:none; color:var(--accent, #6c8cff); cursor:pointer; padding:2px; font-size:13px; display:inline-flex; align-items:center; }
-    .ap-j-month-label { color:var(--text, #f8fafc); font-size:0.83rem; font-weight:700; letter-spacing:0.3px; display:inline-flex; align-items:center; gap:6px; }
-    .ap-j-day-label { color:var(--accent, #6c8cff); font-size:0.76rem; font-weight:700; letter-spacing:0.6px; display:inline-flex; align-items:center; gap:6px; }
-    .ap-j-line { flex:1; height:1px; background:rgba(255,255,255,0.07); margin-left:4px; }
-    .ap-j-month-body { display:flex; flex-direction:column; gap:8px; margin-left:14px; padding-left:10px; border-left:1px solid rgba(108,140,255,0.22); }
-    .ap-j-day-body { display:flex; flex-direction:column; gap:6px; padding:0 4px 2px 12px; }
-    .ap-j-month-group.is-collapsed .ap-j-month-body,
-    .ap-j-day-group.is-collapsed .ap-j-day-body { display:none; }
-    .ap-j-row { padding:8px 11px; border-radius:9px; background:rgba(0,0,0,0.24); border:1px solid rgba(255,255,255,0.07); font-size:0.8rem; display:flex; flex-direction:column; gap:3px; }
-    .ap-j-row-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:0.74rem; color:var(--muted, #94a3b8); }
-    .ap-j-dec { display:inline-block; padding:1px 7px; border-radius:999px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.3px; }
-    .ap-j-dec-chat_reply { background:rgba(52,211,153,0.16); color:#34d399; border:1px solid rgba(52,211,153,0.35); }
-    .ap-j-dec-proactive_react { background:rgba(245,158,11,0.16); color:#fbbf24; border:1px solid rgba(245,158,11,0.35); }
-    .ap-j-dec-context_only { background:rgba(96,165,250,0.16); color:#60a5fa; border:1px solid rgba(96,165,250,0.35); }
-    .ap-j-dec-ignore { background:rgba(148,163,184,0.14); color:#94a3b8; border:1px solid rgba(148,163,184,0.25); }
-    .ap-j-ctrl-grp { display:inline-flex; align-items:center; gap:2px; border:1px solid var(--border, rgba(255,255,255,0.14)); border-radius:7px; padding:1px 4px; background:var(--bg3, rgba(10,14,26,0.5)); }
-  </style>
-  <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12.5px; font-weight:600; color:var(--text);">
-        <i class="fas fa-book-open" style="color:var(--accent);"></i>
-        <span>Live Perception Monitor &amp; Journal</span>
-        <span id="ap-journal-count-badge" class="ap-j-badge is-zero">0 events</span>
-        <span id="ap-stats-pill" style="font-size:10.5px; font-weight:400; color:var(--muted);">0 heard</span>
+  <!-- Transparent User-Controlled STT Corrections & Cross-Device Deduplication (zero hardcoded rules!) -->
+  <div class="grid-2" style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border);">
+    <div class="field" style="margin-bottom:0;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <label style="margin:0;">STT Word Corrections (<code>wrong=right</code> CSV) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Optional, 100% transparent text replacements applied BEFORE deduplication, Wake Words, and Voice Aliases. Format: wrong=right (separated by commas or new lines). Example: iqos che=haicos check, iqos=haicos, aicos=haicos. Nothing is hardcoded or hidden — every rewrite is logged as stt_fix in the Live Journal."></i></label>
+        <label style="display:inline-flex; align-items:center; gap:5px; font-size:11px; color:var(--muted); margin:0; cursor:pointer;" title="Turn OFF to pause all STT word corrections without deleting your rules.">
+          <input type="checkbox" id="ap-stt-corrections-enabled" checked onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
+          Enabled
+        </label>
       </div>
-      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-        <select id="ap-journal-retention" class="ap-j-ret-select" aria-label="Perception Journal Retention Period" title="Choose how long audio perception logs are kept (RAM-only in Incognito)" onchange="if(window.apSetJournalRetention) window.apSetJournalRetention(this.value)">
-          <option value="today_only">Retention: Today Only</option>
-          <option value="1_day" selected>Retention: 1 Day (Default)</option>
-          <option value="1_month">Retention: 1 Month</option>
-          <option value="3_months">Retention: 3 Months</option>
-          <option value="6_months">Retention: 6 Months</option>
-          <option value="forever">Retention: Forever (Keep All)</option>
-        </select>
-        <div class="ap-j-ctrl-grp" title="Expand / Collapse All Months &amp; Days">
-          <button type="button" class="ap-j-toggle-btn" onclick="if(window.apToggleAllJournalDays) window.apToggleAllJournalDays(true)" title="Expand All Months &amp; Days">
-            <i class="fas fa-plus-circle"></i>
-          </button>
-          <button type="button" class="ap-j-toggle-btn" onclick="if(window.apToggleAllJournalDays) window.apToggleAllJournalDays(false)" title="Collapse All Months &amp; Days">
-            <i class="fas fa-minus-circle"></i>
-          </button>
-        </div>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="if(window.refreshAudioPerceptionStatus) window.refreshAudioPerceptionStatus()" title="Reload perception events from journal">
-          <i class="fas fa-sync-alt"></i> Refresh
-        </button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="if(window.apClearContext) window.apClearContext()" title="Clear short 45s Vision RAM buffer &amp; TTS echo buffer">
-          <i class="fas fa-broom"></i> Clear RAM
-        </button>
-        <button type="button" class="btn btn-danger btn-sm" onclick="if(window.apClearJournal) window.apClearJournal()" title="Permanently delete all stored audio perception logs from the journal">
-          <i class="fas fa-trash"></i> Clear Log
-        </button>
-      </div>
+      <textarea id="ap-stt-corrections" rows="2" placeholder="Empty (no hidden rules) — e.g. iqos che=haicos check, iqos=haicos, aicos=haicos" title="Comma or newline-separated wrong=right rules. Drag the bottom-right corner to resize." style="width:100%; min-height:38px; max-height:240px; resize:vertical; font-family:inherit; font-size:12px; padding:7px 9px; line-height:1.4;" onchange="if(window.saveAudioConfig) window.saveAudioConfig()"></textarea>
+      <div style="font-size:10px; color:var(--muted); margin-top:3px;">Empty by default — zero hidden word substitutions. Use commas or new lines; drag bottom-right corner to resize. Applied rules show as <code>stt_fix:...</code> in Live Journal.</div>
     </div>
-    <div id="ap-log-list" class="ap-j-list" title="Drag bottom-right corner to resize journal height">
-      <div style="color:var(--muted); font-size:0.82rem; padding:8px;">No ambient audio events recorded yet for the active retention window.</div>
+    <div class="field" style="margin-bottom:0;">
+      <label>Cross-Device Dedup Window (sec) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Prevents duplicate handling when two microphones in the same room (e.g. PC mic + Phone Satellite) hear the exact same phrase within this window. Set 0 to disable."></i></label>
+      <input type="number" id="ap-cross-dedup-sec" min="0" max="10" step="0.5" value="2.5" title="Seconds to suppress identical phrases from a different microphone (0 = disabled)." onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
+      <div style="font-size:10px; color:var(--muted); margin-top:3px;">Duplicates dropped are logged transparently in Live Journal as <code>cross_source_duplicate</code>.</div>
     </div>
   </div>
 </div>

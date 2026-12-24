@@ -299,6 +299,27 @@ class AudioPerceptionJournal:
                 logger.error(f"[AUDIO:JOURNAL] SQLite read error: {exc}")
                 return list(self._ram_ring)[:safe_limit]
 
+    def count_recent(self, *, retention: Optional[str] = None) -> int:
+        """Fast COUNT(*) for the tab badge without loading/serializing hundreds of journal rows."""
+        with self._lock:
+            if _is_incognito_active():
+                return len(self._ram_ring)
+            eff_ret = retention or _get_configured_retention()
+            cutoff = compute_retention_cutoff_date(eff_ret)
+            try:
+                self._ensure_db()
+                with closing(sqlite3.connect(self._db_path, check_same_thread=False)) as conn:
+                    if cutoff:
+                        row = conn.execute(
+                            "SELECT COUNT(*) FROM audio_perception_events WHERE substr(created_at, 1, 10) >= ?",
+                            (cutoff,),
+                        ).fetchone()
+                    else:
+                        row = conn.execute("SELECT COUNT(*) FROM audio_perception_events").fetchone()
+                return int(row[0]) if row else 0
+            except Exception:
+                return len(self._ram_ring)
+
     def clear(self) -> bool:
         """Delete all entries from both RAM ring buffer and SQLite."""
         with self._lock:
