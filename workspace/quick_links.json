@@ -26,5 +26,12 @@
     "url": "sasascdfewewewe",
     "icon": "🔗",
     "target": "_blank"
+  },
+  {
+    "id": "ff42eb59-bed8-4b3f-a47a-bb43416c609c",
+    "label": "facebook.com",
+    "url": "https://www.facebook.com/",
+    "icon": "fa:fas fa-link",
+    "target": "_blank"
   }
 ]

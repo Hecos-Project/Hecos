@@ -1508,6 +1508,43 @@
             }
         ]
     },
+    "QUICK_LINKS": {
+        "description": "Manage Quick Links sidebar bookmarks with a 3-mode visual picker (Icons, Emoji, Text), clipboard paste, URL normalization, AI tools (`QUICK_LINKS__*`), and `/links` slash commands.",
+        "commands": {
+            "list_links": "List saved Quick Links bookmarks, optionally filtered by keyword.",
+            "add_link": "Save a new Quick Link bookmark (auto-normalizes bare domains like www.google.it and derives label if omitted).",
+            "remove_link": "Delete a saved Quick Link by label, URL, or ID.",
+            "open_link": "Open a saved Quick Link (or direct URL) in the browser."
+        },
+        "status": "ONLINE (DORMANT)",
+        "example": "",
+        "routing_instructions": "QUICK_LINKS CONTROL RULE: When the user asks to list, save/pin, add, delete/remove, or open a Quick Link / bookmark (e.g. 'salva google.it nei quick links', 'aggiungi un link rapido', 'apri il link docs', 'mostra i miei link salvati', 'togli il link google'), ALWAYS call `QUICK_LINKS__list_links`, `QUICK_LINKS__add_link`, `QUICK_LINKS__remove_link`, or `QUICK_LINKS__open_link`. Never claim a link was added, deleted, or opened without actually invoking the corresponding `QUICK_LINKS__*` tool.",
+        "is_class_based": true,
+        "is_lazy": true,
+        "icon": "⚡",
+        "category": "PLUGINS",
+        "module_type": "hpm",
+        "slash_commands": [
+            {
+                "id": "links",
+                "manifest_version": "1",
+                "aliases": [
+                    "/links",
+                    "/ql",
+                    "/quicklinks"
+                ],
+                "description": "Manage Quick Links widget (list, add, open, del)",
+                "usage": "/links [list [q]|add <url> [label] [icon]|open <target>|del <target>|help]",
+                "example": "/links add www.google.it Google",
+                "icon": "🔗",
+                "method": "_slash_links",
+                "requires_args": false,
+                "args_schema": {
+                    "args": "str?"
+                }
+            }
+        ]
+    },
     "REMINDER": {
         "description": "Manage personal reminders with native push notifications, interactive alerts and text-to-speech.",
         "commands": {
