@@ -328,4 +328,32 @@ def build_default_rules() -> Dict[str, "RuleConfig"]:
             channels=["voice_tts", "webui_chat", "webui_toast"],
             fallback_template="",
         ),
+        "audio.transcript.heard": RuleConfig(
+            enabled=False,
+            severity="info",
+            cooldown_sec=5,
+            channels=["voice_tts", "webui_chat", "webui_toast"],
+            fallback_template="",
+        ),
+        "vision.object.detected": RuleConfig(
+            enabled=False,
+            severity="info",
+            cooldown_sec=30,
+            channels=["voice_tts", "webui_chat", "webui_toast"],
+            fallback_template="",
+        ),
+        "vision.episode.started": RuleConfig(
+            enabled=False,
+            severity="info",
+            cooldown_sec=30,
+            channels=["webui_toast", "presenter_feed"],
+            fallback_template="",
+        ),
+        "vision.episode.ended": RuleConfig(
+            enabled=False,
+            severity="info",
+            cooldown_sec=30,
+            channels=["voice_tts", "webui_chat", "presenter_feed"],
+            fallback_template="",
+        ),
     }

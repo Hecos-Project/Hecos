@@ -58,14 +58,68 @@ def _rules_from_enabled(
     return base
 
 
-def _rules_all_enabled() -> Dict[str, RuleConfig]:
-    """Enable every catalog rule across all core delivery channels for full visibility & testing."""
-    all_channels = ["voice_tts", "webui_chat", "webui_toast", "presenter_feed", "os_tray"]
+ALL_DELIVERY_CHANNELS = ["voice_tts", "webui_chat", "webui_toast", "presenter_feed", "os_tray"]
+
+
+def _rules_all_enabled(extra_topics: list[str] | None = None, custom_events: dict | None = None) -> Dict[str, RuleConfig]:
+    """
+    Dynamically enable EVERY known rule (all built-ins + installed Flow Packs +
+    any provided custom/flow topics) across ALL 5 delivery channels.
+    """
     base = build_default_rules()
+    try:
+        from hecos.core.proactive.events.builtin_catalog import BUILTIN_EVENT_CATALOG
+        for topic, ev_meta in BUILTIN_EVENT_CATALOG.items():
+            if topic not in base:
+                base[topic] = RuleConfig(
+                    enabled=True,
+                    severity=ev_meta.get("severity") or "info",
+                    cooldown_sec=int(ev_meta.get("default_cooldown_sec") or 300),
+                    channels=list(ALL_DELIVERY_CHANNELS),
+                    fallback_template="",
+                )
+    except Exception:
+        pass
+    try:
+        from hecos.core.proactive.events.pack_loader import load_installed_event_packs
+        pack_events, _, _ = load_installed_event_packs()
+        for topic, ev_meta in pack_events.items():
+            if topic not in base:
+                base[topic] = RuleConfig(
+                    enabled=True,
+                    severity=ev_meta.get("severity") or "info",
+                    cooldown_sec=int(ev_meta.get("default_cooldown_sec") or 300),
+                    channels=list(ALL_DELIVERY_CHANNELS),
+                    fallback_template="",
+                )
+    except Exception:
+        pass
+    if custom_events:
+        for topic, ev_def in custom_events.items():
+            if topic not in base:
+                sev = getattr(ev_def, "severity", None) or (ev_def.get("severity") if isinstance(ev_def, dict) else "info") or "info"
+                cd = getattr(ev_def, "default_cooldown_sec", None) or (ev_def.get("default_cooldown_sec") if isinstance(ev_def, dict) else 300) or 300
+                base[topic] = RuleConfig(
+                    enabled=True,
+                    severity=sev,
+                    cooldown_sec=int(cd),
+                    channels=list(ALL_DELIVERY_CHANNELS),
+                    fallback_template="",
+                )
+    if extra_topics:
+        for topic in extra_topics:
+            if topic not in base:
+                base[topic] = RuleConfig(
+                    enabled=True,
+                    severity="info",
+                    cooldown_sec=300,
+                    channels=list(ALL_DELIVERY_CHANNELS),
+                    fallback_template="",
+                )
     for topic, rule in list(base.items()):
         merged = rule.model_dump()
         merged["enabled"] = True
-        merged["channels"] = list(all_channels)
+        merged["channels"] = list(ALL_DELIVERY_CHANNELS)
         base[topic] = RuleConfig.model_validate(merged)
     return base
 
@@ -103,17 +157,18 @@ def build_builtin_companion_presets() -> Dict[str, CompanionPresetPack]:
         description="Targeted web lookup for open pharmacies or local civic services in the user's city.",
         trigger_type="manual",
         trigger_config={},
-        context_action="targeted_web_search",
-        action_params={
-            "query": "farmacia di turno aperta oggi {user_city}",
-            "max_results": 3,
-            "summary_goal": "List clearly 1-2 open or on-duty local pharmacies/services with calm, easy-to-read details.",
+        execution_action="run_module_tool",
+        execution_mode="before_context",
+        execution_params={
+            "module": "NETSEARCH",
+            "method": "web_search",
+            "args": {"query": "farmacia di turno aperta oggi {user_city}", "max_results": 3},
         },
         llm_directive="Present the local pharmacy or service details clearly, slowly, and reassuringly.",
         templates={
-            "it": "Ecco le farmacie e i servizi locali che ho trovato per {user}: {action_summary}",
-            "en": "Here are the local open pharmacies and services I found for {user}: {action_summary}",
-            "es": "Aquí tienes las farmacias y servicios locales que encontré para {user}: {action_summary}",
+            "it": "Ecco le farmacie e i servizi locali che ho trovato per {user}: {action_output}",
+            "en": "Here are the local open pharmacies and services I found for {user}: {action_output}",
+            "es": "Aquí tienes las farmacias y servicios locales que encontré para {user}: {action_output}",
         },
         is_builtin=False,
         default_enabled=True,
@@ -316,7 +371,7 @@ def build_builtin_companion_presets() -> Dict[str, CompanionPresetPack]:
     all_modules = CompanionPresetPack(
         id="all_modules",
         name="All Modules",
-        description="Enables every Companion rule and delivery channel (Voice, Chat, Toast, Presenter, Tray) — ideal for full visibility and testing.",
+        description="Dynamically enables EVERY rule (built-ins, installed Flow Packs, and custom flows) across ALL 5 channels (Voice, Chat, Toast, Presenter, Tray) — auto-updates when you install new packs.",
         icon="fa-layer-group",
         author="Hecos",
         version="1.0.0",

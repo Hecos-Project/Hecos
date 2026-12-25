@@ -49,14 +49,69 @@ def _atomic_write_json(path: str, payload: dict) -> bool:
                 pass
 
 
+def _hydrate_dynamic_all_modules(pack: CompanionPresetPack) -> CompanionPresetPack:
+    """Keep the built-in `all_modules` preset dynamically synced with every built-in, Flow Pack, and custom event."""
+    if pack.id != "all_modules":
+        return pack
+    from hecos.core.proactive.presets.builtin_presets import ALL_DELIVERY_CHANNELS, _rules_all_enabled
+    custom_evs = {}
+    try:
+        from hecos.core.proactive.config.store import load_companion_config
+        custom_evs = dict(load_companion_config().custom_events or {})
+    except Exception:
+        pass
+    live_rules = _rules_all_enabled(custom_events=custom_evs)
+    for topic, r in list(pack.rules.items()):
+        if topic not in live_rules:
+            rd = r.model_dump()
+            rd["enabled"] = True
+            rd["channels"] = list(ALL_DELIVERY_CHANNELS)
+            live_rules[topic] = type(r).model_validate(rd)
+    pack.rules = live_rules
+    pack.description = (
+        "Dynamically enables EVERY rule (built-ins, installed Flow Packs, and custom flows) "
+        "across ALL 5 channels (Voice, Chat, Toast, Presenter, Tray) — auto-updates when you install new packs."
+    )
+    return pack
+
+
+def _hydrate_builtin_preset_rules(pack: CompanionPresetPack) -> CompanionPresetPack:
+    """
+    Ensure every built-in preset covers the full modern built-in catalog (41 events)
+    while preserving each preset's intentional enabled/disabled states and channels.
+    """
+    if pack.id == "all_modules":
+        return _hydrate_dynamic_all_modules(pack)
+    from hecos.core.proactive.config.schema import build_default_rules
+    from hecos.core.proactive.presets.builtin_presets import build_builtin_companion_presets
+    factory_defaults = build_default_rules()
+    changed = False
+    for topic, def_rule in factory_defaults.items():
+        if topic not in pack.rules:
+            r_copy = def_rule.model_copy(deep=True)
+            r_copy.enabled = False
+            pack.rules[topic] = r_copy
+            changed = True
+    # Keep custom_events aligned with modern factory definition (no legacy context_action)
+    if pack.id == "senior_care_guardian" and "care.senior.pharmacy_lookup" in pack.custom_events:
+        ev = pack.custom_events["care.senior.pharmacy_lookup"]
+        if getattr(ev, "execution_action", "none") == "none":
+            b_pack = build_builtin_companion_presets().get(pack.id)
+            if b_pack and "care.senior.pharmacy_lookup" in b_pack.custom_events:
+                pack.custom_events["care.senior.pharmacy_lookup"] = b_pack.custom_events["care.senior.pharmacy_lookup"]
+                changed = True
+    return pack
+
+
 def ensure_builtin_presets(presets_dir: Optional[str] = None) -> Dict[str, CompanionPresetPack]:
-    """Ensure all built-in starter packs exist on disk without overwriting user customizations."""
+    """Ensure all built-in starter packs exist on disk and stay aligned with current built-in catalog."""
     builtins = build_builtin_companion_presets()
     base = presets_dir or get_presets_dir()
     with _lock:
         os.makedirs(base, exist_ok=True)
         for pid, pack in builtins.items():
             fpath = _preset_file_path(pid, presets_dir=base)
+            pack = _hydrate_builtin_preset_rules(pack)
             if not os.path.isfile(fpath):
                 try:
                     _atomic_write_json(fpath, pack.model_dump(mode="json"))
@@ -68,6 +123,27 @@ def ensure_builtin_presets(presets_dir: Optional[str] = None) -> Dict[str, Compa
                         existing_raw = json.load(fh)
                     if isinstance(existing_raw, dict):
                         changed = False
+                        if pid == "all_modules":
+                            new_dump = pack.model_dump(mode="json")
+                            if set((existing_raw.get("rules") or {}).keys()) != set(new_dump["rules"].keys()) or existing_raw.get("description") != new_dump["description"]:
+                                _atomic_write_json(fpath, new_dump)
+                                continue
+                        else:
+                            # Re-hydrate built-in preset JSON if missing new catalog topics or carrying legacy context_action
+                            existing_rules = existing_raw.get("rules") or {}
+                            new_rules = pack.model_dump(mode="json")["rules"]
+                            for tk, tv in new_rules.items():
+                                if tk not in existing_rules:
+                                    existing_rules[tk] = tv
+                                    changed = True
+                            if changed:
+                                existing_raw["rules"] = existing_rules
+                            # Migrate legacy custom_events inside senior_care_guardian JSON on disk
+                            if pid == "senior_care_guardian" and isinstance(existing_raw.get("custom_events"), dict):
+                                ph = existing_raw["custom_events"].get("care.senior.pharmacy_lookup")
+                                if isinstance(ph, dict) and ph.get("context_action") not in (None, "", "none"):
+                                    existing_raw["custom_events"]["care.senior.pharmacy_lookup"] = pack.model_dump(mode="json")["custom_events"]["care.senior.pharmacy_lookup"]
+                                    changed = True
                         if "min_severity" not in existing_raw:
                             existing_raw["min_severity"] = pack.min_severity
                             existing_raw["autonomy_profile"] = "hecos"
@@ -145,6 +221,7 @@ def list_companion_presets(
                     pack = CompanionPresetPack.model_validate(raw)
                     if pack.id in builtins:
                         pack.is_builtin = True
+                        pack = _hydrate_builtin_preset_rules(pack)
                     packs[pack.id] = pack
                 except Exception as exc:
                     logger.warning(f"[PROACTIVE:PRESETS] Skipping invalid preset file '{fname}': {exc}")
@@ -205,11 +282,12 @@ def get_companion_preset(
                 pack = CompanionPresetPack.model_validate(raw)
                 if pack.id in builtins:
                     pack.is_builtin = True
+                    pack = _hydrate_builtin_preset_rules(pack)
                 return pack
             except Exception as exc:
                 logger.warning(f"[PROACTIVE:PRESETS] Error loading preset '{pid}': {exc}")
     if pid in builtins:
-        return builtins[pid]
+        return _hydrate_builtin_preset_rules(builtins[pid])
     try:
         pack_presets = load_installed_pack_presets(
             packages_data_dir=packages_data_dir,

@@ -95,6 +95,16 @@ def _invoke_execution_action(
     exec_act = str(getattr(decision, "execution_action", "none") or "none").strip().lower()
     if not exec_act or exec_act == "none":
         return None
+    # Guard against Flow -> COMPANION__announce -> trigger_flow self-recursion
+    if exec_act == "trigger_flow":
+        target_fid = str((getattr(decision, "execution_params", None) or {}).get("flow_id") or "").strip()
+        ev_source = str(event.get("source") or "")
+        ev_flow_id = str((event.get("payload") or {}).get("flow_id") or "").strip()
+        if target_fid and (ev_source == f"FLOW:{target_fid}" or ev_flow_id == target_fid):
+            logger.warning(
+                f"[PROACTIVE] Blocked self-recursive trigger_flow '{target_fid}' from source '{ev_source}'."
+            )
+            return {"ok": True, "skipped": True, "reason": "self_recursion_blocked", "summary": ""}
     try:
         from hecos.core.proactive.actions.executor import run_execution_action
         exec_res = run_execution_action(

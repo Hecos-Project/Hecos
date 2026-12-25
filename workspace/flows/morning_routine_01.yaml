@@ -162,7 +162,7 @@ pipeline:
   - audio__speak_5
 _meta:
   created_at: '2026-06-08T07:28:13.772859'
-  updated_at: '2026-12-25T08:13:28.316877'
+  updated_at: '2026-12-25T09:12:46.744683'
   last_run: '2026-06-08T15:30:03.922517'
 areas:
 - id: area_6510

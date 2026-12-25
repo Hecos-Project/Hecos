@@ -93,7 +93,14 @@ def apply_preset_to_config(
         out.context_guards.quiet_hours_end = str(pack.quiet_hours_end)
 
     out.useful_contacts = [c.model_copy(deep=True) for c in (pack.useful_contacts or [])]
-    out.custom_events = {k: v.model_copy(deep=True) for k, v in (pack.custom_events or {}).items()}
+    if pack.id == "all_modules":
+        # Preserve user's custom events / synced Flows when activating All Modules
+        merged_custom = {k: v.model_copy(deep=True) for k, v in (cfg.custom_events or {}).items()}
+        for k, v in (pack.custom_events or {}).items():
+            merged_custom[k] = v.model_copy(deep=True)
+        out.custom_events = merged_custom
+    else:
+        out.custom_events = {k: v.model_copy(deep=True) for k, v in (pack.custom_events or {}).items()}
 
     merged_rules = build_default_rules()
     try:
@@ -122,6 +129,27 @@ def apply_preset_to_config(
                 channels=list(ev_def.default_channels or ["voice_tts", "webui_chat"]),
                 fallback_template="",
             )
+
+    if pack.id == "all_modules":
+        try:
+            from hecos.core.proactive.events.builtin_catalog import BUILTIN_EVENT_CATALOG
+            for topic, ev_meta in BUILTIN_EVENT_CATALOG.items():
+                if topic not in merged_rules:
+                    merged_rules[topic] = RuleConfig(
+                        enabled=True,
+                        severity=ev_meta.get("severity") or "info",
+                        cooldown_sec=int(ev_meta.get("default_cooldown_sec") or 300),
+                        channels=["voice_tts", "webui_chat", "webui_toast", "presenter_feed", "os_tray"],
+                        fallback_template="",
+                    )
+        except Exception:
+            pass
+        all_channels = ["voice_tts", "webui_chat", "webui_toast", "presenter_feed", "os_tray"]
+        for topic, r_cfg in list(merged_rules.items()):
+            r_cfg.enabled = True
+            r_cfg.channels = list(all_channels)
+            merged_rules[topic] = r_cfg
+
     out.rules = merged_rules
 
     if preserve_privacy_and_hw:
