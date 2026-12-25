@@ -111,6 +111,7 @@ def build_default_rules() -> Dict[str, "RuleConfig"]:
             severity="important",
             cooldown_sec=21600,
             channels=["voice_tts", "webui_toast", "os_tray"],
+            params={"min_free_gb": 8.0, "min_free_pct": 10.0, "match_mode": "both", "drives": "all", "hysteresis_gb": 2.0},
             fallback_template="",
         ),
         EVT_SYS_VRAM_CRITICAL: RuleConfig(
@@ -118,6 +119,7 @@ def build_default_rules() -> Dict[str, "RuleConfig"]:
             severity="important",
             cooldown_sec=300,
             channels=["webui_toast", "voice_tts"],
+            params={"max_vram_pct": 92, "hysteresis_pct": 7},
             fallback_template="",
         ),
         EVT_SYS_ON_BATTERY: RuleConfig(
@@ -125,6 +127,7 @@ def build_default_rules() -> Dict[str, "RuleConfig"]:
             severity="important",
             cooldown_sec=300,
             channels=["voice_tts", "webui_toast", "os_tray"],
+            params={"notify_below_pct": 100},
             fallback_template="",
         ),
         EVT_SYS_USB_MOUNTED: RuleConfig(
@@ -139,6 +142,7 @@ def build_default_rules() -> Dict[str, "RuleConfig"]:
             severity="info",
             cooldown_sec=1800,
             channels=["voice_tts", "webui_toast"],
+            params={"max_items_in_summary": 5, "include_info_events": True},
             fallback_template="",
         ),
         EVT_COMPANION_LATE_NIGHT: RuleConfig(
@@ -174,6 +178,7 @@ def build_default_rules() -> Dict[str, "RuleConfig"]:
             severity="important",
             cooldown_sec=600,
             channels=["voice_tts", "webui_toast", "os_tray"],
+            params={"max_temp_c": 85, "hysteresis_c": 7},
             fallback_template="",
         ),
         EVT_ROUTINE_WEATHER: RuleConfig(

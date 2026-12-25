@@ -14,7 +14,34 @@ from typing import Any, Callable, Dict, List, Optional
 from hecos.core.logging import logger
 
 _subscribers: Dict[str, List[Callable[[Dict[str, Any]], None]]] = {}
+_recent_topics: Dict[str, Dict[str, Any]] = {}
+_MAX_RECENT_TOPICS = 200
 _lock = threading.RLock()
+
+
+def _record_recent_topic(event_data: Dict[str, Any]) -> None:
+    topic = str(event_data.get("type") or "").strip()
+    if not topic:
+        return
+    payload = event_data.get("payload")
+    keys = sorted(str(k) for k in payload.keys())[:24] if isinstance(payload, dict) else []
+    with _lock:
+        if len(_recent_topics) >= _MAX_RECENT_TOPICS and topic not in _recent_topics:
+            oldest = next(iter(_recent_topics))
+            _recent_topics.pop(oldest, None)
+        _recent_topics[topic] = {
+            "topic": topic,
+            "source": str(event_data.get("source") or "HECOS_CORE"),
+            "severity": str(event_data.get("severity") or "info"),
+            "last_ts": str(event_data.get("ts") or ""),
+            "payload_fields": keys,
+        }
+
+
+def get_recent_topics() -> List[Dict[str, Any]]:
+    """Return passive RAM snapshot of topics recently emitted on the Event Bus."""
+    with _lock:
+        return [dict(v) for v in _recent_topics.values()]
 
 VALID_SEVERITIES = ("info", "important", "critical")
 
@@ -78,6 +105,8 @@ def emit(
         event_id=event_id,
     )
 
+    _record_recent_topic(event_data)
+
     with _lock:
         cbs = list(_subscribers.get(event_type, []))
         cbs_all = list(_subscribers.get("*", []))
@@ -114,6 +143,8 @@ def emit_async(
         offline_safe=offline_safe,
         event_id=event_id,
     )
+
+    _record_recent_topic(event_data)
 
     def _dispatch():
         with _lock:

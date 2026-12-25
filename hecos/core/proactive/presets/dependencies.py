@@ -89,18 +89,20 @@ def inspect_preset_dependencies(
     store_map = _load_store_catalog_map(root)
 
     missing_event_packs: List[Dict[str, Any]] = []
-    for req_ep in (pack.required_event_packs or []):
-        pid = str(req_ep or "").strip()
+    req_packs = list(dict.fromkeys(list(getattr(pack, "required_flow_packs", None) or []) + list(pack.required_event_packs or [])))
+    for req_fp in req_packs:
+        pid = str(req_fp or "").strip()
         if not pid:
             continue
         if pid not in loaded_pack_ids and pid not in installed_map:
             s_entry = store_map.get(pid) or {}
+            pkg_kind = str(s_entry.get("type") or "flow_pack")
             missing_event_packs.append({
                 "id": pid,
-                "kind": "event_pack",
+                "kind": pkg_kind,
                 "name": s_entry.get("name") or pid,
                 "version": s_entry.get("version") or "",
-                "description": s_entry.get("description") or "Companion Event Pack",
+                "description": s_entry.get("description") or "Hecos Flow Pack",
                 "download_url": s_entry.get("download_url") or "",
                 "installable_from_store": bool(s_entry.get("download_url")),
             })
@@ -175,6 +177,7 @@ def inspect_preset_dependencies(
         "preset_id": pack.id,
         "preset_name": pack.name,
         "satisfied": satisfied,
+        "missing_flow_packs": missing_event_packs,
         "missing_event_packs": missing_event_packs,
         "missing_plugins": missing_plugins,
         "missing_topics": missing_topics,
@@ -217,16 +220,17 @@ def install_missing_preset_dependencies(
         pid = item["id"]
         dl_url = str(item.get("download_url") or "").strip()
         s_entry = store_map.get(pid) or {}
-        pkg_type_dir = "event_packs" if item["kind"] == "event_pack" else "plugins"
+        candidate_dirs = ("flow_packs", "event_packs") if item["kind"] in ("flow_pack", "event_pack") else ("plugins",)
         ver = str(s_entry.get("version") or "").strip()
 
         # Check nearby local Hecos-Packages build output first (offline-friendly & fast)
         local_candidates = []
         if ver:
-            local_candidates.extend([
-                os.path.abspath(os.path.join(root, "..", "..", "Hecos-Packages", "packages", pkg_type_dir, f"{pid}-{ver}.hpkg")),
-                os.path.abspath(os.path.join(root, "..", "Hecos-Packages", "packages", pkg_type_dir, f"{pid}-{ver}.hpkg")),
-            ])
+            for pkg_type_dir in candidate_dirs:
+                local_candidates.extend([
+                    os.path.abspath(os.path.join(root, "..", "..", "Hecos-Packages", "packages", pkg_type_dir, f"{pid}-{ver}.hpkg")),
+                    os.path.abspath(os.path.join(root, "..", "Hecos-Packages", "packages", pkg_type_dir, f"{pid}-{ver}.hpkg")),
+                ])
         pkg_bytes = None
         for lc in local_candidates:
             if os.path.isfile(lc):

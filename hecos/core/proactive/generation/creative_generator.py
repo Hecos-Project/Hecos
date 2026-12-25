@@ -202,6 +202,11 @@ def generate_dynamic_announcement(
     event_type = str(event.get("type") or "")
     lang_name = get_language_display_name(lang_code)
     is_creative = style_mode == "creative_live"
+    precision_mode = str(getattr(decision, "effective_precision_mode", "conversational") or "conversational").lower()
+    if precision_mode not in ("operational", "balanced", "conversational"):
+        precision_mode = "conversational"
+    is_operational = precision_mode == "operational"
+    is_balanced = precision_mode == "balanced"
     style_hint = PROFILE_STYLE_HINTS.get(decision.autonomy_profile, PROFILE_STYLE_HINTS["hecos"])
     target_user = _resolve_target_user_name(event, decision)
 
@@ -224,7 +229,14 @@ def generate_dynamic_announcement(
         b_dict["num_predict"] = hard_cap
         if backend_type == "kobold":
             b_dict["max_length"] = hard_cap
-        if is_creative:
+        if is_operational:
+            # Precision register: keep Soul voice, enforce factual accuracy & low variance
+            b_dict["temperature"] = min(float(b_dict.get("temperature") or 0.5), 0.35)
+            b_dict["repeat_penalty"] = max(float(b_dict.get("repeat_penalty") or 1.05), 1.08)
+        elif is_balanced:
+            b_dict["temperature"] = min(max(float(b_dict.get("temperature") or 0.6), 0.45), 0.65)
+            b_dict["repeat_penalty"] = max(float(b_dict.get("repeat_penalty") or 1.05), 1.12)
+        elif is_creative:
             # Encourage genuine phrasing variety on every call
             cur_temp = float(b_dict.get("temperature") or 0.7)
             b_dict["temperature"] = max(cur_temp, 0.88)
@@ -253,6 +265,20 @@ def generate_dynamic_announcement(
         prompt_len_hint = "2-3 vivid, natural conversational sentences"
         max_sentences = 3
 
+    precision_rule = (
+        "PRECISION REGISTER = OPERATIONAL: Stay in your active Soul's natural voice and identity, "
+        "but keep the report serious, concise, and exact. State the concrete metrics, affected component/drive, "
+        "and configured threshold FIRST (plus a brief practical next step when relevant). Zero jokes, zero banter, zero filler."
+        if is_operational
+        else (
+            "PRECISION REGISTER = BALANCED: Stay in your active Soul's voice, deliver the exact event facts clearly first, "
+            "then optionally add one short natural remark."
+            if is_balanced
+            else "Sound like a real, sharp, living companion in your active Persona's voice — avoid stiff notification clichés "
+                 "(never start with robotic prefixes like 'Notice:', 'Alert:', 'System online:', or repetitive CCTV-style openers unless critical)."
+        )
+    )
+
     sys_directive = (
         f"You are Hecos Proactive System Companion (profile: {decision.autonomy_profile}). "
         f"{style_hint} "
@@ -260,8 +286,7 @@ def generate_dynamic_announcement(
         f"MANDATORY OUTPUT LANGUAGE: Write and speak EXCLUSIVELY in {lang_name} ({lang_code.upper()}). "
         f"Never mix languages unless quoting technical identifiers like IP addresses or drive letters. "
         f"{brevity_rule} "
-        f"Sound like a real, sharp, living companion in your active Persona's voice — avoid stiff notification clichés "
-        f"(never start with robotic prefixes like 'Notice:', 'Alert:', 'System online:', or repetitive CCTV-style openers unless critical). "
+        f"{precision_rule} "
         f"Focus purely on the moment and facts — never mention your own physical appearance, skin, hair, or body. "
         f"Do NOT output markdown, bullet lists, emojis, or tool tags. Keep factual numbers accurate."
     )
@@ -293,13 +318,19 @@ def generate_dynamic_announcement(
             avoid_block += (
                 f"Recent opening words to AVOID reusing: {', '.join(repr(o) for o in recent_openers)}.\n"
             )
+        user_instruction = (
+            f"Deliver a crisp, accurate operational report in {lang_name} ({prompt_len_hint}) in your active Soul's natural voice. "
+            f"Put exact numbers, affected component, and threshold first; no jokes or small talk."
+            if is_operational
+            else f"React spontaneously in character in {lang_name} with a brand-new, engaging {prompt_len_hint} "
+                 f"that communicates the facts naturally and invites real conversation."
+        )
         user_prompt = (
             f"Live system event: '{event_type}' (severity: {decision.severity}, time of day: {_time_of_day_label()}).\n"
             f"Observed facts: {facts}\n"
             f"{scene_line}"
             f"{avoid_block}"
-            f"React spontaneously in character in {lang_name} with a brand-new, engaging {prompt_len_hint} "
-            f"that communicates the facts naturally and invites real conversation."
+            f"{user_instruction}"
         )
     else:
         user_prompt = (

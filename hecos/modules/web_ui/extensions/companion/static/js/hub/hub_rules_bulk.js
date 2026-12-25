@@ -24,7 +24,7 @@
         security: { order: 5, icon: 'fa-shield-halved', color: '#f87171', label_en: 'Security & Defense', label_it: 'Sicurezza & Difesa' },
         system: { order: 6, icon: 'fa-microchip', color: '#f59e0b', label_en: 'System & Hardware', label_it: 'Sistema & Hardware' },
         ecosystem: { order: 7, icon: 'fa-cubes', color: '#a78bfa', label_en: 'HPM & Ecosystem', label_it: 'HPM & Ecosistema' },
-        other: { order: 99, icon: 'fa-bolt', color: '#94a3b8', label_en: 'Custom & Other Triggers', label_it: 'Trigger Personalizzati & Altro' },
+        other: { order: 99, icon: 'fa-shapes', color: '#94a3b8', label_en: 'Custom & Other Triggers', label_it: 'Trigger Personalizzati & Altro' },
     };
 
     let _openCats = loadOpenCategories();

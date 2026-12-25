@@ -5,31 +5,65 @@ and installed HPM Event Pack inspection.
 """
 from __future__ import annotations
 
-from flask import jsonify, request
+from flask import Response, jsonify, request
 from flask_login import login_required
 
 from hecos.core.logging import logger
 from hecos.core.proactive import (
     ProactiveEventDefinition,
     RuleConfig,
+    get_merged_event_catalog,
     get_proactive_engine,
     load_companion_config,
     load_installed_event_packs,
     save_companion_config,
 )
 from hecos.core.proactive.events.builtin_catalog import BUILTIN_EVENT_CATALOG
+from hecos.core.proactive.events.sources_registry import list_event_sources
+from hecos.core.proactive.actions.targets_registry import list_execution_targets
+from hecos.core.proactive.flows_bridge import (
+    export_events_bundle_yaml,
+    flow_dict_to_event_and_rule,
+    sync_event_to_flows,
+)
 from hecos.modules.web_ui.extensions.companion.routes_presets import _full_state_response
 
 
 def init_event_routes(app) -> None:
     """Mount Dynamic Proactive Events & Event Packs endpoints on the Flask app."""
 
+    @app.route("/api/ext/companion/execution-targets", methods=["GET"])
+    @login_required
+    def api_companion_execution_targets():
+        try:
+            from hecos.core.llm.brain import load_config
+            payload = list_execution_targets(config=load_config())
+            return jsonify({"ok": True, **payload})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] GET execution-targets error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/event-sources", methods=["GET"])
+    @login_required
+    def api_companion_event_sources():
+        try:
+            cfg = load_companion_config()
+            lang = str(request.args.get("lang") or cfg.language or "en").strip().lower()[:2]
+            if lang == "au":
+                lang = "en"
+            payload = list_event_sources(custom_events=cfg.custom_events, lang=lang)
+            return jsonify({"ok": True, **payload})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] GET event-sources error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/flow-packs", methods=["GET"])
     @app.route("/api/ext/companion/event-packs", methods=["GET"])
     @login_required
     def api_companion_list_event_packs():
         try:
-            _, _, loaded_epacks = load_installed_event_packs()
-            return jsonify({"ok": True, "event_packs": loaded_epacks})
+            _, _, loaded_packs = load_installed_event_packs()
+            return jsonify({"ok": True, "flow_packs": loaded_packs, "event_packs": loaded_packs})
         except Exception as exc:
             return jsonify({"ok": False, "error": str(exc)}), 500
 
@@ -42,14 +76,6 @@ def init_event_routes(app) -> None:
             ev_raw = data.get("event") if isinstance(data.get("event"), dict) else data
             ev_def = ProactiveEventDefinition.model_validate(ev_raw)
             ev_def.is_builtin = ev_def.id in BUILTIN_EVENT_CATALOG
-
-            if ev_def.context_action == "targeted_web_search":
-                q_str = str((ev_def.action_params or {}).get("query") or "").strip()
-                if not q_str:
-                    return jsonify({
-                        "ok": False,
-                        "error": "Targeted Web Search requires a non-empty search query.",
-                    }), 400
 
             if ev_def.is_builtin and not ev_def.templates:
                 builtin_meta = BUILTIN_EVENT_CATALOG.get(ev_def.id) or {}
@@ -68,7 +94,12 @@ def init_event_routes(app) -> None:
                     "cooldown_sec": ev_def.default_cooldown_sec,
                     "channels": list(ev_def.default_channels or ["voice_tts", "webui_chat"]),
                 }
-                clean_patch = {k: v for k, v in rule_patch.items() if v is not None}
+                nullable_keys = {"precision_mode", "style_mode", "suppress_if_empty"}
+                clean_patch = {
+                    k: (None if (k in nullable_keys and v == "") else v)
+                    for k, v in rule_patch.items()
+                    if (v is not None) or (k in nullable_keys)
+                }
                 cfg.rules[ev_def.id] = RuleConfig.model_validate({**base_dict, **clean_patch})
             elif ev_def.id not in cfg.rules:
                 cfg.rules[ev_def.id] = RuleConfig(
@@ -84,9 +115,14 @@ def init_event_routes(app) -> None:
             save_companion_config(cfg)
             eng = get_proactive_engine()
             eng.sync_sensors_with_config(cfg)
+            if (ev_def.trigger_config or {}).get("linked_flow_id") or bool(data.get("sync_to_flows")):
+                try:
+                    sync_event_to_flows(ev_def.to_catalog_entry(), cfg.rules[ev_def.id].model_dump())
+                except Exception as sync_exc:
+                    logger.debug(f"[PROACTIVE:API] Flow sync skipped for '{ev_def.id}': {sync_exc}")
             logger.info(
                 f"[PROACTIVE:API] Saved dynamic event '{ev_def.id}' "
-                f"(trigger={ev_def.trigger_type}, action={ev_def.context_action})."
+                f"(trigger={ev_def.trigger_type}, exec={ev_def.execution_action}/{ev_def.execution_mode})."
             )
             return _full_state_response(cfg, {"saved_event": ev_def.to_catalog_entry()})
         except Exception as exc:
@@ -153,3 +189,131 @@ def init_event_routes(app) -> None:
         except Exception as exc:
             logger.error(f"[Ext:Companion] DELETE custom event error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 400
+
+    @app.route("/api/ext/companion/events/export", methods=["GET"])
+    @login_required
+    def api_companion_export_events_yaml():
+        """Export a single event (`?topic=...`) or custom/all events as Flows-compatible YAML."""
+        try:
+            cfg = load_companion_config()
+            catalog = get_merged_event_catalog(custom_events=cfg.custom_events)
+            topic = str(request.args.get("topic") or "").strip()
+            scope = str(request.args.get("scope") or "custom").strip().lower()
+
+            items = []
+            if topic:
+                meta = catalog.get(topic)
+                if not meta:
+                    return jsonify({"ok": False, "error": f"Event '{topic}' not found"}), 404
+                rule = cfg.rules.get(topic)
+                items.append((meta, rule.model_dump() if rule else {}))
+                filename = f"{topic.replace('.', '_')}.yaml"
+            else:
+                for k, meta in sorted(catalog.items()):
+                    if scope != "all" and meta.get("is_builtin") and not meta.get("is_overridden_builtin"):
+                        continue
+                    rule = cfg.rules.get(k)
+                    items.append((meta, rule.model_dump() if rule else {}))
+                if not items:
+                    for k, meta in sorted(catalog.items()):
+                        rule = cfg.rules.get(k)
+                        items.append((meta, rule.model_dump() if rule else {}))
+                filename = f"hecos_proactive_events_{scope}.yaml"
+
+            yaml_text = export_events_bundle_yaml(items)
+            return Response(
+                yaml_text,
+                status=200,
+                mimetype="text/yaml; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+            )
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] GET export events YAML error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/events/import", methods=["POST"])
+    @login_required
+    def api_companion_import_events_yaml():
+        """Import one or more events from Flows-compatible YAML, bundle YAML, or legacy JSON."""
+        try:
+            import yaml as _yaml
+
+            raw_text = ""
+            if request.is_json:
+                body = request.get_json(silent=True) or {}
+                raw_text = str(body.get("yaml") or body.get("content") or "")
+                parsed = _yaml.safe_load(raw_text) if raw_text.strip() else body
+            else:
+                raw_text = request.get_data(as_text=True) or ""
+                parsed = _yaml.safe_load(raw_text)
+
+            if not isinstance(parsed, dict):
+                return jsonify({"ok": False, "error": "Invalid YAML/JSON structure (expected mapping)."}), 400
+
+            to_import = []
+            if parsed.get("_type") in ("hecos_flow_bundle", "hecos_proactive_bundle") and isinstance(parsed.get("flows"), list):
+                for fl in parsed["flows"]:
+                    if isinstance(fl, dict):
+                        ev_d, r_d, _ = flow_dict_to_event_and_rule(fl)
+                        to_import.append((ev_d, r_d))
+            elif parsed.get("_type") == "hecos_flow" or ("pipeline" in parsed and "id" in parsed):
+                ev_d, r_d, _ = flow_dict_to_event_and_rule(parsed)
+                to_import.append((ev_d, r_d))
+            elif isinstance(parsed.get("event"), dict):
+                to_import.append((parsed["event"], parsed.get("rule") if isinstance(parsed.get("rule"), dict) else {}))
+            elif parsed.get("id"):
+                to_import.append((parsed, {}))
+            else:
+                return jsonify({"ok": False, "error": "Unsupported event/flow file format."}), 400
+
+            cfg = load_companion_config()
+            imported_ids = []
+            for ev_raw, r_raw in to_import:
+                ev_def = ProactiveEventDefinition.model_validate(ev_raw)
+                ev_def.is_builtin = ev_def.id in BUILTIN_EVENT_CATALOG
+                cfg.custom_events[ev_def.id] = ev_def
+                existing_r = cfg.rules.get(ev_def.id)
+                base_r = existing_r.model_dump() if existing_r else {
+                    "enabled": ev_def.default_enabled,
+                    "severity": ev_def.severity,
+                    "cooldown_sec": ev_def.default_cooldown_sec,
+                    "channels": list(ev_def.default_channels or ["voice_tts", "webui_chat"]),
+                }
+                clean_r = {k: v for k, v in (r_raw or {}).items() if v is not None}
+                cfg.rules[ev_def.id] = RuleConfig.model_validate({**base_r, **clean_r})
+                imported_ids.append(ev_def.id)
+
+            save_companion_config(cfg)
+            get_proactive_engine().sync_sensors_with_config(cfg)
+            logger.info(f"[PROACTIVE:API] Imported {len(imported_ids)} event(s) from YAML/JSON: {imported_ids}")
+            return _full_state_response(cfg, {"imported_events": imported_ids})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST import events YAML error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 400
+
+    @app.route("/api/ext/companion/events/<path:topic>/open-in-flows", methods=["POST"])
+    @login_required
+    def api_companion_open_event_in_flows(topic):
+        """Sync any built-in or custom event to a Hecos Flow YAML and return `/flows?open=<id>`."""
+        try:
+            key = str(topic or "").strip()
+            cfg = load_companion_config()
+            catalog = get_merged_event_catalog(custom_events=cfg.custom_events)
+            meta = catalog.get(key)
+            if not meta:
+                return jsonify({"ok": False, "error": f"Event '{key}' not found"}), 404
+            rule = cfg.rules.get(key)
+            flow_id = sync_event_to_flows(meta, rule.model_dump() if rule else {})
+            if not flow_id:
+                return jsonify({"ok": False, "error": "Hecos Flows is not installed or unavailable."}), 400
+
+            # Persist linked_flow_id so subsequent edits stay synchronized
+            ev_def = ProactiveEventDefinition.model_validate(meta)
+            ev_def.is_builtin = ev_def.id in BUILTIN_EVENT_CATALOG
+            ev_def.trigger_config = {**dict(ev_def.trigger_config or {}), "linked_flow_id": flow_id}
+            cfg.custom_events[ev_def.id] = ev_def
+            save_companion_config(cfg)
+            return jsonify({"ok": True, "flow_id": flow_id, "url": f"/flows?open={flow_id}"})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST open-in-flows error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500

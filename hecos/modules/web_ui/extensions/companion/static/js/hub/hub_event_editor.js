@@ -1,6 +1,6 @@
 /* hecos/modules/web_ui/extensions/companion/static/js/hub/hub_event_editor.js
- * Dynamic Proactive Event Editor controller (+ New Event / Edit / Reset Built-in / Delete).
- * Delegates DOM & hint rendering to hub_event_editor_ui.js (NS.EventEditorUI).
+ * Dynamic Proactive Event Manager controller:
+ *   + New Event / Edit / Duplicate (Clone) / Export JSON / Import JSON / Reset Built-in / Delete
  */
 (function () {
     'use strict';
@@ -8,6 +8,15 @@
 
     let _editingTopic = null;
     let _editingMeta = null;
+
+    function suggestDuplicateTopic(srcTopic) {
+        const catalog = (NS.getCatalog && NS.getCatalog()) || {};
+        const base = String(srcTopic || 'event').toLowerCase().replace(/^custom\./, '').replace(/[^a-z0-9_]+/g, '_').slice(0, 44);
+        let cand = `custom.${base}_copy`;
+        let n = 2;
+        while (catalog[cand]) { cand = `custom.${base}_copy_${n++}`; }
+        return cand;
+    }
 
     window.companionAutoFillEventTopic = function () {
         if (_editingTopic) return;
@@ -20,33 +29,43 @@
         topicEl.value = slug ? `${cat === 'other' ? 'custom' : cat}.${slug}` : '';
     };
 
-    window.companionOpenEventEditor = function (topic) {
+    window.companionOpenEventEditor = function (topic, opts) {
+        const duplicate = Boolean(opts && opts.duplicate);
         const ui = NS.EventEditorUI;
         const bg = ui.ensureEditorModal();
         ui.showModalError('');
         const catalog = (NS.getCatalog && NS.getCatalog()) || {};
         const cfg = (NS.getConfig && NS.getConfig()) || {};
         const rules = cfg.rules || {};
-        const existingMeta = topic ? (catalog[topic] || null) : null;
-        const existingRule = topic ? (rules[topic] || null) : null;
+        const srcMeta = topic ? (catalog[topic] || null) : null;
+        const srcRule = topic ? (rules[topic] || null) : null;
 
-        _editingTopic = existingMeta ? topic : null;
-        _editingMeta = existingMeta;
+        _editingTopic = (!duplicate && srcMeta) ? topic : null;
+        _editingMeta = duplicate ? null : srcMeta;
 
         const titleEl = document.getElementById('cmp-ev-modal-title');
-        if (titleEl) titleEl.textContent = _editingTopic ? `Edit Event: ${topic}` : 'New Dynamic Proactive Event';
+        if (titleEl) {
+            if (duplicate && srcMeta) titleEl.textContent = `Duplicate Event: ${topic}`;
+            else titleEl.textContent = _editingTopic ? `Edit Event: ${topic}` : 'New Dynamic Proactive Event';
+        }
 
         const resetBtn = document.getElementById('cmp-ev-reset-builtin-btn');
         if (resetBtn) {
-            const canResetBuiltin = Boolean(existingMeta && existingMeta.is_builtin && existingMeta.is_overridden_builtin);
+            const canResetBuiltin = Boolean(!duplicate && srcMeta && srcMeta.is_builtin && srcMeta.is_overridden_builtin);
             resetBtn.style.display = canResetBuiltin ? 'inline-flex' : 'none';
         }
 
         const topicInput = document.getElementById('cmp-ev-topic');
         if (topicInput) {
-            topicInput.value = existingMeta ? existingMeta.id : '';
-            topicInput.readOnly = Boolean(_editingTopic);
-            topicInput.dataset.userEdited = _editingTopic ? '1' : '0';
+            if (duplicate && srcMeta) {
+                topicInput.value = suggestDuplicateTopic(srcMeta.id);
+                topicInput.readOnly = false;
+                topicInput.dataset.userEdited = '1';
+            } else {
+                topicInput.value = srcMeta ? srcMeta.id : '';
+                topicInput.readOnly = Boolean(_editingTopic);
+                topicInput.dataset.userEdited = _editingTopic ? '1' : '0';
+            }
             topicInput.oninput = () => { topicInput.dataset.userEdited = '1'; ui.showModalError(''); };
         }
 
@@ -64,51 +83,92 @@
         }
 
         const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
-        const labelDisplay = existingMeta
-            ? (NS.pickLocalizedLabel ? NS.pickLocalizedLabel(existingMeta, existingMeta.id) : (existingMeta.label_en || existingMeta.id))
+        const labelDisplay = srcMeta
+            ? (NS.pickLocalizedLabel ? NS.pickLocalizedLabel(srcMeta, srcMeta.id) : (srcMeta.label_en || srcMeta.id))
             : '';
-        setVal('cmp-ev-label', labelDisplay);
-        setVal('cmp-ev-description', (existingMeta && existingMeta.description) || '');
-        setVal('cmp-ev-category', existingMeta ? (existingMeta.category || 'care') : 'care');
-        setVal('cmp-ev-severity', (existingRule && existingRule.severity) || (existingMeta && existingMeta.severity) || 'info');
-        setVal('cmp-ev-trigger-type', existingMeta ? (existingMeta.trigger_type || 'manual') : 'daily_time');
-        const cdVal = (existingRule && existingRule.cooldown_sec !== undefined) ? existingRule.cooldown_sec : 300;
-        setVal('cmp-ev-cooldown', cdVal);
+        setVal('cmp-ev-label', duplicate && labelDisplay ? `${labelDisplay} (Copy)` : labelDisplay);
+        setVal('cmp-ev-description', (srcMeta && srcMeta.description) || '');
+        setVal('cmp-ev-category', srcMeta ? (srcMeta.category || 'care') : 'other');
+        setVal('cmp-ev-severity', (srcRule && srcRule.severity) || (srcMeta && srcMeta.severity) || 'info');
+        setVal('cmp-ev-trigger-type', srcMeta ? (srcMeta.trigger_type || 'manual') : 'bus_event');
+        setVal('cmp-ev-precision-mode', (srcRule && srcRule.precision_mode) || '');
+        setVal('cmp-ev-cooldown', (srcRule && srcRule.cooldown_sec !== undefined) ? srcRule.cooldown_sec : 300);
 
         const enCb = document.getElementById('cmp-ev-enabled');
-        if (enCb) enCb.checked = existingRule ? Boolean(existingRule.enabled) : true;
+        if (enCb) enCb.checked = srcRule ? Boolean(srcRule.enabled) : true;
 
-        ui.setActiveChannels(existingRule && Array.isArray(existingRule.channels)
-            ? existingRule.channels
-            : ((existingMeta && existingMeta.default_channels) || ['voice_tts', 'webui_chat']));
+        ui.setActiveChannels(srcRule && Array.isArray(srcRule.channels)
+            ? srcRule.channels
+            : ((srcMeta && srcMeta.default_channels) || ['voice_tts', 'webui_chat']));
 
-        const tCfg = (existingMeta && existingMeta.trigger_config) || {};
+        const tCfg = (srcMeta && srcMeta.trigger_config) || {};
         setVal('cmp-ev-time', tCfg.time || '09:00');
         ui.setActiveDays(tCfg.days || []);
         setVal('cmp-ev-interval-min', tCfg.every_minutes || 120);
         setVal('cmp-ev-inactivity-min', tCfg.inactivity_minutes || 180);
         setVal('cmp-ev-win-start', tCfg.active_start || '09:00');
         setVal('cmp-ev-win-end', tCfg.active_end || '21:00');
+        setVal('cmp-ev-directive', (srcMeta && srcMeta.llm_directive) || '');
 
-        const aType = (existingMeta && existingMeta.context_action) || 'none';
-        const aParams = (existingMeta && existingMeta.action_params) || {};
-        setVal('cmp-ev-action-type', aType);
-        const rawTags = aParams.tags_filter;
-        setVal('cmp-ev-tags-filter', Array.isArray(rawTags) ? rawTags.join(', ') : (rawTags || ''));
-        setVal('cmp-ev-search-query', aParams.query || '');
-        setVal('cmp-ev-action-goal', aParams.summary_goal || aParams.question_hint || '');
-        setVal('cmp-ev-directive', (existingMeta && existingMeta.llm_directive) || '');
+        const mf = (srcRule && srcRule.match_filter && Object.keys(srcRule.match_filter).length)
+            ? srcRule.match_filter
+            : ((srcMeta && srcMeta.match_filter) || {});
+        setVal('cmp-ev-flt-field', mf.field || '');
+        setVal('cmp-ev-flt-op', mf.operator || 'contains');
+        setVal('cmp-ev-flt-value', mf.value !== undefined ? String(mf.value) : '');
+
+        const exAct = (srcRule && srcRule.execution_action) || (srcMeta && srcMeta.execution_action) || 'none';
+        const exMode = (srcRule && srcRule.execution_mode) || (srcMeta && srcMeta.execution_mode) || 'after_append';
+        const exSup = (srcRule && srcRule.suppress_if_empty !== null && srcRule.suppress_if_empty !== undefined)
+            ? Boolean(srcRule.suppress_if_empty)
+            : Boolean(srcMeta && srcMeta.suppress_if_empty);
+        const exP = (srcRule && srcRule.execution_params && Object.keys(srcRule.execution_params).length)
+            ? srcRule.execution_params
+            : ((srcMeta && srcMeta.execution_params) || {});
+
+        setVal('cmp-ev-exec-action', exAct === 'generate_image' ? 'run_slash_command' : exAct);
+        setVal('cmp-ev-exec-mode', exMode);
+        const supCb = document.getElementById('cmp-ev-exec-suppress-empty');
+        if (supCb) supCb.checked = exSup;
+
+        const cmdInit = exAct === 'generate_image' ? `/img ${exP.prompt || '{text}'}` : (exP.command || '');
+        setVal('cmp-ev-exec-cmd', cmdInit);
+        const cmdSplit = String(cmdInit).trim().match(/^(\/\S+)(?:\s+([\s\S]*))?$/);
+        setVal('cmp-ev-exec-cmd-args', cmdSplit ? (cmdSplit[2] || '') : '');
+        setVal('cmp-ev-exec-tool-args', exP.args ? (typeof exP.args === 'string' ? exP.args : JSON.stringify(exP.args, null, 2)) : '{}');
+        setVal('cmp-ev-exec-shell-cmd', exAct === 'run_shell_command' ? (exP.command || '') : '');
+        setVal('cmp-ev-exec-shell-cwd', exP.cwd || '');
+        setVal('cmp-ev-exec-shell-timeout', exP.timeout_sec || 30);
+        const shShowCb = document.getElementById('cmp-ev-exec-shell-show');
+        if (shShowCb) shShowCb.checked = exP.show_output_in_chat !== false;
+        setVal('cmp-ev-exec-flow', exP.flow_id || '');
 
         let tplVal = '';
-        if (existingRule && existingRule.fallback_template) {
-            tplVal = existingRule.fallback_template;
-        } else if (existingMeta && !existingMeta.is_builtin) {
-            const tpls = existingMeta.templates || {};
+        if (srcRule && srcRule.fallback_template) tplVal = srcRule.fallback_template;
+        else if (srcMeta && !srcMeta.is_builtin) {
+            const tpls = srcMeta.templates || {};
             tplVal = tpls.it || tpls.en || tpls.es || '';
         }
         setVal('cmp-ev-template', tplVal);
 
         window.companionSyncEditorDynamicFields();
+        const srcHelper = NS.EventEditorSources;
+        if (srcHelper) {
+            srcHelper.renderParamsSchema((srcMeta && srcMeta.params_schema) || [], (srcRule && srcRule.params) || {});
+            srcHelper.renderPlaceholderChips((srcMeta && srcMeta.payload_fields) || []);
+            srcHelper.ensureSourcesLoaded(false).then(() => {
+                const boundTopic = (tCfg && tCfg.source_topic) || (srcMeta ? srcMeta.id : '');
+                srcHelper.populateBusDropdowns(boundTopic);
+                srcHelper.populateMetricSpecs(tCfg);
+            });
+        }
+        const tgtHelper = NS.EventEditorTargets;
+        if (tgtHelper) {
+            tgtHelper.renderExecPlaceholders((srcMeta && srcMeta.payload_fields) || []);
+            tgtHelper.ensureTargetsLoaded(false).then(() => {
+                tgtHelper.populatePickers({ ...exP, command: cmdInit });
+            });
+        }
         bg.classList.add('show');
         setTimeout(() => { document.getElementById('cmp-ev-label')?.focus(); }, 40);
     };
@@ -124,119 +184,27 @@
     window.companionSaveEventFromEditor = async function (runTestAfter = false) {
         const ui = NS.EventEditorUI;
         ui.showModalError('');
-        const getVal = (id) => (document.getElementById(id)?.value || '').trim();
-        const label = getVal('cmp-ev-label');
-        const topic = _editingTopic ? _editingTopic : ui.slugifyTopic(getVal('cmp-ev-topic') || label);
-        if (!label || !topic) {
-            ui.showModalError('Event Name and Topic ID are required.');
+        const parsed = NS.EventEditorPayload.readAndValidatePayload({ editingTopic: _editingTopic, editingMeta: _editingMeta });
+        if (!parsed.ok) {
+            ui.showModalError(parsed.error || 'Please review the highlighted fields.');
+            if (parsed.focusId) document.getElementById(parsed.focusId)?.focus();
             return;
         }
-
-        const tType = getVal('cmp-ev-trigger-type') || 'manual';
-        const tCfg = {};
-        if (tType === 'daily_time') {
-            tCfg.time = getVal('cmp-ev-time') || '09:00';
-            const selDays = ui.getSelectedDays();
-            if (selDays.length > 0 && selDays.length < 7) {
-                tCfg.days = selDays;
-            }
-        } else if (tType === 'interval') {
-            tCfg.every_minutes = Math.max(5, Number(getVal('cmp-ev-interval-min')) || 120);
-            tCfg.active_start = getVal('cmp-ev-win-start') || '09:00';
-            tCfg.active_end = getVal('cmp-ev-win-end') || '21:00';
-        } else if (tType === 'inactivity') {
-            tCfg.inactivity_minutes = Math.max(15, Number(getVal('cmp-ev-inactivity-min')) || 180);
-            tCfg.active_start = getVal('cmp-ev-win-start') || '09:00';
-            tCfg.active_end = getVal('cmp-ev-win-end') || '21:00';
-        }
-
-        const aType = getVal('cmp-ev-action-type') || 'none';
-        const aParams = {};
-        if (aType === 'useful_contacts') {
-            const tagsStr = getVal('cmp-ev-tags-filter');
-            if (tagsStr) aParams.tags_filter = tagsStr;
-            aParams.include_public = true;
-        } else if (aType === 'contacts_birthdays') {
-            aParams.upcoming_days = 3;
-        } else if (aType === 'targeted_web_search') {
-            const q = getVal('cmp-ev-search-query');
-            if (!q) {
-                ui.showModalError('Targeted Web Search requires a search query (e.g. "weather forecast today {user_city}").');
-                document.getElementById('cmp-ev-search-query')?.focus();
-                return;
-            }
-            aParams.query = q;
-            aParams.summary_goal = getVal('cmp-ev-action-goal');
-            aParams.max_results = 3;
-        } else if (aType === 'interactive_question') {
-            aParams.question_hint = getVal('cmp-ev-action-goal');
-        }
-
-        const selectedChannels = ui.getSelectedChannels();
-        if (!selectedChannels.length) {
-            ui.showModalError('Select at least one delivery channel (e.g. Voice TTS, Chat, or Toast).');
-            return;
-        }
-
-        const tplText = getVal('cmp-ev-template');
-        const templates = tplText ? { en: tplText, it: tplText, es: tplText } : {};
-        const severity = getVal('cmp-ev-severity') || 'info';
-        const rawCd = Number(getVal('cmp-ev-cooldown'));
-        const cooldown = Number.isFinite(rawCd) ? Math.max(0, Math.min(86400, Math.floor(rawCd))) : 300;
-        const enabledFlag = Boolean(document.getElementById('cmp-ev-enabled')?.checked);
-
-        const isEditingBuiltin = Boolean(_editingMeta && _editingMeta.is_builtin);
-        const origLabel = _editingMeta && NS.pickLocalizedLabel ? NS.pickLocalizedLabel(_editingMeta, topic) : '';
-        const payload = {
-            event: {
-                id: topic,
-                category: getVal('cmp-ev-category') || 'other',
-                severity,
-                offline_safe: aType !== 'targeted_web_search',
-                label_en: (isEditingBuiltin && _editingMeta.label_en && label === origLabel) ? _editingMeta.label_en : label,
-                label_it: (isEditingBuiltin && _editingMeta.label_it && label === origLabel) ? _editingMeta.label_it : label,
-                description: getVal('cmp-ev-description'),
-                trigger_type: tType,
-                trigger_config: tCfg,
-                context_action: aType,
-                action_params: aParams,
-                llm_directive: getVal('cmp-ev-directive'),
-                templates,
-                default_enabled: enabledFlag,
-                default_cooldown_sec: cooldown,
-                default_channels: selectedChannels,
-            },
-            rule: {
-                enabled: enabledFlag,
-                severity,
-                cooldown_sec: cooldown,
-                channels: selectedChannels,
-                fallback_template: tplText,
-            },
-        };
-
         const saveBtn = document.getElementById('cmp-ev-save-btn');
         const testBtn = document.getElementById('cmp-ev-save-test-btn');
         if (saveBtn) saveBtn.disabled = true;
         if (testBtn) testBtn.disabled = true;
-
         try {
             const res = await fetch('/api/ext/companion/events', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(parsed.payload),
             });
             const data = await res.json();
             if (res.ok && data.ok) {
-                const savedTopic = (data.saved_event && data.saved_event.id) || topic;
+                const savedTopic = (data.saved_event && data.saved_event.id) || parsed.topic;
                 window.companionCloseEventEditor();
-                if (typeof NS.applyFullServerPayload === 'function') {
-                    NS.applyFullServerPayload(data, { resetDirty: false });
-                }
+                if (typeof NS.applyFullServerPayload === 'function') NS.applyFullServerPayload(data, { resetDirty: false });
                 NS.showStatus(`✓ Saved dynamic event '${savedTopic}'.`, false);
-                if (runTestAfter && typeof window.companionRunQuickTest === 'function') {
-                    window.companionRunQuickTest(savedTopic, false);
-                }
+                if (runTestAfter && typeof window.companionRunQuickTest === 'function') window.companionRunQuickTest(savedTopic, false);
             } else {
                 ui.showModalError(data.error || 'Unknown error while saving event.');
             }
@@ -246,6 +214,102 @@
             if (saveBtn) saveBtn.disabled = false;
             if (testBtn) testBtn.disabled = false;
         }
+    };
+
+    window.companionOpenEventInFlows = async function (topic) {
+        if (!topic) return;
+        try {
+            const res = await fetch(`/api/ext/companion/events/${encodeURIComponent(topic)}/open-in-flows`, { method: 'POST' });
+            const data = await res.json();
+            if (res.ok && data.ok && data.url) {
+                window.open(data.url, '_blank');
+                NS.showStatus(`✓ Synced '${topic}' -> Flow '${data.flow_id}'.`, false);
+            } else {
+                NS.showStatus('Open in Flows error: ' + (data.error || 'Flows unavailable'), true);
+            }
+        } catch (err) {
+            NS.showStatus('Open in Flows failed: ' + err, true);
+        }
+    };
+
+    window.companionOpenCurrentInFlows = async function () {
+        const ui = NS.EventEditorUI;
+        ui.showModalError('');
+        const parsed = NS.EventEditorPayload.readAndValidatePayload({ editingTopic: _editingTopic, editingMeta: _editingMeta });
+        if (!parsed.ok) {
+            ui.showModalError(parsed.error || 'Complete the required fields before opening in Flows.');
+            if (parsed.focusId) document.getElementById(parsed.focusId)?.focus();
+            return;
+        }
+        try {
+            const res = await fetch('/api/ext/companion/events', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ...parsed.payload, sync_to_flows: true }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+                ui.showModalError(data.error || 'Could not save event before opening in Flows.');
+                return;
+            }
+            const savedTopic = (data.saved_event && data.saved_event.id) || parsed.topic;
+            window.companionCloseEventEditor();
+            if (typeof NS.applyFullServerPayload === 'function') NS.applyFullServerPayload(data, { resetDirty: false });
+            await window.companionOpenEventInFlows(savedTopic);
+        } catch (err) {
+            ui.showModalError('Open in Flows failed: ' + err);
+        }
+    };
+
+    window.companionExportEvent = function (topic) {
+        if (!topic) return;
+        const url = `/api/ext/companion/events/export?topic=${encodeURIComponent(topic)}`;
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${String(topic).replace(/[^a-z0-9._-]+/gi, '_')}.yaml`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        NS.showStatus(`✓ Exported '${topic}' as Flows-compatible YAML.`, false);
+    };
+
+    window.companionExportAllEvents = function () {
+        const url = '/api/ext/companion/events/export?scope=custom';
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'hecos_proactive_events.yaml';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        NS.showStatus('✓ Exported proactive events as YAML.', false);
+    };
+
+    window.companionImportEventFile = function () {
+        const inp = document.createElement('input');
+        inp.type = 'file';
+        inp.accept = '.yaml,.yml,.json,text/yaml,application/x-yaml,application/json';
+        inp.onchange = async () => {
+            const file = inp.files && inp.files[0];
+            if (!file) return;
+            try {
+                const rawText = await file.text();
+                const res = await fetch('/api/ext/companion/events/import', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ yaml: rawText }),
+                });
+                const data = await res.json();
+                if (res.ok && data.ok) {
+                    if (typeof NS.applyFullServerPayload === 'function') NS.applyFullServerPayload(data, { resetDirty: false });
+                    const ids = Array.isArray(data.imported_events) ? data.imported_events : [];
+                    NS.showStatus(`✓ Imported ${ids.length || 1} event(s) from YAML/JSON.`, false);
+                } else {
+                    NS.showStatus('Import error: ' + (data.error || 'Unknown error'), true);
+                }
+            } catch (err) {
+                NS.showStatus('Import failed: ' + err.message, true);
+            }
+        };
+        inp.click();
     };
 
     window.companionResetBuiltinEventFromEditor = async function () {
@@ -263,9 +327,7 @@
             const data = await res.json();
             if (res.ok && data.ok) {
                 window.companionCloseEventEditor();
-                if (typeof NS.applyFullServerPayload === 'function') {
-                    NS.applyFullServerPayload(data, { resetDirty: false });
-                }
+                if (typeof NS.applyFullServerPayload === 'function') NS.applyFullServerPayload(data, { resetDirty: false });
                 NS.showStatus(`✓ Restored built-in event '${topic}' to factory defaults.`, false);
             } else {
                 NS.EventEditorUI.showModalError(data.error || 'Could not reset built-in event.');
@@ -289,9 +351,7 @@
             const res = await fetch(`/api/ext/companion/events/${encodeURIComponent(topic)}`, { method: 'DELETE' });
             const data = await res.json();
             if (res.ok && data.ok) {
-                if (typeof NS.applyFullServerPayload === 'function') {
-                    NS.applyFullServerPayload(data, { resetDirty: false });
-                }
+                if (typeof NS.applyFullServerPayload === 'function') NS.applyFullServerPayload(data, { resetDirty: false });
                 NS.showStatus(`✓ Deleted custom event '${topic}'.`, false);
             } else {
                 NS.showStatus('Delete event error: ' + (data.error || 'Unknown error'), true);

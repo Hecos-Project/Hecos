@@ -126,6 +126,7 @@ def apply_preset_to_config(
 
     if preserve_privacy_and_hw:
         out.failover = cfg.failover.model_copy(deep=True)
+        out.allow_console_actions = bool(getattr(cfg, "allow_console_actions", False))
         out.network_watchdog = cfg.network_watchdog.model_copy(deep=True)
 
     return CompanionConfig.model_validate(out.model_dump(mode="json"))

@@ -23,6 +23,13 @@
                 cooldown_sec: Number(r.cooldown_sec ?? 60),
                 channels: Array.isArray(r.channels) ? r.channels.slice().sort() : [],
                 style_mode: String(r.style_mode || ''),
+                precision_mode: String(r.precision_mode || ''),
+                match_filter: r.match_filter || {},
+                execution_action: String(r.execution_action || ''),
+                execution_mode: String(r.execution_mode || ''),
+                suppress_if_empty: r.suppress_if_empty ?? null,
+                execution_params: r.execution_params || {},
+                params: r.params || {},
                 fallback_template: String(r.fallback_template || ''),
             };
         });
@@ -123,8 +130,9 @@
             opt.value = p.id;
             const isDef = Boolean(p.is_default || p.id === _defaultPresetId);
             const starTag = isDef ? ' ⭐ [Default]' : '';
-            const packNote = (p.required_event_packs && p.required_event_packs.length)
-                ? ` · Req: ${p.required_event_packs.join('+')}`
+            const reqPacks = (p.required_flow_packs && p.required_flow_packs.length) ? p.required_flow_packs : (p.required_event_packs || []);
+            const packNote = reqPacks.length
+                ? ` · Req: ${reqPacks.join('+')}`
                 : '';
             opt.textContent = `${p.name} [${p.rules_active}/${p.rules_total}${packNote}]${starTag}`;
             if (p.is_builtin) {

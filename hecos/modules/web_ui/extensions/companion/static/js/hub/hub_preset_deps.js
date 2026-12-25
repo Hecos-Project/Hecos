@@ -30,7 +30,7 @@
 
         if (opts.requires_dependencies) {
             const missingAll = []
-                .concat((rep.missing_event_packs || []).map((x) => ({ ...x, labelKind: 'Event Pack' })))
+                .concat((rep.missing_flow_packs || rep.missing_event_packs || []).map((x) => ({ ...x, labelKind: 'Flow Pack' })))
                 .concat((rep.missing_plugins || []).map((x) => ({ ...x, labelKind: 'Plugin' })));
             const itemsHtml = missingAll.map((m) =>
                 `<span class="cmp-dep-chip"><i class="fas fa-cube"></i> ${esc(m.labelKind)}: <strong>${esc(m.name || m.id)}</strong>${m.version ? ` v${esc(m.version)}` : ''}</span>`
@@ -113,10 +113,16 @@
         }
         const esc = NS.escHtml;
         row.style.display = 'flex';
-        row.innerHTML = `<span class="cmp-epacks-lbl"><i class="fas fa-cubes"></i> Installed Event Packs:</span>` +
-            arr.map((p) => `<span class="cmp-dep-chip is-ok" title="${esc((p.topics || []).join(', '))}">
-                <i class="fas fa-check-circle"></i> ${esc(p.name || p.pack_id)} (${Number(p.events_count || 0)} events)
-            </span>`).join('');
+        row.innerHTML = `<span class="cmp-epacks-lbl"><i class="fas fa-diagram-project"></i> Installed Flow Packs:</span>` +
+            arr.map((p) => {
+                const flowCnt = Number(p.flows_count || p.events_count || 0);
+                const evCnt = Number(p.companion_flows_count ?? p.events_count ?? flowCnt);
+                const detail = flowCnt !== evCnt ? `${evCnt}/${flowCnt} rules` : `${flowCnt} flows`;
+                return `<span class="cmp-dep-chip is-ok" title="${esc((p.topics || p.flow_ids || []).join(', '))}">
+                    <i class="fas fa-check-circle"></i> ${esc(p.name || p.pack_id)} (${detail})
+                </span>`;
+            }).join('') +
+            `<a href="/flows" target="_blank" class="cmp-dep-chip" style="text-decoration:none;cursor:pointer;" title="Open Flow Packs in visual node editor"><i class="fas fa-external-link-alt"></i> Flows</a>`;
     };
 
     window.companionDismissDepBanner = function () {
@@ -191,7 +197,7 @@
             }
             const installedList = (data.installed || []).join(', ');
             NS.showStatus(`✓ Installed [${installedList}] & activated preset!`, false);
-            NS.showToast(`Event Pack installed: ${installedList}`, false);
+            NS.showToast(`Flow Pack installed: ${installedList}`, false);
             NS._renderDependencyBanner(data.dependency_report ? { preset_id: presetId, dependency_report: data.dependency_report } : null);
             NS._notifyPresetManagerSync();
         } catch (err) {

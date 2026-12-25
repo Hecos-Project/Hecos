@@ -8,8 +8,33 @@ from typing import Any, Dict
 
 EVT_AUDIO_AMBIENT_REACTION = "audio.ambient.reaction"
 EVT_AUDIO_AMBIENT_ALERT = "audio.ambient.alert"
+EVT_AUDIO_TRANSCRIPT_HEARD = "audio.transcript.heard"
 
 AUDIO_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
+    EVT_AUDIO_TRANSCRIPT_HEARD: {
+        "id": EVT_AUDIO_TRANSCRIPT_HEARD,
+        "category": "audio",
+        "severity": "info",
+        "offline_safe": True,
+        "is_builtin": True,
+        "default_enabled": False,
+        "default_cooldown_sec": 15,
+        "default_channels": ["webui_chat"],
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "payload_fields": ["text", "source_id", "source_label", "acoustic_kind"],
+        "label_en": "Spoken Phrase / Keyword Heard (Mic)",
+        "label_it": "Frase o Parola Chiave Sentita (Mic)",
+        "label_es": "Frase o Palabra Clave Escuchada (Mic)",
+        "description": "Emitted once per clean transcribed utterance after echo/dedup filtering. Combine with a Condition Filter (e.g. text contains montagne, mountain) and an Execution Action (e.g. generate_image).",
+        "templates": {
+            "it": "Parola chiave rilevata: {text}",
+            "en": "Keyword detected: {text}",
+            "es": "Palabra clave detectada: {text}",
+        },
+    },
     EVT_AUDIO_AMBIENT_REACTION: {
         "id": EVT_AUDIO_AMBIENT_REACTION,
         "category": "audio",

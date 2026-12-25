@@ -1,16 +1,21 @@
 """
 hecos/core/proactive/events/schema.py
 Pydantic v2 models for dynamic proactive event definitions and useful contacts.
-Strictly whitelists trigger types and context actions so imported preset packs
-can never execute arbitrary shell commands or untrusted code.
+All events share the exact same generic execution model (slash command, module tool,
+opt-in console command, or Hecos Flow) — zero hardcoded one-off actions.
 """
 from __future__ import annotations
 
 import re
 from typing import Any, Dict, List, Literal
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-TriggerType = Literal["bus_event", "daily_time", "interval", "inactivity", "manual"]
+from hecos.core.proactive.events.legacy_migration import migrate_legacy_context_action
+
+TriggerType = Literal["bus_event", "daily_time", "interval", "inactivity", "metric_watch", "manual"]
+PrecisionMode = Literal["auto", "operational", "balanced", "conversational"]
+ExecutionActionType = Literal["none", "run_slash_command", "run_module_tool", "run_shell_command", "trigger_flow"]
+ExecutionMode = Literal["after_append", "before_context", "silent_only"]
 ContextActionType = Literal[
     "none",
     "useful_contacts",
@@ -70,12 +75,25 @@ class ProactiveEventDefinition(BaseModel):
     trigger_type: TriggerType = "bus_event"
     trigger_config: Dict[str, Any] = Field(default_factory=dict)
 
-    # Whitelisted pre-composition context action (zero arbitrary shell execution)
+    # Deprecated legacy fields (auto-migrated to execution_action on load)
     context_action: ContextActionType = "none"
     action_params: Dict[str, Any] = Field(default_factory=dict)
 
+    # Optional payload condition filter (e.g. {field: "label", operator: "contains", value: "cat, gatto"})
+    match_filter: Dict[str, Any] = Field(default_factory=dict)
+
+    # Unified dynamic execution action (slash command | module tool | opt-in shell | flow)
+    execution_action: ExecutionActionType = "none"
+    execution_mode: ExecutionMode = "after_append"
+    suppress_if_empty: bool = False
+    execution_params: Dict[str, Any] = Field(default_factory=dict)
+
     # Optional per-event prompt directive for Creative Live / Guided LLM
     llm_directive: str = Field(default="", max_length=500)
+
+    # Optional structured parameter definitions & emitted payload field names
+    params_schema: List[Dict[str, Any]] = Field(default_factory=list)
+    payload_fields: List[str] = Field(default_factory=list)
 
     # Localized fallback templates (e.g. {"it": "...", "en": "...", "es": "..."})
     templates: Dict[str, str] = Field(default_factory=dict)
@@ -85,6 +103,13 @@ class ProactiveEventDefinition(BaseModel):
     default_enabled: bool = False
     default_cooldown_sec: int = Field(default=300, ge=0, le=86400)
     default_channels: List[str] = Field(default_factory=lambda: ["voice_tts", "webui_chat"])
+
+    @model_validator(mode="before")
+    @classmethod
+    def _migrate_legacy(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            return migrate_legacy_context_action(data)
+        return data
 
     @field_validator("id", mode="before")
     @classmethod
@@ -113,9 +138,16 @@ class ProactiveEventDefinition(BaseModel):
             "description": self.description,
             "trigger_type": self.trigger_type,
             "trigger_config": dict(self.trigger_config or {}),
-            "context_action": self.context_action,
-            "action_params": dict(self.action_params or {}),
+            "context_action": "none",
+            "action_params": {},
+            "match_filter": dict(self.match_filter or {}),
+            "execution_action": self.execution_action,
+            "execution_mode": self.execution_mode,
+            "suppress_if_empty": bool(self.suppress_if_empty),
+            "execution_params": dict(self.execution_params or {}),
             "llm_directive": self.llm_directive,
+            "params_schema": [dict(p) for p in (self.params_schema or []) if isinstance(p, dict)],
+            "payload_fields": list(self.payload_fields or []),
             "templates": dict(self.templates or {}),
             "is_builtin": self.is_builtin,
             "default_enabled": self.default_enabled,

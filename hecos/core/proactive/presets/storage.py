@@ -73,6 +73,7 @@ def ensure_builtin_presets(presets_dir: Optional[str] = None) -> Dict[str, Compa
                             existing_raw["autonomy_profile"] = "hecos"
                             changed = True
                         for dep_key in (
+                            "required_flow_packs",
                             "required_event_packs",
                             "required_plugins",
                             "recommended_emergency_pack",
@@ -171,7 +172,7 @@ def list_companion_presets(
         )
         result = [
             p for p in result
-            if all(req in available_epacks for req in (p.required_event_packs or []))
+            if all(req in available_epacks for req in list(p.required_flow_packs or []) + list(p.required_event_packs or []))
         ]
 
     priority = {

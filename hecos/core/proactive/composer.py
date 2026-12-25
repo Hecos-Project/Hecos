@@ -135,19 +135,23 @@ def compose_announcement(
     event_type = str(event.get("type") or "")
     event_meta = get_event_metadata(event_type, custom_events=getattr(cfg, "custom_events", None))
 
-    # Execute whitelisted context action (e.g. useful_contacts, targeted_web_search, system_health)
+    # Execute legacy context_action only if the event is not already using unified execution_action
     enriched_event = dict(event)
     base_payload = dict(event.get("payload") or {})
-    action_ctx = run_event_context_action(
-        event_meta,
-        cfg,
-        lang=lang_code,
-        user_label=decision.effective_address_user_as or "Admin",
-        dry_run=dry_run,
-        is_interactive_test=is_interactive_test,
-        force_offline=force_offline,
-        search_fn=search_fn,
-    )
+    legacy_ctx = str((event_meta or {}).get("context_action") or "none").strip().lower()
+    if legacy_ctx != "none" and str(getattr(decision, "execution_action", "none") or "none").strip().lower() == "none":
+        action_ctx = run_event_context_action(
+            event_meta,
+            cfg,
+            lang=lang_code,
+            user_label=decision.effective_address_user_as or "Admin",
+            dry_run=dry_run,
+            is_interactive_test=is_interactive_test,
+            force_offline=force_offline,
+            search_fn=search_fn,
+        )
+    else:
+        action_ctx = {}
     if action_ctx:
         if action_ctx.get("suppress_delivery_if_not_test") and not is_interactive_test:
             logger.debug(
@@ -187,10 +191,12 @@ def compose_announcement(
         if chat_markdown_appendix and chat_markdown_appendix not in spoken:
             full_chat = f"{spoken}\n\n{chat_markdown_appendix}" if spoken else chat_markdown_appendix
             return full_chat, spoken
-        # If template already embedded the markdown card, keep spoken concise
+        # If template already embedded a long multi-line markdown card, keep spoken concise
         if chat_markdown_appendix and chat_markdown_appendix in spoken:
-            clean_spoken = spoken.replace(chat_markdown_appendix, "").strip()
-            return spoken, clean_spoken or spoken
+            if "\n" in chat_markdown_appendix or len(chat_markdown_appendix) > 120:
+                clean_spoken = spoken.replace(chat_markdown_appendix, "").strip()
+                return spoken, clean_spoken or spoken
+            return spoken, spoken
         return spoken, spoken
 
     logger.info(

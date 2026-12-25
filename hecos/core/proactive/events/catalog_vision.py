@@ -16,8 +16,33 @@ EVT_VISION_LIVE_INTERACTION = "vision.live.interaction"
 EVT_VISION_LIVE_ALERT = "vision.live.alert"
 EVT_VISION_EPISODE_STARTED = "vision.episode.started"
 EVT_VISION_EPISODE_ENDED = "vision.episode.ended"
+EVT_VISION_OBJECT_DETECTED = "vision.object.detected"
 
 VISION_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
+    EVT_VISION_OBJECT_DETECTED: {
+        "id": EVT_VISION_OBJECT_DETECTED,
+        "category": "vision",
+        "severity": "info",
+        "offline_safe": True,
+        "is_builtin": True,
+        "default_enabled": False,
+        "default_cooldown_sec": 30,
+        "default_channels": ["webui_toast", "webui_chat"],
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "payload_fields": ["camera_id", "label", "confidence", "count", "summary"],
+        "label_en": "Object Detected by Camera (YOLO)",
+        "label_it": "Oggetto Rilevato in Camera (YOLO)",
+        "label_es": "Objeto Detectado en Cámara (YOLO)",
+        "description": "Emitted by local YOLOv8n whenever a tracked object class appears (e.g. cat, dog, cup, phone). Combine with a Condition Filter (e.g. label contains cat).",
+        "templates": {
+            "it": "Rilevato {label} sulla camera {camera_id} (confidenza {confidence}).",
+            "en": "Detected {label} on camera {camera_id} (confidence {confidence}).",
+            "es": "Detectado {label} en la cámara {camera_id} (confianza {confidence}).",
+        },
+    },
     EVT_VISION_RECOGNIZED: {
         "id": EVT_VISION_RECOGNIZED,
         "category": "vision",
@@ -109,8 +134,12 @@ VISION_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
         "default_channels": ["voice_tts", "webui_chat"],
         "trigger_type": "interval",
         "trigger_config": {"every_minutes": 90, "active_start": "08:30", "active_end": "22:30"},
-        "context_action": "vision_scene_checkin",
+        "context_action": "none",
         "action_params": {},
+        "execution_action": "run_module_tool",
+        "execution_mode": "before_context",
+        "suppress_if_empty": True,
+        "execution_params": {"module": "WEBCAM", "method": "scene_checkin", "args": {}},
         "llm_directive": (
             "React warmly and naturally in 1-2 short sentences to the verified visual check-in facts "
             "(expression, mood, or attire/style from `scene_observation`, `expression`, `attire`). "

@@ -154,6 +154,7 @@ def render_localized_template(
             "current_time": payload.get("current_time", ""),
             "update_count": payload.get("update_count", 1),
             "action_summary": payload.get("action_summary", ""),
+            "action_output": payload.get("action_output", ""),
             "contacts_card": payload.get("contacts_card", ""),
             "inactive_human": payload.get("inactive_human", ""),
             "temp_c": payload.get("temp_c", "?"),

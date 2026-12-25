@@ -4,12 +4,60 @@ Background multi-target Optical HUD tracking loop (YOLOv8n local ONNX objects + 
 """
 from __future__ import annotations
 
+import time as _time
 from typing import Any
 
+from hecos.core.events import bus as _event_bus
 from hecos.core.logging import logger
 from hecos.core.vision_core.config.store import is_incognito
 from hecos.core.vision_core.identity import is_object_model_ready
 from hecos.core.vision_core.monitor import get_vision_monitor
+
+_OBJ_EMIT_COOLDOWN_SEC = 20.0
+_last_obj_emit: dict[tuple[str, str], float] = {}
+
+
+def _emit_detected_objects(camera_id: str, objs: list[dict]) -> None:
+    """Emit throttled `vision.object.detected` events per (camera_id, label) onto Event Bus."""
+    if not objs:
+        return
+    now = _time.monotonic()
+    best_by_label: dict[str, dict] = {}
+    counts: dict[str, int] = {}
+    for o in objs:
+        if not isinstance(o, dict):
+            continue
+        lbl = str(o.get("label") or "").strip().lower()
+        if not lbl:
+            continue
+        counts[lbl] = counts.get(lbl, 0) + 1
+        conf = float(o.get("confidence") or o.get("score") or 0.0)
+        prev = best_by_label.get(lbl)
+        if prev is None or conf > prev["confidence"]:
+            best_by_label[lbl] = {"label": lbl, "confidence": round(conf, 2)}
+
+    for lbl, info in best_by_label.items():
+        key = (str(camera_id or "default"), lbl)
+        prev_ts = _last_obj_emit.get(key)
+        if prev_ts is not None and (now - prev_ts) < _OBJ_EMIT_COOLDOWN_SEC:
+            continue
+        _last_obj_emit[key] = now
+        try:
+            _event_bus.emit(
+                "vision.object.detected",
+                {
+                    "camera_id": str(camera_id or "default"),
+                    "label": lbl,
+                    "confidence": info["confidence"],
+                    "count": counts.get(lbl, 1),
+                    "summary": f"{counts.get(lbl, 1)}x {lbl} ({int(round(info['confidence'] * 100))}%)",
+                },
+                source="VISION_YOLO",
+                severity="info",
+                offline_safe=True,
+            )
+        except Exception:
+            pass
 
 
 def run_hud_tracker_loop(service: Any) -> None:
@@ -76,6 +124,7 @@ def run_hud_tracker_loop(service: Any) -> None:
                             camera_id=frame.source_id,
                             objects=objs,
                         )
+                        _emit_detected_objects(frame.source_id, objs)
                     if do_motion:
                         m_score, next_gray = compute_frame_motion_score(
                             service._hud_prev_gray,

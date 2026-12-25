@@ -411,6 +411,26 @@ class AudioPerceptionService:
                     )
                 return {"decision": "ignore", "text": "", "transcript": clean, "reason": f"cross_source_duplicate:{dup_src}{fix_suffix}"}
 
+        # Emit clean, echo-free, deduplicated utterance onto the Event Bus so proactive
+        # keyword rules (e.g. `text contains montagne` -> `generate_image`) can react.
+        if clean and kind == "speech" and not incognito:
+            try:
+                from hecos.core.events import bus as _event_bus
+                _event_bus.emit(
+                    "audio.transcript.heard",
+                    {
+                        "text": clean,
+                        "source_id": src_id,
+                        "source_label": src_label or src_id,
+                        "acoustic_kind": kind,
+                    },
+                    source="AUDIO_PERCEPTION",
+                    severity="info",
+                    offline_safe=True,
+                )
+            except Exception:
+                pass
+
         # Instant zero-LLM Voice Aliases (runs BEFORE Wake Words / AI Discretion; works even when Ollama is offline)
         if clean and cfg.get("voice_aliases_enabled", True):
             try:

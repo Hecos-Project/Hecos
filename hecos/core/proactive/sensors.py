@@ -102,9 +102,21 @@ class SensorSupervisor:
         return self._start_named_sensor("dynamic_scheduler", DynamicTriggerScheduler, cfg=cfg)
 
     def start_system_guardian(self, cfg: Optional[CompanionConfig] = None) -> bool:
-        """Start hardware monitor (disk, battery, USB, GPU VRAM, thermal)."""
+        """Start hardware monitor (disk, battery, USB, GPU VRAM, thermal) with live rule thresholds."""
         from hecos.core.proactive.triggers.system_guardian import SystemGuardianSensor
-        return self._start_named_sensor("system_guardian", SystemGuardianSensor, cfg=cfg)
+        active_cfg = cfg or load_companion_config()
+
+        def _make_guardian():
+            g = SystemGuardianSensor()
+            g.configure(active_cfg)
+            return g
+
+        return self._start_named_sensor("system_guardian", _make_guardian, cfg=active_cfg)
+
+    def start_metric_watcher(self, cfg: Optional[CompanionConfig] = None) -> bool:
+        """Start safe custom condition watcher for `trigger_type='metric_watch'` events."""
+        from hecos.core.proactive.triggers.metric_watcher import MetricWatcherSensor
+        return self._start_named_sensor("metric_watcher", MetricWatcherSensor, cfg=cfg)
 
     def start_afk_monitor(self, cfg: Optional[CompanionConfig] = None) -> bool:
         """Start OS idle / return monitor for `companion.afk.welcome_back`."""
@@ -161,16 +173,30 @@ class SensorSupervisor:
         for key, starter in (
             ("dynamic_scheduler", self.start_dynamic_scheduler),
             ("system_guardian", self.start_system_guardian),
+            ("metric_watcher", self.start_metric_watcher),
             ("afk_monitor", self.start_afk_monitor),
             ("hpm_updates_watcher", self.start_hpm_updates_watcher),
         ):
             self._sync_simple_sensor(key, starter, active_cfg)
 
+        sg = self.get("system_guardian")
+        if sg is not None and hasattr(sg, "configure"):
+            try:
+                sg.configure(active_cfg)
+            except Exception as exc:
+                logger.debug(f"[PROACTIVE:SENSORS] Reconfigure notice for system_guardian: {exc}")
+
         afk = self.get("afk_monitor")
         if afk is not None and hasattr(afk, "configure"):
             try:
                 threshold_sec = float(max(1, int(active_cfg.context_guards.afk_threshold_minutes or 15)) * 60)
-                afk.configure(afk_threshold_sec=threshold_sec)
+                wb_rule = (active_cfg.rules or {}).get("companion.afk.welcome_back")
+                wb_params = dict(getattr(wb_rule, "params", None) or {})
+                afk.configure(
+                    afk_threshold_sec=threshold_sec,
+                    max_items_in_summary=int(wb_params.get("max_items_in_summary", 5)),
+                    include_info_events=bool(wb_params.get("include_info_events", True)),
+                )
             except Exception as exc:
                 logger.debug(f"[PROACTIVE:SENSORS] Reconfigure notice for afk_monitor: {exc}")
 
@@ -180,7 +206,7 @@ class SensorSupervisor:
 
     def get_sensors_summary(self) -> Dict[str, bool]:
         """Return live running status for all registered proactive sensors."""
-        keys = ("sys_net_watchdog", "dynamic_scheduler", "system_guardian", "afk_monitor", "hpm_updates_watcher")
+        keys = ("sys_net_watchdog", "dynamic_scheduler", "system_guardian", "metric_watcher", "afk_monitor", "hpm_updates_watcher")
         return {
             k: bool((s := self.get(k)) and getattr(s, "is_running", lambda: False)())
             for k in keys

@@ -41,7 +41,7 @@
             <i class="fas fa-moon"></i> <span id="cmp-pause-label">{{ tr_cmp('cmp_pause_dnd', 'Pause Session (DND)') }}</span>
           </button>
           <button type="button" class="btn btn-primary" onclick="window.companionRunQuickTest('net.connectivity.restored', false)" title="Trigger an immediate sample event (Connectivity Restored) to verify voice, chat delivery, and style.">
-            <i class="fas fa-bolt"></i> {{ tr_cmp('cmp_test_btn', 'Test') }}
+            <i class="fas fa-play"></i> {{ tr_cmp('cmp_test_btn', 'Test') }}
           </button>
         </div>
       </div>
@@ -174,7 +174,13 @@
             {{ cmp_tip('Enable/disable individual triggers, choose delivery channels (Chat, Voice, Toast), and pick LLM vs Fast Template style per event. Click the pencil icon on any rule to edit its schedule, context action, directive, or static fallback template.') }}
           </div>
           <div class="cmp-rules-head-actions">
-            <button type="button" class="btn btn-sm btn-primary" onclick="window.companionOpenEventEditor(null)" title="Create a new dynamic proactive event (scheduled, interval, inactivity, web search, or contacts card)">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionImportEventFile()" title="Import one or more proactive events or Flows from a YAML/JSON file">
+              <i class="fas fa-file-import"></i> Import YAML
+            </button>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionExportAllEvents()" title="Export all custom proactive events as a Flows-compatible YAML bundle">
+              <i class="fas fa-file-export"></i> Export YAML
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="window.companionOpenEventEditor(null)" title="Create a new dynamic proactive event (WHEN -> DO -> NOTIFY)">
               <i class="fas fa-plus"></i> New Event
             </button>
             <div class="global-controls" title="Expand / Collapse All Categories">
@@ -231,6 +237,16 @@
                   <option value="creative_live">Creative Live — Free AI (Fresh original phrase every time)</option>
                   <option value="persona_llm">{{ tr_cmp('cmp_style_llm', 'Guided Soul LLM (In-character rephrase)') }}</option>
                   <option value="template_fast">{{ tr_cmp('cmp_style_fast', 'Static Fast Template (Zero LLM, Auto-Translated)') }}</option>
+                </select>
+              </div>
+
+              <div class="cmp-field">
+                <label for="cmp-precision-mode">Default Precision / Register {{ cmp_tip('Does NOT change your Soul/Personality — controls factual discipline on top of your Soul. Auto uses Operational (serious, exact metrics & thresholds, zero banter) for technical alerts and Conversational for care/check-ins.') }}</label>
+                <select id="cmp-precision-mode" onchange="window.companionSaveConfig()">
+                  <option value="auto">Auto — Operational for Tech Alerts · Conversational for Care (Default)</option>
+                  <option value="operational">Operational — Always Serious &amp; Exact (Keep Soul Voice)</option>
+                  <option value="balanced">Balanced — Clear Facts + Brief Natural Touch</option>
+                  <option value="conversational">Conversational — Free &amp; Spontaneous</option>
                 </select>
               </div>
 
@@ -477,6 +493,26 @@
                 </div>
               </div>
             </div>
+
+            <!-- Opt-In Security Gate: Console / Shell Actions -->
+            <div class="cmp-privacy-lock-box" id="cmp-console-lock-box" style="margin-top:14px;">
+              <div class="cmp-lock-banner">
+                <i class="fas fa-terminal" id="cmp-console-lock-icon" style="margin-top: 2px; font-size: 1.0rem;"></i>
+                <div>
+                  <strong>Console / Shell Execution Actions</strong><br>
+                  <span>LOCKED BY DEFAULT FOR SAFETY. Enable only if you want proactive events to run local console/shell commands (e.g. scripts, PowerShell, maintenance commands). Imported presets can never enable this automatically.</span>
+                </div>
+              </div>
+              <div class="cmp-toggle-row">
+                <div class="cmp-toggle-text">
+                  <span class="cmp-toggle-title">Allow Console / Shell Actions in Proactive Events {{ cmp_tip('Unlocks the run_shell_command execution action in the Event Editor. Keep OFF if you only use Slash Commands, Module Tools, or Flows.') }}</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="cmp-allow-console-actions" onchange="window.companionSaveConfig()">
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -564,14 +600,19 @@
   </div>
 </div>
 <script src="/ext/companion/static/js/hub/hub_utils.js?v=20261215_opt4"></script>
-<script src="/ext/companion/static/js/hub/hub_rules_bulk.js?v=20261215_opt4"></script>
-<script src="/ext/companion/static/js/hub/hub_rules.js?v=20261215_opt4"></script>
-<script src="/ext/companion/static/js/hub/hub_preset_deps.js?v=20261215_opt4"></script>
+<script src="/ext/companion/static/js/hub/hub_rules_bulk.js?v=20261225_flows1"></script>
+<script src="/ext/companion/static/js/hub/hub_rules_pills.js?v=20261225_fpack1"></script>
+<script src="/ext/companion/static/js/hub/hub_rules.js?v=20261225_flows1"></script>
+<script src="/ext/companion/static/js/hub/hub_preset_deps.js?v=20261225_fpack1"></script>
 <script src="/ext/companion/static/js/hub/hub_preset_bridge.js?v=20261215_opt4"></script>
 <script src="/ext/companion/static/js/hub/hub_preset_io.js?v=20261215_opt4"></script>
-<script src="/ext/companion/static/js/hub/hub_presets.js?v=20261215_opt4"></script>
-<script src="/ext/companion/static/js/hub/hub_event_editor_ui.js?v=20261215_opt4"></script>
-<script src="/ext/companion/static/js/hub/hub_event_editor.js?v=20261215_opt4"></script>
+<script src="/ext/companion/static/js/hub/hub_presets.js?v=20261225_fpack1"></script>
+<script src="/ext/companion/static/js/hub/hub_event_editor_sections.js?v=20261225_flows1"></script>
+<script src="/ext/companion/static/js/hub/hub_event_editor_ui.js?v=20261225_flows1"></script>
+<script src="/ext/companion/static/js/hub/hub_event_editor_sources.js?v=20261225_dyn1"></script>
+<script src="/ext/companion/static/js/hub/hub_event_editor_targets.js?v=20261225_dyn1"></script>
+<script src="/ext/companion/static/js/hub/hub_event_editor_payload.js?v=20261225_dyn1"></script>
+<script src="/ext/companion/static/js/hub/hub_event_editor.js?v=20261225_flows1"></script>
 <script src="/ext/companion/static/js/hub/hub_journal.js?v=20261215_opt4"></script>
 <script src="/ext/companion/static/js/hub/hub_telemetry_lan.js?v=20261222_dep1"></script>
-<script src="/ext/companion/static/js/hub/hub_core.js?v=20261215_opt4"></script>
+<script src="/ext/companion/static/js/hub/hub_core.js?v=20261225_dyn1"></script>

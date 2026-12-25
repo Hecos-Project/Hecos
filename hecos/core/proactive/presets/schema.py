@@ -63,7 +63,8 @@ class CompanionPresetPack(BaseModel):
     rules: Dict[str, RuleConfig] = Field(default_factory=dict)
 
     # Modular HPM Dependencies & Regional Emergency Pack recommendation
-    required_event_packs: List[str] = Field(default_factory=list)
+    required_flow_packs: List[str] = Field(default_factory=list)
+    required_event_packs: List[str] = Field(default_factory=list)  # deprecated compat alias
     required_plugins: List[str] = Field(default_factory=list)
     recommended_emergency_pack: Optional[str] = None  # "auto" | "IT" | "JP" | "CN" | None
     recommended_emergency_library: Optional[str] = None  # e.g. "emergency_numbers_pack"
@@ -94,6 +95,7 @@ class CompanionPresetPack(BaseModel):
             "rules_active": active_rules,
             "custom_events_count": len(self.custom_events or {}),
             "useful_contacts_count": len(self.useful_contacts or []),
+            "required_flow_packs": list(dict.fromkeys(list(self.required_flow_packs or []) + list(self.required_event_packs or []))),
             "required_event_packs": list(self.required_event_packs or []),
             "required_plugins": list(self.required_plugins or []),
             "recommended_emergency_pack": self.recommended_emergency_pack,

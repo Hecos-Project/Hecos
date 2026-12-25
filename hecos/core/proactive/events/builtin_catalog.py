@@ -44,6 +44,7 @@ from hecos.core.proactive.events.catalog_audio import (
     AUDIO_EVENT_CATALOG,
     EVT_AUDIO_AMBIENT_ALERT,
     EVT_AUDIO_AMBIENT_REACTION,
+    EVT_AUDIO_TRANSCRIPT_HEARD,
 )
 from hecos.core.proactive.events.catalog_vision import (
     EVT_VISION_CHANGED,
@@ -53,6 +54,7 @@ from hecos.core.proactive.events.catalog_vision import (
     EVT_VISION_LIVE_ALERT,
     EVT_VISION_LIVE_COMMENTARY,
     EVT_VISION_LIVE_INTERACTION,
+    EVT_VISION_OBJECT_DETECTED,
     EVT_VISION_RECOGNIZED,
     EVT_VISION_SCENE_CHECKIN,
     EVT_VISION_UNKNOWN,
@@ -149,7 +151,7 @@ CATEGORY_CATALOG: Dict[str, Dict[str, Any]] = {
     },
     "other": {
         "order": 99,
-        "icon": "fa-bolt",
+        "icon": "fa-shapes",
         "color": "#94a3b8",
         "label_en": "Custom & Other Triggers",
         "label_it": "Trigger Personalizzati & Altro",

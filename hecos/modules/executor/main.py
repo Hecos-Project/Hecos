@@ -243,6 +243,21 @@ class ExecutorTools(_ExecutorDevToolsMixin):
     def reboot_system(self) -> str:
         return reboot_system_tool()
 
+    def get_system_health(self) -> str:
+        """Returns a compact live system health digest (CPU, RAM, disk free, network state)."""
+        try:
+            import psutil
+            from hecos.core.proactive.failover import is_network_offline
+            cpu_pct = round(psutil.cpu_percent(interval=0.1), 1)
+            ram_pct = round(psutil.virtual_memory().percent, 1)
+            drive = os.path.splitdrive(os.getcwd())[0] or "C:"
+            disk = psutil.disk_usage(drive + os.sep)
+            free_gb = round(disk.free / (1024 ** 3), 1)
+            net_state = "offline" if is_network_offline() else "online"
+            return f"CPU {cpu_pct}%, RAM {ram_pct}%, disk {drive} {free_gb} GB free, network {net_state}."
+        except Exception as exc:
+            return f"System health unavailable: {exc}"
+
     def execute_shell_command(self, command: str, cwd: str = "") -> str:
         """
         Executes a shell command with python_env tools (pytest, ruff, uv, python) on PATH.

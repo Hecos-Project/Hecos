@@ -220,6 +220,9 @@ async function showTab(name, skipScroll = false) {
   if ((name === 'companion' || targetId === 'companion') && typeof window.companionLoadPanel === 'function') {
       window.companionLoadPanel();
   }
+  if ((name === 'flows' || targetId === 'flows') && typeof window.refreshFlowsHub === 'function') {
+      window.refreshFlowsHub();
+  }
   if ((name === 'automation' || targetId === 'automation') && typeof window.reloadAutomationPanel === 'function') {
       window.reloadAutomationPanel();
   }

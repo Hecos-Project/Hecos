@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hecos.core.proactive.config.default_rules import build_default_rules
+from hecos.core.proactive.events.legacy_migration import migrate_legacy_execution_action
 from hecos.core.proactive.events.schema import (
     ProactiveEventDefinition,
     UsefulContactEntry,
@@ -17,6 +18,7 @@ from hecos.core.proactive.events.schema import (
 
 AutonomyProfile = Literal["hecos", "silent", "teletraan", "jarvis", "kitt", "synergy"]
 StyleMode = Literal["creative_live", "persona_llm", "template_fast"]
+PrecisionMode = Literal["auto", "operational", "balanced", "conversational"]
 RuleSeverity = Literal["info", "important", "critical"]
 VoiceOutputMode = Literal["auto", "browser", "pc_speakers", "both"]
 JournalRetention = Literal["today_only", "1_month", "3_months", "6_months", "forever"]
@@ -91,7 +93,21 @@ class RuleConfig(BaseModel):
     channels: List[str] = Field(default_factory=lambda: ["voice_tts", "webui_toast"])
     auto_action: str = ""
     style_mode: Optional[str] = None  # None = inherit default_style_mode
+    precision_mode: Optional[str] = None  # None = inherit ("auto" -> operational on tech events)
+    match_filter: Dict[str, Any] = Field(default_factory=dict)  # Optional {field, operator, value} condition
+    execution_action: str = ""  # "" | "none" | "run_slash_command" | "run_module_tool" | "run_shell_command" | "trigger_flow"
+    execution_mode: str = ""  # "" (inherit) | "after_append" | "before_context" | "silent_only"
+    suppress_if_empty: Optional[bool] = None  # None = inherit event definition
+    execution_params: Dict[str, Any] = Field(default_factory=dict)
+    params: Dict[str, Any] = Field(default_factory=dict)  # Per-event thresholds & options
     fallback_template: str = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _migrate_legacy_rule(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            return migrate_legacy_execution_action(data)
+        return data
 
 
 class CompanionConfig(BaseModel):
@@ -105,6 +121,7 @@ class CompanionConfig(BaseModel):
     autonomy_profile: AutonomyProfile = "hecos"  # legacy internal field (kept for backwards compatibility)
     dedicated_preset_id: str = ""  # "" = Follow active system Global Preset
     default_style_mode: StyleMode = "creative_live"  # creative_live | persona_llm | template_fast
+    default_precision_mode: PrecisionMode = "auto"  # auto | operational | balanced | conversational
     category_styles: Dict[str, str] = Field(default_factory=dict)  # per-category style override ("creative_live"|"persona_llm"|"template_fast")
     language: str = "auto"  # "auto" (infer from TTS voice / system) | "it" | "en" | "es" | "fr" | "de" | "pt"
     voice_output: VoiceOutputMode = "auto"  # auto | browser | pc_speakers | both
@@ -121,6 +138,7 @@ class CompanionConfig(BaseModel):
         return data
 
     failover: FailoverPrivacyConfig = Field(default_factory=FailoverPrivacyConfig)
+    allow_console_actions: bool = False  # Explicit opt-in gate for `run_shell_command` actions
     context_guards: ContextGuardsConfig = Field(default_factory=ContextGuardsConfig)
     network_watchdog: WatchdogNetConfig = Field(default_factory=WatchdogNetConfig)
     useful_contacts: List[UsefulContactEntry] = Field(default_factory=list)

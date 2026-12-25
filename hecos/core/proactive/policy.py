@@ -1,13 +1,8 @@
 """
 hecos/core/proactive/policy.py
-Granular policy evaluator for Hecos Proactive Companion.
-
-Priority Cascade:
-  1. Immediate Kill-Switch (Master Switch `enabled == False` or `session_paused == True`)
-  2. Central Hub Base Config (`hecos/config/data/companion.yaml`)
-  3. Active Global Preset Override (`soul.companion` from active SoulProfile)
-  4. Autonomy Profile Gate (`silent` | `teletraan` | `jarvis` | `kitt` | `synergy`)
-  5. Per-Rule Enabled Flag, Quiet Hours, Per-Rule Cooldown & Global Voice Cooldown
+Lean policy cascade facade for Hecos Proactive Companion.
+Delegates Quiet Hours to `policy_quiet.py` and condition/precision/execution helpers
+to `policy_filters.py`. All legacy symbols are re-exported for backwards compatibility.
 """
 from __future__ import annotations
 
@@ -19,8 +14,20 @@ from typing import Any, Dict, List, Optional
 
 from hecos.core.proactive.config.schema import CompanionConfig, RuleConfig, build_default_rules
 from hecos.core.proactive.events import get_topic_category
+from hecos.core.proactive.policy_filters import (
+    evaluate_match_filter,
+    resolve_execution_action,
+    resolve_execution_spec,
+    resolve_precision_mode,
+)
+from hecos.core.proactive.policy_quiet import (
+    get_night_mode_override,
+    is_within_quiet_hours,
+    parse_hhmm,
+    resolve_quiet_hours_state,
+    set_night_mode_override,
+)
 
-# Allowed severities per autonomy profile
 PROFILE_ALLOWED_SEVERITIES = {
     "hecos": {"critical", "important", "info"},
     "silent": set(),
@@ -30,87 +37,8 @@ PROFILE_ALLOWED_SEVERITIES = {
     "synergy": {"critical", "important", "info"},
 }
 
-SEVERITY_RANK = {
-    "info": 0,
-    "important": 1,
-    "critical": 2,
-}
-
-_NIGHT_OVERRIDE_LOCK = threading.RLock()
-_NIGHT_OVERRIDE_MODE: Optional[bool] = None       # None=follow config, False=temp OFF, True=temp ON
-_NIGHT_OVERRIDE_EXPIRES_TS: Optional[float] = None
-
-
-def set_night_mode_override(
-    enabled: Optional[bool],
-    duration_minutes: Optional[float] = None,
-) -> Dict[str, Any]:
-    """
-    Temporarily override Night Mode (Quiet Hours) in RAM without altering companion.yaml.
-      - enabled=False: force Night Mode OFF temporarily (voice allowed 24h)
-      - enabled=True:  force Night Mode ON temporarily (quiet mode active immediately)
-      - enabled=None:  clear override and follow permanent companion.yaml schedule
-    """
-    global _NIGHT_OVERRIDE_MODE, _NIGHT_OVERRIDE_EXPIRES_TS
-    with _NIGHT_OVERRIDE_LOCK:
-        _NIGHT_OVERRIDE_MODE = None if enabled is None else bool(enabled)
-        if _NIGHT_OVERRIDE_MODE is not None and duration_minutes is not None:
-            mins = max(1.0, float(duration_minutes))
-            _NIGHT_OVERRIDE_EXPIRES_TS = time.time() + (mins * 60.0)
-        else:
-            _NIGHT_OVERRIDE_EXPIRES_TS = None
-    return get_night_mode_override()
-
-
-def get_night_mode_override() -> Dict[str, Any]:
-    """Return active temporary Night Mode override state, clearing if expired."""
-    global _NIGHT_OVERRIDE_MODE, _NIGHT_OVERRIDE_EXPIRES_TS
-    with _NIGHT_OVERRIDE_LOCK:
-        if _NIGHT_OVERRIDE_MODE is not None and _NIGHT_OVERRIDE_EXPIRES_TS is not None:
-            if time.time() >= _NIGHT_OVERRIDE_EXPIRES_TS:
-                _NIGHT_OVERRIDE_MODE = None
-                _NIGHT_OVERRIDE_EXPIRES_TS = None
-        mode_str: Optional[str] = None
-        if _NIGHT_OVERRIDE_MODE is False:
-            mode_str = "off"
-        elif _NIGHT_OVERRIDE_MODE is True:
-            mode_str = "on"
-        return {
-            "mode": mode_str,
-            "enabled": _NIGHT_OVERRIDE_MODE,
-            "expires_at": int(_NIGHT_OVERRIDE_EXPIRES_TS) if _NIGHT_OVERRIDE_EXPIRES_TS else None,
-        }
-
-
-def resolve_quiet_hours_state(guards: Any, now_dt: Optional[datetime] = None) -> Dict[str, Any]:
-    """Combine permanent companion.yaml quiet_hours config with any temporary RAM override."""
-    cfg_enabled = bool(getattr(guards, "quiet_hours_enabled", False))
-    start_str = str(getattr(guards, "quiet_hours_start", "23:30") or "23:30")
-    end_str = str(getattr(guards, "quiet_hours_end", "08:00") or "08:00")
-    ov = get_night_mode_override()
-    ov_val = ov["enabled"]
-
-    if ov_val is False:
-        eff_enabled = False
-        in_quiet = False
-        quiet_window = f"{start_str}–{end_str}" if cfg_enabled else ""
-    elif ov_val is True:
-        eff_enabled = True
-        in_quiet = True
-        quiet_window = f"{start_str}–{end_str}" if cfg_enabled else "Manual"
-    else:
-        eff_enabled = cfg_enabled
-        quiet_window = f"{start_str}–{end_str}" if cfg_enabled else ""
-        in_quiet = bool(cfg_enabled and is_within_quiet_hours(start_str, end_str, now_dt=now_dt))
-
-    return {
-        "configured_enabled": cfg_enabled,
-        "enabled": eff_enabled,
-        "active": in_quiet,
-        "window": quiet_window,
-        "override": ov["mode"],
-        "expires_at": ov["expires_at"],
-    }
+SEVERITY_RANK = {"info": 0, "important": 1, "critical": 2}
+Tuple_SoulCompanion = tuple
 
 
 @dataclass
@@ -122,11 +50,16 @@ class PolicyDecision:
     autonomy_profile: str
     effective_channels: List[str] = field(default_factory=list)
     effective_style_mode: str = "template_fast"
+    effective_precision_mode: str = "operational"
     effective_preset_id: str = ""
     effective_address_user_as: str = "Admin"
     effective_instructions: str = ""
     fallback_template: str = ""
     auto_action: str = ""
+    execution_action: str = "none"
+    execution_mode: str = "after_append"
+    suppress_if_empty: bool = False
+    execution_params: Dict[str, Any] = field(default_factory=dict)
     active_companion_preset: str = ""
     quiet_hours_active: bool = False
     voice_muted_by_quiet_hours: bool = False
@@ -134,38 +67,8 @@ class PolicyDecision:
     rule: Optional[RuleConfig] = None
 
 
-def _parse_hhmm(value: str) -> Optional[int]:
-    try:
-        parts = str(value or "").strip().split(":")
-        if len(parts) != 2:
-            return None
-        hh, mm = int(parts[0]), int(parts[1])
-        if 0 <= hh <= 23 and 0 <= mm <= 59:
-            return hh * 60 + mm
-    except Exception:
-        pass
-    return None
-
-
-def is_within_quiet_hours(start_str: str, end_str: str, now_dt: Optional[datetime] = None) -> bool:
-    """Return True if `now_dt` falls inside the configured [start, end) quiet window."""
-    s_min = _parse_hhmm(start_str)
-    e_min = _parse_hhmm(end_str)
-    if s_min is None or e_min is None or s_min == e_min:
-        return False
-    dt = now_dt or datetime.now()
-    cur = dt.hour * 60 + dt.minute
-    if s_min < e_min:
-        return s_min <= cur < e_min
-    # Overnight span (e.g. 23:30 -> 08:00)
-    return cur >= s_min or cur < e_min
-
-
 def get_active_global_preset_companion() -> Tuple_SoulCompanion:
-    """
-    Read the active system Global Preset and return (preset_id, soul_companion_dict).
-    Never raises if Global Presets are unset or unavailable.
-    """
+    """Read the active system Global Preset and return (preset_id, soul_companion_dict)."""
     try:
         from hecos.core.llm.brain import load_config
         from hecos.core.global_presets.manager import get_soul
@@ -186,24 +89,12 @@ def get_active_global_preset_companion() -> Tuple_SoulCompanion:
         return "", {}
 
 
-# Type alias helper for readability
-Tuple_SoulCompanion = tuple
-
-
 def resolve_effective_companion_config(
     base_cfg: CompanionConfig,
     active_preset_override: Optional[Dict[str, Any]] = None,
 ) -> tuple[CompanionConfig, str]:
-    """
-    Resolve the effective CompanionConfig applying the cascade:
-      Global Preset `soul.companion.companion_preset_id` (if set) -> Central Hub `base_cfg`.
-    Returns (effective_companion_config, resolved_companion_preset_id).
-    """
-    if active_preset_override is None:
-        _, preset_comp = get_active_global_preset_companion()
-    else:
-        preset_comp = dict(active_preset_override)
-
+    """Resolve effective CompanionConfig: Global Preset pack override -> Central Hub base_cfg."""
+    preset_comp = get_active_global_preset_companion()[1] if active_preset_override is None else dict(active_preset_override)
     override_pack_id = str(preset_comp.get("companion_preset_id") or "").strip()
     if override_pack_id:
         try:
@@ -241,47 +132,29 @@ class PolicyEvaluator:
         ignore_rule_disabled: bool = False,
         ignore_quiet_hours: bool = False,
     ) -> PolicyDecision:
-        """Evaluate an event envelope against the full configuration cascade."""
         event_type = str(event.get("type") or "").strip()
         event_sev = str(event.get("severity") or "info").strip().lower()
         ts = now_ts if now_ts is not None else time.monotonic()
 
-        # ── Step 1: Kill-Switch / Master Switch ──────────────────────────────
         if not cfg.enabled:
-            return PolicyDecision(
-                allowed=False,
-                reason="master_switch_off",
-                event_type=event_type,
-                severity=event_sev,
-                autonomy_profile=cfg.autonomy_profile,
-            )
+            return PolicyDecision(False, "master_switch_off", event_type, event_sev, cfg.autonomy_profile)
         if cfg.session_paused:
-            return PolicyDecision(
-                allowed=False,
-                reason="session_dnd_paused",
-                event_type=event_type,
-                severity=event_sev,
-                autonomy_profile=cfg.autonomy_profile,
-            )
+            return PolicyDecision(False, "session_dnd_paused", event_type, event_sev, cfg.autonomy_profile)
 
-        # ── Step 2 & 3: Resolve Central Hub + Active Global Preset Override ──
         if active_preset_override is None:
             active_preset_id, preset_comp = get_active_global_preset_companion()
         else:
             active_preset_id = str(active_preset_override.get("_preset_id") or "")
             preset_comp = dict(active_preset_override)
 
-        # Apply Global Preset's selected Companion Rules Preset Pack if configured
         eff_cfg, resolved_pack_id = resolve_effective_companion_config(cfg, active_preset_override=preset_comp)
-
-        # Preset-level proactive_enabled override
         if preset_comp.get("proactive_enabled") is False:
             return PolicyDecision(
-                allowed=False,
-                reason=f"disabled_by_preset:{active_preset_id or 'active'}",
-                event_type=event_type,
-                severity=event_sev,
-                autonomy_profile=eff_cfg.autonomy_profile,
+                False,
+                f"disabled_by_preset:{active_preset_id or 'active'}",
+                event_type,
+                event_sev,
+                eff_cfg.autonomy_profile,
                 active_companion_preset=resolved_pack_id,
             )
 
@@ -293,43 +166,30 @@ class PolicyEvaluator:
         if eff_min_sev not in SEVERITY_RANK:
             eff_min_sev = "info"
 
-        # Dedicated Global Preset dropdown cascade:
-        # Preset override (if non-empty) > Central Hub dedicated_preset_id > "" (Follow Active System Preset)
         preset_dedicated = preset_comp.get("dedicated_preset_id")
-        if preset_dedicated is not None and str(preset_dedicated).strip() != "":
-            eff_preset_id = str(preset_dedicated).strip()
-        else:
-            eff_preset_id = str(eff_cfg.dedicated_preset_id or "").strip()
-
+        eff_preset_id = str(preset_dedicated).strip() if (preset_dedicated is not None and str(preset_dedicated).strip() != "") else str(eff_cfg.dedicated_preset_id or "").strip()
         eff_address = str(preset_comp.get("address_user_as") or eff_cfg.address_user_as or "Admin").strip()
         eff_instructions = str(preset_comp.get("proactive_instructions") or eff_cfg.custom_instructions or "").strip()
 
-        # ── Step 4: Rule Lookup & Per-Rule Preset Overrides ──────────────────
         rule = eff_cfg.rules.get(event_type)
         if rule is None:
             builtin_rule = build_default_rules().get(event_type)
-            if builtin_rule is not None:
-                rule = builtin_rule.model_copy(deep=True)
-            else:
-                # Generic fallback rule for custom events on known namespaces
-                rule = RuleConfig(
-                    enabled=True,
-                    severity=event_sev if event_sev in ("info", "important", "critical") else "info",
-                    cooldown_sec=60,
-                    channels=["webui_toast"],
-                )
+            rule = builtin_rule.model_copy(deep=True) if builtin_rule is not None else RuleConfig(
+                enabled=True,
+                severity=event_sev if event_sev in ("info", "important", "critical") else "info",
+                cooldown_sec=60,
+                channels=["webui_toast"],
+            )
 
         rule_enabled = rule.enabled
         rule_channels = list(rule.channels)
         cat_id = get_topic_category(event_type, custom_events=getattr(eff_cfg, "custom_events", None))
-        cat_styles = getattr(eff_cfg, "category_styles", None) or {}
-        cat_style = str(cat_styles.get(cat_id) or "").strip()
+        cat_style = str((getattr(eff_cfg, "category_styles", None) or {}).get(cat_id) or "").strip()
         rule_style = rule.style_mode or cat_style or eff_cfg.default_style_mode
         rule_sev = rule.severity or event_sev
+        eff_precision = resolve_precision_mode(rule, eff_cfg, cat_id, rule_sev)
 
-        # Apply Global Preset per-rule overrides if configured
-        rule_overrides = preset_comp.get("rule_overrides") or {}
-        ov = rule_overrides.get(event_type)
+        ov = (preset_comp.get("rule_overrides") or {}).get(event_type)
         if isinstance(ov, dict):
             if ov.get("enabled") is not None:
                 rule_enabled = bool(ov["enabled"])
@@ -339,70 +199,50 @@ class PolicyEvaluator:
                 rule_style = str(ov["style_mode"])
 
         if not rule_enabled and not ignore_rule_disabled:
-            return PolicyDecision(
-                allowed=False,
-                reason=f"rule_disabled:{event_type}",
-                event_type=event_type,
-                severity=rule_sev,
-                autonomy_profile=eff_profile,
-                rule=rule,
-            )
+            return PolicyDecision(False, f"rule_disabled:{event_type}", event_type, rule_sev, eff_profile, rule=rule)
 
-        # ── Step 5: Minimum Severity & Legacy Profile Gate ───────────────────
-        allowed_sevs = PROFILE_ALLOWED_SEVERITIES.get(eff_profile, {"critical", "important", "info"})
-        if not ignore_rule_disabled and rule_sev not in allowed_sevs:
-            return PolicyDecision(
-                allowed=False,
-                reason=f"blocked_by_profile:{eff_profile}",
-                event_type=event_type,
-                severity=rule_sev,
-                autonomy_profile=eff_profile,
-                rule=rule,
-            )
+        if not ignore_rule_disabled and rule_sev not in PROFILE_ALLOWED_SEVERITIES.get(eff_profile, {"critical", "important", "info"}):
+            return PolicyDecision(False, f"blocked_by_profile:{eff_profile}", event_type, rule_sev, eff_profile, rule=rule)
 
-        min_rank = SEVERITY_RANK.get(eff_min_sev, 0)
-        rule_rank = SEVERITY_RANK.get(rule_sev, 0)
-        if not ignore_rule_disabled and rule_rank < min_rank:
-            return PolicyDecision(
-                allowed=False,
-                reason=f"below_min_severity:{eff_min_sev}",
-                event_type=event_type,
-                severity=rule_sev,
-                autonomy_profile=eff_profile,
-                rule=rule,
-            )
+        if not ignore_rule_disabled and SEVERITY_RANK.get(rule_sev, 0) < SEVERITY_RANK.get(eff_min_sev, 0):
+            return PolicyDecision(False, f"below_min_severity:{eff_min_sev}", event_type, rule_sev, eff_profile, rule=rule)
 
-        # Teletraan profile prefers concise fast templates unless explicitly overridden
         if eff_profile == "teletraan" and not (isinstance(ov, dict) and ov.get("style_mode")):
             rule_style = "template_fast"
 
-        # ── Step 6: Per-Rule Cooldown ────────────────────────────────────────
+        # Payload condition filter runs BEFORE cooldown commit
+        ev_def = (getattr(eff_cfg, "custom_events", None) or {}).get(event_type)
+        if ev_def is None:
+            try:
+                from hecos.core.proactive.events.builtin_catalog import BUILTIN_EVENT_CATALOG
+                ev_def = BUILTIN_EVENT_CATALOG.get(event_type)
+            except Exception:
+                ev_def = None
+        eff_filter = dict(getattr(rule, "match_filter", None) or {})
+        if not eff_filter and ev_def is not None:
+            raw_mf = ev_def.get("match_filter") if isinstance(ev_def, dict) else getattr(ev_def, "match_filter", None)
+            eff_filter = dict(raw_mf or {})
+        if eff_filter and not ignore_rule_disabled and not evaluate_match_filter(eff_filter, event.get("payload") or {}):
+            return PolicyDecision(False, "condition_not_matched", event_type, rule_sev, eff_profile, rule=rule)
+
+        eff_exec_action, eff_exec_params, eff_exec_mode, eff_suppress_empty = resolve_execution_spec(rule, ev_def)
+
         with self._lock:
             if not ignore_cooldowns and rule.cooldown_sec > 0:
                 last_ts = self._last_rule_ts.get(event_type)
                 if last_ts is not None and (ts - last_ts) < rule.cooldown_sec:
                     remaining = int(rule.cooldown_sec - (ts - last_ts))
-                    return PolicyDecision(
-                        allowed=False,
-                        reason=f"rule_cooldown:{remaining}s",
-                        event_type=event_type,
-                        severity=rule_sev,
-                        autonomy_profile=eff_profile,
-                        rule=rule,
-                    )
+                    return PolicyDecision(False, f"rule_cooldown:{remaining}s", event_type, rule_sev, eff_profile, rule=rule)
 
-            # ── Step 7: Quiet Hours & Voice Cooldown Channel Filtering ───────
             eff_channels = list(rule_channels)
             guards = eff_cfg.context_guards
             q_state = resolve_quiet_hours_state(guards, now_dt=now_dt)
-            quiet_window = q_state["window"]
             in_quiet = q_state["active"]
             voice_muted_by_quiet = False
-            if in_quiet and not ignore_quiet_hours:
-                if rule_sev != "critical" or not guards.allow_critical_during_quiet_hours:
-                    if "voice_tts" in eff_channels:
-                        voice_muted_by_quiet = True
-                    eff_channels = [ch for ch in eff_channels if ch != "voice_tts"]
+            if in_quiet and not ignore_quiet_hours and (rule_sev != "critical" or not guards.allow_critical_during_quiet_hours):
+                if "voice_tts" in eff_channels:
+                    voice_muted_by_quiet = True
+                eff_channels = [ch for ch in eff_channels if ch != "voice_tts"]
 
             rapid_voice = bool((event.get("payload") or {}).get("rapid_voice"))
             if (
@@ -417,16 +257,8 @@ class PolicyEvaluator:
                 eff_channels = [ch for ch in eff_channels if ch != "voice_tts"]
 
             if not eff_channels:
-                return PolicyDecision(
-                    allowed=False,
-                    reason="no_active_channels_after_guards",
-                    event_type=event_type,
-                    severity=rule_sev,
-                    autonomy_profile=eff_profile,
-                    rule=rule,
-                )
+                return PolicyDecision(False, "no_active_channels_after_guards", event_type, rule_sev, eff_profile, rule=rule)
 
-            # Commit cooldown timestamps
             if not ignore_cooldowns:
                 self._last_rule_ts[event_type] = ts
                 if "voice_tts" in eff_channels:
@@ -440,14 +272,38 @@ class PolicyEvaluator:
             autonomy_profile=eff_profile,
             effective_channels=eff_channels,
             effective_style_mode=rule_style,
+            effective_precision_mode=eff_precision,
             effective_preset_id=eff_preset_id,
             effective_address_user_as=eff_address,
             effective_instructions=eff_instructions,
             fallback_template=rule.fallback_template,
             auto_action=rule.auto_action,
+            execution_action=eff_exec_action,
+            execution_mode=eff_exec_mode,
+            suppress_if_empty=eff_suppress_empty,
+            execution_params=eff_exec_params,
             active_companion_preset=resolved_pack_id,
             quiet_hours_active=bool(in_quiet),
             voice_muted_by_quiet_hours=bool(voice_muted_by_quiet),
-            quiet_hours_window=quiet_window,
+            quiet_hours_window=q_state["window"],
             rule=rule,
         )
+
+
+__all__ = [
+    "PROFILE_ALLOWED_SEVERITIES",
+    "SEVERITY_RANK",
+    "PolicyDecision",
+    "PolicyEvaluator",
+    "evaluate_match_filter",
+    "get_active_global_preset_companion",
+    "get_night_mode_override",
+    "is_within_quiet_hours",
+    "parse_hhmm",
+    "resolve_effective_companion_config",
+    "resolve_execution_action",
+    "resolve_execution_spec",
+    "resolve_precision_mode",
+    "resolve_quiet_hours_state",
+    "set_night_mode_override",
+]

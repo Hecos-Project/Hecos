@@ -18,6 +18,11 @@ def invalidate_packages_cache() -> None:
     """Clear the packages list cache. Call after install / uninstall / status change."""
     _PKG_CACHE.clear()
     try:
+        from hecos.core.flows_packs.loader import invalidate_flow_packs_cache
+        invalidate_flow_packs_cache()
+    except Exception:
+        pass
+    try:
         from hecos.core.proactive.events.pack_loader import invalidate_event_packs_cache
         invalidate_event_packs_cache()
     except Exception:
@@ -77,7 +82,7 @@ def register_list_routes(app, _hecos_src: str, cfg_mgr, log):
                 "core_module": 1, "plugin": 2, "module": 2,
                 "library": 3,
                 "extension": 4, "app": 5, "widget": 6,
-                "persona": 7, "theme": 8, "skill_pack": 9,
+                "persona": 7, "theme": 8, "flow_pack": 8.2, "skill_pack": 9,
             }
 
             system_plugins = cfg_mgr.config.get("plugins", {})

@@ -1,8 +1,8 @@
 """
 hecos/core/proactive/engine.py
 Lean lifecycle coordinator for Hecos Proactive Companion.
-Subscribes to '*' on hecos.core.events.bus, orchestrates Policy -> Composer -> Outbox,
-and delegates sensor management to SensorSupervisor and test payloads to test_fixtures.
+Subscribes to '*' on hecos.core.events.bus, manages sensors & runtime status,
+and delegates event fan-out / processing pipeline to `engine_dispatch.py`.
 """
 from __future__ import annotations
 
@@ -12,25 +12,26 @@ from typing import Any, Dict, Optional
 
 from hecos.core.events import bus as event_bus
 from hecos.core.logging import logger
-from hecos.core.proactive.composer import compose_announcement
 from hecos.core.proactive.config.schema import CompanionConfig
 from hecos.core.proactive.config.store import (
     load_companion_config,
     save_companion_config,
     set_builtin_companion_enabled,
 )
+from hecos.core.proactive.engine_dispatch import (
+    apply_night_mode_action_impl,
+    collect_bus_dispatch_events,
+    execute_event_pipeline,
+)
 from hecos.core.proactive.events_catalog import (
     EVT_COMPANION_STARTUP,
-    EVT_NET_LOST,
     EVT_NET_RESTORED,
-    is_proactive_topic,
 )
-from hecos.core.proactive.failover import is_network_offline, set_network_offline
+from hecos.core.proactive.failover import is_network_offline
 from hecos.core.proactive.journal import ProactiveJournal
 from hecos.core.proactive.outbox import ProactiveOutbox
 from hecos.core.proactive.policy import (
     PolicyEvaluator,
-    get_night_mode_override,
     resolve_effective_companion_config,
     resolve_quiet_hours_state,
     set_night_mode_override,
@@ -114,7 +115,7 @@ class ProactiveEngine:
             if not rule or not rule.enabled:
                 return
 
-            def _delayed():
+            def _delayed() -> None:
                 time.sleep(3.5)
                 self.trigger_startup_checkin(from_browser=False)
 
@@ -179,8 +180,7 @@ class ProactiveEngine:
 
     def _broadcast_status(self, cfg: Optional[CompanionConfig] = None) -> None:
         active_cfg = cfg or load_companion_config()
-        guards = active_cfg.context_guards
-        q_state = resolve_quiet_hours_state(guards)
+        q_state = resolve_quiet_hours_state(active_cfg.context_guards)
         try:
             from hecos.modules.web_ui.server import get_state_manager
             sm = get_state_manager()
@@ -206,22 +206,14 @@ class ProactiveEngine:
     def _on_bus_event(self, event: Dict[str, Any]) -> None:
         if not isinstance(event, dict):
             return
-        event_type = str(event.get("type") or "")
-        cfg_now = load_companion_config()
-        eff_now, _ = resolve_effective_companion_config(cfg_now)
-        if not is_proactive_topic(event_type, custom_events=eff_now.custom_events):
-            return
-        if event_type == EVT_NET_LOST:
-            set_network_offline(True)
-        elif event_type == EVT_NET_RESTORED:
-            set_network_offline(False)
-
-        threading.Thread(
-            target=self.process_event,
-            args=(event,),
-            daemon=True,
-            name=f"ProactiveWorker-{event_type[:20]}",
-        ).start()
+        eff_now, _ = resolve_effective_companion_config(load_companion_config())
+        for ev_item in collect_bus_dispatch_events(event, eff_now):
+            threading.Thread(
+                target=self.process_event,
+                args=(ev_item,),
+                daemon=True,
+                name=f"ProactiveWorker-{str(ev_item.get('type') or '')[:20]}",
+            ).start()
 
     def process_event(
         self,
@@ -238,165 +230,31 @@ class ProactiveEngine:
         llm_generate_fn=None,
         ollama_probe_fn=None,
         search_fn=None,
+        slash_exec_fn=None,
+        tool_exec_fn=None,
+        shell_exec_fn=None,
+        flow_run_fn=None,
     ) -> Dict[str, Any]:
         """Synchronously evaluate, compose, and deliver a single proactive event."""
-        t0 = time.perf_counter()
-        event_type = str(event.get("type") or "")
-        logger.info(
-            f"[PROACTIVE] Event received: type='{event_type}', source='{event.get('source', 'HECOS_CORE')}', "
-            f"severity='{event.get('severity', 'info')}', test={is_interactive_test}, force_offline={force_offline}"
+        return execute_event_pipeline(
+            self,
+            event,
+            cfg_override=cfg_override,
+            active_preset_override=active_preset_override,
+            ignore_cooldowns=ignore_cooldowns,
+            ignore_rule_disabled=ignore_rule_disabled,
+            ignore_quiet_hours=ignore_quiet_hours,
+            is_interactive_test=is_interactive_test,
+            dry_run=dry_run,
+            force_offline=force_offline,
+            llm_generate_fn=llm_generate_fn,
+            ollama_probe_fn=ollama_probe_fn,
+            search_fn=search_fn,
+            slash_exec_fn=slash_exec_fn,
+            tool_exec_fn=tool_exec_fn,
+            shell_exec_fn=shell_exec_fn,
+            flow_run_fn=flow_run_fn,
         )
-        logger.debug(f"[PROACTIVE] Event payload for '{event_type}': {event.get('payload')}")
-        with self._lock:
-            self._stats["received"] += 1
-
-        try:
-            raw_cfg = cfg_override or load_companion_config()
-            cfg, _resolved_pack_id = resolve_effective_companion_config(
-                raw_cfg,
-                active_preset_override=active_preset_override,
-            )
-
-            if event_type == EVT_NET_LOST:
-                set_network_offline(True)
-            elif event_type == EVT_NET_RESTORED:
-                set_network_offline(False)
-                if not dry_run:
-                    self._outbox.flush_offline_queue()
-
-            decision = self._policy.evaluate(
-                event,
-                cfg,
-                active_preset_override=active_preset_override,
-                ignore_cooldowns=ignore_cooldowns,
-                ignore_rule_disabled=ignore_rule_disabled,
-                ignore_quiet_hours=ignore_quiet_hours,
-            )
-            logger.info(
-                f"[PROACTIVE] Policy decision for '{event_type}': allowed={decision.allowed}, "
-                f"reason='{decision.reason}', profile='{decision.autonomy_profile}', "
-                f"style='{decision.effective_style_mode}', channels={decision.effective_channels}"
-            )
-
-            if not decision.allowed:
-                with self._lock:
-                    self._stats["suppressed"] += 1
-                if event_type.startswith("vision.live.") and not dry_run:
-                    try:
-                        pl_sup = event.get("payload") or {}
-                        pre_sup = str(pl_sup.get("precomposed_text") or "").strip()
-                        if pre_sup:
-                            from hecos.core.vision_core import get_vision_core
-                            get_vision_core().live_watcher.rollback_suppressed_comment(
-                                str(pl_sup.get("camera_id") or "default"),
-                                pre_sup,
-                            )
-                    except Exception:
-                        pass
-                self._journal.record(
-                    event_id=str(event.get("id") or ""),
-                    event_type=event_type,
-                    source=str(event.get("source") or "HECOS_CORE"),
-                    severity=decision.severity,
-                    payload=dict(event.get("payload") or {}),
-                    delivered_text="",
-                    channels=[],
-                    status="suppressed",
-                    reason=decision.reason,
-                )
-                res = {"ok": True, "delivered": False, "suppressed": True, "reason": decision.reason, "event_type": event_type}
-                with self._lock:
-                    self._last_result = res
-                return res
-
-            from contextlib import nullcontext
-            guard_cm = nullcontext()
-            if event_type.startswith("vision.live.") and not dry_run:
-                try:
-                    from hecos.core.vision_core.scene.live_runtime_guard import track_live_commentary
-                    guard_cm = track_live_commentary()
-                except Exception:
-                    pass
-            with guard_cm:
-                composed = compose_announcement(
-                    event,
-                    decision,
-                    cfg,
-                    force_offline=force_offline,
-                    dry_run=dry_run,
-                    is_interactive_test=is_interactive_test,
-                    llm_generate_fn=llm_generate_fn,
-                    ollama_probe_fn=ollama_probe_fn,
-                    search_fn=search_fn,
-                )
-            if (
-                event_type.startswith("vision.live.")
-                and not dry_run
-                and not composed.suppress_delivery
-                and composed.style_used != "single_pass_vlm"
-                and (composed.spoken_text or composed.text)
-            ):
-                try:
-                    from hecos.core.vision_core import get_vision_core
-                    pl = event.get("payload") or {}
-                    get_vision_core().live_watcher.record_spoken_line(
-                        str(pl.get("camera_id") or "default"),
-                        str(composed.spoken_text or composed.text),
-                        category=str(pl.get("category") or ""),
-                    )
-                except Exception:
-                    pass
-
-            if composed.suppress_delivery:
-                with self._lock:
-                    self._stats["suppressed"] += 1
-                res = {
-                    "ok": True,
-                    "delivered": False,
-                    "suppressed": True,
-                    "reason": composed.suppress_reason or "action_nothing_to_report",
-                    "event_type": event_type,
-                }
-                with self._lock:
-                    self._last_result = res
-                return res
-
-            afk_sensor = self._sensors.get("afk_monitor")
-            user_is_afk = bool(
-                not is_interactive_test
-                and not dry_run
-                and event_type != "companion.afk.welcome_back"
-                and afk_sensor is not None
-                and hasattr(afk_sensor, "is_user_afk")
-                and afk_sensor.is_user_afk()
-            )
-            res = self._outbox.dispatch(
-                event,
-                decision,
-                composed,
-                voice_output=cfg.voice_output,
-                is_interactive_test=is_interactive_test,
-                dry_run=dry_run,
-                afk_seen=not user_is_afk,
-            )
-            elapsed_ms = int((time.perf_counter() - t0) * 1000)
-            ev_out = res.get("event") or {}
-            logger.info(
-                f"[PROACTIVE] Pipeline complete for '{event_type}' in {elapsed_ms}ms | "
-                f"lang='{ev_out.get('language')}', style='{ev_out.get('style_used')}', "
-                f"preset='{ev_out.get('preset_name') or ev_out.get('preset_id')}', "
-                f"failover='{ev_out.get('failover_mode')}', audio='{ev_out.get('audio_url') or 'none'}'"
-            )
-            with self._lock:
-                self._stats["delivered"] += 1
-                self._last_result = res
-            return res
-
-        except Exception as exc:
-            with self._lock:
-                self._stats["errors"] += 1
-            logger.error(f"[PROACTIVE] Failed processing event '{event_type}': {exc}")
-            return {"ok": False, "delivered": False, "error": str(exc), "event_type": event_type}
 
     def trigger_test_event(
         self,
@@ -428,8 +286,7 @@ class ProactiveEngine:
     def get_status(self) -> Dict[str, Any]:
         """Return live telemetry snapshot for Central Hub & Topbar pill."""
         cfg = load_companion_config()
-        guards = cfg.context_guards
-        q_state = resolve_quiet_hours_state(guards)
+        q_state = resolve_quiet_hours_state(cfg.context_guards)
         with self._lock:
             stats_copy = dict(self._stats)
             started = self._started
@@ -486,52 +343,4 @@ def stop_proactive() -> None:
 
 def apply_night_mode_action(action: str = "status", duration_minutes: Optional[int] = None) -> str:
     """Shared handler for temporary Night Mode (Quiet Hours) controls via command or LLM tool."""
-    act = str(action or "status").strip().lower()
-    alias_map = {
-        "off": "off",
-        "disable": "off",
-        "disabled": "off",
-        "false": "off",
-        "0": "off",
-        "disattiva": "off",
-        "spegni": "off",
-        "on": "on",
-        "enable": "on",
-        "enabled": "on",
-        "true": "on",
-        "1": "on",
-        "attiva": "on",
-        "accendi": "on",
-        "reset": "reset",
-        "auto": "reset",
-        "default": "reset",
-        "restore": "reset",
-        "ripristina": "reset",
-        "status": "status",
-        "stato": "status",
-    }
-    norm = alias_map.get(act, act)
-    eng = get_proactive_engine()
-
-    if norm == "off":
-        status = eng.set_night_mode_temporary(False, duration_minutes=duration_minutes)
-        dur_txt = f" for {int(duration_minutes)}m" if duration_minutes else " for this session"
-        return f"🌞 Night Mode temporarily **OFF**{dur_txt} (config untouched; non-critical voice alerts allowed)."
-    if norm == "on":
-        status = eng.set_night_mode_temporary(True, duration_minutes=duration_minutes)
-        dur_txt = f" for {int(duration_minutes)}m" if duration_minutes else " for this session"
-        return f"🌙 Night Mode temporarily **ON**{dur_txt} (config untouched; non-critical proactive TTS muted)."
-    if norm == "reset":
-        status = eng.set_night_mode_temporary(None)
-        state_lbl = "ACTIVE" if status.get("quiet_hours_active") else "INACTIVE"
-        win = status.get("quiet_hours_window") or "disabled"
-        return f"🔄 Night Mode temporary override cleared — following config ({win}, currently **{state_lbl}**)."
-    if norm == "status":
-        status = eng.get_status()
-        ov = status.get("quiet_hours_override")
-        win = status.get("quiet_hours_window") or "not configured"
-        active_lbl = "ACTIVE (voice muted)" if status.get("quiet_hours_active") else "INACTIVE (voice active)"
-        ov_txt = f" | Temporary override: **{ov.upper()}**" if ov else " | Mode: Schedule (config)"
-        return f"🌙 Night Mode status: **{active_lbl}** · Window: `{win}`{ov_txt}."
-
-    return "❌ Unknown Night Mode action. Use: `off [minutes]`, `on [minutes]`, `reset`, or `status`."
+    return apply_night_mode_action_impl(get_proactive_engine, action=action, duration_minutes=duration_minutes)

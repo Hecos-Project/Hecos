@@ -48,6 +48,23 @@
     NS.getCatalog = () => _cmpCatalog;
     NS.getCategories = () => _cmpCategories;
 
+    function applyConsoleLockUI(enabled) {
+        const box = document.getElementById('cmp-console-lock-box');
+        const cb = document.getElementById('cmp-allow-console-actions');
+        if (cb) cb.checked = Boolean(enabled);
+        if (box) box.classList.toggle('is-unlocked', Boolean(enabled));
+    }
+
+    window.companionOpenGuardsConsoleLock = function () {
+        if (typeof window.companionCloseEventEditor === 'function') window.companionCloseEventEditor();
+        window.companionSwitchTab('guards_ice');
+        setTimeout(() => {
+            const box = document.getElementById('cmp-console-lock-box');
+            if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            document.getElementById('cmp-allow-console-actions')?.focus();
+        }, 80);
+    };
+
     function applyCloudLockUI(unlocked, allowed) {
         const box = document.getElementById('cmp-cloud-lock-box');
         const icon = document.getElementById('cmp-cloud-lock-icon');
@@ -93,6 +110,7 @@
         setVal('cmp-min-severity', cfg.min_severity || 'info');
         populatePresetDropdown(presets, cfg.dedicated_preset_id || '');
         setVal('cmp-style-mode', cfg.default_style_mode || 'creative_live');
+        setVal('cmp-precision-mode', cfg.default_precision_mode || 'auto');
         setVal('cmp-language', cfg.language || 'auto');
         setVal('cmp-voice-output', cfg.voice_output || 'auto');
         setVal('cmp-journal-retention', cfg.journal_retention || '3_months');
@@ -104,6 +122,7 @@
         setChk('cmp-fo-offline-local', fo.offline_fallback_to_local !== false);
         setVal('cmp-fo-local-model', fo.local_fallback_model || '');
         applyCloudLockUI(Boolean(fo.cloud_failover_unlocked), Boolean(fo.allow_local_to_cloud_failover));
+        applyConsoleLockUI(Boolean(cfg.allow_console_actions));
 
         const g = cfg.context_guards || {};
         setChk('cmp-quiet-enabled', g.quiet_hours_enabled !== false);
@@ -165,6 +184,7 @@
             min_severity: getVal('cmp-min-severity', 'info'),
             dedicated_preset_id: getVal('cmp-dedicated-preset', ''),
             default_style_mode: getVal('cmp-style-mode', 'creative_live'),
+            default_precision_mode: getVal('cmp-precision-mode', 'auto'),
             language: getVal('cmp-language', 'auto'),
             voice_output: getVal('cmp-voice-output', 'auto'),
             journal_retention: getVal('cmp-journal-retention', '3_months'),
@@ -177,6 +197,7 @@
                 cloud_failover_unlocked: cloudUnlocked,
                 allow_local_to_cloud_failover: allowCloud,
             },
+            allow_console_actions: getChk('cmp-allow-console-actions', false),
             context_guards: {
                 quiet_hours_enabled: getChk('cmp-quiet-enabled', true),
                 allow_critical_during_quiet_hours: getChk('cmp-quiet-crit', true),
@@ -248,6 +269,7 @@
                 if (data.catalog) _cmpCatalog = data.catalog;
                 const fo = (data.config && data.config.failover) || {};
                 applyCloudLockUI(Boolean(fo.cloud_failover_unlocked), Boolean(fo.allow_local_to_cloud_failover));
+                applyConsoleLockUI(Boolean(data.config && data.config.allow_console_actions));
                 if (wdFlagsChanged && typeof NS.renderRules === 'function') {
                     NS.renderRules(data.config.rules || {}, _cmpCatalog, _cmpCategories);
                 }
