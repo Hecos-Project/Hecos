@@ -12,6 +12,32 @@ def init_auth_routes(app, cfg_mgr, logger):
 
         error = None
         if request.method == 'POST':
+            from hecos.modules.web_ui.security_guards import (
+                check_login_rate_limit,
+                clear_login_failures,
+                get_client_ip,
+                record_login_failure,
+            )
+            webui_cfg = (cfg_mgr.config or {}).get("plugins", {}).get("WEB_UI", {}) or {}
+            client_ip = get_client_ip(request, webui_cfg)
+            allowed, retry_s = check_login_rate_limit(client_ip, webui_cfg)
+            if not allowed:
+                from hecos.core.i18n.translator import t
+                from hecos.core.system.version import PROJECT_CODENAME, VERSION
+                logger.warning(f"[WebUI Auth] Rate-limited login attempt from '{client_ip}' ({retry_s}s left).")
+                msg = t(
+                    "auth_rate_limited",
+                    default=f"Troppi tentativi falliti. Riprova tra {retry_s} secondi.",
+                )
+                return render_template(
+                    'login.html',
+                    error=msg,
+                    zconfig=cfg_mgr.config,
+                    t=t,
+                    core_version=VERSION,
+                    core_codename=PROJECT_CODENAME,
+                ), 429
+
             username = request.form.get('username', '').strip()
             password = request.form.get('password', '')
             remember = request.form.get('remember') == 'on'
@@ -19,14 +45,19 @@ def init_auth_routes(app, cfg_mgr, logger):
             if auth_mgr.verify_password(username, password):
                 user = auth_mgr.get_user_by_username(username)
                 if user:
+                    clear_login_failures(client_ip)
                     login_user(user, remember=remember)
                     logger.info(f"[WebUI Auth] User '{username}' logged in successfully. (Remember: {remember})")
                     return redirect(url_for('chat_ui'))
             
             # Auth failed
-            logger.warning(f"[WebUI Auth] Failed login attempt for user '{username}'.")
+            locked, lock_s = record_login_failure(client_ip, webui_cfg)
+            logger.warning(f"[WebUI Auth] Failed login attempt for user '{username}' from '{client_ip}'.")
             from hecos.core.i18n.translator import t
-            error = t("auth_invalid_credentials", default="Credenziali non valide. Riprova.")
+            if locked:
+                error = f"Troppi tentativi falliti. Accesso bloccato per {lock_s} secondi."
+            else:
+                error = t("auth_invalid_credentials", default="Credenziali non valide. Riprova.")
 
         from hecos.core.i18n.translator import t
         from hecos.core.system.version import PROJECT_CODENAME, VERSION

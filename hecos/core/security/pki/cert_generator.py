@@ -25,35 +25,62 @@ class CertGenerator:
         if not os.path.exists(self.certs_dir):
             os.makedirs(self.certs_dir)
 
-    def _cert_covers_ip(self, ip: str) -> bool:
-        """Returns True if the existing cert on disk already includes *ip* in its SANs."""
+    def get_cert_sans(self, cert_path: str | None = None) -> list[str]:
+        """Return list of SAN DNS/IP strings present in the certificate on disk."""
+        target = cert_path or self.cert_path
+        if not os.path.exists(target):
+            return []
+        try:
+            with open(target, "rb") as f:
+                cert = x509.load_pem_x509_certificate(f.read())
+            san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName)
+            out: list[str] = []
+            for entry in san.value:
+                if isinstance(entry, (x509.IPAddress, x509.DNSName)):
+                    out.append(str(entry.value))
+            return out
+        except Exception:
+            return []
+
+    def _cert_covers_all(self, required: list[str]) -> bool:
+        """Returns True if the existing cert on disk already covers ALL required SAN entries."""
         if not (os.path.exists(self.cert_path) and os.path.exists(self.key_path)):
             return False
-        try:
-            from cryptography import x509 as _x509
-            import ipaddress as _ip
-            with open(self.cert_path, "rb") as f:
-                cert = _x509.load_pem_x509_certificate(f.read())
-            san = cert.extensions.get_extension_for_class(_x509.SubjectAlternativeName)
-            for entry in san.value:
-                if isinstance(entry, _x509.IPAddress) and str(entry.value) == ip:
-                    return True
-                if isinstance(entry, _x509.DNSName) and entry.value == ip:
-                    return True
-        except Exception:
-            pass
-        return False
+        existing = {s.lower() for s in self.get_cert_sans()}
+        return all(str(item).strip().lower() in existing for item in required if item)
 
-    def generate_host_cert(self, local_ip="127.0.0.1"):
-        """Generates and signs the final host certificate for the given IP.
-        Idempotent: if a valid cert covering *local_ip* already exists on disk,
-        the existing paths are returned immediately without regenerating.
+    def _cert_covers_ip(self, ip: str) -> bool:
+        """Returns True if the existing cert on disk already includes *ip* in its SANs."""
+        return self._cert_covers_all([ip])
+
+    def generate_host_cert(self, local_ip="127.0.0.1", extra_sans=None, force: bool = False):
+        """Generates and signs the final host certificate for the given IP plus any
+        optional extra SANs (public IP, IPv6, DDNS domains, Tailscale MagicDNS, etc.).
+        Idempotent unless `force=True` or a required SAN is missing.
         """
-        # ── Early exit: cert already valid for this IP ────────────────────────
-        if self._cert_covers_ip(local_ip):
+        raw_sans = ["localhost", "127.0.0.1"]
+        if local_ip:
+            raw_sans.append(str(local_ip).strip())
+        if extra_sans:
+            for item in extra_sans:
+                s = str(item or "").strip()
+                if s:
+                    raw_sans.append(s)
+
+        # Deduplicate preserving order
+        seen = set()
+        required_sans = []
+        for s in raw_sans:
+            k = s.lower()
+            if k not in seen:
+                seen.add(k)
+                required_sans.append(s)
+
+        # ── Early exit: cert already covers every requested SAN ──────────────
+        if not force and self._cert_covers_all(required_sans):
             return self.cert_path, self.key_path
         # ─────────────────────────────────────────────────────────────────────
-        print(f"[PKI] Generating secure host certificate for: {local_ip}")
+        print(f"[PKI] Generating secure host certificate for SANs: {', '.join(required_sans)}")
         
         ca_key, ca_cert = self.ca.init_ca()
 
@@ -67,17 +94,16 @@ class CertGenerator:
         subject = x509.Name([
             x509.NameAttribute(NameOID.COUNTRY_NAME, u"IT"),
             x509.NameAttribute(NameOID.ORGANIZATION_NAME, u"Hecos"),
-            x509.NameAttribute(NameOID.COMMON_NAME, str(local_ip)),
+            x509.NameAttribute(NameOID.COMMON_NAME, str(local_ip or "localhost")),
         ])
 
-        # 3. Subject Alternative Names (SAN) per i browser moderni (Chrome/Safari)
-        san_list = [x509.DNSName(u"localhost"), x509.IPAddress(ipaddress.IPv4Address("127.0.0.1"))]
-        try:
-            if local_ip not in ["127.0.0.1", "localhost"]:
-                san_list.append(x509.IPAddress(ipaddress.IPv4Address(local_ip)))
-        except Exception:
-            # Se non è un formato IP valido lo aggiungiamo come DNS
-            san_list.append(x509.DNSName(str(local_ip)))
+        # 3. Subject Alternative Names (SAN) per browser moderni (Chrome/Safari/iOS)
+        san_list = []
+        for entry in required_sans:
+            try:
+                san_list.append(x509.IPAddress(ipaddress.ip_address(entry)))
+            except ValueError:
+                san_list.append(x509.DNSName(entry))
 
         # iOS accetta max 398 giorni di validità (mettiamo 365 per sicurezza)
         cert_builder = x509.CertificateBuilder().subject_name(

@@ -95,7 +95,12 @@ def create_flask_app(config_manager, root_dir, logger, get_state_manager):
         logger.warning(f"[WebUI] Could not extend Jinja loader: {_jinja_e}")
 
     # --- HECOS AUTH SYSTEM ---
-    app.secret_key = config_manager.config.get("system", {}).get("flask_secret_key", "hecos_default_secret_key_84nd")
+    from .security_guards import (
+        ensure_flask_secret_key,
+        is_valid_internal_backup_request,
+        is_auth_required_for_media,
+    )
+    app.secret_key = ensure_flask_secret_key(config_manager, logger)
     
     login_manager = LoginManager()
     login_manager.init_app(app)
@@ -107,7 +112,9 @@ def create_flask_app(config_manager, root_dir, logger, get_state_manager):
 
     @app.before_request
     def require_login():
-        if request.headers.get("X-Hecos-Internal") == "backup": return
+        webui_cfg = (config_manager.config or {}).get("plugins", {}).get("WEB_UI", {}) or {}
+        if is_valid_internal_backup_request(request, webui_cfg):
+            return
         if (request.remote_addr in ("127.0.0.1", "::1")
                 and request.path.startswith("/api/audio/engines/")):
             try:
@@ -119,9 +126,12 @@ def create_flask_app(config_manager, root_dir, logger, get_state_manager):
         exempt_paths = [
             '/login', '/logout', '/static', '/assets', '/favicon.ico', '/ext', '/hpm_plugin',
             '/api/ext/vision_core/face-login/',
-            '/api/open_media_folder', '/hecos/api/media/open-folder', '/api/media/open-folder',
-            '/api/system/explorer/open-folder', '/api/hsearch/media_proxy'
         ]
+        if not is_auth_required_for_media(webui_cfg):
+            exempt_paths.extend([
+                '/api/open_media_folder', '/hecos/api/media/open-folder', '/api/media/open-folder',
+                '/api/system/explorer/open-folder', '/api/hsearch/media_proxy',
+            ])
         if any(request.path.startswith(p) for p in exempt_paths): return
         
         if not current_user.is_authenticated:

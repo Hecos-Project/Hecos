@@ -108,6 +108,30 @@ class PluginWebUI(BaseModel):
 
     single_window_mode: bool = True
 
+    strict_internal_backup_auth: bool = True
+
+    require_auth_media_endpoints: bool = True
+
+    login_rate_limit_enabled: bool = True
+
+    trust_proxy_headers: bool = False
+
+    cert_include_public_ip: bool = False
+
+    extra_cert_sans: str = ""
+
+    public_ip_providers: str = ""
+
+    ddns_enabled: bool = False
+
+    ddns_domain: str = ""
+
+    ddns_update_url: str = ""
+
+    ddns_interval_minutes: int = 15
+
+    reverse_proxy_domain: str = ""
+
     cert_file: str = "certs/cert.pem"
 
     key_file: str = "certs/key.pem"

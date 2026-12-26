@@ -109,13 +109,24 @@ function setCheck(id, val) {
   if (el) el.checked = !!val;
 }
 
+function _getConfigEl(id) {
+  // Prefer the real input inside #panel-container over any search/preview clone above it
+  const panelRoot = document.getElementById('panel-container');
+  if (panelRoot) {
+    const safeId = (window.CSS && typeof window.CSS.escape === 'function') ? window.CSS.escape(id) : id;
+    const inPanel = panelRoot.querySelector('#' + safeId);
+    if (inPanel) return inPanel;
+  }
+  return document.getElementById(id);
+}
+
 function getV(id, fallback = '') {
-  const el = document.getElementById(id);
+  const el = _getConfigEl(id);
   return el ? el.value : fallback;
 }
 
 function getC(id, fallback = false) {
-  const el = document.getElementById(id);
+  const el = _getConfigEl(id);
   return el ? el.checked : fallback;
 }
 

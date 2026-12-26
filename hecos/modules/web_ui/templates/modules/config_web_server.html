@@ -37,14 +37,180 @@
 
       <div class="toggle-row" style="margin-top:15px; border-top:1px dashed var(--border); padding-top:15px;">
         <div class="toggle-info">
-          {{ t('webui_conf_sysnet_single_window', default='Single-Window Mode (One Browser Profile)') }}
-          <div class="toggle-sub">{{ t('webui_conf_sysnet_single_window_desc', default='Prevents Hecos from running on multiple browsers or separate Chrome CDP profiles at the same time (avoids voice echo and session conflicts). Tabs inside the same browser profile stay allowed. Disable to allow multiple concurrent instances.') }}</div>
+          {{ t('webui_conf_sysnet_single_window', default='Single-Window Mode (Per Device)') }}
+          <div class="toggle-sub">{{ t('webui_conf_sysnet_single_window_desc', default='Prevents multiple browsers or separate Chrome CDP profiles on the same device from running Hecos at once (avoids voice echo and conflicts). Different devices (phone, tablet, remote laptops) are allowed simultaneously.') }}</div>
         </div>
         <label class="switch"><input type="checkbox" id="webui-single-window-mode" checked><span class="slider"></span></label>
       </div>
     </div>
 
+    <div class="card" style="border-left: 3px solid var(--accent);">
+      <div class="card-title"><i class="fas fa-shield-halved" style="margin-right:8px;"></i>{{ t('webui_conf_sec_hardening_title', default='Remote Access & Security Hardening') }}</div>
+      <p style="color:var(--muted); font-size:12px; margin-bottom:16px; line-height:1.5;">
+        {{ t('webui_conf_sec_hardening_desc', default='Recommended ON for LAN and public IP exposure. You can temporarily toggle individual guards OFF for quick friction-free testing. Flask session secret keys are always auto-generated securely.') }}
+      </p>
 
+      <div class="toggle-row">
+        <div class="toggle-info">
+          {{ t('webui_conf_sec_strict_backup', default='Strict Internal Backup Auth') }}
+          <div class="toggle-sub">{{ t('webui_conf_sec_strict_backup_desc', default='Restricts the X-Hecos-Internal backup header strictly to local in-process calls with a secret random token (blocks remote login bypass).') }}</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="webui-strict-internal-backup-auth" checked><span class="slider"></span></label>
+      </div>
+
+      <div class="toggle-row" style="margin-top:14px; border-top:1px dashed var(--border); padding-top:14px;">
+        <div class="toggle-info">
+          {{ t('webui_conf_sec_media_auth', default='Require Login on Media & Folder APIs') }}
+          <div class="toggle-sub">{{ t('webui_conf_sec_media_auth_desc', default='Protects open-folder endpoints and /api/hsearch/media_proxy behind authentication so remote callers cannot trigger desktop folder opens or proxy LAN requests.') }}</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="webui-require-auth-media" checked><span class="slider"></span></label>
+      </div>
+
+      <div class="toggle-row" style="margin-top:14px; border-top:1px dashed var(--border); padding-top:14px;">
+        <div class="toggle-info">
+          {{ t('webui_conf_sec_login_ratelimit', default='Login Brute-Force Rate Limit') }}
+          <div class="toggle-sub">{{ t('webui_conf_sec_login_ratelimit_desc', default='Temporarily locks out an IP for 60s after 5 failed /login attempts within 5 minutes (HTTP 429).') }}</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="webui-login-rate-limit" checked><span class="slider"></span></label>
+      </div>
+
+      <div class="toggle-row" style="margin-top:14px; border-top:1px dashed var(--border); padding-top:14px;">
+        <div class="toggle-info">
+          {{ t('webui_conf_sec_trust_proxy', default='Trust Reverse Proxy Headers (X-Forwarded-For)') }}
+          <div class="toggle-sub">{{ t('webui_conf_sec_trust_proxy_desc', default='Keep OFF when exposing Hecos directly. Enable only when running behind a trusted reverse proxy (Caddy, Nginx, Cloudflare Tunnel).') }}</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="webui-trust-proxy-headers"><span class="slider"></span></label>
+      </div>
+
+      <div style="margin-top:14px; padding:10px 12px; background:rgba(245,158,11,0.10); border-left:3px solid var(--yellow); font-size:11px; color:var(--muted); border-radius:0 6px 6px 0;">
+        <i class="fas fa-triangle-exclamation" style="color:var(--yellow); margin-right:5px;"></i>
+        {{ t('webui_conf_sec_wan_tip', default='Tip: For public internet access, prefer Tailscale/WireGuard or an HTTPS reverse proxy instead of exposing raw HTTP port 7070 directly.') }}
+      </div>
+    </div>
+
+
+
+  <!-- ── Provider-Agnostic Remote Access, Dynamic SAN & DDNS ─────────────── -->
+  <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+          <div class="card-title" style="margin:0;"><i class="fas fa-globe" style="margin-right:8px;"></i>{{ t('webui_conf_ra_title', default='Remote Access, Dynamic Certificates & DDNS (100% Free / Provider-Agnostic)') }}</div>
+          <button type="button" class="btn btn-secondary" onclick="window.hecosRefreshRemoteAccessInfo && window.hecosRefreshRemoteAccessInfo()">
+              <i class="fas fa-sync-alt"></i> {{ t('webui_conf_ra_refresh', default='Refresh Status') }}
+          </button>
+      </div>
+      <p style="color:var(--muted); font-size:12px; margin-bottom:16px; line-height:1.5;">
+          {{ t('webui_conf_ra_desc', default='Supports all 4 free remote modes with zero vendor lock-in: direct port, Hecos PKI + Public IP / any DDNS, Tailscale (zero ports), and Caddy reverse proxy (auto Let\'s Encrypt).') }}
+      </p>
+
+      <!-- Live SAN & IP Status -->
+      <div style="background:var(--bg3); border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:16px; font-family:var(--font-mono, monospace); font-size:11.5px; line-height:1.6;">
+          <div><span style="color:var(--muted);">LAN IP:</span> <strong id="ra-lan-ip">—</strong> &nbsp;|&nbsp; <span style="color:var(--muted);">Public IP:</span> <strong id="ra-public-ip">—</strong></div>
+          <div style="margin-top:4px;"><span style="color:var(--muted);">Active Cert SANs:</span> <span id="ra-cert-sans" style="color:var(--accent);">—</span></div>
+      </div>
+
+      <!-- Hecos PKI Dynamic SANs -->
+      <div class="toggle-row">
+        <div class="toggle-info">
+          {{ t('webui_conf_ra_include_pub_ip', default='Include Public IP in Hecos PKI Certificate (SAN)') }}
+          <div class="toggle-sub">{{ t('webui_conf_ra_include_pub_ip_desc', default='Automatically adds your detected public IP to cert.pem so browsers with Hecos Root CA trust https://<public-ip>:7070 (enables mic/camera remotely). Gracefully falls back to LAN if offline.') }}</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="webui-cert-include-public-ip"><span class="slider"></span></label>
+      </div>
+
+      <div class="field" style="margin-top:12px;">
+        <label>{{ t('webui_conf_ra_extra_sans', default='Extra Certificate Domains / IPs (SANs — comma separated)') }}</label>
+        <input type="text" id="webui-extra-cert-sans" placeholder="myhome.duckdns.org, mypc.ddns.net, 100.64.0.10, mypc.tailnet.ts.net">
+        <div class="field-help">{{ t('webui_conf_ra_extra_sans_help', default='Works with ANY free or custom domain (DuckDNS, Dynu, No-IP, Tailscale MagicDNS, WireGuard IP, IPv6).') }}</div>
+      </div>
+
+      <div class="field">
+        <label>{{ t('webui_conf_ra_ip_providers', default='Public IP Detection Endpoints (Optional override, comma separated)') }}</label>
+        <input type="text" id="webui-public-ip-providers" placeholder="Default: api.ipify.org, icanhazip.com, ifconfig.me/ip, checkip.amazonaws.com">
+      </div>
+
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:16px;">
+        <button type="button" class="btn btn-primary" onclick="window.hecosRegenerateCert && window.hecosRegenerateCert()">
+          <i class="fas fa-certificate"></i> {{ t('webui_conf_ra_regen_cert', default='Regenerate Certificate Now') }}
+        </button>
+        <span id="ra-cert-msg" style="font-size:11.5px; color:var(--muted);"></span>
+      </div>
+
+      <hr style="border-color:var(--border); margin:18px 0;">
+
+      <!-- Generic Provider-Agnostic DDNS -->
+      <div class="toggle-row">
+        <div class="toggle-info">
+          {{ t('webui_conf_ra_ddns_enable', default='Enable Generic DDNS Auto-Update') }}
+          <div class="toggle-sub">{{ t('webui_conf_ra_ddns_enable_desc', default='Periodically updates ANY Dynamic DNS provider using the URL template below. Zero hardcoded provider dependency — switch anytime in one click.') }}</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="webui-ddns-enabled"><span class="slider"></span></label>
+      </div>
+
+      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:12px 0 10px;">
+        <span style="font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px;">Quick-fill presets:</span>
+        <button type="button" class="btn btn-secondary" style="height:26px; font-size:11px;" onclick="window.hecosApplyDdnsPreset('duckdns')">DuckDNS</button>
+        <button type="button" class="btn btn-secondary" style="height:26px; font-size:11px;" onclick="window.hecosApplyDdnsPreset('dynu')">Dynu</button>
+        <button type="button" class="btn btn-secondary" style="height:26px; font-size:11px;" onclick="window.hecosApplyDdnsPreset('noip')">No-IP</button>
+        <button type="button" class="btn btn-secondary" style="height:26px; font-size:11px;" onclick="window.hecosApplyDdnsPreset('afraid')">Afraid.org</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>{{ t('webui_conf_ra_ddns_domain', default='DDNS Domain / Hostname') }}</label>
+          <input type="text" id="webui-ddns-domain" placeholder="myhome.duckdns.org">
+        </div>
+        <div class="field">
+          <label>{{ t('webui_conf_ra_ddns_interval', default='Update Interval (minutes)') }}</label>
+          <input type="number" id="webui-ddns-interval" min="5" max="1440" placeholder="15">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>{{ t('webui_conf_ra_ddns_url', default='DDNS Update URL Template ({domain} and {ip} placeholders)') }}</label>
+        <div style="display:flex; gap:6px;">
+          <input type="password" id="webui-ddns-url" placeholder="https://www.duckdns.org/update?domains={domain}&token=YOUR_TOKEN&ip={ip}" style="flex:1;">
+          <button type="button" class="btn btn-secondary" onclick="const el=document.getElementById('webui-ddns-url'); el.type = el.type==='password' ? 'text' : 'password';" title="Show / Hide URL">
+            <i class="fas fa-eye"></i>
+          </button>
+          <button type="button" class="btn btn-primary" onclick="window.hecosTestDdns && window.hecosTestDdns()">
+            <i class="fas fa-paper-plane"></i> Test DDNS
+          </button>
+        </div>
+        <div id="ra-ddns-status" class="field-help"></div>
+      </div>
+
+      <hr style="border-color:var(--border); margin:18px 0;">
+
+      <!-- Mode 3: Tailscale (Zero Open Ports) -->
+      <div class="card-title" style="font-size:13px; margin-bottom:8px;">
+        <i class="fas fa-network-wired" style="margin-right:6px;"></i>
+        Tailscale (100% Free Personal · Zero Router Ports · Auto Let's Encrypt)
+        <span id="ra-ts-badge" style="margin-left:8px; font-size:10px; padding:2px 8px; border-radius:999px; background:var(--bg3); border:1px solid var(--border); color:var(--muted);">checking...</span>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
+        <code id="ra-ts-cmd" style="flex:1; min-width:260px; background:var(--bg3); border:1px solid var(--border); padding:8px 12px; border-radius:8px; font-size:11.5px; color:var(--accent); overflow-x:auto;">tailscale serve --bg --https=443 https+insecure://127.0.0.1:7070</code>
+        <button type="button" class="btn btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('ra-ts-cmd').textContent).then(()=>{ if(window.showToast) window.showToast('Command copied!', 'success'); })">
+          <i class="fas fa-copy"></i> Copy
+        </button>
+      </div>
+      <div id="ra-ts-url" style="font-size:11.5px; color:var(--green); margin-top:-8px; margin-bottom:14px; display:none;"></div>
+
+      <!-- Mode 4: Caddy Reverse Proxy (Auto Let's Encrypt for ANY domain) -->
+      <div class="card-title" style="font-size:13px; margin-bottom:8px;">
+        <i class="fas fa-server" style="margin-right:6px;"></i>
+        Caddy Reverse Proxy (100% Free · Auto HTTPS for ANY Domain)
+      </div>
+      <div class="field" style="margin-bottom:8px;">
+        <label>{{ t('webui_conf_ra_rp_domain', default='Reverse Proxy Domain (uses DDNS domain if empty)') }}</label>
+        <input type="text" id="webui-reverse-proxy-domain" placeholder="myhome.duckdns.org" onchange="window.hecosRefreshRemoteAccessInfo && window.hecosRefreshRemoteAccessInfo()">
+      </div>
+      <div style="position:relative;">
+        <pre id="ra-caddyfile" style="background:var(--bg3); border:1px solid var(--border); padding:10px 12px; border-radius:8px; font-size:11.5px; color:var(--text); overflow-x:auto; margin:0; font-family:var(--font-mono, monospace);"></pre>
+        <button type="button" class="btn btn-secondary" style="position:absolute; top:8px; right:8px; height:26px; font-size:11px;" onclick="navigator.clipboard.writeText(document.getElementById('ra-caddyfile').textContent).then(()=>{ if(window.showToast) window.showToast('Caddyfile copied!', 'success'); })">
+          <i class="fas fa-copy"></i> Copy
+        </button>
+      </div>
+  </div>
 
   <div class="card" style="margin-bottom:24px;">
       <div class="card-title" style="margin-bottom:4px;">{{ t('webui_conf_pki_title') }}</div>
@@ -88,5 +254,137 @@
 function downloadRootCA() {
     window.location.href = '/api/security/download-ca';
 }
+
+window._hecosDdnsPresets = {};
+
+window.hecosApplyDdnsPreset = function(key) {
+    const p = window._hecosDdnsPresets && window._hecosDdnsPresets[key];
+    if (!p) return;
+    const urlEl = document.getElementById('webui-ddns-url');
+    if (urlEl) {
+        urlEl.value = p.url_template || '';
+        urlEl.type = 'text';
+    }
+    const st = document.getElementById('ra-ddns-status');
+    if (st) st.textContent = p.note || 'Replace placeholders (YOUR_TOKEN / YOUR_PASSWORD) and click Test DDNS.';
+};
+
+window.hecosRefreshRemoteAccessInfo = async function() {
+    try {
+        const rpEl = document.getElementById('webui-reverse-proxy-domain');
+        const ddnsDomEl = document.getElementById('webui-ddns-domain');
+        const dom = (rpEl && rpEl.value.trim()) || (ddnsDomEl && ddnsDomEl.value.trim()) || '';
+        const q = dom ? ('?domain=' + encodeURIComponent(dom)) : '';
+        const res = await fetch('/api/remote-access/info' + q, { cache: 'no-store' });
+        if (!res.ok) return;
+        const d = await res.json();
+        if (!d.ok) return;
+
+        window._hecosDdnsPresets = d.ddns_presets || {};
+
+        const lanEl = document.getElementById('ra-lan-ip');
+        const pubEl = document.getElementById('ra-public-ip');
+        const sansEl = document.getElementById('ra-cert-sans');
+        if (lanEl) lanEl.textContent = d.lan_ip || '—';
+        if (pubEl) pubEl.textContent = d.public_ip || 'unavailable (offline?)';
+        if (sansEl) sansEl.textContent = (d.cert_sans && d.cert_sans.length) ? d.cert_sans.join(', ') : 'none generated yet';
+
+        const ddnsSt = d.ddns_status || {};
+        const stEl = document.getElementById('ra-ddns-status');
+        if (stEl && ddnsSt.last_status && ddnsSt.last_status !== 'idle') {
+            stEl.textContent = `Last DDNS (${ddnsSt.last_status}): ${ddnsSt.last_message || ''}`;
+            stEl.style.color = ddnsSt.last_ok ? 'var(--green)' : 'var(--yellow)';
+        }
+
+        const ts = d.tailscale || {};
+        const tsBadge = document.getElementById('ra-ts-badge');
+        const tsCmd = document.getElementById('ra-ts-cmd');
+        const tsUrl = document.getElementById('ra-ts-url');
+        if (tsCmd && ts.serve_cmd) tsCmd.textContent = ts.serve_cmd;
+        if (tsBadge) {
+            if (ts.connected) {
+                tsBadge.textContent = `Connected (${ts.tailscale_ip || ts.dns_name || 'online'})`;
+                tsBadge.style.color = 'var(--green)';
+                tsBadge.style.borderColor = 'var(--green)';
+            } else if (ts.installed) {
+                tsBadge.textContent = 'Installed (not connected)';
+                tsBadge.style.color = 'var(--yellow)';
+                tsBadge.style.borderColor = 'var(--yellow)';
+            } else {
+                tsBadge.textContent = 'Not installed';
+                tsBadge.style.color = 'var(--muted)';
+            }
+        }
+        if (tsUrl) {
+            if (ts.access_url) {
+                tsUrl.textContent = `Tailscale HTTPS URL: ${ts.access_url}`;
+                tsUrl.style.display = 'block';
+            } else {
+                tsUrl.style.display = 'none';
+            }
+        }
+
+        const cfEl = document.getElementById('ra-caddyfile');
+        if (cfEl && d.caddyfile) cfEl.textContent = d.caddyfile;
+    } catch (err) {
+        console.debug('[RemoteAccess] info refresh skipped:', err);
+    }
+};
+
+window.hecosTestDdns = async function() {
+    const stEl = document.getElementById('ra-ddns-status');
+    if (stEl) { stEl.textContent = 'Testing DDNS update...'; stEl.style.color = 'var(--muted)'; }
+    try {
+        const res = await fetch('/api/remote-access/ddns/test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                ddns_update_url: (document.getElementById('webui-ddns-url') || {}).value || '',
+                ddns_domain: (document.getElementById('webui-ddns-domain') || {}).value || '',
+                public_ip_providers: (document.getElementById('webui-public-ip-providers') || {}).value || '',
+            }),
+        });
+        const d = await res.json();
+        if (stEl) {
+            stEl.textContent = `${d.ok ? 'OK' : 'Error'} (${d.status || ''}): ${d.message || ''}`;
+            stEl.style.color = d.ok ? 'var(--green)' : 'var(--red)';
+        }
+    } catch (err) {
+        if (stEl) { stEl.textContent = 'Network error: ' + err.message; stEl.style.color = 'var(--red)'; }
+    }
+};
+
+window.hecosRegenerateCert = async function() {
+    const msgEl = document.getElementById('ra-cert-msg');
+    if (msgEl) { msgEl.textContent = 'Regenerating certificate...'; msgEl.style.color = 'var(--muted)'; }
+    try {
+        const res = await fetch('/api/remote-access/cert/regenerate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                cert_include_public_ip: !!(document.getElementById('webui-cert-include-public-ip') || {}).checked,
+                extra_cert_sans: (document.getElementById('webui-extra-cert-sans') || {}).value || '',
+                ddns_domain: (document.getElementById('webui-ddns-domain') || {}).value || '',
+                reverse_proxy_domain: (document.getElementById('webui-reverse-proxy-domain') || {}).value || '',
+                public_ip_providers: (document.getElementById('webui-public-ip-providers') || {}).value || '',
+            }),
+        });
+        const d = await res.json();
+        if (d.ok) {
+            if (msgEl) {
+                msgEl.textContent = `Done! SANs: ${(d.sans || []).join(', ')} — restart Hecos WebUI to apply.`;
+                msgEl.style.color = 'var(--green)';
+            }
+            window.hecosRefreshRemoteAccessInfo();
+        } else if (msgEl) {
+            msgEl.textContent = 'Error: ' + (d.error || 'failed');
+            msgEl.style.color = 'var(--red)';
+        }
+    } catch (err) {
+        if (msgEl) { msgEl.textContent = 'Error: ' + err.message; msgEl.style.color = 'var(--red)'; }
+    }
+};
+
+setTimeout(() => { window.hecosRefreshRemoteAccessInfo && window.hecosRefreshRemoteAccessInfo(); }, 150);
 </script>
 

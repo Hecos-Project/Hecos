@@ -53,9 +53,10 @@ def _current_username() -> str:
     return ""
 
 
-def _client_ip() -> str:
-    xff = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
-    return xff or (request.remote_addr or "")
+def _client_ip(cfg: dict | None = None) -> str:
+    from hecos.modules.web_ui.security_guards import get_client_ip
+    webui_cfg = (cfg or {}).get("plugins", {}).get("WEB_UI", {}) or {}
+    return get_client_ip(request, webui_cfg)
 
 
 def init_instance_guard_routes(app, cfg_mgr, logger, get_sm=None):
@@ -77,7 +78,7 @@ def init_instance_guard_routes(app, cfg_mgr, logger, get_sm=None):
                 user_agent=request.headers.get("User-Agent", ""),
                 user=_current_username(),
                 host=request.host or "",
-                ip=_client_ip(),
+                ip=_client_ip(cfg),
                 visibility=str(data.get("visibility") or "visible")[:16],
                 claim=False,
             )
@@ -103,27 +104,31 @@ def init_instance_guard_routes(app, cfg_mgr, logger, get_sm=None):
                 user_agent=request.headers.get("User-Agent", ""),
                 user=_current_username(),
                 host=request.host or "",
-                ip=_client_ip(),
+                ip=_client_ip(cfg),
                 visibility=str(data.get("visibility") or "visible")[:16],
                 claim=True,
             )
 
-            evicted_tag = result.get("evicted_client_tag") or ""
-            if evicted_tag:
+            evicted_tags = result.get("evicted_client_tags") or []
+            if not evicted_tags and result.get("evicted_client_tag"):
+                evicted_tags = [result["evicted_client_tag"]]
+            if evicted_tags:
                 sm = _sm()
                 if sm and hasattr(sm, "add_event"):
                     self_info = result.get("self_info") or {}
-                    try:
-                        sm.add_event("session_evicted", {
-                            "target_client_tag": evicted_tag,
-                            "by_browser": self_info.get("browser_label", "Browser"),
-                            "by_page": self_info.get("page", "webui"),
-                            "by_user": self_info.get("user", ""),
-                            "by_host": self_info.get("host", ""),
-                            "by_ip": self_info.get("ip", ""),
-                        })
-                    except Exception as ev_err:
-                        logger.debug(f"[InstanceGuard] SSE eviction broadcast warning: {ev_err}")
+                    for etag in evicted_tags:
+                        try:
+                            sm.add_event("session_evicted", {
+                                "target_client_tag": etag,
+                                "by_browser": self_info.get("browser_label", "Browser"),
+                                "by_device": self_info.get("device_label", ""),
+                                "by_page": self_info.get("page", "webui"),
+                                "by_user": self_info.get("user", ""),
+                                "by_host": self_info.get("host", ""),
+                                "by_ip": self_info.get("ip", ""),
+                            })
+                        except Exception as ev_err:
+                            logger.debug(f"[InstanceGuard] SSE eviction broadcast warning: {ev_err}")
 
             resp = make_response(jsonify(result))
             resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"

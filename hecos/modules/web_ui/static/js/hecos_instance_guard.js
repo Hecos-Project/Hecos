@@ -232,8 +232,19 @@
     const activeWhere = [activeHost, activeIp && activeIp !== '127.0.0.1' && activeIp !== '::1' ? activeIp : ''].filter(Boolean).join(' · ') || 'localhost';
     const selfBrowser = selfInfo.browser_label || selfInfo.browser || tr('This browser', 'Questo browser', 'Este navegador');
     const selfPage = PAGE_LABELS[selfInfo.page || pageType] || pageType;
+    const deviceLabel = active.device_label || selfInfo.device_label || '';
 
     const rows = [];
+    if (deviceLabel) {
+      rows.push(`
+        <div class="hig-console-row">
+          <span class="hig-key">${esc(tr('Device', 'Dispositivo', 'Dispositivo'))}</span>
+          <span class="hig-val">
+            <span>${esc(deviceLabel)}</span>
+            ${Number(data.other_devices || 0) > 0 ? `<span class="hig-tag is-green">${esc(tr(`+${Number(data.other_devices)} other device(s)`, `+${Number(data.other_devices)} altro/i device`, `+${Number(data.other_devices)} otro(s) dispositivo(s)`))}</span>` : ''}
+          </span>
+        </div>`);
+    }
     rows.push(`
       <div class="hig-console-row">
         <span class="hig-key">${esc(mode === 'evicted'
@@ -293,11 +304,11 @@
     if (mode === 'conflict') {
       cardClass = 'hig-card is-conflict';
       pillText = tr('SINGLE INSTANCE', 'FINESTRA SINGOLA', 'VENTANA ÚNICA');
-      subtitle = tr('Hecos is already open elsewhere', 'Hecos è già aperto in un altro browser', 'Hecos ya está abierto en otro navegador');
+      subtitle = tr('Hecos is already open on this device', 'Hecos è già aperto su questo dispositivo', 'Hecos ya está abierto en este dispositivo');
       desc = tr(
-        `An active Hecos session was detected on <strong>${esc(activeBrowser)}</strong>. Keeping multiple browser instances open can cause voice echo and session conflicts. Do you want to move Hecos to this window or keep it open there?`,
-        `È stata rilevata una sessione Hecos già attiva su <strong>${esc(activeBrowser)}</strong>. Tenere aperte più istanze su browser diversi può causare eco nella voce e conflitti di sessione. Vuoi spostarlo qui o mantenerlo aperto sull'altra finestra?`,
-        `Se detectó una sesión activa de Hecos en <strong>${esc(activeBrowser)}</strong>. Mantener varias instancias abiertas puede causar eco de voz y conflictos. ¿Quieres mover Hecos aquí o dejarlo abierto en la otra ventana?`
+        `An active Hecos session was detected on <strong>${esc(activeBrowser)}</strong> on this same device. Other devices (phones, tablets, remote PCs) stay allowed independently. Do you want to move Hecos to this browser or keep it open there?`,
+        `È stata rilevata una sessione Hecos già attiva su <strong>${esc(activeBrowser)}</strong> su questo stesso dispositivo. Gli altri dispositivi (telefono, tablet, altri PC remoti) possono restare aperti liberamente. Vuoi spostarlo qui o mantenerlo aperto sull'altro browser?`,
+        `Se detectó una sesión activa de Hecos en <strong>${esc(activeBrowser)}</strong> en este mismo dispositivo. Los demás dispositivos siguen permitidos de forma independiente. ¿Quieres mover Hecos a este navegador o dejarlo abierto allí?`
       );
       actionsHtml = `
         <div class="hig-actions two-col">
@@ -375,7 +386,7 @@
         ${buildConsoleHtml(data, mode)}
         ${actionsHtml}
         <div class="hig-footer">
-          <span>${esc(tr('Configurable in Hub → Web Server → Single-Window Mode', 'Configurabile in Hub → Server Web → Finestra Singola', 'Configurable en Hub → Servidor Web → Ventana Única'))}</span>
+          <span>${esc(tr('Configurable in Hub → Web Server → Single-Window Mode (per device)', 'Configurabile in Hub → Server Web → Finestra Singola (per device)', 'Configurable en Hub → Servidor Web → Ventana Única (por dispositivo)'))}</span>
           <span>Local-First Guard</span>
         </div>
       </div>

@@ -13,6 +13,18 @@ function populateWebUIConfig() {
     setVal('webui-api-port',         w.api_port                || 5000);
     setCheck('webui-force-login',    w.force_login             ?? true);
     setCheck('webui-single-window-mode', w.single_window_mode    ?? true);
+    setCheck('webui-strict-internal-backup-auth', w.strict_internal_backup_auth ?? true);
+    setCheck('webui-require-auth-media', w.require_auth_media_endpoints ?? true);
+    setCheck('webui-login-rate-limit', w.login_rate_limit_enabled ?? true);
+    setCheck('webui-trust-proxy-headers', w.trust_proxy_headers ?? false);
+    setCheck('webui-cert-include-public-ip', w.cert_include_public_ip ?? false);
+    setVal('webui-extra-cert-sans', w.extra_cert_sans || '');
+    setVal('webui-public-ip-providers', w.public_ip_providers || '');
+    setCheck('webui-ddns-enabled', w.ddns_enabled ?? false);
+    setVal('webui-ddns-domain', w.ddns_domain || '');
+    setVal('webui-ddns-url', w.ddns_update_url || '');
+    setVal('webui-ddns-interval', w.ddns_interval_minutes ?? 15);
+    setVal('webui-reverse-proxy-domain', w.reverse_proxy_domain || '');
     setCheck('webui-https-enabled',  w.https_enabled           ?? false);
     setVal('webui-cert-file',        w.cert_file               || 'certs/cert.pem');
     setVal('webui-key-file',         w.key_file                || 'certs/key.pem');
@@ -46,6 +58,18 @@ function buildWebUIPayload() {
                 api_port:                      parseInt(getV('webui-api-port', w.api_port))     || 5000,
                 force_login:                   getC('webui-force-login',          w.force_login             ?? true),
                 single_window_mode:            getC('webui-single-window-mode',   w.single_window_mode      ?? true),
+                strict_internal_backup_auth:   getC('webui-strict-internal-backup-auth', w.strict_internal_backup_auth ?? true),
+                require_auth_media_endpoints:  getC('webui-require-auth-media',   w.require_auth_media_endpoints ?? true),
+                login_rate_limit_enabled:      getC('webui-login-rate-limit',     w.login_rate_limit_enabled ?? true),
+                trust_proxy_headers:           getC('webui-trust-proxy-headers',  w.trust_proxy_headers     ?? false),
+                cert_include_public_ip:        getC('webui-cert-include-public-ip', w.cert_include_public_ip ?? false),
+                extra_cert_sans:               getV('webui-extra-cert-sans',      w.extra_cert_sans         || ''),
+                public_ip_providers:           getV('webui-public-ip-providers',  w.public_ip_providers     || ''),
+                ddns_enabled:                  getC('webui-ddns-enabled',         w.ddns_enabled            ?? false),
+                ddns_domain:                   getV('webui-ddns-domain',          w.ddns_domain             || ''),
+                ddns_update_url:               getV('webui-ddns-url',             w.ddns_update_url         || ''),
+                ddns_interval_minutes:         Math.max(5, Math.min(1440, parseInt(getV('webui-ddns-interval', w.ddns_interval_minutes ?? 15), 10) || 15)),
+                reverse_proxy_domain:          getV('webui-reverse-proxy-domain', w.reverse_proxy_domain    || ''),
                 https_enabled:                 getC('webui-https-enabled',        w.https_enabled           ?? false),
                 cert_file:                     getV('webui-cert-file',            w.cert_file),
                 key_file:                      getV('webui-key-file',             w.key_file),

@@ -18,21 +18,79 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import socket
 import threading
 import time
 import urllib.request
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Set
 
 CLIENT_TTL_SECONDS = 20.0
 PENDING_RELEASE_GRACE_SECONDS = 3.5
 EVICTION_TTL_SECONDS = 180.0
 CDP_CACHE_TTL_SECONDS = 1.5
+HOST_IPS_CACHE_TTL_SECONDS = 30.0
 
 _LOCK = threading.RLock()
 _ACTIVE_CLIENTS: Dict[str, Dict[str, Any]] = {}
 _EVICTED_CLIENTS: Dict[str, Dict[str, Any]] = {}
+_OWNERS_BY_DEVICE: Dict[str, str] = {}
 _CDP_CACHE: Dict[str, Any] = {"ts": 0.0, "port": None, "webui_port": None, "data": None}
-_OWNER_CLIENT_ID: Optional[str] = None
+_HOST_IPS_CACHE: Dict[str, Any] = {"ts": 0.0, "ips": set()}
+
+
+def _normalize_ip(ip: str) -> str:
+    s = (ip or "").strip()
+    if s.startswith("::ffff:"):
+        s = s[7:]
+    return s
+
+
+def _get_host_ips() -> Set[str]:
+    """Return loopback + local host LAN IP addresses (cached 30s)."""
+    now = time.monotonic()
+    with _LOCK:
+        if _HOST_IPS_CACHE["ips"] and (now - _HOST_IPS_CACHE["ts"]) < HOST_IPS_CACHE_TTL_SECONDS:
+            return set(_HOST_IPS_CACHE["ips"])
+
+    ips: Set[str] = {"127.0.0.1", "::1", "localhost", "0.0.0.0", ""}
+    try:
+        hostname = socket.gethostname()
+        for addr in socket.gethostbyname_ex(hostname)[2]:
+            ips.add(_normalize_ip(addr))
+    except Exception:
+        pass
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.254.254.254", 1))
+        ips.add(_normalize_ip(s.getsockname()[0]))
+        s.close()
+    except Exception:
+        pass
+
+    with _LOCK:
+        _HOST_IPS_CACHE["ts"] = now
+        _HOST_IPS_CACHE["ips"] = set(ips)
+    return ips
+
+
+def build_device_key(ip: str, platform: str) -> tuple[str, str, bool]:
+    """
+    Build a canonical per-device lock key.
+    - All loopback/local-LAN accesses from the Hecos host PC normalize to
+      `local_host` so Chrome CDP on localhost and normal Chrome on LAN IP still
+      collide on the host PC.
+    - Phones, tablets, and remote PCs get their own `ip|platform` key so
+      multiple devices coexist freely while duplicate browsers on the SAME
+      device are blocked.
+    Returns (device_key, device_label, is_local_host).
+    """
+    norm_ip = _normalize_ip(ip)
+    is_local = norm_ip in _get_host_ips()
+    dev_ip = "local_host" if is_local else norm_ip
+    plat = (platform or "Desktop").strip()
+    key = f"{dev_ip}|{plat}"
+    label = f"{'This PC (Host)' if is_local else norm_ip} · {plat}"
+    return key, label, is_local
 
 
 def client_tag(client_id: str) -> str:
@@ -175,8 +233,6 @@ def probe_cdp_status(cfg: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _prune_locked(now: float) -> None:
-    global _OWNER_CLIENT_ID
-
     stale_cids = []
     for cid, rec in _ACTIVE_CLIENTS.items():
         # Clean dead tabs
@@ -208,15 +264,21 @@ def _prune_locked(now: float) -> None:
     for cid in expired_ev:
         _EVICTED_CLIENTS.pop(cid, None)
 
-    if _OWNER_CLIENT_ID and _OWNER_CLIENT_ID not in _ACTIVE_CLIENTS:
-        # Promote the most recently seen remaining active client, if any
-        if _ACTIVE_CLIENTS:
-            _OWNER_CLIENT_ID = max(
-                _ACTIVE_CLIENTS.keys(),
-                key=lambda k: _ACTIVE_CLIENTS[k].get("last_seen", 0.0),
-            )
-        else:
-            _OWNER_CLIENT_ID = None
+    # Reconcile per-device owner map
+    for dev_key in list(_OWNERS_BY_DEVICE.keys()):
+        owner_cid = _OWNERS_BY_DEVICE[dev_key]
+        if owner_cid not in _ACTIVE_CLIENTS:
+            same_dev = [
+                c for c, r in _ACTIVE_CLIENTS.items()
+                if r.get("device_key") == dev_key
+            ]
+            if same_dev:
+                _OWNERS_BY_DEVICE[dev_key] = max(
+                    same_dev,
+                    key=lambda k: _ACTIVE_CLIENTS[k].get("last_seen", 0.0),
+                )
+            else:
+                _OWNERS_BY_DEVICE.pop(dev_key, None)
 
 
 def _serialize_client(cid: str, rec: Dict[str, Any], now: float) -> Dict[str, Any]:
@@ -226,6 +288,9 @@ def _serialize_client(cid: str, rec: Dict[str, Any], now: float) -> Dict[str, An
     age_s = max(0, int(round(now - rec.get("last_seen", now))))
     return {
         "client_tag": client_tag(cid),
+        "device_key": rec.get("device_key", ""),
+        "device_label": rec.get("device_label", ""),
+        "is_local_host": bool(rec.get("is_local_host", False)),
         "browser": rec.get("browser", "Browser"),
         "browser_label": rec.get("browser_label", "Browser"),
         "platform": rec.get("platform", ""),
@@ -247,6 +312,9 @@ def _touch_client_locked(
     tab_id: str,
     page: str,
     ua_info: Dict[str, str],
+    device_key: str,
+    device_label: str,
+    is_local_host: bool,
     user: str,
     host: str,
     ip: str,
@@ -264,13 +332,16 @@ def _touch_client_locked(
 
     rec["last_seen"] = now
     rec["released_at"] = None
+    rec["device_key"] = device_key
+    rec["device_label"] = device_label
+    rec["is_local_host"] = is_local_host
     rec["browser"] = ua_info["browser"]
     rec["browser_label"] = ua_info["label"]
     rec["platform"] = ua_info["platform"]
     rec["last_page"] = page or "webui"
     rec["user"] = user or rec.get("user", "")
     rec["host"] = host or rec.get("host", "")
-    rec["ip"] = ip or rec.get("ip", "")
+    rec["ip"] = _normalize_ip(ip) or rec.get("ip", "")
     rec["visibility"] = visibility or "visible"
 
     tabs = rec.setdefault("tabs", {})
@@ -307,65 +378,75 @@ def checkin(
     claim: bool = False,
 ) -> Dict[str, Any]:
     """
-    Register or check the single-window lock for a browser profile (`cid`).
+    Register or check the single-window lock scoped PER DEVICE (`device_key`).
+    Different devices (PC, phone, tablet, remote laptop) coexist freely.
+    Multiple browser profiles on the SAME device trigger 'conflict' / 'evicted'.
     Returns status: 'disabled' | 'owner' | 'conflict' | 'evicted'.
     """
     now = time.time()
     ua_info = parse_user_agent(user_agent)
+    norm_ip = _normalize_ip(ip)
+    device_key, device_label, is_local_host = build_device_key(norm_ip, ua_info["platform"])
     enabled = is_single_window_enabled(cfg)
     cdp = probe_cdp_status(cfg)
 
     self_info = {
         "client_tag": client_tag(cid),
+        "device_key": device_key,
+        "device_label": device_label,
+        "is_local_host": is_local_host,
         "browser": ua_info["browser"],
         "browser_label": ua_info["label"],
         "platform": ua_info["platform"],
         "page": page or "webui",
         "user": user or "",
         "host": host or "",
-        "ip": ip or "",
+        "ip": norm_ip,
     }
 
     if not enabled:
         with _LOCK:
             _prune_locked(now)
-            # Clear pending evictions when user disables single-window mode
             _EVICTED_CLIENTS.clear()
             _touch_client_locked(
                 cid, tab_id=tab_id, page=page, ua_info=ua_info,
-                user=user, host=host, ip=ip, visibility=visibility, now=now,
+                device_key=device_key, device_label=device_label, is_local_host=is_local_host,
+                user=user, host=host, ip=norm_ip, visibility=visibility, now=now,
             )
+            other_devices = len({r.get("device_key") for r in _ACTIVE_CLIENTS.values()} - {device_key})
         return {
             "ok": True,
             "enabled": False,
             "status": "disabled",
             "self_info": self_info,
+            "other_devices": other_devices,
             "cdp": cdp,
         }
 
-    evicted_target_cid: Optional[str] = None
-    evicted_target_tag: str = ""
-
     with _LOCK:
-        global _OWNER_CLIENT_ID
         _prune_locked(now)
+        owner_cid = _OWNERS_BY_DEVICE.get(device_key)
 
-        # Explicit takeover: claim ownership & evict previous owner
+        # Explicit takeover: claim ownership ONLY on THIS device (never touch other devices!)
         if claim:
-            if _OWNER_CLIENT_ID and _OWNER_CLIENT_ID != cid:
-                evicted_target_cid = _OWNER_CLIENT_ID
-                evicted_target_tag = client_tag(evicted_target_cid)
-                _EVICTED_CLIENTS[evicted_target_cid] = {
+            evicted_tags = []
+            if owner_cid and owner_cid != cid:
+                evicted_tags.append(client_tag(owner_cid))
+                _EVICTED_CLIENTS[owner_cid] = {
                     "evicted_at": now,
+                    "device_key": device_key,
                     "by": dict(self_info),
                 }
-                _ACTIVE_CLIENTS.pop(evicted_target_cid, None)
+                _ACTIVE_CLIENTS.pop(owner_cid, None)
 
-            # Evict any other stale/secondary active clients too
             for other_cid in list(_ACTIVE_CLIENTS.keys()):
-                if other_cid != cid:
+                if other_cid != cid and _ACTIVE_CLIENTS[other_cid].get("device_key") == device_key:
+                    tag = client_tag(other_cid)
+                    if tag not in evicted_tags:
+                        evicted_tags.append(tag)
                     _EVICTED_CLIENTS[other_cid] = {
                         "evicted_at": now,
+                        "device_key": device_key,
                         "by": dict(self_info),
                     }
                     _ACTIVE_CLIENTS.pop(other_cid, None)
@@ -373,74 +454,88 @@ def checkin(
             _EVICTED_CLIENTS.pop(cid, None)
             rec = _touch_client_locked(
                 cid, tab_id=tab_id, page=page, ua_info=ua_info,
-                user=user, host=host, ip=ip, visibility=visibility, now=now,
+                device_key=device_key, device_label=device_label, is_local_host=is_local_host,
+                user=user, host=host, ip=norm_ip, visibility=visibility, now=now,
             )
-            _OWNER_CLIENT_ID = cid
+            _OWNERS_BY_DEVICE[device_key] = cid
+            other_devices = len(set(_OWNERS_BY_DEVICE.keys()) - {device_key})
             return {
                 "ok": True,
                 "enabled": True,
                 "status": "owner",
                 "claimed": True,
-                "evicted_client_tag": evicted_target_tag,
+                "evicted_client_tag": evicted_tags[0] if evicted_tags else "",
+                "evicted_client_tags": evicted_tags,
                 "active": _serialize_client(cid, rec, now),
                 "self_info": self_info,
+                "other_devices": other_devices,
                 "cdp": cdp,
             }
 
-        # Check if this client was previously kicked by another browser taking over
+        # Check if this client was previously kicked by another browser on THIS SAME device
         ev_rec = _EVICTED_CLIENTS.get(cid)
-        if ev_rec and _OWNER_CLIENT_ID and _OWNER_CLIENT_ID != cid:
-            owner_rec = _ACTIVE_CLIENTS.get(_OWNER_CLIENT_ID)
+        if ev_rec and ev_rec.get("device_key") == device_key and owner_cid and owner_cid != cid:
+            owner_rec = _ACTIVE_CLIENTS.get(owner_cid)
+            other_devices = len(set(_OWNERS_BY_DEVICE.keys()) - {device_key})
             return {
                 "ok": True,
                 "enabled": True,
                 "status": "evicted",
                 "evicted_by": ev_rec.get("by", {}),
-                "active": _serialize_client(_OWNER_CLIENT_ID, owner_rec, now) if owner_rec else ev_rec.get("by", {}),
+                "active": _serialize_client(owner_cid, owner_rec, now) if owner_rec else ev_rec.get("by", {}),
                 "self_info": self_info,
+                "other_devices": other_devices,
                 "cdp": cdp,
             }
 
-        # If no owner yet, or this client IS the owner -> keep/take ownership silently
-        if not _OWNER_CLIENT_ID or _OWNER_CLIENT_ID == cid:
+        # If no owner on this device yet, or this client IS the owner -> keep/take silently
+        if not owner_cid or owner_cid == cid:
             _EVICTED_CLIENTS.pop(cid, None)
             rec = _touch_client_locked(
                 cid, tab_id=tab_id, page=page, ua_info=ua_info,
-                user=user, host=host, ip=ip, visibility=visibility, now=now,
+                device_key=device_key, device_label=device_label, is_local_host=is_local_host,
+                user=user, host=host, ip=norm_ip, visibility=visibility, now=now,
             )
-            _OWNER_CLIENT_ID = cid
+            _OWNERS_BY_DEVICE[device_key] = cid
+            other_devices = len(set(_OWNERS_BY_DEVICE.keys()) - {device_key})
             return {
                 "ok": True,
                 "enabled": True,
                 "status": "owner",
                 "active": _serialize_client(cid, rec, now),
                 "self_info": self_info,
+                "other_devices": other_devices,
                 "cdp": cdp,
             }
 
-        # Another browser/profile actively holds ownership -> report conflict!
-        owner_rec = _ACTIVE_CLIENTS.get(_OWNER_CLIENT_ID)
+        # Another browser/profile on the SAME device holds ownership -> report conflict!
+        owner_rec = _ACTIVE_CLIENTS.get(owner_cid)
         if not owner_rec:
             rec = _touch_client_locked(
                 cid, tab_id=tab_id, page=page, ua_info=ua_info,
-                user=user, host=host, ip=ip, visibility=visibility, now=now,
+                device_key=device_key, device_label=device_label, is_local_host=is_local_host,
+                user=user, host=host, ip=norm_ip, visibility=visibility, now=now,
             )
-            _OWNER_CLIENT_ID = cid
+            _OWNERS_BY_DEVICE[device_key] = cid
+            other_devices = len(set(_OWNERS_BY_DEVICE.keys()) - {device_key})
             return {
                 "ok": True,
                 "enabled": True,
                 "status": "owner",
                 "active": _serialize_client(cid, rec, now),
                 "self_info": self_info,
+                "other_devices": other_devices,
                 "cdp": cdp,
             }
 
+        other_devices = len(set(_OWNERS_BY_DEVICE.keys()) - {device_key})
         return {
             "ok": True,
             "enabled": True,
             "status": "conflict",
-            "active": _serialize_client(_OWNER_CLIENT_ID, owner_rec, now),
+            "active": _serialize_client(owner_cid, owner_rec, now),
             "self_info": self_info,
+            "other_devices": other_devices,
             "cdp": cdp,
         }
 

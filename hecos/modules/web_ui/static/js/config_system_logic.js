@@ -27,6 +27,10 @@ function populateSystemUI() {
     const webUiPlug = (c.plugins || {}).WEB_UI || {};
     setCheck('webui-https-enabled', webUiPlug.https_enabled ?? false);
     setCheck('webui-single-window-mode', webUiPlug.single_window_mode ?? true);
+    setCheck('webui-strict-internal-backup-auth', webUiPlug.strict_internal_backup_auth ?? true);
+    setCheck('webui-require-auth-media', webUiPlug.require_auth_media_endpoints ?? true);
+    setCheck('webui-login-rate-limit', webUiPlug.login_rate_limit_enabled ?? true);
+    setCheck('webui-trust-proxy-headers', webUiPlug.trust_proxy_headers ?? false);
 
     // Dashboard config
     const dsb = (c.plugins || {}).DASHBOARD || {};
@@ -154,6 +158,10 @@ function buildSystemPayload() {
             WEB_UI: {
                 https_enabled: getC('webui-https-enabled', wui.https_enabled ?? false),
                 single_window_mode: getC('webui-single-window-mode', wui.single_window_mode ?? true),
+                strict_internal_backup_auth: getC('webui-strict-internal-backup-auth', wui.strict_internal_backup_auth ?? true),
+                require_auth_media_endpoints: getC('webui-require-auth-media', wui.require_auth_media_endpoints ?? true),
+                login_rate_limit_enabled: getC('webui-login-rate-limit', wui.login_rate_limit_enabled ?? true),
+                trust_proxy_headers: getC('webui-trust-proxy-headers', wui.trust_proxy_headers ?? false),
                 control_room_panel: getC('wui-control-room-panel', wui.control_room_panel ?? true),
                 control_room_home: getC('wui-control-room-home', wui.control_room_home ?? true),
                 chatui_welcome_mode: getV('chatui-welcome-mode', wui.chatui_welcome_mode || 'hybrid'),

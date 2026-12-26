@@ -168,6 +168,13 @@ class HecosWebUIServer:
         except Exception as e:
             self.logger.warning(f"[WebUI] PTT Bus could not start: {e}")
 
+        # Start optional generic DDNS updater daemon (active only when ddns_enabled=True)
+        try:
+            from .remote_access import start_ddns_daemon_if_needed
+            start_ddns_daemon_if_needed(self.config_manager, self.logger)
+        except Exception as ddns_e:
+            self.logger.debug(f"[WebUI] DDNS daemon skipped: {ddns_e}")
+
         if preload_tts:
             try:
                 from hecos.core.audio.tts_manager import preload_active_engine
