@@ -488,6 +488,16 @@ function _exitWelcomeIfActive() {
     }
 }
 
+function _scrollToHubTop() {
+    requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        const mainWrap = document.getElementById('config-main-ui-wrapper');
+        if (mainWrap && mainWrap.scrollTop > 0) mainWrap.scrollTop = 0;
+        const wall = document.getElementById('config-wall');
+        if (wall && wall.scrollTop > 0) wall.scrollTop = 0;
+    });
+}
+
 /** Applies a category filter and re-renders the hub. */
 function setCategoryFilter(cat) {
     const normCat = (!cat || cat === 'ALL')
@@ -499,6 +509,7 @@ function setCategoryFilter(cat) {
 
     _exitWelcomeIfActive();
     renderConfigHub(viewMode);
+    _scrollToHubTop();
 }
 
 /** Applies a technical module type filter (Sidebar Rail) and re-renders the hub. */
@@ -508,6 +519,7 @@ function setTypeFilter(type) {
     sessionStorage.setItem('hecos-config-type-filter', cleanType);
     _exitWelcomeIfActive();
     renderConfigHub(viewMode);
+    _scrollToHubTop();
 }
 
 /** Toggles collapsed icon-only state on the desktop Central Hub sidebar rail. */
