@@ -1,11 +1,11 @@
-<!-- SYS NET PANEL -->
-<div id="tab-sysnet" class="panel">
+<!-- WEB SERVER & ACCESS PANEL (Core) -->
+<div id="tab-web_server" class="panel">
     <div class="card">
       <div class="card-title">{{ t('webui_conf_sysnet_main_title') }}</div>
       <div class="grid-2">
         <div class="field">
           <label>{{ t('webui_conf_sysnet_web_port') }}</label>
-          <input type="number" id="webui-port" placeholder="8080">
+          <input type="number" id="webui-port" placeholder="7070">
         </div>
         <div class="field">
           <label>{{ t('webui_conf_sysnet_api_port') }}</label>
@@ -33,6 +33,14 @@
       <div class="toggle-row" style="margin-top:20px; border-top:1px solid var(--border); padding-top:15px;">
         <div class="toggle-info">{{ t('webui_conf_sysnet_force_login') }}</div>
         <label class="switch"><input type="checkbox" id="webui-force-login"><span class="slider"></span></label>
+      </div>
+
+      <div class="toggle-row" style="margin-top:15px; border-top:1px dashed var(--border); padding-top:15px;">
+        <div class="toggle-info">
+          {{ t('webui_conf_sysnet_single_window', default='Single-Window Mode (One Browser Profile)') }}
+          <div class="toggle-sub">{{ t('webui_conf_sysnet_single_window_desc', default='Prevents Hecos from running on multiple browsers or separate Chrome CDP profiles at the same time (avoids voice echo and session conflicts). Tabs inside the same browser profile stay allowed. Disable to allow multiple concurrent instances.') }}</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="webui-single-window-mode" checked><span class="slider"></span></label>
       </div>
     </div>
 

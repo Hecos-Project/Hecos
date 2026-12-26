@@ -26,6 +26,7 @@ function populateSystemUI() {
     // HTTPS and WebUI config
     const webUiPlug = (c.plugins || {}).WEB_UI || {};
     setCheck('webui-https-enabled', webUiPlug.https_enabled ?? false);
+    setCheck('webui-single-window-mode', webUiPlug.single_window_mode ?? true);
 
     // Dashboard config
     const dsb = (c.plugins || {}).DASHBOARD || {};
@@ -152,6 +153,7 @@ function buildSystemPayload() {
 
             WEB_UI: {
                 https_enabled: getC('webui-https-enabled', wui.https_enabled ?? false),
+                single_window_mode: getC('webui-single-window-mode', wui.single_window_mode ?? true),
                 control_room_panel: getC('wui-control-room-panel', wui.control_room_panel ?? true),
                 control_room_home: getC('wui-control-room-home', wui.control_room_home ?? true),
                 chatui_welcome_mode: getV('chatui-welcome-mode', wui.chatui_welcome_mode || 'hybrid'),

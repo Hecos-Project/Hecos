@@ -193,6 +193,8 @@
     "webui_conf_sysnet_proxy_title": "Sys Net: proxy back-end",
     "webui_conf_sysnet_https_enable": "Habilitar HTTPS (SSL seguro)",
     "webui_conf_sysnet_force_login": "Forzar inicio de sesi\u00f3n (seguridad de sesi\u00f3n)",
+    "webui_conf_sysnet_single_window": "Modo Ventana Única (Un solo perfil de navegador)",
+    "webui_conf_sysnet_single_window_desc": "Evita que Hecos funcione en varios navegadores o perfiles CDP de Chrome separados al mismo tiempo (evita eco de voz y conflictos de sesión). Las pestañas del mismo navegador siguen permitidas. Desactívalo para permitir múltiples instancias.",
     "webui_conf_logs_search_text": "Texto para buscar...",
     "webui_conf_logs_search_time": "Tiempo, p.e. 14:30",
     "webui_conf_logs_btn_filter": "Filtrar",

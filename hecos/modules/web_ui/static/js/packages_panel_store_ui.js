@@ -10,6 +10,7 @@ window.HPM_STORE_STATE = window.HPM_STORE_STATE || {
   catalog: null,
   filtered: [],
   activeType: 'all',
+  installFilter: 'all', // 'all' | 'installed' | 'not_installed'
   searchQuery: '',
 };
 
@@ -69,8 +70,37 @@ window.hpmStoreSetTypeFilter = function (type) {
   _hpmStoreApplyFilters();
 };
 
+window.hpmStoreSetInstallFilter = function (status) {
+  const valid = (status === 'installed' || status === 'not_installed') ? status : 'all';
+  window.HPM_STORE_STATE.installFilter = valid;
+  _hpmStoreSyncInstallFilterUI();
+  _hpmStoreApplyFilters();
+};
+
+function _hpmStoreSyncInstallFilterUI(scopedPkgs) {
+  const cur = window.HPM_STORE_STATE.installFilter || 'all';
+  document.querySelectorAll('.hpm-store-install-btn').forEach(btn => {
+    const active = btn.dataset.install === cur;
+    btn.classList.toggle('active', active);
+    btn.style.background = active ? 'var(--accent)' : 'transparent';
+    btn.style.color = active ? '#0b0c10' : 'var(--muted)';
+    btn.style.fontWeight = active ? '700' : '600';
+  });
+  if (Array.isArray(scopedPkgs)) {
+    const total = scopedPkgs.length;
+    const inst = scopedPkgs.filter(p => !!p.installed).length;
+    const notInst = total - inst;
+    const cAll = document.getElementById('hpm-store-cnt-all');
+    const cInst = document.getElementById('hpm-store-cnt-installed');
+    const cNot = document.getElementById('hpm-store-cnt-not-installed');
+    if (cAll) cAll.textContent = String(total);
+    if (cInst) cInst.textContent = String(inst);
+    if (cNot) cNot.textContent = String(notInst);
+  }
+}
+
 function _hpmStoreApplyFilters() {
-  const { catalog, activeType, searchQuery } = window.HPM_STORE_STATE;
+  const { catalog, activeType, installFilter, searchQuery } = window.HPM_STORE_STATE;
   if (!catalog) return;
   let pkgs = catalog.packages || [];
   if (activeType !== 'all') pkgs = pkgs.filter(p => ((p.category && p.category.trim() !== "") ? p.category.toLowerCase() : p.type) === activeType);
@@ -80,6 +110,14 @@ function _hpmStoreApplyFilters() {
       return hay.includes(searchQuery);
     });
   }
+  _hpmStoreSyncInstallFilterUI(pkgs);
+
+  if (installFilter === 'installed') {
+    pkgs = pkgs.filter(p => !!p.installed);
+  } else if (installFilter === 'not_installed') {
+    pkgs = pkgs.filter(p => !p.installed);
+  }
+
   window.HPM_STORE_STATE.filtered = pkgs;
   _hpmStoreRenderGrid(pkgs);
   if (typeof window.hpmStoreUpdateSelectionUI === 'function') {
@@ -115,6 +153,32 @@ function _hpmStoreBuildShell() {
                       border-radius:10px;padding:9px 12px 9px 34px;color:var(--text);font-size:0.88em;outline:none;transition:border-color .2s;"
                onfocus="this.style.borderColor='var(--accent)'"
                onblur="this.style.borderColor='var(--border-color)'">
+      </div>
+      <div id="hpm-store-install-filter" role="group" aria-label="${_t('Filter by install status', 'Filtra per stato installazione', 'Filtrar por estado de instalación')}"
+           style="display:flex;align-items:center;gap:2px;background:var(--bg3);border-radius:8px;padding:3px;border:1px solid var(--border-color);flex-shrink:0;">
+        <button type="button" class="hpm-store-install-btn ${(window.HPM_STORE_STATE.installFilter || 'all') === 'all' ? 'active' : ''}"
+                data-install="all" onclick="window.hpmStoreSetInstallFilter('all')"
+                title="${_t('Show all packages', 'Mostra tutti i pacchetti', 'Mostrar todos los paquetes')}"
+                style="padding:5px 10px;border:none;border-radius:6px;font-size:0.78em;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .15s;background:${(window.HPM_STORE_STATE.installFilter || 'all') === 'all' ? 'var(--accent)' : 'transparent'};color:${(window.HPM_STORE_STATE.installFilter || 'all') === 'all' ? '#0b0c10' : 'var(--muted)'};font-weight:${(window.HPM_STORE_STATE.installFilter || 'all') === 'all' ? '700' : '600'};">
+          <span>${_t('All', 'Tutti', 'Todos')}</span>
+          <span id="hpm-store-cnt-all" style="font-size:0.88em;opacity:0.8;">0</span>
+        </button>
+        <button type="button" class="hpm-store-install-btn ${window.HPM_STORE_STATE.installFilter === 'installed' ? 'active' : ''}"
+                data-install="installed" onclick="window.hpmStoreSetInstallFilter('installed')"
+                title="${_t('Show only installed packages', 'Mostra solo pacchetti installati', 'Mostrar solo paquetes instalados')}"
+                style="padding:5px 10px;border:none;border-radius:6px;font-size:0.78em;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .15s;background:${window.HPM_STORE_STATE.installFilter === 'installed' ? 'var(--accent)' : 'transparent'};color:${window.HPM_STORE_STATE.installFilter === 'installed' ? '#0b0c10' : 'var(--muted)'};font-weight:${window.HPM_STORE_STATE.installFilter === 'installed' ? '700' : '600'};">
+          <i class="fas fa-check-circle" style="font-size:0.9em;"></i>
+          <span>${_t('Installed', 'Installati', 'Instalados')}</span>
+          <span id="hpm-store-cnt-installed" style="font-size:0.88em;opacity:0.8;">0</span>
+        </button>
+        <button type="button" class="hpm-store-install-btn ${window.HPM_STORE_STATE.installFilter === 'not_installed' ? 'active' : ''}"
+                data-install="not_installed" onclick="window.hpmStoreSetInstallFilter('not_installed')"
+                title="${_t('Show only packages not yet installed', 'Mostra solo pacchetti non installati', 'Mostrar solo paquetes no instalados')}"
+                style="padding:5px 10px;border:none;border-radius:6px;font-size:0.78em;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .15s;background:${window.HPM_STORE_STATE.installFilter === 'not_installed' ? 'var(--accent)' : 'transparent'};color:${window.HPM_STORE_STATE.installFilter === 'not_installed' ? '#0b0c10' : 'var(--muted)'};font-weight:${window.HPM_STORE_STATE.installFilter === 'not_installed' ? '700' : '600'};">
+          <i class="fas fa-download" style="font-size:0.9em;"></i>
+          <span>${_t('Not installed', 'Non installati', 'No instalados')}</span>
+          <span id="hpm-store-cnt-not-installed" style="font-size:0.88em;opacity:0.8;">0</span>
+        </button>
       </div>
       <div style="display:flex;background:var(--bg3);border-radius:8px;padding:3px;border:1px solid var(--border-color);">
         <button id="hpm-store-btn-select-mode" class="btn-icon" onclick="window.hpmStoreToggleSelectionMode()"

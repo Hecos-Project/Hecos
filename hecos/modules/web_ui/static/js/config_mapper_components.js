@@ -9,9 +9,10 @@ function populateWebUIConfig() {
     const c = window.cfg;
     if (!c?.plugins?.WEB_UI) return;
     const w = c.plugins.WEB_UI;
-    setVal('webui-port',             w.port                    || 8080);
+    setVal('webui-port',             w.port                    || 7070);
     setVal('webui-api-port',         w.api_port                || 5000);
     setCheck('webui-force-login',    w.force_login             ?? true);
+    setCheck('webui-single-window-mode', w.single_window_mode    ?? true);
     setCheck('webui-https-enabled',  w.https_enabled           ?? false);
     setVal('webui-cert-file',        w.cert_file               || 'certs/cert.pem');
     setVal('webui-key-file',         w.key_file                || 'certs/key.pem');
@@ -41,9 +42,10 @@ function buildWebUIPayload() {
     return {
         plugins: {
             WEB_UI: {
-                port:                          parseInt(getV('webui-port',     w.port))         || 8080,
+                port:                          parseInt(getV('webui-port',     w.port))         || 7070,
                 api_port:                      parseInt(getV('webui-api-port', w.api_port))     || 5000,
                 force_login:                   getC('webui-force-login',          w.force_login             ?? true),
+                single_window_mode:            getC('webui-single-window-mode',   w.single_window_mode      ?? true),
                 https_enabled:                 getC('webui-https-enabled',        w.https_enabled           ?? false),
                 cert_file:                     getV('webui-cert-file',            w.cert_file),
                 key_file:                      getV('webui-key-file',             w.key_file),

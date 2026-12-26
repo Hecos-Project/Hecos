@@ -49,7 +49,7 @@ window.HUB_CANONICAL_PKG_CAT = {
     'webcam':             'MULTIMEDIA',
 
     // CONNECTIVITY
-    'sysnet':             'CONNECTIVITY',
+    'web_server':         'CONNECTIVITY',
     'net_search':         'CONNECTIVITY',
     'netsearch':          'CONNECTIVITY',
     'browser_automation': 'CONNECTIVITY',
@@ -151,7 +151,7 @@ window.CONFIG_HUB = {
         { id: 'presenter',    label: 'hub_mod_presenter',      descKey: 'hub_desc_presenter',    icon: '<i class="fas fa-chalkboard-user"></i>',  cat: 'MULTIMEDIA', pluginTag: 'PRESENTER', isCore: true },
 
         // 3. CONNECTIVITY
-        { id: 'sysnet',       label: 'hub_mod_web_server',     descKey: 'hub_desc_sysnet',       icon: '<i class="fas fa-server"></i>',           cat: 'CONNECTIVITY', isCore: true },
+        { id: 'web_server',   label: 'hub_mod_web_server',     descKey: 'hub_desc_sysnet',       icon: '<i class="fas fa-server"></i>',           cat: 'CONNECTIVITY', isCore: true },
 
         // 5. AUTOMATION
         { id: 'action-plans', label: 'hub_mod_action_plans',   descKey: 'hub_desc_action_plans', icon: '<i class="fas fa-route"></i>',            cat: 'AUTOMATION', pluginTag: 'ACTION_PLANS', isCore: true },
@@ -239,15 +239,15 @@ window.CONFIG_HUB.tagMap = {
  * Used by renderConfigHub() to show tabs even before a panel has been fetched.
  */
 window.LAZY_PANEL_IDS = new Set([
-    'backend', 'keymanager', 'agent', 'ia', 'filters', 'bridge',
-    'memory', 'voice', 'document_reader',
-    'webcam', 'executor', 'automation', 'hdcs',
-    'browser', 'netsearch', 'system', 'sysnet', 'users', 'payload', 'plugins',
+    'backend', 'keymanager', 'agent', 'ia', 'filters', 'vision', 'awareness', 'companion',
+    'memory', 'voice', 'document_reader', 'action-plans', 'chat_ui',
+    'executor', 'automation', 'hdcs',
+    'browser', 'netsearch', 'system', 'web_server', 'users', 'payload', 'plugins',
     'contacts', 'remote-triggers',
-    'logs', 'privacy', 'packages', 'hpm-settings', 'help', 'flows', 'backup', 'shortcuts', 'presenter', 'companion'
+    'logs', 'privacy', 'packages', 'hpm-settings', 'help', 'flows', 'backup_panel', 'shortcuts', 'presenter'
 ]);
 
 window.SYSTEM_PANELS = [
     'plugins', 'system', 'users',
-    'logs', 'privacy', 'hpm-settings', 'help', 'flows', 'backup', 'shortcuts'
+    'logs', 'privacy', 'hpm-settings', 'help', 'flows', 'backup_panel', 'shortcuts'
 ];

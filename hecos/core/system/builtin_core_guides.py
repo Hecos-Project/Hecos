@@ -394,9 +394,9 @@ Always-available notification strip and optional AI commentary bar embedded in C
 - **Tip of the Day**: Periodically surfaces one official tip or shortcut exclusively from your currently installed and enabled modules.
 """,
     },
-    "sysnet": {
-        "id": "sysnet",
-        "tag": "SYSNET",
+    "web_server": {
+        "id": "web_server",
+        "tag": "WEB_SERVER",
         "name": "Web Server & HTTPS PKI",
         "category": "CONNECTIVITY",
         "description": "Configure Hecos Flask server port, LAN binding, self-signed HTTPS PKI certificates, and local network access.",
@@ -412,7 +412,7 @@ Always-available notification strip and optional AI commentary bar embedded in C
                 "Hecos PKI serves the WebUI over HTTPS automatically so browser WebRTC webcam and microphone APIs work across your LAN.",
             ],
         },
-        "readme": """# Web Server & HTTPS PKI (`SYSNET`)
+        "readme": """# Web Server & HTTPS PKI (`WEB_SERVER`)
 
 Network listener, local TLS certificate authority, and LAN access settings for the Hecos WebUI server.
 

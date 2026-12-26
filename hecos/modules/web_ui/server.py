@@ -81,6 +81,11 @@ class HecosWebUIServer:
         except Exception:
             pass
 
+        # Pre-import Werkzeug on the main thread to avoid a circular-import race
+        # ("cannot import name 'wrap_file' from partially initialized module 'werkzeug.wsgi'")
+        # when Flask/Werkzeug are imported concurrently by boot threads.
+        from werkzeug.serving import run_simple
+
         def _run():
             try:
                 webui_cfg = self.config_manager.config.get("plugins", {}).get("WEB_UI", {})
@@ -112,7 +117,6 @@ class HecosWebUIServer:
                     f"[WebUI] ⚡ Port {self.port} open ({scheme}://{lan_ip}:{self.port}) — streaming live boot console..."
                 )
 
-                from werkzeug.serving import run_simple
                 run_simple(
                     hostname="0.0.0.0",
                     port=self.port,

@@ -197,6 +197,7 @@ def init_system_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
     from hecos.modules.web_ui.routes_system_diagnostic import init_system_diagnostic_routes
     from hecos.modules.web_ui.routes_rag               import init_rag_routes
     from hecos.modules.web_ui.routes_persona_media     import init_persona_media_routes
+    from hecos.modules.web_ui.routes_instance_guard    import init_instance_guard_routes
 
     init_system_status_routes    (app, cfg_mgr, root_dir, logger, _sm, _cpu_cache, get_vram_usage)
     init_system_control_routes   (app, logger, _sm)
@@ -206,6 +207,7 @@ def init_system_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
     init_system_diagnostic_routes(app, cfg_mgr, logger)
     init_rag_routes              (app, cfg_mgr, logger)
     init_persona_media_routes    (app, root_dir, _sm)
+    init_instance_guard_routes   (app, cfg_mgr, logger, _sm)
 
     # ── Sub-application roots ──────────────────────────────────────────────
     from hecos.modules.web_ui.routes_explorer import init_explorer_routes

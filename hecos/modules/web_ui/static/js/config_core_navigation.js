@@ -593,29 +593,58 @@ async function _prefetchPanel(panelId) {
 
 const _prefetchQueue = {};  // panelId → Promise
 
+window._hecosSearchIndex = window._hecosSearchIndex || {
+    running: false,
+    done: false,
+    loaded: 0,
+    total: 0
+};
+
+function _notifySearchIndex() {
+    if (window.HecosSearch && typeof window.HecosSearch.onIndexProgress === 'function') {
+        try { window.HecosSearch.onIndexProgress(window._hecosSearchIndex); } catch (_) {}
+    }
+}
+
 /**
  * Background Progressive Hydration
  * Silently fetches all panels in the background so the search engine can
  * index ALL configuration content without the user having to open each tab.
  */
-window._startProgressiveHydration = function(delayMs = 1500) {
-    if (window._hydrationStarted) return;
-    window._hydrationStarted = true;
-
-    // Check the user-facing toggle. Default is OFF to protect slow machines.
-    const preloadEnabled = localStorage.getItem('hecos-search-preload') === '1';
+window._startProgressiveHydration = function(delayMs = 1500, force = false) {
+    // Check the user-facing toggle FIRST — never lock _hydrationStarted when disabled!
+    let preloadEnabled = localStorage.getItem('hecos-search-preload') === '1';
+    if (!preloadEnabled) {
+        try {
+            const raw = JSON.parse(localStorage.getItem('hecos-search-settings') || '{}');
+            if (raw && raw.preload_panels === true) {
+                preloadEnabled = true;
+                localStorage.setItem('hecos-search-preload', '1');
+            }
+        } catch (_) {}
+    }
     if (!preloadEnabled) {
         console.log("[LazyHub] Search preload is disabled. Skipping background hydration.");
         return;
     }
-    
+
+    if (window._hydrationStarted && !force) return;
+    if (window._hecosSearchIndex.running) return;
+    if (window._hecosSearchIndex.done && !force) return;
+    window._hydrationStarted = true;
+
     setTimeout(async () => {
         const hub = window.CONFIG_HUB;
-        if (!hub || !hub.modules) return;
-        
-        console.log("[LazyHub] Starting silent background hydration for search indexing...");
+        if (!hub || !Array.isArray(hub.modules)) {
+            window._hydrationStarted = false;
+            return;
+        }
+
+        // Build unique list of panels to index
         const seen = new Set();
+        const targets = [];
         for (const mod of hub.modules) {
+            if (!mod || mod.external) continue;
             let pid = mod.id;
             if (hub.tagMap && hub.tagMap[mod.pluginTag]) {
                 pid = hub.tagMap[mod.pluginTag];
@@ -626,17 +655,44 @@ window._startProgressiveHydration = function(delayMs = 1500) {
             }
             if (!pid || seen.has(pid)) continue;
             seen.add(pid);
-            // Skip already loaded panels and external links
-            if (_panelCache[pid]) continue;
-            if (mod.external) continue;
-            // Prefetch silently
-            if (!_prefetchQueue[pid]) {
-                _prefetchQueue[pid] = _prefetchPanel(pid);
-            }
-            await _prefetchQueue[pid];
-            // Longer yield between panels so the browser stays responsive on slow machines
-            await new Promise(r => setTimeout(r, 400));
+            targets.push(pid);
         }
+
+        window._hecosSearchIndex = {
+            running: true,
+            done: false,
+            loaded: 0,
+            total: targets.length
+        };
+        _notifySearchIndex();
+
+        console.log(`[LazyHub] Starting silent background hydration (${targets.length} panels)...`);
+        let loaded = 0;
+        for (const pid of targets) {
+            // Stop gracefully if user turned off preload mid-run
+            if (localStorage.getItem('hecos-search-preload') !== '1') {
+                window._hecosSearchIndex.running = false;
+                window._hydrationStarted = false;
+                _notifySearchIndex();
+                console.log("[LazyHub] Search preload turned off — hydration paused.");
+                return;
+            }
+            if (!_panelCache[pid]) {
+                if (!_prefetchQueue[pid]) {
+                    _prefetchQueue[pid] = _prefetchPanel(pid);
+                }
+                await _prefetchQueue[pid];
+                // Short yield so the browser stays responsive on older machines
+                await new Promise(r => setTimeout(r, 150));
+            }
+            loaded++;
+            window._hecosSearchIndex.loaded = loaded;
+            _notifySearchIndex();
+        }
+
+        window._hecosSearchIndex.running = false;
+        window._hecosSearchIndex.done = true;
+        _notifySearchIndex();
         console.log("[LazyHub] Silent hydration done — all panels indexed.");
     }, delayMs);
 };

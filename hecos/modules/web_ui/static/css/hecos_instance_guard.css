@@ -1,0 +1,352 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   hecos_instance_guard.css
+   Unified Glass Portal + Boot Console modal for Single-Window Mode.
+   Uses 100% Hecos CSS tokens from variables.css (matches login.html &
+   boot_gate.py layout) so every theme adapts automatically.
+   ────────────────────────────────────────────────────────────────────────── */
+
+#hecos-instance-guard-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(
+    circle at center,
+    rgba(var(--bg2-rgb, 20, 23, 38), 0.80) 0%,
+    rgba(var(--bg-rgb, 13, 15, 24), 0.94) 100%
+  );
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  font-family: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  color: var(--text, #e2e8f0);
+  animation: higFadeIn 0.22s ease-out;
+  box-sizing: border-box;
+}
+
+#hecos-instance-guard-overlay::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(var(--accent-rgb, 108, 140, 255), 0.12), transparent 42%),
+    radial-gradient(circle at 80% 80%, rgba(var(--accent2-rgb, 167, 139, 250), 0.10), transparent 44%);
+  z-index: 0;
+}
+
+#hecos-instance-guard-overlay * {
+  box-sizing: border-box;
+}
+
+@keyframes higFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes higCardIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes higSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes higPulse {
+  0%, 100% {
+    box-shadow:
+      0 24px 64px var(--shadow, rgba(0, 0, 0, 0.6)),
+      0 0 28px rgba(var(--accent-rgb, 108, 140, 255), 0.08);
+  }
+  50% {
+    box-shadow:
+      0 24px 64px var(--shadow, rgba(0, 0, 0, 0.6)),
+      0 0 50px rgba(var(--accent-rgb, 108, 140, 255), 0.16);
+  }
+}
+
+.hig-card {
+  position: relative;
+  z-index: 1;
+  width: min(560px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: var(--bg-blur, rgba(13, 15, 24, 0.88));
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-border, rgba(108, 140, 255, 0.14));
+  border-radius: 24px;
+  padding: 28px 28px 22px;
+  animation: higCardIn 0.34s ease-out, higPulse 5s infinite ease-in-out;
+}
+
+/* Header (inspired by boot_gate.py + login.html brand) */
+.hig-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.hig-logo-wrap {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hig-logo-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--yellow-rgb, 251, 191, 36), 0.22);
+  border-top-color: var(--yellow, #fbbf24);
+  animation: higSpin 2.6s linear infinite;
+}
+
+.hig-card.is-evicted .hig-logo-ring,
+.hig-card.is-closed .hig-logo-ring {
+  border-color: rgba(var(--red-rgb, 248, 113, 113), 0.22);
+  border-top-color: var(--red, #f87171);
+  animation: none;
+}
+
+.hig-logo-wrap img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 14px rgba(var(--accent-rgb, 108, 140, 255), 0.45));
+}
+
+.hig-title-group {
+  flex: 1;
+  min-width: 0;
+}
+
+.hig-brand-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hig-brand {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 5px;
+  color: var(--accent, #6c8cff);
+  line-height: 1.1;
+}
+
+.hig-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(var(--yellow-rgb, 251, 191, 36), 0.12);
+  border: 1px solid rgba(var(--yellow-rgb, 251, 191, 36), 0.35);
+  color: var(--yellow, #fbbf24);
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+.hig-card.is-evicted .hig-pill,
+.hig-card.is-closed .hig-pill {
+  background: rgba(var(--red-rgb, 248, 113, 113), 0.12);
+  border-color: rgba(var(--red-rgb, 248, 113, 113), 0.35);
+  color: var(--red, #f87171);
+}
+
+.hig-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.hig-subtitle {
+  margin-top: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-strong, #f8fafc);
+}
+
+/* Message */
+.hig-desc {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text, #e2e8f0);
+  opacity: 0.92;
+}
+
+/* Monospace Technical Console Box (boot_gate.py style, theme-aware) */
+.hig-console {
+  background: rgba(var(--bg-rgb, 13, 15, 24), 0.76);
+  border: 1px solid var(--glass-border, rgba(108, 140, 255, 0.14));
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  font-family: var(--font-mono, 'JetBrains Mono', 'Cascadia Code', Consolas, monospace);
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+.hig-console-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  border-bottom: 1px dashed rgba(var(--border-rgb, 37, 43, 70), 0.65);
+}
+
+.hig-console-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.hig-console-row:first-child {
+  padding-top: 0;
+}
+
+.hig-key {
+  color: var(--muted, #8b95a8);
+  text-transform: uppercase;
+  font-size: 10.5px;
+  letter-spacing: 0.6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.hig-val {
+  color: var(--text-strong, #f8fafc);
+  text-align: right;
+  word-break: break-word;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hig-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.hig-dot.is-green { background: var(--green, #34d399); box-shadow: 0 0 8px var(--green, #34d399); }
+.hig-dot.is-yellow { background: var(--yellow, #fbbf24); box-shadow: 0 0 8px var(--yellow, #fbbf24); }
+.hig-dot.is-muted { background: var(--muted, #8b95a8); opacity: 0.7; }
+.hig-dot.is-red { background: var(--red, #f87171); box-shadow: 0 0 8px var(--red, #f87171); }
+
+.hig-tag {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--glass-b, rgba(108, 140, 255, 0.08));
+  border: 1px solid var(--glass-border, rgba(108, 140, 255, 0.14));
+  color: var(--accent, #6c8cff);
+}
+
+.hig-tag.is-green {
+  color: var(--green, #34d399);
+  border-color: rgba(var(--green-rgb, 52, 211, 153), 0.35);
+  background: rgba(var(--green-rgb, 52, 211, 153), 0.10);
+}
+
+.hig-tag.is-yellow {
+  color: var(--yellow, #fbbf24);
+  border-color: rgba(var(--yellow-rgb, 251, 191, 36), 0.35);
+  background: rgba(var(--yellow-rgb, 251, 191, 36), 0.10);
+}
+
+/* Action Buttons (matches login.html .submit-btn & .ca-download-btn) */
+.hig-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (min-width: 520px) {
+  .hig-actions.two-col {
+    flex-direction: row;
+  }
+}
+
+.hig-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 16px;
+  border-radius: 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  transition: filter 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+  text-decoration: none;
+}
+
+.hig-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+  transform: none !important;
+}
+
+.hig-btn-primary {
+  background: var(--accent-g, var(--accent, #6c8cff));
+  color: #ffffff;
+  border: 1px solid transparent;
+}
+
+.hig-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(var(--accent-rgb, 108, 140, 255), 0.35);
+}
+
+.hig-btn-secondary {
+  background: var(--glass, rgba(108, 140, 255, 0.04));
+  color: var(--text, #e2e8f0);
+  border: 1px solid var(--glass-border, rgba(108, 140, 255, 0.18));
+}
+
+.hig-btn-secondary:hover:not(:disabled) {
+  background: var(--glass-b, rgba(108, 140, 255, 0.10));
+  border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.42);
+  transform: translateY(-1px);
+}
+
+.hig-footer {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--glass-border, rgba(108, 140, 255, 0.10));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 10.5px;
+  color: var(--muted, #8b95a8);
+  opacity: 0.85;
+}

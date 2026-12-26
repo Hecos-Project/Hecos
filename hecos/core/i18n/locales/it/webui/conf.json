@@ -194,6 +194,8 @@
     "webui_conf_sysnet_api_port": "Porta API Interna",
     "webui_conf_sysnet_https_enable": "Abilita HTTPS (SSL Sicuro)",
     "webui_conf_sysnet_force_login": "Forza Login (Sicurezza sessione)",
+    "webui_conf_sysnet_single_window": "Modalità Finestra Singola (Un solo profilo browser)",
+    "webui_conf_sysnet_single_window_desc": "Impedisce a Hecos di restare aperto su più browser o su profili Chrome CDP separati contemporaneamente (evita eco nella voce e conflitti di sessione). Le schede nello stesso browser restano libere. Disattiva per consentire più istanze simultanee.",
     "webui_conf_logs_search_text": "Testo da cercare...",
     "webui_conf_logs_search_time": "Ora es: 14:30",
     "webui_conf_logs_btn_filter": "Filtra",

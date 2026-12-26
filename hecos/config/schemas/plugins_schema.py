@@ -106,6 +106,8 @@ class PluginWebUI(BaseModel):
 
     force_login: bool = True
 
+    single_window_mode: bool = True
+
     cert_file: str = "certs/cert.pem"
 
     key_file: str = "certs/key.pem"

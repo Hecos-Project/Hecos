@@ -194,6 +194,8 @@
     "webui_conf_sysnet_api_port": "API Internal Port",
     "webui_conf_sysnet_https_enable": "Enable HTTPS (Secure SSL)",
     "webui_conf_sysnet_force_login": "Force Login (Session Security)",
+    "webui_conf_sysnet_single_window": "Single-Window Mode (One Browser Profile)",
+    "webui_conf_sysnet_single_window_desc": "Prevents Hecos from running on multiple browsers or separate Chrome CDP profiles at the same time (avoids voice echo and session conflicts). Tabs inside the same browser profile stay allowed. Disable to allow multiple concurrent instances.",
     "webui_conf_logs_search_text": "Text to search...",
     "webui_conf_logs_search_time": "Time e.g. 14:30",
     "webui_conf_logs_btn_filter": "Filter",
