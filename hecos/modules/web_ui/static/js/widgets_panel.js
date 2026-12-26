@@ -58,25 +58,24 @@ function _renderWidgetCards(container, widgets) {
     widgets.forEach(w => {
             const card = document.createElement('div');
             const pluginOk = w.plugin_active !== false;
-            card.className = `widget-card ${pluginOk ? '' : 'plugin-disabled'}`;
+            const widgetEnabled = w.enabled !== false;
+            card.className = `widget-card ${pluginOk ? '' : 'plugin-disabled'} ${widgetEnabled ? '' : 'widget-disabled'}`;
             card.dataset.id = w.extension_id;
 
             const icon = window.getIconForModule ? window.getIconForModule(w.extension_id, w.display_name, w.icon) : `<i class="${w.icon || 'fas fa-cube'}"></i>`;
 
-            // Per-widget prefs — enforce XOR: only one of sidebar/room can be active
+            // Per-widget prefs — enforce XOR only when the widget is enabled
             const prefs = w.prefs || {};
-            const widgetEnabled  = w.enabled !== false;
-            let sidebarVisible = w.visible === true;
-            let roomVisible    = w.room_visible === true;
+            let sidebarVisible = widgetEnabled && (w.visible === true);
+            let roomVisible    = widgetEnabled && (w.room_visible === true);
 
-            // XOR enforcement at render time:
-            // If both somehow ended up true, room takes priority.
-            if (sidebarVisible && roomVisible) {
-                sidebarVisible = false;
-            }
-            // If neither is true, default to Control Room (room_visible = true)
-            if (!sidebarVisible && !roomVisible) {
-                roomVisible = true;
+            if (widgetEnabled) {
+                if (sidebarVisible && roomVisible) {
+                    sidebarVisible = false;
+                }
+                if (!sidebarVisible && !roomVisible) {
+                    roomVisible = true;
+                }
             }
 
             const roomSpan  = prefs.room_span || w.room_span || 1;
@@ -94,36 +93,49 @@ function _renderWidgetCards(container, widgets) {
                     <div class="widget-name">
                         ${displayName}
                         <span class="badge-v">v${w.version || '1.0'}</span>
+                        ${widgetEnabled ? '' : '<span class="badge-disabled">DISABLED</span>'}
                     </div>
                     <div class="widget-desc">${displayDesc}</div>
                 </div>
                 <div class="widget-controls-col">
+                    <!-- Master Enable / Disable toggle -->
+                    <div class="widget-toggle-row is-master" id="enabled-row-${w.extension_id}">
+                        <span class="widget-toggle-lbl"><i class="fas fa-power-off" style="font-size:9px;"></i> Active</span>
+                        <label class="switch no-autosave" title="Enable or completely disable this widget (Sidebar &amp; Control Room)">
+                            <input type="checkbox"
+                                   id="check-enabled-${w.extension_id}"
+                                   ${widgetEnabled ? 'checked' : ''}
+                                   ${pluginOk ? '' : 'disabled'}
+                                   onchange="toggleWidgetEnabled('${w.extension_id}', this.checked, this)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
                     <!-- Sidebar toggle -->
-                    <div class="widget-toggle-row" id="sidebar-row-${w.extension_id}">
+                    <div class="widget-toggle-row widget-placement-ctrl" id="sidebar-row-${w.extension_id}">
                         <span class="widget-toggle-lbl"><i class="fas fa-comments" style="font-size:9px;"></i> Sidebar</span>
                         <label class="switch no-autosave" title="Toggle sidebar visibility">
                             <input type="checkbox"
                                    id="check-side-${w.extension_id}"
                                    ${sidebarVisible ? 'checked' : ''}
-                                   ${pluginOk ? '' : 'disabled'}
+                                   ${(pluginOk && widgetEnabled) ? '' : 'disabled'}
                                    onchange="toggleWidgetVisibility('${w.extension_id}', this.checked, this)">
                             <span class="slider"></span>
                         </label>
                     </div>
                     <!-- Room toggle -->
-                    <div class="widget-toggle-row" id="room-row-${w.extension_id}">
+                    <div class="widget-toggle-row widget-placement-ctrl" id="room-row-${w.extension_id}">
                         <span class="widget-toggle-lbl"><i class="fas fa-th-large" style="font-size:9px;"></i> Room</span>
                         <label class="switch no-autosave" title="Toggle Control Room visibility">
                             <input type="checkbox"
                                    id="check-room-${w.extension_id}"
                                    ${roomVisible ? 'checked' : ''}
-                                   ${pluginOk ? '' : 'disabled'}
+                                   ${(pluginOk && widgetEnabled) ? '' : 'disabled'}
                                    onchange="toggleRoomVisibility('${w.extension_id}', this.checked, this)">
                             <span class="slider"></span>
                         </label>
                     </div>
                     <!-- Span selector (only meaningful if room visible) -->
-                    <div class="span-selector" id="span-row-${w.extension_id}" style="${roomVisible ? '' : 'opacity:0.3; pointer-events:none;'}">
+                    <div class="span-selector widget-placement-ctrl" id="span-row-${w.extension_id}" style="${(widgetEnabled && roomVisible) ? '' : 'opacity:0.3; pointer-events:none;'}">
                         <span class="span-lbl"><i class="fas fa-arrows-alt-h" style="font-size:9px;"></i></span>
                         <button class="span-btn ${roomSpan === 1 ? 'active' : ''}"
                                 onclick="setRoomSpan('${w.extension_id}', 1, this)" title="Normal width (1 column)">1</button>
@@ -197,6 +209,43 @@ async function toggleSidebarWidgetsEnabled(enabled) {
         document.getElementById('global-sidebar-widgets-toggle').checked = !enabled;
     }
 }
+
+// ── Per-widget Master Enable / Disable Toggle ───────────────────────────────
+async function toggleWidgetEnabled(id, enabled, inputEl) {
+    if (!id || id === 'undefined') return;
+    const card = inputEl.closest('.widget-card');
+    if (card) { card.style.opacity = '0.5'; card.style.pointerEvents = 'none'; }
+    try {
+        const resp = await fetch(`/api/widgets/${encodeURIComponent(id)}/enabled`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled: Boolean(enabled) }),
+        });
+        const data = await resp.json();
+        if (!data.ok) throw new Error(data.error || 'Server error');
+
+        syncLocalConfig(id, 'enabled', Boolean(enabled));
+        if (!enabled) {
+            syncLocalConfig(id, 'visible', false);
+            syncLocalConfig(id, 'room_visible', false);
+        }
+        // Refresh cached widget list cleanly from backend so card UI matches exactly
+        const listResp = await fetch('/api/widgets', { cache: 'no-store' });
+        const listData = await listResp.json();
+        if (listData && listData.ok && Array.isArray(listData.widgets)) {
+            window._widgetsData = listData.widgets;
+            const c = document.getElementById('widgets-list');
+            if (c) _renderWidgetCards(c, window._widgetsData);
+        }
+        broadcastWidgetSync(id, 'enabled', Boolean(enabled));
+        if (window.showToast) window.showToast(`Widget "${id}": ${enabled ? 'enabled' : 'disabled'}`, 'info');
+    } catch (err) {
+        if (window.showToast) window.showToast(`Error: ${err.message}`, 'error');
+        if (inputEl) inputEl.checked = !enabled;
+        if (card) { card.style.opacity = '1'; card.style.pointerEvents = 'all'; }
+    }
+}
+window.toggleWidgetEnabled = toggleWidgetEnabled;
 
 // ── Sidebar visibility ───────────────────────────────────────────────────────
 async function toggleWidgetVisibility(id, visible, inputEl) {

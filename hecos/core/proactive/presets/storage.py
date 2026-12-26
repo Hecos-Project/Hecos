@@ -68,9 +68,11 @@ def _hydrate_dynamic_all_modules(pack: CompanionPresetPack) -> CompanionPresetPa
             rd["channels"] = list(ALL_DELIVERY_CHANNELS)
             live_rules[topic] = type(r).model_validate(rd)
     pack.rules = live_rules
+    pack.name = "All Modules & All Channels (Everything ON)"
     pack.description = (
-        "Dynamically enables EVERY rule (built-ins, installed Flow Packs, and custom flows) "
-        "across ALL 5 channels (Voice, Chat, Toast, Presenter, Tray) — auto-updates when you install new packs."
+        "Testing/diagnostics mode: enables EVERY rule (including unfiltered raw sensors like "
+        "audio.transcript.heard, Flow Packs, and custom flows) across ALL 5 channels "
+        "(Voice, Chat, Toast, Presenter, Tray). Auto-updates when new packs are installed."
     )
     return pack
 

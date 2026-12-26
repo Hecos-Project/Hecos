@@ -47,6 +47,7 @@
             file: spec.file || (DEFAULT_SOUNDS[k] && DEFAULT_SOUNDS[k].file) || '',
             vol: typeof spec.vol === 'number' ? spec.vol : ((DEFAULT_SOUNDS[k] && DEFAULT_SOUNDS[k].vol) || 0.22),
             gap: typeof spec.gap === 'number' ? spec.gap : ((DEFAULT_SOUNDS[k] && DEFAULT_SOUNDS[k].gap) || 250),
+            enabled: spec.enabled !== false,
             exists: spec.exists !== false,
           };
           if (spec.exists === false) _missing.add(k);
@@ -74,7 +75,7 @@
   function play(key) {
     if (_muted) return false;
     const spec = _sounds[key];
-    if (!spec) return false;
+    if (!spec || spec.enabled === false) return false;
     const now = Date.now();
     if (_lastPlayed[key] && (now - _lastPlayed[key]) < spec.gap) return false;
     const base = _getAudio(key);

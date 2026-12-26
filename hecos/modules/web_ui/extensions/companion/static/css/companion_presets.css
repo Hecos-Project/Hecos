@@ -101,9 +101,9 @@
 }
 
 .cmp-preset-select {
-    flex: 1 1 240px;
-    min-width: 210px;
-    padding: 7px 12px;
+    flex: 1 1 380px;
+    min-width: 280px;
+    padding: 8px 34px 8px 12px;
     border-radius: 8px;
     border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
     background: var(--bg3, rgba(10, 14, 26, 0.65));
@@ -111,6 +111,11 @@
     font-family: inherit;
     font-size: 13px;
     font-weight: 600;
+    text-overflow: ellipsis;
+}
+.cmp-preset-select option,
+.cmp-preset-select optgroup {
+    padding: 4px 10px;
 }
 
 .cmp-preset-btn-group {

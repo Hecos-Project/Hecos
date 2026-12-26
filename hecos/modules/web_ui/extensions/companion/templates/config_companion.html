@@ -8,11 +8,11 @@
 <!-- HECOS PROACTIVE COMPANION & SYSTEM SENTINEL — CENTRAL HUB PANEL (Isolated Extension) -->
 <div id="tab-companion" class="panel">
   <link rel="stylesheet" href="/ext/companion/static/css/companion_layout.css?v=20261215_opt4">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_presets.css?v=20261215_opt4">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_presets.css?v=20261226_pr1">
   <link rel="stylesheet" href="/ext/companion/static/css/companion_forms.css?v=20261215_opt4">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_rules.css?v=20261226_lr1">
-  <link rel="stylesheet" href="/static/css/components/hecos_live_radar.css?v=20261226_lr4">
-  <link rel="stylesheet" href="/static/css/components/hecos_live_radar_visual.css?v=20261226_lr4">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_rules.css?v=20261226_lt2">
+  <link rel="stylesheet" href="/static/css/components/hecos_live_radar.css?v=20261226_lr12">
+  <link rel="stylesheet" href="/static/css/components/hecos_live_radar_visual.css?v=20261226_lr7">
   <link rel="stylesheet" href="/ext/companion/static/css/companion_journal.css?v=20261215_opt4">
   <link rel="stylesheet" href="/ext/companion/static/css/companion_chat_modals.css?v=20261215_opt4">
 
@@ -36,7 +36,7 @@
         </div>
 
         <div class="cmp-header-controls">
-          <button type="button" class="btn btn-secondary hlr-toolbar-btn" id="cmp-radar-btn" onclick="window.HecosLiveRadar && window.HecosLiveRadar.toggle()" title="Open detachable Live Radar (Companion + Flows real-time activity, pop-out for second monitor)">
+          <button type="button" class="btn btn-secondary hlr-toolbar-btn" id="cmp-radar-btn" onclick="window.HecosLiveRadar && window.HecosLiveRadar.toggle()" title="Live Radar — watch all Proactive Companion events and Flows automations firing in real time (Feed, Lamp, Brain, Bridge). Pop out to another monitor.">
             <span class="hlr-btn-dot"></span>Live Radar <span class="hlr-btn-count" style="display:none;margin-left:3px;color:#22d3ee;font-weight:700;"></span>
           </button>
           <button type="button" class="btn btn-secondary" onclick="if (typeof showPanel==='function') { showPanel('packages'); setTimeout(() => window.hpmSwitchTab && window.hpmSwitchTab('builtin'), 120); }" title="Enable or disable Proactive Companion from Module Manager -> Core System (Built-in)">
@@ -197,6 +197,12 @@
               </button>
             </div>
           </div>
+        </div>
+        <div id="cmp-live-summary-bar" class="cmp-live-summary-bar" role="status" aria-live="polite">
+          <span class="cmp-lsb-dot" id="cmp-lsb-dot"></span>
+          <span class="cmp-lsb-counts" id="cmp-lsb-counts">Idle · waiting for live activity</span>
+          <span class="cmp-lsb-sep" aria-hidden="true">|</span>
+          <span class="cmp-lsb-ticker" id="cmp-lsb-ticker">All armed rules are listening in real time</span>
         </div>
         <div class="cmp-rules-toolbar" id="cmp-rules-toolbar"></div>
         <div class="cmp-rules-list" id="cmp-rules-list"></div>
@@ -607,11 +613,11 @@
 <script src="/ext/companion/static/js/hub/hub_utils.js?v=20261215_opt4"></script>
 <script src="/ext/companion/static/js/hub/hub_rules_bulk.js?v=20261226_lr1"></script>
 <script src="/ext/companion/static/js/hub/hub_rules_pills.js?v=20261225_fpack1"></script>
-<script src="/ext/companion/static/js/hub/hub_rules.js?v=20261226_lr1"></script>
+<script src="/ext/companion/static/js/hub/hub_rules.js?v=20261226_lt2"></script>
 <script src="/ext/companion/static/js/hub/hub_preset_deps.js?v=20261225_fpack1"></script>
 <script src="/ext/companion/static/js/hub/hub_preset_bridge.js?v=20261215_opt4"></script>
 <script src="/ext/companion/static/js/hub/hub_preset_io.js?v=20261215_opt4"></script>
-<script src="/ext/companion/static/js/hub/hub_presets.js?v=20261225_fpack1"></script>
+<script src="/ext/companion/static/js/hub/hub_presets.js?v=20261226_pr2"></script>
 <script src="/ext/companion/static/js/hub/hub_event_editor_sections.js?v=20261225_flows1"></script>
 <script src="/ext/companion/static/js/hub/hub_event_editor_ui.js?v=20261225_flows1"></script>
 <script src="/ext/companion/static/js/hub/hub_event_editor_sources.js?v=20261225_dyn1"></script>
@@ -620,8 +626,8 @@
 <script src="/ext/companion/static/js/hub/hub_event_editor.js?v=20261225_flows1"></script>
 <script src="/ext/companion/static/js/hub/hub_journal.js?v=20261215_opt4"></script>
 <script src="/ext/companion/static/js/hub/hub_telemetry_lan.js?v=20261222_dep1"></script>
-<script src="/static/js/components/hecos_live_radar_sfx.js?v=20261226_lr6"></script>
-<script src="/static/js/components/hecos_live_radar_visual.js?v=20261226_lr4"></script>
-<script src="/static/js/components/hecos_live_radar.js?v=20261226_lr4"></script>
-<script src="/ext/companion/static/js/hub/hub_live_radar.js?v=20261226_lr1"></script>
+<script src="/static/js/components/hecos_live_radar_sfx.js?v=20261226_lr8"></script>
+<script src="/static/js/components/hecos_live_radar_visual.js?v=20261226_lr9"></script>
+<script src="/static/js/components/hecos_live_radar.js?v=20261226_lr11"></script>
+<script src="/ext/companion/static/js/hub/hub_live_radar.js?v=20261226_lt1"></script>
 <script src="/ext/companion/static/js/hub/hub_core.js?v=20261225_dyn1"></script>

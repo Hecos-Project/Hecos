@@ -134,7 +134,10 @@
             const packNote = reqPacks.length
                 ? ` · Req: ${reqPacks.join('+')}`
                 : '';
-            opt.textContent = `${p.name} [${p.rules_active}/${p.rules_total}${packNote}]${starTag}`;
+            const fullLabel = `${p.name} [${p.rules_active}/${p.rules_total}${packNote}]${starTag}`;
+            // Non-breaking spaces widen the native OS <select> popup slightly so trailing "[Default]" never kisses the right border
+            opt.textContent = `${fullLabel}\u00A0\u00A0\u00A0\u00A0`;
+            opt.title = p.description ? `${fullLabel}\n${p.description}` : fullLabel;
             if (p.is_builtin) {
                 builtinCount++;
                 builtinGroup.appendChild(opt);
@@ -153,6 +156,15 @@
         const activeObj = _companionPresets.find((p) => p.id === sel.value) || _companionPresets[0] || null;
         const isBuiltin = Boolean(activeObj && activeObj.is_builtin);
         const isDefActive = Boolean(activeObj && (activeObj.is_default || activeObj.id === _defaultPresetId));
+
+        if (activeObj) {
+            const actPacks = (activeObj.required_flow_packs && activeObj.required_flow_packs.length) ? activeObj.required_flow_packs : (activeObj.required_event_packs || []);
+            const actNote = actPacks.length ? ` · Req: ${actPacks.join('+')}` : '';
+            const actDef = isDefActive ? ' ⭐ [Default]' : '';
+            sel.title = `${activeObj.name} [${activeObj.rules_active}/${activeObj.rules_total}${actNote}]${actDef}${activeObj.description ? '\n' + activeObj.description : ''}`;
+        } else {
+            sel.title = 'Select a Companion Rules Preset';
+        }
 
         if (typeBadge) {
             if (!activeObj) {

@@ -21,7 +21,7 @@
   let _popoutWin = null;
 
   function _defaultState() {
-    return { open: false, view: 'feed', filter: 'all', left: null, top: null, width: 520, height: 360 };
+    return { open: false, view: 'feed', filter: 'all', left: null, top: null, width: 680, height: 380 };
   }
 
   function _loadState() {
@@ -61,14 +61,14 @@
       const link = document.createElement('link');
       link.id = 'hecos-live-radar-css';
       link.rel = 'stylesheet';
-      link.href = '/static/css/components/hecos_live_radar.css?v=20261226_lr2';
+      link.href = '/static/css/components/hecos_live_radar.css?v=20261226_lr12';
       document.head.appendChild(link);
     }
     if (!document.getElementById('hecos-live-radar-vis-css')) {
       const vlink = document.createElement('link');
       vlink.id = 'hecos-live-radar-vis-css';
       vlink.rel = 'stylesheet';
-      vlink.href = '/static/css/components/hecos_live_radar_visual.css?v=20261226_lr2';
+      vlink.href = '/static/css/components/hecos_live_radar_visual.css?v=20261226_lr7';
       document.head.appendChild(vlink);
     }
   }
@@ -76,7 +76,7 @@
   function _buildPanelHTML() {
     return `
       <div class="hlr-header" id="hlr-drag-handle" title="Drag to move anywhere on screen">
-        <div class="hlr-title-group">
+        <div class="hlr-title-group" title="Live Radar shows your Flows and Proactive Companion automations firing in real time. Switch between Feed, Lamp, Brain, and Bridge views.">
           <span class="hlr-radar-dot"></span>
           <span class="hlr-title">Live Radar</span>
           <span class="hlr-stats-pill" id="hlr-stats-pill">0 active</span>
@@ -114,8 +114,8 @@
 
   function _applyGeometry() {
     if (!_panel) return;
-    _panel.style.width = `${Math.max(310, Math.min(window.innerWidth - 16, Number(_state.width) || 440))}px`;
-    _panel.style.height = `${Math.max(190, Math.min(window.innerHeight - 16, Number(_state.height) || 310))}px`;
+    _panel.style.width = `${Math.max(340, Math.min(window.innerWidth - 16, Number(_state.width) || 680))}px`;
+    _panel.style.height = `${Math.max(200, Math.min(window.innerHeight - 16, Number(_state.height) || 380))}px`;
     if (_state.left !== null && _state.top !== null) {
       const l = Math.max(8, Math.min(window.innerWidth - 120, Number(_state.left)));
       const t = Math.max(8, Math.min(window.innerHeight - 60, Number(_state.top)));
@@ -211,8 +211,8 @@
       if (_isFullscreen) _setFullscreen(false);
       _state.left = null;
       _state.top = null;
-      _state.width = 520;
-      _state.height = 360;
+      _state.width = 680;
+      _state.height = 380;
       _saveState();
       _applyGeometry();
     });
@@ -464,6 +464,12 @@
 
   const API = {
     init() {
+      if (window._hecosRadarSuppressAutoOpen) {
+        // Control Room widget owns the inline UI; keep floating overlay hidden unless explicitly toggled
+        _bindSSE();
+        if (_panel) _panel.classList.add('is-hidden');
+        return;
+      }
       _ensurePanel();
       _bindSSE();
       _startPolling();
@@ -500,8 +506,8 @@
         return;
       }
       _popoutWin = w;
-      const cssUrl = new URL('/static/css/components/hecos_live_radar.css?v=20261226_lr2', location.origin).href;
-      const visCssUrl = new URL('/static/css/components/hecos_live_radar_visual.css?v=20261226_lr2', location.origin).href;
+      const cssUrl = new URL('/static/css/components/hecos_live_radar.css?v=20261226_lr12', location.origin).href;
+      const visCssUrl = new URL('/static/css/components/hecos_live_radar_visual.css?v=20261226_lr7', location.origin).href;
       w.document.open();
       w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Hecos Live Radar</title>
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -557,17 +563,21 @@
       const dockBack = () => {
         try { w.close(); } catch (_) {}
         _popoutWin = null;
-        if (_panel) _panel.classList.remove('is-hidden');
-        _state.open = true;
-        _saveState();
-        _applyGeometry();
+        if (!window._hecosRadarSuppressAutoOpen) {
+          if (_panel) _panel.classList.remove('is-hidden');
+          _state.open = true;
+          _saveState();
+          _applyGeometry();
+        }
         _syncToggleButtons(Number(_lastSnapshot.active_count || 0));
       };
       w.document.querySelector('#hlr-btn-close').addEventListener('click', dockBack);
       w.addEventListener('beforeunload', () => {
         if (popVisual) popVisual.destroy();
         _popoutWin = null;
-        if (_panel && _state.open) _panel.classList.remove('is-hidden');
+        if (!window._hecosRadarSuppressAutoOpen && _panel && _state.open) {
+          _panel.classList.remove('is-hidden');
+        }
       });
       if (_panel) _panel.classList.add('is-hidden');
       w.document.querySelector('#hlr-btn-clear').addEventListener('click', async () => {

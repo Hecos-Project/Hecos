@@ -81,7 +81,14 @@
             <div class="cmp-bulk-row">
                 <div class="cmp-search-box">
                     <i class="fas fa-search cmp-search-ico"></i>
-                    <input id="cmp-rules-search-input" type="search" value="${esc(query)}"
+                    <input id="cmp-rules-search-input" name="cmp_rules_filter_no_autofill"
+                        type="search" value="${esc(query)}"
+                        autocomplete="new-password" spellcheck="false"
+                        autocapitalize="off" autocorrect="off"
+                        data-lpignore="true" data-1p-ignore="true" data-form-type="other"
+                        readonly
+                        onfocus="this.removeAttribute('readonly');"
+                        onblur="this.setAttribute('readonly', 'readonly');"
                         placeholder="Filter proactive triggers by name, description, topic, or category..."
                         oninput="window.companionFilterRules(this.value)">
                     <button type="button" id="cmp-rules-search-clear" class="cmp-search-clear"
@@ -253,6 +260,7 @@
                     <span class="cmp-cat-badge ${stats.enabledCount === 0 ? 'is-zero' : ''}" data-cat-count="${esc(grp.id)}">
                         ${stats.enabledCount} / ${stats.total}
                     </span>
+                    <span class="cmp-cat-live-ticker" data-cat-ticker="${esc(grp.id)}" aria-live="polite"></span>
                     <div class="cat-line"></div>
                     <div class="cmp-cat-actions" onclick="event.stopPropagation()" title="Enable or disable all triggers in ${esc(catTitle)}">
                         <label class="switch" style="transform:scale(0.82);">

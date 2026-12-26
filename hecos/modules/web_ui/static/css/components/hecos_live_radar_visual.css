@@ -33,6 +33,20 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   flex-shrink: 0;
 }
+/* When Live Radar is narrower than 660px, wrap switcher cleanly onto row 2 */
+@container (max-width: 660px) {
+  .hlr-title-group { order: 1; }
+  .hlr-header-btns { order: 2; }
+  .hlr-view-switcher {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .hlr-view-btn {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+}
 .hlr-view-btn {
   padding: 2px 7px;
   border-radius: 6px;

@@ -16,6 +16,27 @@
         background: rgba(var(--accent-rgb), 0.02);
     }
     .widget-card.plugin-disabled { opacity: 0.55; pointer-events: none; }
+    .widget-card.widget-disabled .widget-icon,
+    .widget-card.widget-disabled .widget-info {
+        opacity: 0.52;
+    }
+    .widget-card.widget-disabled .widget-placement-ctrl {
+        opacity: 0.35;
+        pointer-events: none;
+    }
+    .badge-disabled {
+        background: rgba(239, 68, 68, 0.14);
+        color: #f87171;
+        border: 1px solid rgba(239, 68, 68, 0.4);
+        padding: 1px 6px;
+        border-radius: 999px;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.4px;
+    }
+    .widget-toggle-row.is-master .widget-toggle-lbl {
+        color: var(--text);
+    }
 
     .widget-icon {
         font-size: 22px;

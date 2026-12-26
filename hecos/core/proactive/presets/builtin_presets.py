@@ -367,11 +367,11 @@ def build_builtin_companion_presets() -> Dict[str, CompanionPresetPack]:
         ),
     )
 
-    # 6. All Modules (Full Visibility & Testing)
+    # 6. All Modules & All Channels (Everything ON — Testing & Diagnostics)
     all_modules = CompanionPresetPack(
         id="all_modules",
-        name="All Modules",
-        description="Dynamically enables EVERY rule (built-ins, installed Flow Packs, and custom flows) across ALL 5 channels (Voice, Chat, Toast, Presenter, Tray) — auto-updates when you install new packs.",
+        name="All Modules & All Channels (Everything ON)",
+        description="Testing/diagnostics mode: enables EVERY rule (including unfiltered raw sensors like audio.transcript.heard, Flow Packs, and custom flows) across ALL 5 channels (Voice, Chat, Toast, Presenter, Tray). Auto-updates when new packs are installed.",
         icon="fa-layer-group",
         author="Hecos",
         version="1.0.0",

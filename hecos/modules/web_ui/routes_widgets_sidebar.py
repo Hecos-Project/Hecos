@@ -9,6 +9,8 @@ and HTML fragment rendering updates.
 from flask import jsonify, request, render_template
 from flask_login import login_required
 
+from .routes_widgets_api import invalidate_widgets_cache
+
 
 def init_widget_sidebar_routes(app, config_manager, _log, _get_config, _save_config):
 
@@ -24,12 +26,19 @@ def init_widget_sidebar_routes(app, config_manager, _log, _get_config, _save_con
         
         res = config_manager.set(enabled, "widgets", "per_widget", ext_id, "enabled")
         if res:
-            # If disabling, also disable sidebar and room to avoid stale state
             if not enabled:
+                # Turning widget OFF removes it from both Sidebar and Control Room
                 config_manager.set(False, "widgets", "per_widget", ext_id, "visible")
                 config_manager.set(False, "widgets", "per_widget", ext_id, "room_visible")
+            else:
+                # Re-enabling restores it to Control Room if neither surface was selected
+                cfg = _get_config() or {}
+                prefs = (cfg.get("widgets", {}).get("per_widget", {}).get(ext_id, {}) or {})
+                if not prefs.get("visible") and not prefs.get("room_visible"):
+                    config_manager.set(True, "widgets", "per_widget", ext_id, "room_visible")
             ok = _save_config()
-            return jsonify({"ok": True, "ext_id": ext_id, "enabled": enabled})
+            invalidate_widgets_cache()
+            return jsonify({"ok": True, "ext_id": ext_id, "enabled": enabled, "saved": ok})
         
         _log.warning(f"WIDGETS: Failed to set enabled for [{ext_id}]")
         return jsonify({"ok": False, "error": "Failed to update config"}), 500
@@ -52,6 +61,7 @@ def init_widget_sidebar_routes(app, config_manager, _log, _get_config, _save_con
                 config_manager.set(False, "widgets", "per_widget", ext_id, "room_visible")
             
             ok = _save_config()
+            invalidate_widgets_cache()
             _log.info(f"WIDGETS: Save result for [{ext_id}]: {ok}")
             return jsonify({"ok": True, "ext_id": ext_id, "visible": visible})
         

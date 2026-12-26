@@ -6,10 +6,10 @@
   position: fixed;
   right: 18px;
   bottom: 18px;
-  width: 440px;
-  height: 310px;
-  min-width: 310px;
-  min-height: 190px;
+  width: 620px;
+  height: 360px;
+  min-width: 340px;
+  min-height: 200px;
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
   display: flex;
@@ -17,6 +17,7 @@
   resize: both;
   overflow: hidden;
   z-index: 9500;
+  container-type: inline-size;
   background: rgba(12, 16, 28, 0.94);
   backdrop-filter: blur(14px);
   border: 1px solid rgba(34, 211, 238, 0.35);
@@ -37,19 +38,24 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  column-gap: 8px;
+  padding: 8px 10px 8px 14px;
   background: linear-gradient(90deg, rgba(14, 165, 233, 0.18), rgba(168, 85, 247, 0.10));
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   cursor: move;
   user-select: none;
   flex-shrink: 0;
+  overflow: visible;
 }
 .hlr-title-group {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
+  flex: 1 1 auto;
+  padding-left: 4px;
 }
 .hlr-radar-dot {
   width: 9px;
@@ -80,12 +86,16 @@
   background: rgba(255, 255, 255, 0.08);
   color: #cbd5e1;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 .hlr-header-btns {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
+  margin-left: auto;
 }
 .hlr-icon-btn {
   width: 24px;

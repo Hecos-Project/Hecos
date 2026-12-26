@@ -458,11 +458,11 @@
       ctx.fillText('CORE', cx, cy + 6);
 
       // Neurons
-      const showAllLabels = w >= 640 && h >= 360;
+      const showAllLabels = w >= 560 && h >= 320;
       _nodes.forEach(n => {
         const st = n._st.state;
         const isHov = _hovered === n;
-        const r = st === 'firing' ? 8.5 : (isHov ? 8 : (st === 'error' ? 8 : 5));
+        const r = st === 'firing' ? 9 : (isHov ? 8.5 : (st === 'error' ? 8.5 : 5.5));
         ctx.beginPath();
         ctx.arc(n._bx, n._by, r, 0, Math.PI * 2);
         if (st === 'firing') { ctx.fillStyle = '#fff'; ctx.shadowColor = n.color; ctx.shadowBlur = 20; }
@@ -473,12 +473,61 @@
         ctx.fill();
         ctx.shadowBlur = 0;
 
-        if (showAllLabels || isHov || st === 'firing' || st === 'error') {
-          ctx.fillStyle = (st === 'firing' || isHov) ? '#fff' : (st === 'off' ? '#64748b' : '#cbd5e1');
-          ctx.font = (st === 'firing' || isHov) ? 'bold 9px monospace' : '8px monospace';
-          ctx.fillText(n.short, n._bx, n._by + r + 9);
+        if (!isHov && (showAllLabels || st === 'firing' || st === 'error')) {
+          const isHot = st === 'firing' || st === 'error';
+          ctx.font = isHot ? 'bold 11px monospace' : '10px monospace';
+          const tw = ctx.measureText(n.short).width;
+          const lx = Math.max(tw / 2 + 6, Math.min(w - tw / 2 - 6, n._bx));
+          const ly = Math.max(12, n._by - r - 11);
+          // Subtle dark backing pill so labels stay sharp above dendrites
+          ctx.fillStyle = isHot ? 'rgba(7,12,24,0.92)' : 'rgba(7,12,24,0.68)';
+          ctx.fillRect(lx - tw / 2 - 4, ly - 7, tw + 8, 14);
+          ctx.fillStyle = isHot ? '#ffffff' : (st === 'off' ? '#64748b' : '#e2e8f0');
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(n.short, lx, ly);
         }
       });
+
+      // Hovered neuron floating tooltip card (drawn LAST, well ABOVE cursor/hand!)
+      if (_hovered && _hovered._st) {
+        const n = _hovered;
+        const st = n._st;
+        const titleTxt = n.name || n.short;
+        const subTxt = `${n.groupName} · ${n.topic || n.flow_id} · ${st.state.toUpperCase()} · ${st.count}×`;
+        ctx.font = 'bold 12px Inter, system-ui, sans-serif';
+        const w1 = ctx.measureText(titleTxt).width;
+        ctx.font = '10.5px monospace';
+        const w2 = ctx.measureText(subTxt).width;
+        const padX = 10, boxW = Math.min(w - 16, Math.max(w1, w2) + padX * 2);
+        const boxH = 42;
+        const bx = Math.max(8, Math.min(w - boxW - 8, n._bx - boxW / 2));
+        // Always place ABOVE the neuron & cursor hand (fallback below only if literally glued to top edge)
+        let by = n._by - 24 - boxH;
+        if (by < 6) by = n._by + 26;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(8, 13, 26, 0.96)';
+        ctx.strokeStyle = n.color || '#22d3ee';
+        ctx.lineWidth = 1.4;
+        ctx.shadowColor = n.color || '#22d3ee';
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(bx, by, boxW, boxH, 8);
+        else ctx.rect(bx, by, boxW, boxH);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.font = 'bold 12px Inter, system-ui, sans-serif';
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(titleTxt, bx + padX, by + 7, boxW - padX * 2);
+        ctx.font = '10.5px monospace';
+        ctx.fillStyle = n.color || '#67e8f9';
+        ctx.fillText(subTxt, bx + padX, by + 24, boxW - padX * 2);
+      }
 
       _updateFooterStats(counts);
     }
