@@ -189,6 +189,16 @@
         window.companionFilterRules('');
     };
 
+    function _broadcastCmpRulesChanged() {
+        try {
+            if (typeof BroadcastChannel !== 'undefined') {
+                const ch = new BroadcastChannel('hecos_companion_sync');
+                ch.postMessage({ type: 'rules_changed', source: 'companion', ts: Date.now() });
+                ch.close();
+            }
+        } catch (_) {}
+    }
+
     window.companionBulkToggleAllRules = function (enabled) {
         const cfg = NS.getConfig && NS.getConfig();
         if (!cfg || !cfg.rules) return;
@@ -197,6 +207,7 @@
             cfg.rules[topic].enabled = flag;
         });
         if (typeof NS.syncRulesUI === 'function') NS.syncRulesUI();
+        _broadcastCmpRulesChanged();
         window.companionSaveConfig();
     };
 
@@ -208,6 +219,7 @@
             if (cfg.rules[topic]) cfg.rules[topic].enabled = flag;
         });
         if (typeof NS.syncRulesUI === 'function') NS.syncRulesUI();
+        _broadcastCmpRulesChanged();
         window.companionSaveConfig();
     };
 

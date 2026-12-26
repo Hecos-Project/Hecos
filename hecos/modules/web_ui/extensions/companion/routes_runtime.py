@@ -160,6 +160,29 @@ def init_runtime_routes(app) -> None:
             logger.error(f"[Ext:Companion] POST lan/trust error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
 
+    @app.route("/api/ext/companion/activity", methods=["GET"])
+    @login_required
+    def api_companion_activity():
+        try:
+            from hecos.core.proactive.live_activity import get_live_activity_tracker
+            afterglow = int(request.args.get("afterglow_ms", "4500"))
+            limit = int(request.args.get("limit", "60"))
+            return jsonify(get_live_activity_tracker().get_snapshot(afterglow_ms=afterglow, limit=limit))
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] GET activity error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/activity/clear", methods=["POST"])
+    @login_required
+    def api_companion_activity_clear():
+        try:
+            from hecos.core.proactive.live_activity import get_live_activity_tracker
+            get_live_activity_tracker().clear_feed()
+            return jsonify({"ok": True})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST activity/clear error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
     @app.route("/api/ext/companion/audio/<clip_id>", methods=["GET"])
     @login_required
     def api_companion_audio(clip_id):

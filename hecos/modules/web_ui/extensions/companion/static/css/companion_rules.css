@@ -435,3 +435,84 @@
     gap: 10px;
     flex-wrap: wrap;
 }
+
+/* ── Live Activity LEDs ("Spia") on Companion Rules & Categories ── */
+.cmp-live-led,
+.cmp-cat-live-led {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: inline-block;
+    background: #64748b;
+    transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+.cmp-live-led.is-armed,
+.cmp-cat-live-led.is-armed {
+    background: #22c55e;
+    box-shadow: 0 0 6px rgba(34, 197, 94, 0.72);
+}
+.cmp-cat-live-led.is-partial {
+    background: #fbbf24;
+    box-shadow: 0 0 6px rgba(245, 158, 11, 0.6);
+}
+.cmp-live-led.is-firing,
+.cmp-cat-live-led.is-firing {
+    background: #22d3ee;
+    box-shadow: 0 0 10px #22d3ee, 0 0 18px rgba(34, 211, 238, 0.8);
+    animation: cmp-led-pulse 0.72s ease-in-out infinite;
+}
+.cmp-live-led.is-delivered,
+.cmp-cat-live-led.is-delivered {
+    background: #34d399;
+    box-shadow: 0 0 10px #34d399, 0 0 16px rgba(52, 211, 153, 0.75);
+}
+.cmp-live-led.is-cooldown {
+    background: #fbbf24;
+    box-shadow: 0 0 7px rgba(245, 158, 11, 0.75);
+}
+.cmp-live-led.is-suppressed {
+    background: #94a3b8;
+    box-shadow: 0 0 4px rgba(148, 163, 184, 0.5);
+}
+.cmp-live-led.is-error,
+.cmp-cat-live-led.is-error {
+    background: #ef4444;
+    box-shadow: 0 0 10px #ef4444;
+    animation: cmp-led-pulse 0.65s ease-in-out infinite;
+}
+.cmp-rule-item.is-live-glow {
+    border-color: rgba(34, 211, 238, 0.68) !important;
+    box-shadow: 0 0 14px rgba(34, 211, 238, 0.16);
+}
+.cmp-rule-item.is-live-error {
+    border-color: rgba(239, 68, 68, 0.7) !important;
+    box-shadow: 0 0 14px rgba(239, 68, 68, 0.18);
+}
+.cmp-last-fired-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.69rem;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(34, 211, 238, 0.12);
+    border: 1px solid rgba(34, 211, 238, 0.35);
+    color: #67e8f9;
+    white-space: nowrap;
+}
+.cmp-last-fired-pill.is-error {
+    background: rgba(239, 68, 68, 0.15);
+    border-color: rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+}
+.cmp-last-fired-pill.is-cooldown {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(245, 158, 11, 0.4);
+    color: #fcd34d;
+}
+@keyframes cmp-led-pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.38); opacity: 0.68; }
+}

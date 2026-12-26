@@ -354,6 +354,12 @@ def flow_dict_to_event_and_rule(flow_dict: Dict[str, Any]) -> Tuple[Dict[str, An
     t_cfg["linked_flow_id"] = flow_id
 
     mf = dict(comp.get("match_filter") or trig.get("match_filter") or {})
+    if not mf and trig.get("match_field") and trig.get("match_value") not in (None, ""):
+        mf = {
+            "field": str(trig["match_field"]).strip(),
+            "operator": str(trig.get("match_operator") or "contains").strip().lower(),
+            "value": str(trig["match_value"]).strip(),
+        }
     if complex_graph:
         exec_act = "trigger_flow"
         exec_mode = "silent_only"

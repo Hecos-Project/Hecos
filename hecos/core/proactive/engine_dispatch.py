@@ -126,6 +126,36 @@ def _invoke_execution_action(
         return {"ok": False, "action": exec_act, "error": str(exc), "markdown": f"⚠️ Action `{exec_act}` failed: {exc}"}
 
 
+def _get_live_tracker():
+    try:
+        from hecos.core.proactive.live_activity import get_live_activity_tracker
+        return get_live_activity_tracker()
+    except Exception:
+        return None
+
+
+def _resolve_event_label_and_group(event_type: str, cfg: Optional[CompanionConfig]) -> tuple:
+    label = event_type
+    group = "companion"
+    try:
+        if cfg and getattr(cfg, "custom_events", None) and event_type in cfg.custom_events:
+            ev_def = cfg.custom_events[event_type]
+            label = str(getattr(ev_def, "label_en", None) or getattr(ev_def, "label_it", None) or event_type)
+            group = str(getattr(ev_def, "category", None) or "other")
+            return label, group
+        from hecos.core.proactive.events.builtin_catalog import BUILTIN_EVENT_CATALOG
+        meta = BUILTIN_EVENT_CATALOG.get(event_type)
+        if meta:
+            label = str(meta.get("label_en") or meta.get("label_it") or event_type)
+            group = str(meta.get("category") or "other")
+            return label, group
+    except Exception:
+        pass
+    if "." in event_type:
+        group = event_type.split(".", 1)[0]
+    return label, group
+
+
 def execute_event_pipeline(
     engine: Any,
     event: Dict[str, Any],
@@ -151,6 +181,9 @@ def execute_event_pipeline(
 
     t0 = time.perf_counter()
     event_type = str(event.get("type") or "")
+    tracker = _get_live_tracker() if not dry_run else None
+    ev_label, ev_group = event_type, "other"
+    cooldown_sec = 0.0
     logger.info(
         f"[PROACTIVE] Event received: type='{event_type}', source='{event.get('source', 'HECOS_CORE')}', "
         f"severity='{event.get('severity', 'info')}', test={is_interactive_test}, force_offline={force_offline}"
@@ -166,6 +199,19 @@ def execute_event_pipeline(
             active_preset_override=active_preset_override,
         )
         allow_console = bool(getattr(cfg, "allow_console_actions", False))
+        ev_label, ev_group = _resolve_event_label_and_group(event_type, cfg)
+        rule_obj = (cfg.rules or {}).get(event_type)
+        if rule_obj is not None:
+            cooldown_sec = float(getattr(rule_obj, "cooldown_sec", 0) or 0)
+        if tracker is not None:
+            tracker.record_start(
+                kind="companion",
+                topic=event_type,
+                label=ev_label,
+                group=ev_group,
+                severity=str(event.get("severity") or (getattr(rule_obj, "severity", "info") if rule_obj else "info")),
+                summary=str((event.get("payload") or {}).get("text") or (event.get("payload") or {}).get("label") or ""),
+            )
 
         if event_type == EVT_NET_LOST:
             set_network_offline(True)
@@ -208,6 +254,12 @@ def execute_event_pipeline(
                 reason=decision.reason,
             )
             res = {"ok": True, "delivered": False, "suppressed": True, "reason": decision.reason, "event_type": event_type}
+            if tracker is not None:
+                tracker.record_end(
+                    kind="companion", topic=event_type, label=ev_label, group=ev_group,
+                    severity=decision.severity, outcome="suppressed", reason=decision.reason,
+                    duration_ms=int((time.perf_counter() - t0) * 1000),
+                )
             with engine._lock:
                 engine._last_result = res
             return res
@@ -234,6 +286,15 @@ def execute_event_pipeline(
             )
             with engine._lock:
                 engine._stats["delivered"] += 1
+            if tracker is not None:
+                tracker.record_end(
+                    kind="companion", topic=event_type, label=ev_label, group=ev_group,
+                    severity=decision.severity, outcome=status_lbl,
+                    reason=str(exec_res.get("error") or "silent_only"),
+                    summary=str(exec_res.get("summary") or f"[silent:{exec_act}]"),
+                    duration_ms=int((time.perf_counter() - t0) * 1000),
+                    cooldown_sec=cooldown_sec if status_lbl == "delivered" else 0.0,
+                )
             res = {
                 "ok": bool(exec_res.get("ok", True)),
                 "delivered": True,
@@ -260,6 +321,12 @@ def execute_event_pipeline(
             if suppress_empty and not is_interactive_test and (not pre_exec_res.get("ok", True) or not raw_md):
                 with engine._lock:
                     engine._stats["suppressed"] += 1
+                if tracker is not None:
+                    tracker.record_end(
+                        kind="companion", topic=event_type, label=ev_label, group=ev_group,
+                        severity=decision.severity, outcome="suppressed", reason="action_empty_result",
+                        duration_ms=int((time.perf_counter() - t0) * 1000),
+                    )
                 res = {
                     "ok": True,
                     "delivered": False,
@@ -309,6 +376,13 @@ def execute_event_pipeline(
         if composed.suppress_delivery:
             with engine._lock:
                 engine._stats["suppressed"] += 1
+            if tracker is not None:
+                tracker.record_end(
+                    kind="companion", topic=event_type, label=ev_label, group=ev_group,
+                    severity=decision.severity, outcome="suppressed",
+                    reason=composed.suppress_reason or "action_nothing_to_report",
+                    duration_ms=int((time.perf_counter() - t0) * 1000),
+                )
             res = {
                 "ok": True,
                 "delivered": False,
@@ -361,11 +435,25 @@ def execute_event_pipeline(
         with engine._lock:
             engine._stats["delivered"] += 1
             engine._last_result = res
+        if tracker is not None:
+            tracker.record_end(
+                kind="companion", topic=event_type, label=ev_label, group=ev_group,
+                severity=decision.severity, outcome="delivered",
+                summary=str(ev_out.get("text") or composed.text or "")[:180],
+                duration_ms=elapsed_ms,
+                cooldown_sec=cooldown_sec,
+            )
         return res
 
     except Exception as exc:
         with engine._lock:
             engine._stats["errors"] += 1
+        if tracker is not None:
+            tracker.record_end(
+                kind="companion", topic=event_type, label=ev_label, group=ev_group,
+                severity=str(event.get("severity") or "info"), outcome="error",
+                reason=str(exc), duration_ms=int((time.perf_counter() - t0) * 1000),
+            )
         logger.error(f"[PROACTIVE] Failed processing event '{event_type}': {exc}")
         return {"ok": False, "delivered": False, "error": str(exc), "event_type": event_type}
 

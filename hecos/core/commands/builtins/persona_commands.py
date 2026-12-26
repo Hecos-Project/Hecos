@@ -110,7 +110,7 @@ PERSONA_COMMANDS: List[Dict[str, Any]] = [
     {
         "id": "souls",
         "aliases": ["/souls", "/personas", "/personality list"],
-        "description": "Elenca tutte le personalità (Souls) disponibili",
+        "description": "List all available personalities (Souls)",
         "usage": "/souls",
         "example": "/souls",
         "icon": "📋",

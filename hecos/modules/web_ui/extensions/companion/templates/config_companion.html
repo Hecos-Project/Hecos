@@ -10,7 +10,9 @@
   <link rel="stylesheet" href="/ext/companion/static/css/companion_layout.css?v=20261215_opt4">
   <link rel="stylesheet" href="/ext/companion/static/css/companion_presets.css?v=20261215_opt4">
   <link rel="stylesheet" href="/ext/companion/static/css/companion_forms.css?v=20261215_opt4">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_rules.css?v=20261215_opt4">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_rules.css?v=20261226_lr1">
+  <link rel="stylesheet" href="/static/css/components/hecos_live_radar.css?v=20261226_lr4">
+  <link rel="stylesheet" href="/static/css/components/hecos_live_radar_visual.css?v=20261226_lr4">
   <link rel="stylesheet" href="/ext/companion/static/css/companion_journal.css?v=20261215_opt4">
   <link rel="stylesheet" href="/ext/companion/static/css/companion_chat_modals.css?v=20261215_opt4">
 
@@ -28,12 +30,15 @@
               {{ tr_cmp('cmp_panel_title', 'Proactive Companion & System Sentinel') }}
             </h2>
             <div style="font-size: 0.84em; color: var(--muted); margin-top: 3px;">
-              {{ tr_cmp('cmp_panel_subtitle', 'Control autonomous alerts, Global Preset override, Privacy-Locked Cloud Failover, and live network monitoring.') }}
+              {{ tr_cmp('cmp_panel_subtitle', 'Autonomous alerts, live network monitoring & visual rules — synced bidirectionally with Hecos Flows.') }}
             </div>
           </div>
         </div>
 
         <div class="cmp-header-controls">
+          <button type="button" class="btn btn-secondary hlr-toolbar-btn" id="cmp-radar-btn" onclick="window.HecosLiveRadar && window.HecosLiveRadar.toggle()" title="Open detachable Live Radar (Companion + Flows real-time activity, pop-out for second monitor)">
+            <span class="hlr-btn-dot"></span>Live Radar <span class="hlr-btn-count" style="display:none;margin-left:3px;color:#22d3ee;font-weight:700;"></span>
+          </button>
           <button type="button" class="btn btn-secondary" onclick="if (typeof showPanel==='function') { showPanel('packages'); setTimeout(() => window.hpmSwitchTab && window.hpmSwitchTab('builtin'), 120); }" title="Enable or disable Proactive Companion from Module Manager -> Core System (Built-in)">
             <i class="fas fa-microchip"></i> Built-in Switch
           </button>
@@ -600,9 +605,9 @@
   </div>
 </div>
 <script src="/ext/companion/static/js/hub/hub_utils.js?v=20261215_opt4"></script>
-<script src="/ext/companion/static/js/hub/hub_rules_bulk.js?v=20261225_flows1"></script>
+<script src="/ext/companion/static/js/hub/hub_rules_bulk.js?v=20261226_lr1"></script>
 <script src="/ext/companion/static/js/hub/hub_rules_pills.js?v=20261225_fpack1"></script>
-<script src="/ext/companion/static/js/hub/hub_rules.js?v=20261225_flows1"></script>
+<script src="/ext/companion/static/js/hub/hub_rules.js?v=20261226_lr1"></script>
 <script src="/ext/companion/static/js/hub/hub_preset_deps.js?v=20261225_fpack1"></script>
 <script src="/ext/companion/static/js/hub/hub_preset_bridge.js?v=20261215_opt4"></script>
 <script src="/ext/companion/static/js/hub/hub_preset_io.js?v=20261215_opt4"></script>
@@ -615,4 +620,8 @@
 <script src="/ext/companion/static/js/hub/hub_event_editor.js?v=20261225_flows1"></script>
 <script src="/ext/companion/static/js/hub/hub_journal.js?v=20261215_opt4"></script>
 <script src="/ext/companion/static/js/hub/hub_telemetry_lan.js?v=20261222_dep1"></script>
+<script src="/static/js/components/hecos_live_radar_sfx.js?v=20261226_lr6"></script>
+<script src="/static/js/components/hecos_live_radar_visual.js?v=20261226_lr4"></script>
+<script src="/static/js/components/hecos_live_radar.js?v=20261226_lr4"></script>
+<script src="/ext/companion/static/js/hub/hub_live_radar.js?v=20261226_lr1"></script>
 <script src="/ext/companion/static/js/hub/hub_core.js?v=20261225_dyn1"></script>

@@ -168,6 +168,11 @@ def save_companion_config(cfg: CompanionConfig) -> bool:
 
             _cached_cfg = validated
             _cached_mtime = os.path.getmtime(path)
+            try:
+                from hecos.core.flows_packs.builtin_companion import invalidate_core_companion_cache
+                invalidate_core_companion_cache()
+            except Exception:
+                pass
             return True
         except Exception as exc:
             logger.error(f"[Proactive:Store] Failed saving {path}: {exc}")

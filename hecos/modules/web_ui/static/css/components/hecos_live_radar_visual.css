@@ -1,0 +1,373 @@
+/* hecos/modules/web_ui/static/css/components/hecos_live_radar_visual.css
+ * Visual modes for Hecos Live Radar:
+ *   - Lamp   (Galaxy Express 999 / Matsumoto recessed glass bulbs)
+ *   - Brain  (Neural Synapse canvas)
+ *   - Bridge (Modern Star Trek rack + oscilloscope)
+ *   - Fullscreen mode (.is-fullscreen)
+ */
+
+#hecos-live-radar.is-fullscreen {
+  left: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+  resize: none !important;
+  z-index: 10500 !important;
+}
+#hecos-live-radar.is-fullscreen .hlr-header {
+  cursor: default;
+}
+
+.hlr-view-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+.hlr-view-btn {
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+.hlr-view-btn:hover {
+  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.07);
+}
+.hlr-view-btn.is-active {
+  background: rgba(34, 211, 238, 0.22);
+  color: #67e8f9;
+  box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.45);
+}
+
+/* Visual stage container (replaces feed when view != feed) */
+.hlr-visual-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(34, 211, 238, 0.08), transparent 62%),
+    linear-gradient(180deg, #070b14 0%, #05070e 100%);
+  position: relative;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(34, 211, 238, 0.45) rgba(255, 255, 255, 0.04);
+}
+.hlr-visual-stage::-webkit-scrollbar { width: 6px; }
+.hlr-visual-stage::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); }
+.hlr-visual-stage::-webkit-scrollbar-thumb { background: rgba(34, 211, 238, 0.4); border-radius: 3px; }
+.hlr-visual-stage.is-hidden { display: none !important; }
+.hlr-visual-stage.is-brain {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.hlr-visual-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.014) 0px,
+    rgba(255, 255, 255, 0.014) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  z-index: 0;
+}
+.hlr-vis-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.hlr-vis-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(5, 8, 16, 0.9);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
+  color: #94a3b8;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.hlr-vis-footer.is-hidden { display: none !important; }
+.hlr-vis-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hlr-leg-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 3px;
+  vertical-align: middle;
+}
+
+/* ── View 2: Lamp Bank (Galaxy Express 999 / Matsumoto) ── */
+.hlr-lamp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 8px;
+}
+.hlr-lamp-group {
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(11, 16, 27, 0.88);
+  padding: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hlr-lamp-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.hlr-lamp-tile {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: #101522;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.18s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.hlr-lamp-tile:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.hlr-lamp-bulb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #1f2937;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 -2px 3px rgba(0, 0, 0, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+  transition: all 0.16s ease;
+}
+.hlr-lamp-tile.is-armed .hlr-lamp-bulb {
+  background: radial-gradient(circle at 35% 30%, #86efac, #15803d 65%, #052e16);
+  box-shadow: 0 0 7px rgba(34, 197, 94, 0.55), inset 0 1px 2px rgba(255, 255, 255, 0.45);
+}
+.hlr-lamp-tile.is-off { opacity: 0.42; }
+.hlr-lamp-tile.is-off .hlr-lamp-bulb {
+  background: #1e2430;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.85);
+}
+.hlr-lamp-tile.is-cooldown .hlr-lamp-bulb {
+  background: radial-gradient(circle at 35% 30%, #fef08a, #f59e0b 65%, #78350f);
+  box-shadow: 0 0 9px rgba(245, 158, 11, 0.72), inset 0 1px 2px rgba(255, 255, 255, 0.6);
+}
+.hlr-lamp-tile.is-error {
+  border-color: rgba(239, 68, 68, 0.75);
+  background: rgba(127, 29, 29, 0.25);
+}
+.hlr-lamp-tile.is-error .hlr-lamp-bulb {
+  background: radial-gradient(circle at 35% 30%, #fecaca, #ef4444 60%, #450a0a);
+  box-shadow: 0 0 12px #ef4444, 0 0 22px rgba(239, 68, 68, 0.7);
+}
+.hlr-lamp-tile.is-firing {
+  border-color: var(--glow-col, #22d3ee) !important;
+  background: color-mix(in srgb, var(--glow-col, #22d3ee) 20%, #0b1220);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--glow-col, #22d3ee) 48%, transparent);
+}
+.hlr-lamp-tile.is-firing .hlr-lamp-bulb {
+  background: radial-gradient(circle at 35% 30%, #ffffff, var(--glow-col, #22d3ee) 60%, #083344);
+  box-shadow: 0 0 10px var(--glow-col, #22d3ee), 0 0 24px var(--glow-col, #22d3ee), inset 0 0 5px #ffffff;
+  transform: scale(1.22);
+}
+.hlr-lamp-meta {
+  min-width: 0;
+  flex: 1;
+}
+.hlr-lamp-name {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hlr-lamp-id {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 8.8px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hlr-lamp-cnt {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 9.5px;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+/* ── View 3: Neural Brain Synapse Canvas ── */
+.hlr-brain-canvas {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 220px;
+  display: block;
+}
+
+/* ── View 4: Modern Star Trek Bridge Rack + Oscilloscope ── */
+.hlr-scope-box {
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: #040811;
+  padding: 4px 6px;
+  margin-bottom: 10px;
+}
+.hlr-scope-canvas {
+  width: 100%;
+  height: 62px;
+  display: block;
+}
+.hlr-bridge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+}
+.hlr-bridge-col {
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(9, 14, 25, 0.9);
+  padding: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hlr-bridge-bar {
+  height: 5px;
+  border-radius: 999px;
+}
+.hlr-bridge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.hlr-bridge-keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.hlr-bridge-key {
+  height: 44px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0d121d;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+.hlr-bridge-key:hover { border-color: rgba(255, 255, 255, 0.35); }
+.hlr-bridge-key.is-armed {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0.22));
+  border-color: color-mix(in srgb, var(--glow-col, #22c55e) 38%, transparent);
+}
+.hlr-bridge-key.is-off { opacity: 0.3; }
+.hlr-bridge-key.is-cooldown {
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.26), rgba(120, 53, 15, 0.24));
+  border-color: rgba(251, 191, 36, 0.72);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.32);
+}
+.hlr-bridge-key.is-error {
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.35), rgba(69, 10, 10, 0.4));
+  border-color: #ef4444;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.55);
+}
+.hlr-bridge-key.is-firing {
+  background: radial-gradient(circle at 50% 45%, #fff 0%, var(--glow-col, #22d3ee) 48%, color-mix(in srgb, var(--glow-col, #22d3ee) 45%, #000) 100%);
+  border-color: #fff;
+  box-shadow: 0 0 16px var(--glow-col, #22d3ee), 0 0 32px color-mix(in srgb, var(--glow-col, #22d3ee) 55%, transparent);
+  transform: scale(1.04);
+}
+.hlr-bkey-lbl {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hlr-bkey-st {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 8px;
+  color: #94a3b8;
+  margin-top: 1px;
+}
+.hlr-bridge-key.is-firing .hlr-bkey-lbl,
+.hlr-bridge-key.is-firing .hlr-bkey-st {
+  color: #030712 !important;
+}
+.hlr-bkey-bar {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  margin-top: 3px;
+}
+.hlr-bkey-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--glow-col, #22c55e);
+  opacity: 0.5;
+}
+.hlr-bridge-key.is-firing .hlr-bkey-bar > span {
+  opacity: 1;
+  background: #030712;
+}
+.hlr-bridge-key.is-off .hlr-bkey-bar > span {
+  opacity: 0;
+}

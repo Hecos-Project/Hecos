@@ -157,9 +157,11 @@
                             onchange="window.companionToggleRule('${esc(topic)}', this.checked)">
                         <span class="slider"></span>
                     </label>
+                    <span class="cmp-live-led ${r.enabled ? 'is-armed' : ''}" data-live-led="${esc(topic)}" title="${r.enabled ? 'Armed — waiting for trigger' : 'Disabled (Off)'}"></span>
                     <strong>${esc(title)}</strong>
                     <code style="font-size:0.74rem; color:var(--muted);">${esc(topic)}</code>
                     <span class="cmp-sev-badge cmp-sev-${esc(sev)}">${esc(sev)}</span>
+                    <span class="cmp-last-fired-pill" data-live-pill="${esc(topic)}" style="display:none;"></span>
                     ${badgesHtml}
                 </div>
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -244,6 +246,7 @@
                         onclick="event.stopPropagation(); window.companionToggleRuleCategory('${esc(grp.id)}')">
                         <i class="fas ${isOpen ? 'fa-minus-circle' : 'fa-plus-circle'}"></i>
                     </button>
+                    <span class="cmp-cat-live-led ${allOn ? 'is-armed' : (stats.enabledCount > 0 ? 'is-partial' : '')}" data-cat-led="${esc(grp.id)}" title="${stats.enabledCount}/${stats.total} armed"></span>
                     <span class="cmp-cat-label" style="color:${esc(catColor)};">
                         <i class="fas ${esc(catIcon)}"></i> ${esc(catTitle)}
                     </span>
@@ -411,11 +414,22 @@
         });
     };
 
+    function _broadcastCmpRulesChanged() {
+        try {
+            if (typeof BroadcastChannel !== 'undefined') {
+                const ch = new BroadcastChannel('hecos_companion_sync');
+                ch.postMessage({ type: 'rules_changed', source: 'companion', ts: Date.now() });
+                ch.close();
+            }
+        } catch (_) {}
+    }
+
     window.companionToggleRule = function (topic, enabled) {
         const cfg = NS.getConfig && NS.getConfig();
         if (!cfg || !cfg.rules || !cfg.rules[topic]) return;
         cfg.rules[topic].enabled = Boolean(enabled);
         NS.syncRulesUI();
+        _broadcastCmpRulesChanged();
         window.companionSaveConfig();
     };
 

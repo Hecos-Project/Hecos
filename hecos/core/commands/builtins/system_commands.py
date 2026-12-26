@@ -339,7 +339,7 @@ CORE_COMMANDS: List[Dict[str, Any]] = [
     {
         "id": "help",
         "aliases": ["/help", "/?", "/comandi"],
-        "description": "Mostra tutti i comandi slash disponibili",
+        "description": "Show all available slash commands",
         "usage": "/help",
         "example": "/help",
         "icon": "📋",
@@ -352,7 +352,7 @@ CORE_COMMANDS: List[Dict[str, Any]] = [
     {
         "id": "zz_author",
         "aliases": ["/copyright", "/author", "/credits"],
-        "description": "Mostra le informazioni sull'autore e licenza di Hecos",
+        "description": "Show Hecos author and license information",
         "usage": "/copyright",
         "example": "/copyright",
         "icon": "🔏",
@@ -365,7 +365,7 @@ CORE_COMMANDS: List[Dict[str, Any]] = [
     {
         "id": "status",
         "aliases": ["/status", "/info"],
-        "description": "Mostra lo stato del sistema (modello, plugin, RAM)",
+        "description": "Show system status (model, plugins, RAM)",
         "usage": "/status",
         "example": "/status",
         "icon": "🖥️",
@@ -378,7 +378,7 @@ CORE_COMMANDS: List[Dict[str, Any]] = [
     {
         "id": "clear",
         "aliases": ["/clear", "/pulisci", "/reset"],
-        "description": "Cancella la cronologia della conversazione corrente",
+        "description": "Clear the current conversation history",
         "usage": "/clear",
         "example": "/clear",
         "icon": "🗑️",
@@ -391,8 +391,8 @@ CORE_COMMANDS: List[Dict[str, Any]] = [
     {
         "id": "config_get",
         "aliases": ["/config get"],
-        "description": "Legge un valore di configurazione (dot-notation)",
-        "usage": "/config get <chiave>",
+        "description": "Read a configuration value (dot-notation)",
+        "usage": "/config get <key>",
         "example": "/config get ai.model",
         "icon": "🔍",
         "category": "CORE",
@@ -403,8 +403,8 @@ CORE_COMMANDS: List[Dict[str, Any]] = [
     {
         "id": "config_set",
         "aliases": ["/config set"],
-        "description": "Imposta un valore di configurazione (solo RAM)",
-        "usage": "/config set <chiave> <valore>",
+        "description": "Set a configuration value (RAM only)",
+        "usage": "/config set <key> <value>",
         "example": "/config set ai.model gemini/gemini-2.0-flash",
         "icon": "⚙️",
         "category": "CORE",
@@ -415,7 +415,7 @@ CORE_COMMANDS: List[Dict[str, Any]] = [
     {
         "id": "reload",
         "aliases": ["/reload", "/reload_commands"],
-        "description": "Ricarica il registro dei comandi slash",
+        "description": "Reload the slash command registry",
         "usage": "/reload",
         "example": "/reload",
         "icon": "🔄",
