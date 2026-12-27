@@ -1,0 +1,61 @@
+id: example_morning_briefing
+name: "Morning Briefing (Weather & Calendar)"
+description: "Daily briefing that reads the time, checks the Weather Pro and Calendar packages (notifying you if missing or auto-installing if switched to auto_install), and announces your morning summary."
+group: Examples
+tags: [example, daily, weather, calendar]
+enabled: true
+trigger:
+  type: manual
+pipeline:
+  - id: start_1
+    action: CONTROL__start
+  - id: get_time
+    action: EXECUTOR__get_time
+    output_as: current_time
+    depends_on: [start_1]
+  - id: ensure_weather
+    action: PACKAGE__ensure
+    params:
+      package_id: weather_pro
+      mode: notify
+      announce_missing: true
+    output_as: weather_pkg
+    depends_on: [start_1]
+  - id: fetch_weather
+    action: WEATHER_PRO__get_current_weather
+    params:
+      city: ""
+      on_timeout_continue: true
+    output_as: weather_report
+    depends_on:
+      - node: ensure_weather
+        branch: true_branch
+  - id: ensure_calendar
+    action: PACKAGE__ensure
+    params:
+      package_id: calendar
+      mode: notify
+      announce_missing: true
+    output_as: calendar_pkg
+    depends_on: [start_1]
+  - id: fetch_events
+    action: CALENDAR__list_events
+    params:
+      n: 5
+      on_timeout_continue: true
+    output_as: calendar_events
+    depends_on:
+      - node: ensure_calendar
+        branch: true_branch
+  - id: sync_briefing
+    action: LOGIC__delay
+    params:
+      seconds: 0.2
+    depends_on: [get_time, ensure_weather, ensure_calendar]
+  - id: speak_briefing
+    action: COMPANION__announce
+    params:
+      message: "Good morning! It is {{ current_time }}. Weather: {{ weather_report or weather_pkg.message }}. Upcoming events: {{ calendar_events or calendar_pkg.message }}"
+      severity: info
+      channels: [voice_tts, webui_toast, webui_chat]
+    depends_on: [sync_briefing]

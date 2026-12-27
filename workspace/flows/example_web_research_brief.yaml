@@ -1,0 +1,55 @@
+id: example_web_research_brief
+name: "Web Research Brief (Net Search + AI)"
+description: "Asks for a topic, checks if the Net Search package is active, fetches live web results, optionally summarizes them with AI, and posts the brief to chat and voice."
+group: Examples
+tags: [example, research, netsearch, ai]
+enabled: true
+trigger:
+  type: manual
+pipeline:
+  - id: start_1
+    action: CONTROL__start
+  - id: ask_topic
+    action: USER__ask_input
+    params:
+      prompt: "What topic would you like me to research?"
+      speak: true
+      timeout_seconds: 45
+      on_timeout_continue: true
+    output_as: topic
+    depends_on: [start_1]
+  - id: ensure_netsearch
+    action: PACKAGE__ensure
+    params:
+      package_id: net_search
+      mode: notify
+      announce_missing: true
+    output_as: search_pkg
+    depends_on: [ask_topic]
+  - id: run_search
+    action: NETSEARCH__web_search
+    params:
+      query: "{{ topic or 'latest technology news' }}"
+      max_results: 5
+      timeout_seconds: 20
+      on_timeout_continue: true
+    output_as: search_results
+    depends_on:
+      - node: ensure_netsearch
+        branch: true_branch
+  - id: summarize_results
+    action: AI__prompt
+    params:
+      prompt: "Summarize these web search results for '{{ topic or 'latest technology news' }}' in 3 short bullet points:\n{{ search_results }}"
+      save_to_chat: true
+      timeout_seconds: 25
+      on_timeout_continue: true
+    output_as: brief
+    depends_on: [run_search]
+  - id: publish_brief
+    action: COMPANION__announce
+    params:
+      message: "Research brief on '{{ topic or 'latest technology news' }}': {{ brief if (brief and 'timeout' not in (brief | string | lower)) else search_results }}"
+      severity: info
+      channels: [webui_toast, webui_chat]
+    depends_on: [summarize_results]

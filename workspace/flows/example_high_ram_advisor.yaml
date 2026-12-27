@@ -1,0 +1,66 @@
+id: example_high_ram_advisor
+name: "High RAM Alert + AI Advisor"
+description: "Watches system RAM usage, reads Hecos Dashboard metrics & AI backend status, asks the AI for a brief recommendation (safe fallback offline), and alerts you across channels."
+group: Examples
+tags: [example, system, monitoring, ai]
+enabled: false
+trigger:
+  type: metric_watch
+  metric: ram_pct
+  operator: gte
+  threshold: 85
+pipeline:
+  - id: start_1
+    action: CONTROL__start
+  - id: alert_sound
+    action: AUDIO__play_alarm
+    params:
+      sound: Default_System_Alert.mp3
+      timeout_seconds: 4
+      on_timeout_continue: true
+    depends_on: [start_1]
+  - id: sys_metrics
+    action: DASHBOARD__get_system_resources
+    output_as: sys_info
+    params:
+      on_timeout_continue: true
+    depends_on: [alert_sound]
+  - id: backend_status
+    action: DASHBOARD__get_backend_status
+    output_as: ai_backend_info
+    params:
+      on_timeout_continue: true
+    depends_on: [alert_sound]
+  - id: ai_advice
+    action: AI__prompt
+    params:
+      prompt: "RAM usage crossed 85%. System snapshot: {{ sys_info }}. Give one short practical tip to free memory."
+      save_to_chat: true
+      timeout_seconds: 20
+      on_timeout_continue: true
+    output_as: advice
+    depends_on: [sys_metrics, backend_status]
+  - id: check_advice
+    action: LOGIC__if_else
+    params:
+      branches:
+        - "{{ advice is defined and (advice | string | trim) != '' and 'timeout' not in (advice | string | lower) and 'error' not in (advice | string | lower) }}"
+    depends_on: [ai_advice]
+  - id: notify_with_ai
+    action: COMPANION__announce
+    params:
+      message: "High RAM Alert! {{ advice }}"
+      severity: important
+      channels: [voice_tts, webui_toast, webui_chat]
+    depends_on:
+      - node: check_advice
+        branch: branch_0
+  - id: notify_basic
+    action: COMPANION__announce
+    params:
+      message: "High RAM Alert (85%+). Consider closing unused browser tabs or heavy apps."
+      severity: important
+      channels: [voice_tts, webui_toast, webui_chat]
+    depends_on:
+      - node: check_advice
+        branch: false_branch

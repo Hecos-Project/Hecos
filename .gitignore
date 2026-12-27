@@ -217,8 +217,13 @@ workspace/*
 !workspace/.gitkeep
 !workspace/flows/
 workspace/flows/*
-!workspace/flows/morning_routine_01.yaml
 !workspace/flows/onboarding.yaml
+!workspace/flows/example_morning_briefing.yaml
+!workspace/flows/example_pomodoro_focus.yaml
+!workspace/flows/example_daily_habit_tracker.yaml
+!workspace/flows/example_high_ram_advisor.yaml
+!workspace/flows/example_voice_keyword_guard.yaml
+!workspace/flows/example_web_research_brief.yaml
 !workspace/flows/.gitkeep
 
 # ── HPM Packages: Default-Deny Core Whitelists ────────────────────────────────

@@ -1,0 +1,77 @@
+id: example_pomodoro_focus
+name: "Focus Timer & Reminder"
+description: "Choose a focus session (quick 10s test, short 5m, or focus 25m). Runs a countdown timer, optionally logs a real Hecos Reminder if installed, and alerts you when done."
+group: Examples
+tags: [example, productivity, timer, reminder]
+enabled: true
+trigger:
+  type: manual
+pipeline:
+  - id: start_1
+    action: CONTROL__start
+  - id: ask_mode
+    action: USER__ask_input
+    params:
+      prompt: "Choose session length: quick (10s test), short (5m), or focus (25m)."
+      speak: true
+      timeout_seconds: 30
+      on_timeout_continue: true
+    output_as: session_mode
+    depends_on: [start_1]
+  - id: route_mode
+    action: LOGIC__if_else
+    params:
+      branches:
+        - "'short' in ((session_mode or '') | lower)"
+        - "'focus' in ((session_mode or '') | lower)"
+    depends_on: [ask_mode]
+  - id: ensure_reminder_short
+    action: PACKAGE__ensure
+    params:
+      package_id: reminder
+      mode: notify
+      announce_missing: true
+    depends_on:
+      - node: route_mode
+        branch: branch_0
+  - id: set_rem_short
+    action: REMINDER__set_reminder
+    params:
+      title: "Short break finished — back to work!"
+      when: "in 5 minutes"
+    depends_on:
+      - node: ensure_reminder_short
+        branch: true_branch
+  - id: ensure_reminder_focus
+    action: PACKAGE__ensure
+    params:
+      package_id: reminder
+      mode: notify
+      announce_missing: true
+    depends_on:
+      - node: route_mode
+        branch: branch_1
+  - id: set_rem_focus
+    action: REMINDER__set_reminder
+    params:
+      title: "Focus session complete — take a 5-minute break!"
+      when: "in 25 minutes"
+    depends_on:
+      - node: ensure_reminder_focus
+        branch: true_branch
+  - id: quick_timer
+    action: LOGIC__timer
+    params:
+      timer_id: quick_focus_demo
+      seconds: 10
+      mode: wait
+    depends_on:
+      - node: route_mode
+        branch: false_branch
+  - id: quick_done
+    action: COMPANION__announce
+    params:
+      message: "Quick focus test finished! Time for a stretch."
+      severity: important
+      channels: [voice_tts, webui_toast, webui_chat]
+    depends_on: [quick_timer]

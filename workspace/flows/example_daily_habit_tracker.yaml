@@ -1,0 +1,75 @@
+id: example_daily_habit_tracker
+name: Daily Habit Tracker (Lists & Counter)
+description: Daily counter using persistent global variables that survive restarts,
+  and logs each check-in to a real Hecos List via the Lists Manager package.
+group: Examples
+tags:
+- example
+- daily
+- lists
+- variables
+enabled: false
+trigger:
+  type: cron
+  expression: 0 9 * * *
+pipeline:
+- id: start_1
+  action: CONTROL__start
+- id: load_streak
+  action: LOGIC__get_global
+  params:
+    key: daily_habit_streak
+    default: 0
+  output_as: prev_streak
+  depends_on:
+  - start_1
+- id: calc_streak
+  action: LOGIC__set_variable
+  params:
+    name: current_streak
+    value: '{{ (prev_streak | int) + 1 }}'
+  depends_on:
+  - load_streak
+- id: save_streak
+  action: LOGIC__set_global
+  params:
+    key: daily_habit_streak
+    value: '{{ current_streak }}'
+  depends_on:
+  - calc_streak
+- id: format_entry
+  action: LOGIC__template
+  params:
+    template: Day {{ current_streak }} completed
+    output_as: habit_entry
+  depends_on:
+  - save_streak
+- id: ensure_lists
+  action: PACKAGE__ensure
+  params:
+    package_id: lists
+    mode: notify
+    announce_missing: true
+  depends_on:
+  - format_entry
+- id: add_to_habit_list
+  action: LISTS__add_to_list
+  params:
+    list_name: Daily Habits
+    items: '{{ habit_entry }}'
+  depends_on:
+  - node: ensure_lists
+    branch: true_branch
+- id: notify_streak
+  action: COMPANION__announce
+  params:
+    message: 'Habit check-in recorded! Current streak: Day {{ current_streak }}.'
+    severity: info
+    channels:
+    - webui_toast
+    - webui_chat
+  depends_on:
+  - format_entry
+_meta:
+  created_at: '2026-12-27T08:49:49.574737'
+  updated_at: '2026-12-27T08:52:10.830188'
