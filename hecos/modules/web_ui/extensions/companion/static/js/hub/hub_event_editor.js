@@ -9,6 +9,34 @@
     let _editingTopic = null;
     let _editingMeta = null;
 
+    window.companionAddConditionRow = function (cond) {
+        const host = document.getElementById('cmp-ev-flt-extra-rows');
+        if (!host) return;
+        const c = (cond && typeof cond === 'object') ? cond : {};
+        const row = document.createElement('div');
+        row.className = 'cmp-ev-flt-extra-row';
+        row.style.cssText = 'display:grid; grid-template-columns:1fr 130px 1.4fr auto; gap:8px; align-items:center;';
+        const esc = NS.escHtml || ((x) => String(x));
+        const opVal = String(c.operator || 'contains').toLowerCase();
+        const opts = [
+            ['contains', 'contains'],
+            ['equals', 'equals'],
+            ['not_contains', 'does not contain'],
+            ['gte', '&gt;= (number)'],
+            ['lte', '&lt;= (number)'],
+            ['gt', '&gt; (number)'],
+            ['lt', '&lt; (number)'],
+        ].map(([v, lbl]) => `<option value="${v}"${v === opVal ? ' selected' : ''}>${lbl}</option>`).join('');
+        row.innerHTML = `
+            <input type="text" class="cmp-ev-flt-x-field" list="cmp-ev-payload-fields-dl" placeholder="Payload field" value="${esc(c.field || '')}">
+            <select class="cmp-ev-flt-x-op">${opts}</select>
+            <input type="text" class="cmp-ev-flt-x-value" placeholder="Value (CSV supported)" value="${esc(c.value !== undefined ? String(c.value) : '')}">
+            <button type="button" class="btn btn-sm btn-secondary" title="Remove condition" onclick="this.parentElement.remove();" style="padding:4px 8px;">
+                <i class="fas fa-times"></i>
+            </button>`;
+        host.appendChild(row);
+    };
+
     function suggestDuplicateTopic(srcTopic) {
         const catalog = (NS.getCatalog && NS.getCatalog()) || {};
         const base = String(srcTopic || 'event').toLowerCase().replace(/^custom\./, '').replace(/[^a-z0-9_]+/g, '_').slice(0, 44);
@@ -93,6 +121,16 @@
         setVal('cmp-ev-trigger-type', srcMeta ? (srcMeta.trigger_type || 'manual') : 'bus_event');
         setVal('cmp-ev-precision-mode', (srcRule && srcRule.precision_mode) || '');
         setVal('cmp-ev-cooldown', (srcRule && srcRule.cooldown_sec !== undefined) ? srcRule.cooldown_sec : 300);
+        setVal('cmp-ev-debounce', (srcRule && srcRule.debounce_sec !== undefined) ? srcRule.debounce_sec : 0);
+        setVal('cmp-ev-timer', (srcRule && srcRule.timer_sec !== undefined) ? srcRule.timer_sec : 0);
+        setVal('cmp-ev-tw-start', (srcRule && srcRule.time_window_start) || '');
+        setVal('cmp-ev-tw-end', (srcRule && srcRule.time_window_end) || '');
+        const twDays = (srcRule && Array.isArray(srcRule.time_window_days)) ? srcRule.time_window_days.map(String) : [];
+        document.querySelectorAll('.cmp-ev-tw-day-pill').forEach((btn) => {
+            const on = twDays.includes(btn.dataset.evTwDay);
+            btn.classList.toggle('is-active', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
 
         const enCb = document.getElementById('cmp-ev-enabled');
         if (enCb) enCb.checked = srcRule ? Boolean(srcRule.enabled) : true;
@@ -113,9 +151,21 @@
         const mf = (srcRule && srcRule.match_filter && Object.keys(srcRule.match_filter).length)
             ? srcRule.match_filter
             : ((srcMeta && srcMeta.match_filter) || {});
-        setVal('cmp-ev-flt-field', mf.field || '');
-        setVal('cmp-ev-flt-op', mf.operator || 'contains');
-        setVal('cmp-ev-flt-value', mf.value !== undefined ? String(mf.value) : '');
+        const extraHost = document.getElementById('cmp-ev-flt-extra-rows');
+        if (extraHost) extraHost.innerHTML = '';
+        if (Array.isArray(mf.conditions) && mf.conditions.length) {
+            setVal('cmp-ev-flt-logic', String(mf.logic || 'AND').toUpperCase() === 'OR' ? 'OR' : 'AND');
+            const first = mf.conditions[0] || {};
+            setVal('cmp-ev-flt-field', first.field || '');
+            setVal('cmp-ev-flt-op', first.operator || 'contains');
+            setVal('cmp-ev-flt-value', first.value !== undefined ? String(first.value) : '');
+            mf.conditions.slice(1).forEach((c) => window.companionAddConditionRow(c));
+        } else {
+            setVal('cmp-ev-flt-logic', 'AND');
+            setVal('cmp-ev-flt-field', mf.field || '');
+            setVal('cmp-ev-flt-op', mf.operator || 'contains');
+            setVal('cmp-ev-flt-value', mf.value !== undefined ? String(mf.value) : '');
+        }
 
         const exAct = (srcRule && srcRule.execution_action) || (srcMeta && srcMeta.execution_action) || 'none';
         const exMode = (srcRule && srcRule.execution_mode) || (srcMeta && srcMeta.execution_mode) || 'after_append';

@@ -126,6 +126,35 @@ def _invoke_execution_action(
         return {"ok": False, "action": exec_act, "error": str(exc), "markdown": f"⚠️ Action `{exec_act}` failed: {exc}"}
 
 
+def _arm_rule_timer_if_configured(event_type: str, decision: Any, *, dry_run: bool) -> None:
+    """Optional non-blocking rearm/auto-off countdown synced with Flows timer registry."""
+    if dry_run:
+        return
+    rule = getattr(decision, "rule", None)
+    timer_sec = float(getattr(rule, "timer_sec", 0) or 0) if rule is not None else 0.0
+    if timer_sec <= 0:
+        return
+    try:
+        from hecos.modules.flows.core_logic.engine.temporal_handlers import handle_timer
+        handle_timer(
+            {
+                "id": f"cmp_timer_{event_type}",
+                "params": {
+                    "timer_id": f"cmp_rule:{event_type}",
+                    "seconds": timer_sec,
+                    "mode": "restart",
+                    "event_topic": "companion.rule.timer_expired",
+                },
+            },
+            {"_flow_id": f"companion:{event_type}"},
+            f"cmp_{event_type}",
+            lambda *a, **kw: None,
+        )
+        logger.debug(f"[PROACTIVE] Armed rule timer cmp_rule:{event_type} for {timer_sec}s.")
+    except Exception as exc:
+        logger.debug(f"[PROACTIVE] Could not arm rule timer for '{event_type}': {exc}")
+
+
 def _get_live_tracker():
     try:
         from hecos.core.proactive.live_activity import get_live_activity_tracker
@@ -295,6 +324,8 @@ def execute_event_pipeline(
                     duration_ms=int((time.perf_counter() - t0) * 1000),
                     cooldown_sec=cooldown_sec if status_lbl == "delivered" else 0.0,
                 )
+            if status_lbl == "delivered":
+                _arm_rule_timer_if_configured(event_type, decision, dry_run=dry_run)
             res = {
                 "ok": bool(exec_res.get("ok", True)),
                 "delivered": True,
@@ -435,6 +466,7 @@ def execute_event_pipeline(
         with engine._lock:
             engine._stats["delivered"] += 1
             engine._last_result = res
+        _arm_rule_timer_if_configured(event_type, decision, dry_run=dry_run)
         if tracker is not None:
             tracker.record_end(
                 kind="companion", topic=event_type, label=ev_label, group=ev_group,

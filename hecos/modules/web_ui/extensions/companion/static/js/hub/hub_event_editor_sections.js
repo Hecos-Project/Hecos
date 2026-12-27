@@ -171,8 +171,19 @@
             </div>
 
             <div class="cmp-field full-span" id="cmp-ev-row-filter" style="padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--bg3);">
-                <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--accent); margin-bottom:6px;">
-                    <i class="fas fa-filter"></i> Condition Filter (Optional — Trigger Only If...)
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+                    <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--accent);">
+                        <i class="fas fa-filter"></i> Condition Filter (Optional — Trigger Only If...)
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <select id="cmp-ev-flt-logic" title="How multiple conditions are combined" style="font-size:11px; padding:2px 6px; width:auto;">
+                            <option value="AND">ALL (AND)</option>
+                            <option value="OR">ANY (OR)</option>
+                        </select>
+                        <button type="button" class="btn btn-sm btn-secondary" style="font-size:11px; padding:2px 8px;" onclick="window.companionAddConditionRow && window.companionAddConditionRow()">
+                            <i class="fas fa-plus"></i> Add Condition
+                        </button>
+                    </div>
                 </div>
                 <datalist id="cmp-ev-payload-fields-dl"></datalist>
                 <div style="display:grid; grid-template-columns:1fr 130px 1.4fr; gap:8px; align-items:end;">
@@ -188,6 +199,8 @@
                             <option value="not_contains">does not contain</option>
                             <option value="gte">&gt;= (number)</option>
                             <option value="lte">&lt;= (number)</option>
+                            <option value="gt">&gt; (number)</option>
+                            <option value="lt">&lt; (number)</option>
                         </select>
                     </div>
                     <div class="cmp-field" style="margin:0;">
@@ -195,6 +208,7 @@
                         <input type="text" id="cmp-ev-flt-value" placeholder="e.g. cat, gatto or montagne, mountain">
                     </div>
                 </div>
+                <div id="cmp-ev-flt-extra-rows" style="display:flex; flex-direction:column; gap:6px; margin-top:8px;"></div>
             </div>`;
     }
 
@@ -317,6 +331,43 @@
             <div class="cmp-field">
                 <label for="cmp-ev-cooldown">Cooldown (seconds) ${tipIcon('Minimum delay before this rule can fire again (0 = no per-rule cooldown).', 'Cooldown')}</label>
                 <input type="number" id="cmp-ev-cooldown" min="0" max="86400" value="300">
+            </div>
+
+            <div class="cmp-field full-span" style="padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:rgba(0,0,0,0.2);">
+                <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--accent); margin-bottom:8px;">
+                    <i class="fas fa-clock"></i> Timing &amp; Schedule Gate (Optional — Synced with Flows)
+                </div>
+                <div class="cmp-form-grid">
+                    <div class="cmp-field" style="margin:0;">
+                        <label>Active Time Window ${tipIcon('Only fire between these hours (supports overnight ranges like 22:00 to 07:00). Leave blank for 24/7.', 'Time Window')}</label>
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <input type="time" id="cmp-ev-tw-start">
+                            <span style="color:var(--muted); font-size:11px;">to</span>
+                            <input type="time" id="cmp-ev-tw-end">
+                            <button type="button" class="btn btn-sm btn-secondary" title="Clear time window (24/7)"
+                                onclick="document.getElementById('cmp-ev-tw-start').value=''; document.getElementById('cmp-ev-tw-end').value='';">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="cmp-field" style="margin:0;">
+                        <label for="cmp-ev-debounce">Stabilize / Debounce (sec) ${tipIcon('Ignore sensor spikes / rapid bounces shorter than this duration.', 'Debounce')}</label>
+                        <input type="number" id="cmp-ev-debounce" min="0" max="600" value="0">
+                    </div>
+                    <div class="cmp-field" style="margin:0;">
+                        <label for="cmp-ev-timer">Auto-Off / Rearm Timer (sec) ${tipIcon('Optional non-blocking countdown timer paired with this rule (0 = disabled).', 'Auto-Off Timer')}</label>
+                        <input type="number" id="cmp-ev-timer" min="0" max="86400" value="0">
+                    </div>
+                    <div class="cmp-field" style="margin:0;">
+                        <label>Allowed Days (none = Every Day)</label>
+                        <div class="cmp-channels-row" id="cmp-ev-tw-days-wrap">
+                            ${WEEKDAYS.map((d) =>
+                                `<button type="button" class="cmp-ch-pill cmp-ev-tw-day-pill" data-ev-tw-day="${d.id}" aria-pressed="false"
+                                    onclick="this.classList.toggle('is-active'); this.setAttribute('aria-pressed', this.classList.contains('is-active') ? 'true' : 'false');">${d.label}</button>`
+                            ).join('')}
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div class="cmp-field full-span" id="cmp-ev-row-placeholders" style="display:none;">

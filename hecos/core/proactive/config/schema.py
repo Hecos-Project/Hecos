@@ -90,6 +90,10 @@ class RuleConfig(BaseModel):
     min_outage_sec: int = Field(default=0, ge=0, le=3600)
     stabilization_sec: int = Field(default=0, ge=0, le=120)
     cooldown_sec: int = Field(default=60, ge=0, le=86400)
+    timer_sec: int = Field(default=0, ge=0, le=86400)  # Optional non-blocking auto-off / rearm timer (0 = disabled)
+    time_window_start: str = ""  # Optional per-rule HH:MM window start (supports overnight wrap)
+    time_window_end: str = ""    # Optional per-rule HH:MM window end
+    time_window_days: List[str] = Field(default_factory=list)  # Optional weekday filter (mon..sun)
     channels: List[str] = Field(default_factory=lambda: ["voice_tts", "webui_toast"])
     auto_action: str = ""
     style_mode: Optional[str] = None  # None = inherit default_style_mode

@@ -113,11 +113,13 @@ class PolicyEvaluator:
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._last_rule_ts: Dict[str, float] = {}
+        self._last_rule_hit_ts: Dict[str, float] = {}
         self._last_voice_ts: float = 0.0
 
     def reset_cooldowns(self) -> None:
         with self._lock:
             self._last_rule_ts.clear()
+            self._last_rule_hit_ts.clear()
             self._last_voice_ts = 0.0
 
     def evaluate(
@@ -207,6 +209,18 @@ class PolicyEvaluator:
         if not ignore_rule_disabled and SEVERITY_RANK.get(rule_sev, 0) < SEVERITY_RANK.get(eff_min_sev, 0):
             return PolicyDecision(False, f"below_min_severity:{eff_min_sev}", event_type, rule_sev, eff_profile, rule=rule)
 
+        # Per-rule active time window & weekday gate (reuses Flows temporal_handlers helper)
+        tw_start = str(getattr(rule, "time_window_start", "") or "").strip()
+        tw_end = str(getattr(rule, "time_window_end", "") or "").strip()
+        tw_days = list(getattr(rule, "time_window_days", None) or [])
+        if not ignore_rule_disabled and ((tw_start and tw_end) or tw_days):
+            try:
+                from hecos.modules.flows.core_logic.engine.temporal_handlers import is_now_in_time_window
+                if not is_now_in_time_window(tw_start, tw_end, tw_days, now=now_dt):
+                    return PolicyDecision(False, "outside_time_window", event_type, rule_sev, eff_profile, rule=rule)
+            except Exception:
+                pass
+
         if eff_profile == "teletraan" and not (isinstance(ov, dict) and ov.get("style_mode")):
             rule_style = "template_fast"
 
@@ -228,6 +242,13 @@ class PolicyEvaluator:
         eff_exec_action, eff_exec_params, eff_exec_mode, eff_suppress_empty = resolve_execution_spec(rule, ev_def)
 
         with self._lock:
+            debounce_sec = float(getattr(rule, "debounce_sec", 0) or 0)
+            if not ignore_cooldowns and debounce_sec > 0:
+                last_hit = self._last_rule_hit_ts.get(event_type)
+                if last_hit is not None and (ts - last_hit) < debounce_sec:
+                    remaining_db = max(1, int(debounce_sec - (ts - last_hit)))
+                    return PolicyDecision(False, f"rule_debounced:{remaining_db}s", event_type, rule_sev, eff_profile, rule=rule)
+
             if not ignore_cooldowns and rule.cooldown_sec > 0:
                 last_ts = self._last_rule_ts.get(event_type)
                 if last_ts is not None and (ts - last_ts) < rule.cooldown_sec:
@@ -260,6 +281,7 @@ class PolicyEvaluator:
                 return PolicyDecision(False, "no_active_channels_after_guards", event_type, rule_sev, eff_profile, rule=rule)
 
             if not ignore_cooldowns:
+                self._last_rule_hit_ts[event_type] = ts
                 self._last_rule_ts[event_type] = ts
                 if "voice_tts" in eff_channels:
                     self._last_voice_ts = ts

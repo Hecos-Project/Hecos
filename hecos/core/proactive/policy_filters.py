@@ -13,21 +13,15 @@ ALLOWED_EXECUTION_MODES = ("after_append", "before_context", "silent_only")
 TECH_CATEGORIES = ("system", "security", "network", "ecosystem", "vision")
 
 
-def evaluate_match_filter(match_filter: Any, payload: Any) -> bool:
-    """
-    Evaluate optional rule condition `{field, operator, value}` against an event payload.
-    Supports CSV alternatives for string checks (e.g. 'cat, gatto' or 'montagne, mountain').
-    Returns True if no active filter is configured.
-    """
-    if not isinstance(match_filter, dict):
+def _evaluate_single_condition(cond: Any, payload: Dict[str, Any]) -> bool:
+    if not isinstance(cond, dict):
         return True
-    field_name = str(match_filter.get("field") or "").strip()
-    raw_val = match_filter.get("value")
+    field_name = str(cond.get("field") or "").strip()
+    raw_val = cond.get("value")
     if not field_name or raw_val is None or str(raw_val).strip() == "":
         return True
-    op = str(match_filter.get("operator") or "contains").strip().lower()
-    pl = payload if isinstance(payload, dict) else {}
-    actual_raw = pl.get(field_name)
+    op = str(cond.get("operator") or "contains").strip().lower()
+    actual_raw = payload.get(field_name)
     if actual_raw is None:
         return op == "not_contains"
 
@@ -54,6 +48,37 @@ def evaluate_match_filter(match_filter: Any, payload: Any) -> bool:
     if op == "not_contains":
         return all(t not in actual_txt for t in terms)
     return any(t in actual_txt for t in terms)
+
+
+def evaluate_match_filter(match_filter: Any, payload: Any) -> bool:
+    """
+    Evaluate optional rule condition against an event payload.
+    Supports both:
+      - Legacy single condition: `{field, operator, value}`
+      - Multi-condition group:   `{logic: "AND"|"OR", conditions: [{field, operator, value}, ...]}`
+    Supports CSV alternatives for string checks (e.g. 'cat, gatto' or 'montagne, mountain').
+    Returns True if no active filter is configured.
+    """
+    if not isinstance(match_filter, dict):
+        return True
+    pl = payload if isinstance(payload, dict) else {}
+
+    conditions = match_filter.get("conditions")
+    if isinstance(conditions, list):
+        active = [
+            c for c in conditions
+            if isinstance(c, dict)
+            and str(c.get("field") or "").strip()
+            and c.get("value") is not None
+            and str(c.get("value")).strip() != ""
+        ]
+        if not active:
+            return True
+        logic = str(match_filter.get("logic") or "AND").strip().upper()
+        results = [_evaluate_single_condition(c, pl) for c in active]
+        return any(results) if logic == "OR" else all(results)
+
+    return _evaluate_single_condition(match_filter, pl)
 
 
 def resolve_precision_mode(rule: Any, eff_cfg: Any, cat_id: str, rule_sev: str) -> str:

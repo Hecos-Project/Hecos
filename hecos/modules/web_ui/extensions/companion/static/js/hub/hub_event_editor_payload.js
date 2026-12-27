@@ -127,7 +127,23 @@
             const fltField = getVal('cmp-ev-flt-field');
             const fltOp = getVal('cmp-ev-flt-op') || 'contains';
             const fltVal = getVal('cmp-ev-flt-value');
-            const matchFilter = (fltField && fltVal) ? { field: fltField, operator: fltOp, value: fltVal } : {};
+            const activeConds = [];
+            if (fltField && fltVal) {
+                activeConds.push({ field: fltField, operator: fltOp, value: fltVal });
+            }
+            document.querySelectorAll('.cmp-ev-flt-extra-row').forEach((row) => {
+                const xf = (row.querySelector('.cmp-ev-flt-x-field')?.value || '').trim();
+                const xo = (row.querySelector('.cmp-ev-flt-x-op')?.value || 'contains').trim();
+                const xv = (row.querySelector('.cmp-ev-flt-x-value')?.value || '').trim();
+                if (xf && xv) activeConds.push({ field: xf, operator: xo, value: xv });
+            });
+            let matchFilter = {};
+            if (activeConds.length === 1) {
+                matchFilter = activeConds[0];
+            } else if (activeConds.length > 1) {
+                const fltLogic = (getVal('cmp-ev-flt-logic') || 'AND').toUpperCase() === 'OR' ? 'OR' : 'AND';
+                matchFilter = { logic: fltLogic, conditions: activeConds };
+            }
 
             const tplText = getVal('cmp-ev-template');
             const templates = tplText ? { en: tplText, it: tplText, es: tplText } : {};
@@ -171,6 +187,11 @@
                         enabled: enabledFlag,
                         severity,
                         cooldown_sec: cooldown,
+                        debounce_sec: Math.max(0, Math.min(600, parseInt(getVal('cmp-ev-debounce') || '0', 10) || 0)),
+                        timer_sec: Math.max(0, Math.min(86400, parseInt(getVal('cmp-ev-timer') || '0', 10) || 0)),
+                        time_window_start: getVal('cmp-ev-tw-start'),
+                        time_window_end: getVal('cmp-ev-tw-end'),
+                        time_window_days: Array.from(document.querySelectorAll('.cmp-ev-tw-day-pill.is-active')).map(el => el.dataset.evTwDay).filter(Boolean),
                         channels: selectedChannels.length ? selectedChannels : ['webui_chat'],
                         precision_mode: rawPrec || '',
                         match_filter: matchFilter,
