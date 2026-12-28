@@ -1,0 +1,39 @@
+    <!-- ═══ TAB 1: GRANULAR EVENT RULES MATRIX (DEFAULT OPEN) ═══════════════ -->
+    <div id="cmp-tab-pane-events" class="cmp-tab-pane is-active" data-cmp-pane="events">
+      <div class="cmp-card">
+        <div class="cmp-header-row" style="margin-bottom: 12px;">
+          <div class="cmp-sec-title" style="margin-bottom: 0;">
+            <i class="fas fa-list-check" style="color: var(--accent);"></i>
+            <span>{{ tr_cmp('cmp_sec_rules', 'Granular Event Rules Matrix') }}</span>
+            {{ cmp_tip('Enable/disable individual triggers, choose delivery channels (Chat, Voice, Toast), and pick LLM vs Fast Template style per event. Click the pencil icon on any rule to edit its schedule, context action, directive, or static fallback template.') }}
+          </div>
+          <div class="cmp-rules-head-actions">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionImportEventFile()" title="Import one or more proactive events or Flows from a YAML/JSON file">
+              <i class="fas fa-file-import"></i> Import YAML
+            </button>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionExportAllEvents()" title="Export all custom proactive events as a Flows-compatible YAML bundle">
+              <i class="fas fa-file-export"></i> Export YAML
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="window.companionOpenEventEditor(null)" title="Create a new dynamic proactive event (WHEN -> DO -> NOTIFY)">
+              <i class="fas fa-plus"></i> New Event
+            </button>
+            <div class="global-controls" title="Expand / Collapse All Categories">
+              <button type="button" class="switcher-btn" onclick="window.companionToggleAllCategories(true)" title="Expand All Categories">
+                <i class="fas fa-plus-circle"></i>
+              </button>
+              <button type="button" class="switcher-btn" onclick="window.companionToggleAllCategories(false)" title="Collapse All Categories">
+                <i class="fas fa-minus-circle"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="cmp-live-summary-bar" class="cmp-live-summary-bar" role="status" aria-live="polite">
+          <span class="cmp-lsb-dot" id="cmp-lsb-dot"></span>
+          <span class="cmp-lsb-counts" id="cmp-lsb-counts">Idle · waiting for live activity</span>
+          <span class="cmp-lsb-sep" aria-hidden="true">|</span>
+          <span class="cmp-lsb-ticker" id="cmp-lsb-ticker">All armed rules are listening in real time</span>
+        </div>
+        <div class="cmp-rules-toolbar" id="cmp-rules-toolbar"></div>
+        <div class="cmp-rules-list" id="cmp-rules-list"></div>
+      </div>
+    </div>

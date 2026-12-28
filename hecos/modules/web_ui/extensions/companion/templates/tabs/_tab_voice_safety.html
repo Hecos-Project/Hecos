@@ -1,0 +1,164 @@
+    <!-- ═══ TAB 2: VOICE, IDENTITY & PRIVACY-FIRST FAILOVER ════════════════ -->
+    <div id="cmp-tab-pane-voice_safety" class="cmp-tab-pane" data-cmp-pane="voice_safety">
+      <div class="cmp-tab-stack">
+        <!-- 1. Identity, Severity & Dedicated Preset -->
+        <div class="cmp-card" data-cmp-section="identity">
+          <div class="cmp-sec-head-row">
+            <div class="cmp-sec-title" style="margin-bottom: 0;">
+              <i class="fas fa-sliders" style="color: var(--accent);"></i>
+              <span>{{ tr_cmp('cmp_sec_identity', 'Identity, Severity Filter & Global Preset Delegation') }}</span>
+            </div>
+          </div>
+          <div class="cmp-sec-collapse-body">
+            <p class="cmp-sec-desc">
+              Companion speaks strictly using the Soul &amp; Voice from your active Global Preset (or choose a Dedicated Global Preset below). Use Minimum Event Severity to throttle noisy info alerts whenever needed.
+            </p>
+
+            <div class="cmp-form-grid">
+              <div class="cmp-field">
+                <label for="cmp-min-severity">Minimum Event Severity {{ cmp_tip('Filter out low-priority Info alerts if you only want Important warnings or Critical emergencies.') }}</label>
+                <select id="cmp-min-severity" onchange="window.companionSaveConfig()">
+                  <option value="info">All Events — Info, Important &amp; Critical (Default)</option>
+                  <option value="important">Important &amp; Critical Only (Quiet Info)</option>
+                  <option value="critical">Critical Emergencies Only</option>
+                </select>
+              </div>
+
+              <div class="cmp-field">
+                <label for="cmp-dedicated-preset">{{ tr_cmp('cmp_preset_label', 'Dedicated Global Preset (Voice & Brain)') }} {{ cmp_tip('Optionally delegate all proactive announcements to a specific Global Preset (voice, model, and Soul) instead of the currently active chat preset.') }}</label>
+                <select id="cmp-dedicated-preset" onchange="window.companionSaveConfig()">
+                  <option value="">{{ tr_cmp('cmp_preset_follow', 'Follow Active System Global Preset (Default)') }}</option>
+                </select>
+              </div>
+
+              <div class="cmp-field">
+                <label for="cmp-style-mode">{{ tr_cmp('cmp_style_label', 'Default Announcement Style') }} {{ cmp_tip('Creative Live invents a fresh line every time; Guided Soul LLM rephrases a localized template; Static Fast Template uses zero LLM tokens.') }}</label>
+                <select id="cmp-style-mode" onchange="window.companionUpdateGlobalStyle ? window.companionUpdateGlobalStyle(this.value) : window.companionSaveConfig()">
+                  <option value="creative_live">Creative Live — Free AI (Fresh original phrase every time)</option>
+                  <option value="persona_llm">{{ tr_cmp('cmp_style_llm', 'Guided Soul LLM (In-character rephrase)') }}</option>
+                  <option value="template_fast">{{ tr_cmp('cmp_style_fast', 'Static Fast Template (Zero LLM, Auto-Translated)') }}</option>
+                </select>
+              </div>
+
+              <div class="cmp-field">
+                <label for="cmp-precision-mode">Default Precision / Register {{ cmp_tip('Does NOT change your Soul/Personality — controls factual discipline on top of your Soul. Auto uses Operational (serious, exact metrics & thresholds, zero banter) for technical alerts and Conversational for care/check-ins.') }}</label>
+                <select id="cmp-precision-mode" onchange="window.companionSaveConfig()">
+                  <option value="auto">Auto — Operational for Tech Alerts · Conversational for Care (Default)</option>
+                  <option value="operational">Operational — Always Serious &amp; Exact (Keep Soul Voice)</option>
+                  <option value="balanced">Balanced — Clear Facts + Brief Natural Touch</option>
+                  <option value="conversational">Conversational — Free &amp; Spontaneous</option>
+                </select>
+              </div>
+
+              <div class="cmp-field">
+                <label for="cmp-language">Spoken Language {{ cmp_tip('Language used for spoken TTS and proactive text. Auto detects from your active TTS voice or system language.') }}</label>
+                <select id="cmp-language" onchange="window.companionSaveConfig()">
+                  <option value="auto">Auto — Detect from TTS Voice / System (Recommended)</option>
+                  <option value="it">Italiano (IT)</option>
+                  <option value="en">English (EN)</option>
+                  <option value="es">Español (ES)</option>
+                  <option value="fr">Français (FR)</option>
+                  <option value="de">Deutsch (DE)</option>
+                  <option value="pt">Português (PT)</option>
+                </select>
+              </div>
+
+              <div class="cmp-field">
+                <label for="cmp-voice-output">Voice Output Destination {{ cmp_tip('Choose whether proactive audio plays in the WebUI browser, directly on host PC speakers, both, or Auto (browser with PC fallback).') }}</label>
+                <select id="cmp-voice-output" onchange="window.companionSaveConfig()">
+                  <option value="auto">Auto — Browser WebUI (PC Speakers fallback if closed)</option>
+                  <option value="browser">Browser WebUI Only</option>
+                  <option value="pc_speakers">Host PC Speakers Directly (always audible)</option>
+                  <option value="both">Both (PC Speakers + Browser WebUI)</option>
+                </select>
+              </div>
+
+              <div class="cmp-field">
+                <label for="cmp-address-as">{{ tr_cmp('cmp_address_label', 'Address User As') }} {{ cmp_tip('Custom name or title (e.g. Admin, Tony, Commander) passed to the LLM when addressing you proactively.') }}</label>
+                <input type="text" id="cmp-address-as" placeholder="Admin" onchange="window.companionSaveConfig()">
+              </div>
+
+              <div class="cmp-field">
+                <label for="cmp-max-tokens">{{ tr_cmp('cmp_tokens_label', 'Max Spoken Tokens') }} {{ cmp_tip('Maximum output token budget for proactive voice announcements (16–300). Keeps alerts concise and fast to synthesize.') }}</label>
+                <input type="number" id="cmp-max-tokens" min="16" max="300" value="65" onchange="window.companionSaveConfig()">
+              </div>
+
+              <div class="cmp-field full-span">
+                <label for="cmp-instructions">{{ tr_cmp('cmp_instructions_label', 'Global Proactive Directives (Optional)') }} {{ cmp_tip('Optional extra style or tone instructions appended to every LLM-generated proactive announcement.') }}</label>
+                <textarea id="cmp-instructions" rows="2" placeholder="Optional style hints for proactive voice announcements..." onchange="window.companionSaveConfig()"></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Privacy-First Failover & Offline Safety -->
+        <div class="cmp-card" data-cmp-section="failover">
+          <div class="cmp-sec-head-row">
+            <div class="cmp-sec-title" style="margin-bottom: 0;">
+              <i class="fas fa-user-shield" style="color: #38bdf8;"></i>
+              <span>{{ tr_cmp('cmp_sec_failover', 'Privacy-First Failover & Offline Safety') }}</span>
+            </div>
+          </div>
+          <div class="cmp-sec-collapse-body">
+            <p class="cmp-sec-desc">
+              {{ tr_cmp('cmp_failover_desc', 'Hecos protects user privacy first. Moving Cloud -> Local when offline is safe; escalating Local -> Cloud is strictly LOCKED by default.') }}
+            </p>
+
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+              <div class="cmp-toggle-row">
+                <div class="cmp-toggle-text">
+                  <span class="cmp-toggle-title">{{ tr_cmp('cmp_offline_local_title', 'Safe Offline Fallback (Cloud -> Local Ollama / Template)') }} {{ cmp_tip('Automatically switches from Cloud LLM to local Ollama or offline templates if internet drops.') }}</span>
+                  <span class="cmp-toggle-sub">{{ tr_cmp('cmp_offline_local_desc', 'If your preset uses a Cloud model and internet drops, safely fall back to local Ollama or instant offline templates.') }}</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="cmp-fo-offline-local" onchange="window.companionSaveConfig()">
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="cmp-field">
+                <label for="cmp-fo-local-model">{{ tr_cmp('cmp_local_model_label', 'Optional Local Ollama Fallback Model (empty = auto)') }} {{ cmp_tip('Optional small Ollama model name (e.g. llama3.2:3b) used exclusively for offline fallback. Leave empty to use your default Ollama model.') }}</label>
+                <input type="text" id="cmp-fo-local-model" placeholder="e.g. llama3.2:3b (leave blank to use default Ollama model)" onchange="window.companionSaveConfig()">
+              </div>
+            </div>
+
+            <!-- Explicit Privacy Lock for Local -> Cloud Failover -->
+            <div class="cmp-privacy-lock-box" id="cmp-cloud-lock-box">
+              <div class="cmp-lock-banner">
+                <i class="fas fa-lock" id="cmp-cloud-lock-icon" style="margin-top: 2px; font-size: 1.05rem;"></i>
+                <div>
+                  <strong>{{ tr_cmp('cmp_cloud_lock_title', 'Privacy Lock: Local -> Cloud Failover') }}</strong><br>
+                  <span>{{ tr_cmp('cmp_cloud_lock_warning', 'LOCKED BY DEFAULT FOR PRIVACY. Unlocking and enabling this option allows Hecos to contact your configured Cloud LLM only if local Ollama is unreachable (still permanently blocked in Incognito mode).') }}</span>
+                </div>
+              </div>
+
+              <div class="cmp-toggle-row">
+                <div class="cmp-toggle-text">
+                  <span class="cmp-toggle-title">{{ tr_cmp('cmp_unlock_cloud_label', 'Step 1: Intentionally Unlock Cloud Failover Controls') }} {{ cmp_tip('Safety gate: must be unlocked before Step 2 can be enabled. Prevents accidental Local-to-Cloud data escalation.') }}</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="cmp-fo-cloud-unlock" onchange="window.companionOnCloudLockChanged()">
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="cmp-toggle-row cmp-locked-row" id="cmp-fo-allow-cloud-row">
+                <div class="cmp-toggle-text">
+                  <span class="cmp-toggle-title">{{ tr_cmp('cmp_allow_cloud_label', 'Step 2: Allow Local -> Cloud Failover when Local LLM is Down') }} {{ cmp_tip('Allows falling back to your configured Cloud LLM when local Ollama is unreachable (always blocked in Incognito mode).') }}</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="cmp-fo-allow-cloud" disabled onchange="window.companionSaveConfig()">
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div style="margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionRunQuickTest('net.connectivity.lost', true)" title="Simulates an offline network event to verify Privacy-Locked fallback behavior.">
+                <i class="fas fa-wifi"></i> {{ tr_cmp('cmp_test_offline_btn', 'Test Offline Failover') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>

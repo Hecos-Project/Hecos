@@ -4,7 +4,7 @@ DESCRIPTION: Pydantic v2 schemas for the Hecos layered config system.
 
 File → Schema mapping:
   config/data/system.yaml  → SystemConfig      (system_schema.py)
-  config/data/plugins.yaml → PluginsFileConfig  (plugins_schema.py)
+  config/data/builtin_modules.yaml → PluginsFileConfig  (plugins_schema.py)
   config/data/widgets.yaml → WidgetsFileConfig  (widgets_schema.py)
   config/data/agent.yaml   → AgentConfig        (agent_schema.py)
   config/data/audio.yaml   → AudioConfig        (audio_schema.py)
@@ -16,7 +16,7 @@ DESCRIPTION: Pydantic v2 schemas for the Hecos layered config system.
 
 File → Schema mapping:
   config/data/system.yaml  → SystemConfig      (system_schema.py)
-  config/data/plugins.yaml → PluginsFileConfig  (plugins_schema.py)
+  config/data/builtin_modules.yaml → PluginsFileConfig  (plugins_schema.py)
   config/data/widgets.yaml → WidgetsFileConfig  (widgets_schema.py)
   config/data/agent.yaml   → AgentConfig        (agent_schema.py)
   config/data/audio.yaml   → AudioConfig        (audio_schema.py)

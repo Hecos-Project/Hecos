@@ -219,6 +219,13 @@
                 tgtHelper.populatePickers({ ...exP, command: cmdInit });
             });
         }
+        if (NS.BlocksEditor) {
+            const autoOpenBlocks = Boolean(!duplicate && (
+                (tCfg && tCfg.flow_graph_mode === 'advanced')
+                || exAct === 'trigger_flow'
+            ));
+            NS.BlocksEditor.loadForTopic(duplicate ? '' : (_editingTopic || ''), autoOpenBlocks);
+        }
         bg.classList.add('show');
         setTimeout(() => { document.getElementById('cmp-ev-label')?.focus(); }, 40);
     };
@@ -227,6 +234,7 @@
         const bg = document.getElementById('cmp-event-editor-modal');
         if (bg) bg.classList.remove('show');
         if (NS.EventEditorUI) NS.EventEditorUI.showModalError('');
+        if (NS.BlocksEditor) NS.BlocksEditor.reset();
         _editingTopic = null;
         _editingMeta = null;
     };
@@ -234,7 +242,12 @@
     window.companionSaveEventFromEditor = async function (runTestAfter = false) {
         const ui = NS.EventEditorUI;
         ui.showModalError('');
-        const parsed = NS.EventEditorPayload.readAndValidatePayload({ editingTopic: _editingTopic, editingMeta: _editingMeta });
+        const useBlocks = Boolean(NS.BlocksEditor && NS.BlocksEditor.getMode() === 'blocks');
+        const parsed = NS.EventEditorPayload.readAndValidatePayload({
+            editingTopic: _editingTopic,
+            editingMeta: _editingMeta,
+            skipExecValidation: useBlocks,
+        });
         if (!parsed.ok) {
             ui.showModalError(parsed.error || 'Please review the highlighted fields.');
             if (parsed.focusId) document.getElementById(parsed.focusId)?.focus();
@@ -245,19 +258,44 @@
         if (saveBtn) saveBtn.disabled = true;
         if (testBtn) testBtn.disabled = true;
         try {
-            const res = await fetch('/api/ext/companion/events', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(parsed.payload),
-            });
-            const data = await res.json();
-            if (res.ok && data.ok) {
-                const savedTopic = (data.saved_event && data.saved_event.id) || parsed.topic;
-                window.companionCloseEventEditor();
-                if (typeof NS.applyFullServerPayload === 'function') NS.applyFullServerPayload(data, { resetDirty: false });
-                NS.showStatus(`✓ Saved dynamic event '${savedTopic}'.`, false);
-                if (runTestAfter && typeof window.companionRunQuickTest === 'function') window.companionRunQuickTest(savedTopic, false);
+            let res;
+            let data;
+            if (useBlocks) {
+                const tree = NS.BlocksEditor.getTree();
+                res = await fetch(`/api/ext/companion/events/${encodeURIComponent(parsed.topic)}/pipeline`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        tree,
+                        event: parsed.payload.event,
+                        rule: parsed.payload.rule,
+                    }),
+                });
+                data = await res.json();
+                if (res.ok && data.ok) {
+                    NS.BlocksEditor.setLastSavedMeta(data);
+                    const savedTopic = data.topic || parsed.topic;
+                    window.companionCloseEventEditor();
+                    if (typeof NS.applyFullServerPayload === 'function') NS.applyFullServerPayload(data, { resetDirty: false });
+                    NS.showStatus(`✓ Saved Logic & Blocks for '${savedTopic}' -> Flow '${data.flow_id}'.`, false);
+                    if (runTestAfter && typeof window.companionRunQuickTest === 'function') window.companionRunQuickTest(savedTopic, false);
+                    return;
+                }
             } else {
-                ui.showModalError(data.error || 'Unknown error while saving event.');
+                res = await fetch('/api/ext/companion/events', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(parsed.payload),
+                });
+                data = await res.json();
+                if (res.ok && data.ok) {
+                    const savedTopic = (data.saved_event && data.saved_event.id) || parsed.topic;
+                    window.companionCloseEventEditor();
+                    if (typeof NS.applyFullServerPayload === 'function') NS.applyFullServerPayload(data, { resetDirty: false });
+                    NS.showStatus(`✓ Saved dynamic event '${savedTopic}'.`, false);
+                    if (runTestAfter && typeof window.companionRunQuickTest === 'function') window.companionRunQuickTest(savedTopic, false);
+                    return;
+                }
             }
+            ui.showModalError((data && data.error) || 'Unknown error while saving event.');
         } catch (err) {
             ui.showModalError('Save event failed: ' + err);
         } finally {
@@ -285,23 +323,36 @@
     window.companionOpenCurrentInFlows = async function () {
         const ui = NS.EventEditorUI;
         ui.showModalError('');
-        const parsed = NS.EventEditorPayload.readAndValidatePayload({ editingTopic: _editingTopic, editingMeta: _editingMeta });
+        const useBlocks = Boolean(NS.BlocksEditor && NS.BlocksEditor.getMode() === 'blocks');
+        const parsed = NS.EventEditorPayload.readAndValidatePayload({
+            editingTopic: _editingTopic,
+            editingMeta: _editingMeta,
+            skipExecValidation: useBlocks,
+        });
         if (!parsed.ok) {
             ui.showModalError(parsed.error || 'Complete the required fields before opening in Flows.');
             if (parsed.focusId) document.getElementById(parsed.focusId)?.focus();
             return;
         }
         try {
-            const res = await fetch('/api/ext/companion/events', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ...parsed.payload, sync_to_flows: true }),
-            });
+            let res;
+            if (useBlocks) {
+                res = await fetch(`/api/ext/companion/events/${encodeURIComponent(parsed.topic)}/pipeline`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ tree: NS.BlocksEditor.getTree(), event: parsed.payload.event, rule: parsed.payload.rule }),
+                });
+            } else {
+                res = await fetch('/api/ext/companion/events', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...parsed.payload, sync_to_flows: true }),
+                });
+            }
             const data = await res.json();
             if (!res.ok || !data.ok) {
                 ui.showModalError(data.error || 'Could not save event before opening in Flows.');
                 return;
             }
-            const savedTopic = (data.saved_event && data.saved_event.id) || parsed.topic;
+            const savedTopic = data.topic || (data.saved_event && data.saved_event.id) || parsed.topic;
             window.companionCloseEventEditor();
             if (typeof NS.applyFullServerPayload === 'function') NS.applyFullServerPayload(data, { resetDirty: false });
             await window.companionOpenEventInFlows(savedTopic);

@@ -1,0 +1,41 @@
+    <!-- ═══ TAB 5: LIVE PROACTIVE EVENT JOURNAL ════════════════════════════ -->
+    <div id="cmp-tab-pane-journal" class="cmp-tab-pane" data-cmp-pane="journal">
+      <div class="cmp-card" data-cmp-section="journal">
+        <div class="cmp-header-row">
+          <div class="cmp-sec-title" style="margin-bottom: 0;">
+            <i class="fas fa-book-open" style="color: var(--accent);"></i>
+            <span>{{ tr_cmp('cmp_sec_journal', 'Live Proactive Event Journal') }}</span>
+            {{ cmp_tip('Chronological log of triggered proactive events, suppressed duplicates, and delivery outcomes (disabled in Incognito).') }}
+            <span class="cmp-cat-badge is-zero" id="cmp-journal-count-badge">0 events</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <select id="cmp-journal-retention" class="cmp-journal-ret-select" aria-label="Journal Retention Period" onchange="window.companionSetJournalRetention(this.value)" title="Choose how long proactive event logs are kept in Live Journal">
+              <option value="today_only">Retention: Today Only</option>
+              <option value="1_month">Retention: 1 Month</option>
+              <option value="3_months">Retention: 3 Months (Default)</option>
+              <option value="6_months">Retention: 6 Months</option>
+              <option value="forever">Retention: Forever (Keep All)</option>
+            </select>
+            <div class="global-controls" title="Expand / Collapse All Months &amp; Days">
+              <button type="button" class="switcher-btn" onclick="window.companionToggleAllJournalDays(true)" title="Expand All Months &amp; Days">
+                <i class="fas fa-plus-circle"></i>
+              </button>
+              <button type="button" class="switcher-btn" onclick="window.companionToggleAllJournalDays(false)" title="Collapse All Months &amp; Days">
+                <i class="fas fa-minus-circle"></i>
+              </button>
+            </div>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionRefreshJournal()" title="Reload recent events from the proactive journal.">
+              <i class="fas fa-sync"></i> {{ tr_cmp('cmp_refresh_btn', 'Refresh') }}
+            </button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="window.companionClearJournal()" title="Delete all stored proactive event logs from the journal.">
+              <i class="fas fa-trash"></i> {{ tr_cmp('cmp_clear_journal', 'Clear Log') }}
+            </button>
+          </div>
+        </div>
+        <div class="cmp-sec-collapse-body">
+          <div class="cmp-journal-list" id="cmp-journal-list"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>

@@ -289,3 +289,106 @@ def test_all_modules_preset_enables_every_rule_and_all_channels():
     ]
     assert disabled == [], f"all_modules left rules disabled: {disabled}"
     assert missing_ch == [], f"all_modules left channels missing: {missing_ch}"
+
+
+def test_external_dispatcher_sender_overrides(monkeypatch):
+    sent_mails = []
+    sent_msgs = []
+
+    fake_mail = types.SimpleNamespace(
+        send_email=lambda **kw: sent_mails.append(kw) or "📮 Sent"
+    )
+    fake_msg = types.SimpleNamespace(
+        send_message=lambda **kw: sent_msgs.append(kw) or "✅ Sent"
+    )
+
+    monkeypatch.setattr(
+        "hecos.core.proactive.external_dispatcher._get_plugin_tools",
+        lambda tag, retries=4: {"MAIL": fake_mail, "MESSENGER": fake_msg}.get(tag),
+    )
+
+    cfg = CompanionConfig(
+        external_notifications=ExternalNotificationsConfig(
+            enabled=True,
+            only_when_afk=False,
+            destinations={
+                "tg_def": "MESSENGER:Telegram:@user_default",
+                "tg_urania": "MESSENGER:Telegram:@user_urania",
+                "mail_def": "MAIL:def@example.com",
+                "mail_work": "MAIL:work@example.com",
+            },
+            default_destinations=["tg_def", "tg_urania", "mail_def", "mail_work"],
+            default_telegram_bot="hecos",
+            default_mail_accounts=["acc_default"],
+            destination_senders={
+                "tg_urania": {"telegram_bot": "Urania"},
+                "mail_work": {"mail_accounts": ["acc_work"]},
+            },
+        )
+    )
+
+    res = dispatch_external_notification(
+        {"event_type": "custom", "severity": "info", "text": "Sender test"},
+        cfg_override=cfg,
+        force_send=True,
+    )
+
+    assert res["sent"] == 4
+    assert res["failed"] == 0
+
+    msg_by_to = {m["to"]: m for m in sent_msgs}
+    assert msg_by_to["@user_default"]["bot_name"] == "hecos"
+    assert msg_by_to["@user_urania"]["bot_name"] == "Urania"
+
+    mail_by_to = {m["to"]: m for m in sent_mails}
+    assert mail_by_to["def@example.com"]["account_id"] == "acc_default"
+    assert mail_by_to["work@example.com"]["account_id"] == "acc_work"
+
+    target_by_alias = {t["alias"]: t for t in res["targets"]}
+    assert target_by_alias["tg_def"]["sender"] == "hecos"
+    assert target_by_alias["tg_urania"]["sender"] == "Urania"
+    assert target_by_alias["mail_def"]["sender"] == "acc_default"
+    assert target_by_alias["mail_work"]["sender"] == "acc_work"
+
+    # Explicit override_sender_bot takes precedence over per-destination override
+    sent_msgs.clear()
+    res_ov = dispatch_external_notification(
+        {"event_type": "custom", "severity": "info", "text": "Force bot"},
+        cfg_override=cfg,
+        override_destinations=["tg_urania"],
+        override_sender_bot="hecos",
+        force_send=True,
+    )
+    assert res_ov["sent"] == 1
+    assert sent_msgs[0]["bot_name"] == "hecos"
+    assert res_ov["targets"][0]["sender"] == "hecos"
+
+
+def test_preset_diff_detects_real_modifications_and_channels():
+    from hecos.core.proactive.presets.builtin_presets import build_builtin_companion_presets
+    from hecos.core.proactive.presets.diff import compare_config_to_preset
+    from hecos.core.proactive.presets.overlay import apply_preset_to_config
+
+    pack = build_builtin_companion_presets()["all_modules"]
+    clean_cfg = apply_preset_to_config(CompanionConfig(), pack)
+    diff_clean = compare_config_to_preset(clean_cfg, pack)
+    assert diff_clean["is_modified"] is False
+    assert diff_clean["live_channels_label"] == "6 ch"
+
+    # Toggle one rule OFF and drop `notifications_ext` from another rule
+    dirty_cfg = clean_cfg.model_copy(deep=True)
+    topics = list(pack.rules.keys())
+    dirty_cfg.rules[topics[0]].enabled = False
+    dirty_cfg.rules[topics[1]].channels = [c for c in dirty_cfg.rules[topics[1]].channels if c != "notifications_ext"]
+
+    diff_dirty = compare_config_to_preset(dirty_cfg, pack)
+    assert diff_dirty["is_modified"] is True
+    assert diff_dirty["changed_rules"] == 2
+    assert diff_dirty["toggled_rules"] == 1
+    assert diff_dirty["changed_channels_rules"] == 1
+    assert diff_dirty["live_channels_label"] == "5-6 ch"
+    assert "Modified vs" in diff_dirty["summary"]
+    assert any(topics[0] in line and "disabled" in line for line in diff_dirty["changed_details"])
+    assert any(topics[1] in line and "-External" in line for line in diff_dirty["changed_details"])
+
+

@@ -47,7 +47,7 @@
             { id: 'webui_chat', label: 'Chat', icon: 'fa-comment-dots', desc: 'Post the alert into the active chat.' },
             { id: 'presenter_feed', label: 'Presenter', icon: 'fa-chalkboard-user', desc: 'Mirror to the Presenter live feed.' },
             { id: 'os_tray', label: 'OS Tray', icon: 'fa-desktop', desc: 'Send a desktop tray notification.' },
-            { id: 'notifications_ext', label: 'External', icon: 'fa-paper-plane', desc: 'Send via Mail, Telegram, WhatsApp, or Address Book Contacts (configured in Guards & ICE -> External Notifications).' },
+            { id: 'notifications_ext', label: 'External', icon: 'fa-paper-plane', desc: 'Send via Mail, Telegram, WhatsApp, or Address Book Contacts (configured in the External tab).' },
         ];
         return channels.map((ch) =>
             `<button type="button" class="cmp-ch-pill cmp-ev-ch-pill" data-ev-ch="${esc(ch.id)}" aria-pressed="false"
@@ -216,9 +216,26 @@
 
     function buildStepDoHtml() {
         return `
-            ${stepHeaderHtml('2', 'fa-play-circle', 'DO', 'Generic action to execute (1:1 aligned with Hecos Flows)')}
+            ${stepHeaderHtml('2', 'fa-play-circle', 'DO', 'Simple action or full stacked Logic & Blocks backed by the Flows pipeline engine')}
 
             <div class="cmp-field full-span" style="padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--bg3);">
+                <div class="cmp-do-mode-bar">
+                    <div class="cmp-do-mode-tabs" role="tablist" aria-label="Action Mode">
+                        <button type="button" class="cmp-do-mode-btn is-active" data-do-mode="simple" onclick="window.cmpSetDoMode && window.cmpSetDoMode('simple')">
+                            <i class="fas fa-bolt"></i> Simple Action
+                        </button>
+                        <button type="button" class="cmp-do-mode-btn" data-do-mode="blocks" onclick="window.cmpSetDoMode && window.cmpSetDoMode('blocks')">
+                            <i class="fas fa-code-branch"></i> Logic &amp; Blocks (Flows)
+                        </button>
+                    </div>
+                    <span style="font-size:10.5px; color:var(--muted);">Same YAML pipeline &amp; engine as Hecos Flows</span>
+                </div>
+
+                <div id="cmp-ev-do-blocks-wrap" style="display:none;">
+                    <div id="cmp-ev-blocks-host"></div>
+                </div>
+
+                <div id="cmp-ev-do-simple-wrap">
                 <div class="cmp-form-grid">
                     <div class="cmp-field" style="margin:0;">
                         <label for="cmp-ev-exec-action">Execution Action ${tipIcon('Reusable dynamic actions: run any /command (e.g. /img {text}), call any module tool (e.g. WEATHER_PRO, CONTACTS, NETSEARCH), run an opt-in console command, or trigger a Hecos Flow.', 'Execution Action')}</label>
@@ -297,6 +314,7 @@
                         <option value="">-- Choose Flow --</option>
                     </select>
                     <input type="text" id="cmp-ev-exec-flow" placeholder="e.g. morning_routine_01">
+                </div>
                 </div>
             </div>`;
     }

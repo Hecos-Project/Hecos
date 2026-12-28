@@ -28,7 +28,9 @@ _EMITS_CACHE: Dict[Tuple[Optional[str], Optional[str]], Tuple[float, Dict[str, D
 def invalidate_manifest_emits_cache() -> None:
     """Clear cached declarative `emits` manifests after HPM install/update/uninstall."""
     with _CACHE_LOCK:
+        prev = len(_EMITS_CACHE)
         _EMITS_CACHE.clear()
+    logger.debug("PROACTIVE:EMITS", f"Invalidated emits cache (cleared {prev} entries).")
 
 
 def _normalize_emit_entry(
@@ -159,6 +161,9 @@ def load_installed_manifest_emits(
             pname = str(rec.get("name") or pid).strip()
             for entry in _read_emits_from_dir(install_path, pid, pname, origin="manifest_emits"):
                 out[entry["topic"]] = entry
+            if any(v.get("package_id") == pid for v in out.values()):
+                pkg_topics = [k for k, v in out.items() if v.get("package_id") == pid]
+                logger.debug("PROACTIVE:EMITS", f"Package '{pid}' declares {len(pkg_topics)} emit(s): {pkg_topics}")
     except Exception as exc:
         logger.debug(f"[PROACTIVE:EMITS] PackageRegistry scan skipped: {exc}")
 
@@ -177,9 +182,16 @@ def load_installed_manifest_emits(
             if norm in seen_dirs:
                 continue
             seen_dirs.add(norm)
-            for entry in _read_emits_from_dir(sub, entry_name, entry_name.replace("_", " ").title(), origin="module_emits"):
+            found_mod = _read_emits_from_dir(sub, entry_name, entry_name.replace("_", " ").title(), origin="module_emits")
+            if found_mod:
+                logger.debug(
+                    "PROACTIVE:EMITS",
+                    f"Module '{entry_name}' declares {len(found_mod)} emit(s): {[e['topic'] for e in found_mod]}",
+                )
+            for entry in found_mod:
                 out.setdefault(entry["topic"], entry)
 
+    logger.debug("PROACTIVE:EMITS", f"Scan complete: {len(out)} declarative emit topic(s) discovered across {len(seen_dirs)} dir(s).")
     if use_cache:
         with _CACHE_LOCK:
             _EMITS_CACHE[cache_key] = (now_m, copy.deepcopy(out))

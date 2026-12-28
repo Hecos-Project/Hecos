@@ -78,7 +78,10 @@ class CompanionPresetPack(BaseModel):
         return norm
 
     def to_summary(self) -> Dict[str, Any]:
+        from hecos.core.proactive.presets.diff import compute_channels_summary
+
         active_rules = sum(1 for r in (self.rules or {}).values() if r.enabled)
+        ch_sum = compute_channels_summary(self.rules or {})
         return {
             "id": self.id,
             "name": self.name,
@@ -93,6 +96,10 @@ class CompanionPresetPack(BaseModel):
             "default_style_mode": self.default_style_mode,
             "rules_total": len(self.rules or {}),
             "rules_active": active_rules,
+            "channels_label": ch_sum["channels_label"],
+            "channels_min": ch_sum["channels_min"],
+            "channels_max": ch_sum["channels_max"],
+            "channels_unique": ch_sum["channels_unique"],
             "custom_events_count": len(self.custom_events or {}),
             "useful_contacts_count": len(self.useful_contacts or []),
             "required_flow_packs": list(dict.fromkeys(list(self.required_flow_packs or []) + list(self.required_event_packs or []))),

@@ -494,3 +494,98 @@ def sync_flow_to_companion(flow_dict: Dict[str, Any]) -> Optional[str]:
     except Exception as exc:
         logger.warning(f"[PROACTIVE:FLOWS_BRIDGE] sync_flow_to_companion skipped: {exc}")
         return None
+
+
+def get_event_pipeline_tree(topic: str, ev_meta: Optional[Dict[str, Any]] = None, rule: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Load the linked Flow's pipeline as a lossless nested block tree (or compile from simple event)."""
+    from hecos.core.proactive.flows_tree import pipeline_to_tree
+
+    ev = dict(ev_meta or {})
+    r = dict(rule or {})
+    t_cfg = dict(ev.get("trigger_config") or {})
+    flow_id = str(t_cfg.get("linked_flow_id") or "").strip() or topic_to_flow_id(topic)
+    flow_dict: Optional[Dict[str, Any]] = None
+    exists_on_disk = False
+    try:
+        from hecos.modules.flows.core_logic import storage
+        flow_dict = storage.get_flow(flow_id)
+        exists_on_disk = flow_dict is not None
+    except Exception as exc:
+        logger.debug("PROACTIVE:TREE", f"Flows storage lookup skipped for '{flow_id}': {exc}")
+
+    if flow_dict is None:
+        ev_with_id = {**ev, "id": topic}
+        flow_dict = event_to_flow_dict(ev_with_id, r, flow_id_override=flow_id)
+
+    pipeline = flow_dict.get("pipeline") if isinstance(flow_dict.get("pipeline"), list) else []
+    tree, has_unsupported = pipeline_to_tree(pipeline)
+    is_complex = is_complex_flow_pipeline(pipeline)
+    try:
+        raw_yaml = yaml.safe_dump(flow_dict, sort_keys=False, allow_unicode=True)
+    except Exception:
+        raw_yaml = ""
+
+    return {
+        "flow_id": flow_id,
+        "exists_on_disk": exists_on_disk,
+        "is_complex": is_complex,
+        "has_unsupported_nodes": has_unsupported,
+        "tree": tree,
+        "raw_yaml": raw_yaml,
+    }
+
+
+def save_event_pipeline_tree(
+    topic: str,
+    tree: List[Dict[str, Any]],
+    *,
+    ev_meta: Dict[str, Any],
+    rule: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Serialize a nested block tree to Flows YAML, save, schedule, and reflect back into Companion."""
+    from hecos.core.proactive.flows_tree import pipeline_to_tree, tree_to_pipeline
+    from hecos.modules.flows.core_logic import engine, storage
+
+    ev = dict(ev_meta or {})
+    ev["id"] = topic
+    r = dict(rule or {})
+    flow_id = str((ev.get("trigger_config") or {}).get("linked_flow_id") or "").strip() or topic_to_flow_id(topic)
+
+    existing = storage.get_flow(flow_id)
+    base_flow = event_to_flow_dict(ev, r, flow_id_override=flow_id)
+    if existing and isinstance(existing, dict):
+        flow_dict = dict(existing)
+        flow_dict["name"] = base_flow["name"]
+        flow_dict["description"] = base_flow["description"]
+        flow_dict["enabled"] = base_flow["enabled"]
+        flow_dict["trigger"] = base_flow["trigger"]
+        flow_dict["companion"] = {**(existing.get("companion") or {}), **(base_flow.get("companion") or {})}
+    else:
+        flow_dict = base_flow
+
+    pipeline = tree_to_pipeline(tree, include_start=True)
+    flow_dict["pipeline"] = pipeline
+    is_complex = is_complex_flow_pipeline(pipeline)
+    flow_dict.setdefault("companion", {})["graph_mode"] = "advanced" if is_complex else "simple"
+
+    raw_yaml = yaml.safe_dump(flow_dict, sort_keys=False, allow_unicode=True)
+    saved_id = storage.save_flow(flow_dict, raw_yaml=raw_yaml)
+    try:
+        engine.schedule_flow(flow_dict)
+    except Exception as exc:
+        logger.debug("PROACTIVE:TREE", f"schedule_flow skipped for '{saved_id}': {exc}")
+
+    # Reflect back into Companion rule/event (`trigger_flow` when complex)
+    sync_flow_to_companion(flow_dict)
+    round_tree, has_unsupported = pipeline_to_tree(pipeline)
+    logger.debug(
+        "PROACTIVE:TREE",
+        f"Saved tree for topic='{topic}' -> flow='{saved_id}' (steps={len(pipeline)}, complex={is_complex}).",
+    )
+    return {
+        "flow_id": saved_id,
+        "is_complex": is_complex,
+        "has_unsupported_nodes": has_unsupported,
+        "tree": round_tree,
+        "raw_yaml": raw_yaml,
+    }

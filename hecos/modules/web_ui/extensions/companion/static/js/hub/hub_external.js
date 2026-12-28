@@ -1,12 +1,14 @@
 /* hecos/modules/web_ui/extensions/companion/static/js/hub/hub_external.js
  * Dedicated External Notifications (`notifications_ext`) tab controller.
- * Manages named destinations (`CONTACT:<uuid>[:channel]`, `MAIL:`, `MESSENGER:`),
- * live Address Book Contacts bridge, Templates library, Mail sender accounts,
- * AFK-only policy, active-rules overview, and per-target test dispatch.
+ * Coordinates state, readiness pills, Templates & Mail senders, active-rules
+ * summary, and per-target test dispatch.
+ * Helpers live in hub_external_helpers.js; Destinations CRUD in hub_external_destinations.js.
  */
 (function () {
     'use strict';
     const NS = (window.HecosCompanionHub = window.HecosCompanionHub || {});
+
+    function esc(x) { return (NS.ExternalHelpers ? NS.ExternalHelpers.esc : String)(x); }
 
     let _extState = {
         enabled: true,
@@ -15,6 +17,8 @@
         destinations: {},
         default_destinations: [],
         default_mail_accounts: [],
+        default_telegram_bot: '',
+        destination_senders: {},
         default_template_id: '',
         event_templates: {},
     };
@@ -24,6 +28,7 @@
         contacts_installed: false,
         templates_installed: false,
         mail_accounts: [],
+        telegram_bots: [],
         contacts: [],
         templates: [],
         offline_queue_size: 0,
@@ -31,80 +36,13 @@
     let _optsLoaded = false;
     let _optsLoading = false;
 
-    function esc(x) {
-        return (NS.escHtml || ((v) => String(v ?? '')))(x);
-    }
-
-    function _parseContactSpec(uri) {
-        const body = String(uri || '').split(':', 2)[1] || '';
-        const parts = String(uri || '').split(':');
-        if (parts.length >= 3 && ['auto', 'email', 'telegram', 'whatsapp', 'all'].includes(parts[2].toLowerCase())) {
-            return { id: parts[1].trim(), channel: parts[2].trim().toLowerCase() };
-        }
-        return { id: body.trim(), channel: 'auto' };
-    }
-
-    function _formatContactChannelsSummary(ch) {
-        if (!ch || typeof ch !== 'object') return 'No email/phone/telegram saved';
-        const parts = [];
-        if (ch.email) parts.push(`Email: ${ch.email}`);
-        if (ch.telegram) parts.push(`Telegram: ${ch.telegram}`);
-        if (ch.whatsapp) parts.push(`WhatsApp: ${ch.whatsapp}`);
-        if (ch.phone) parts.push(`Phone: ${ch.phone}`);
-        return parts.length ? parts.join(' · ') : 'No reachable address saved';
-    }
-
-    function _formatContactChannelTags(ch) {
-        if (!ch || typeof ch !== 'object') return '';
-        const tags = [];
-        if (ch.email) tags.push('Email');
-        if (ch.telegram) tags.push('Telegram');
-        if (ch.whatsapp) tags.push('WhatsApp');
-        if (ch.phone) tags.push('Phone');
-        return tags.length ? ` [${tags.join(' · ')}]` : ' [No address]';
-    }
-
-    function _describeDestinationUri(uri) {
-        const raw = String(uri || '');
-        if (raw.toUpperCase().startsWith('CONTACT:')) {
-            const spec = _parseContactSpec(raw);
-            const contact = (_extOpts.contacts || []).find((c) => c.id === spec.id);
-            if (!contact) return { type: 'CONTACT', label: raw, detail: _optsLoaded ? 'Contact not found in Address Book' : 'Loading contact...' };
-            const ch = contact.channels || {};
-            let resolved = '';
-            if (spec.channel === 'email') resolved = ch.email ? `Email: ${ch.email}` : 'Missing email';
-            else if (spec.channel === 'telegram') resolved = ch.telegram ? `Telegram: ${ch.telegram}` : (ch.phone ? `Telegram (phone): ${ch.phone}` : 'Missing Telegram/phone');
-            else if (spec.channel === 'whatsapp') resolved = ch.whatsapp ? `WhatsApp: ${ch.whatsapp}` : (ch.phone ? `WhatsApp (phone): ${ch.phone}` : 'Missing WhatsApp/phone');
-            else if (spec.channel === 'all') resolved = _formatContactChannelsSummary(ch);
-            else {
-                if (ch.email) resolved = `Auto → Email: ${ch.email}`;
-                else if (ch.telegram) resolved = `Auto → Telegram: ${ch.telegram}`;
-                else if (ch.whatsapp) resolved = `Auto → WhatsApp: ${ch.whatsapp}`;
-                else if (ch.phone) resolved = `Auto → WhatsApp: ${ch.phone}`;
-                else resolved = 'No reachable channel saved';
-            }
-            return { type: `CONTACT (${spec.channel})`, label: contact.name, detail: resolved };
-        }
-        if (raw.toUpperCase().startsWith('MAIL:')) {
-            return { type: 'MAIL', label: raw.slice(5), detail: 'Direct Email' };
-        }
-        if (raw.toUpperCase().startsWith('MESSENGER:')) {
-            const rest = raw.slice(10);
-            const idx = rest.indexOf(':');
-            if (idx > 0) {
-                return { type: rest.slice(0, idx).toUpperCase(), label: rest.slice(idx + 1), detail: `Direct ${rest.slice(0, idx)}` };
-            }
-            return { type: 'MESSENGER', label: rest, detail: 'Direct Messenger' };
-        }
-        return { type: 'OTHER', label: raw, detail: raw };
-    }
-
     NS.getExternalConfig = function () {
         return {
             ..._extState,
             destinations: { ...(_extState.destinations || {}) },
             default_destinations: [...(_extState.default_destinations || [])],
             default_mail_accounts: [...(_extState.default_mail_accounts || [])],
+            destination_senders: { ...(_extState.destination_senders || {}) },
             event_templates: { ...(_extState.event_templates || {}) },
         };
     };
@@ -118,6 +56,8 @@
                 destinations: { ...(extCfg.destinations || {}) },
                 default_destinations: Array.isArray(extCfg.default_destinations) ? [...extCfg.default_destinations] : [],
                 default_mail_accounts: Array.isArray(extCfg.default_mail_accounts) ? [...extCfg.default_mail_accounts] : [],
+                default_telegram_bot: String(extCfg.default_telegram_bot || ''),
+                destination_senders: { ...(extCfg.destination_senders || {}) },
                 default_template_id: String(extCfg.default_template_id || ''),
                 event_templates: { ...(extCfg.event_templates || {}) },
             };
@@ -146,6 +86,82 @@
         }
     };
 
+    function _renderCapabilityBadges() {
+        const badgeWrap = document.getElementById('cmp-ext-caps-badges');
+        if (!badgeWrap || !_optsLoaded) return;
+        const pill = (lbl, ok, extra) =>
+            `<span class="cmp-meta-pill ${ok ? '' : 'is-warn'}" style="font-size:0.72rem;" title="${esc(extra || '')}"><i class="fas ${ok ? 'fa-check-circle' : 'fa-circle-xmark'}"></i> ${esc(lbl)}</span>`;
+        const qSize = Number(_extOpts.offline_queue_size || 0);
+        const mailAccCount = (_extOpts.mail_accounts || []).length;
+        const mailPill = !_extOpts.mail_installed
+            ? pill('Mail', false, 'Install Mail HPM plugin for email delivery')
+            : (mailAccCount > 0
+                ? pill(`Mail (${mailAccCount})`, true, `${mailAccCount} Mail account(s) configured`)
+                : `<span class="cmp-meta-pill is-warn" style="font-size:0.72rem;" title="Mail plugin is installed, but no SMTP account is configured yet. Click Open Mail to add one."><i class="fas fa-triangle-exclamation"></i> Mail (0 accounts)</span>`);
+        badgeWrap.innerHTML = [
+            mailPill,
+            pill('Messenger', _extOpts.messenger_installed, _extOpts.messenger_installed ? 'Messenger plugin installed' : 'Install Messenger HPM plugin for Telegram/WhatsApp'),
+            pill(`Contacts (${(_extOpts.contacts || []).length})`, _extOpts.contacts_installed, 'Address Book bridge'),
+            pill(`Templates (${(_extOpts.templates || []).length})`, _extOpts.templates_installed, _extOpts.templates_installed ? 'Notification templates ready (email/telegram/whatsapp)' : 'Optional Templates library not installed'),
+            qSize > 0 ? `<span class="cmp-meta-pill is-warn" style="font-size:0.72rem;"><i class="fas fa-clock"></i> Queue: ${qSize}</span>` : '',
+        ].join(' ');
+    }
+
+    function _renderTemplatesAndMail() {
+        const tgSel = document.getElementById('cmp-ext-default-tg-bot');
+        if (tgSel) {
+            const bots = _extOpts.telegram_bots || [];
+            tgSel.innerHTML = '<option value="">Auto / Primary Bot (Messenger default)</option>' +
+                bots.map((b) => `<option value="${esc(b.name)}">${esc(b.name)}${b.is_primary ? ' (primary)' : ''}${b.enabled ? '' : ' (disabled)'}</option>`).join('');
+            tgSel.value = _extState.default_telegram_bot || '';
+        }
+        const tgHint = document.getElementById('cmp-ext-tg-hint');
+        if (tgHint && _optsLoaded) {
+            const n = (_extOpts.telegram_bots || []).length;
+            tgHint.textContent = n > 0
+                ? `${n} Telegram bot(s) found in Messenger. Override per destination above if needed.`
+                : 'No Telegram bots configured in Messenger yet.';
+        }
+
+        const tSel = document.getElementById('cmp-ext-default-tpl');
+        if (tSel) {
+            const groups = {};
+            (_extOpts.templates || []).forEach((t) => {
+                const k = String(t.channel || 'all').toUpperCase();
+                (groups[k] = groups[k] || []).push(t);
+            });
+            tSel.innerHTML = '<option value="">None (plain message)</option>' +
+                Object.entries(groups)
+                    .sort((a, b) => a[0].localeCompare(b[0]))
+                    .map(([grp, items]) => `<optgroup label="${esc(grp)}">${items.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</optgroup>`)
+                    .join('');
+            tSel.value = _extState.default_template_id || '';
+        }
+        const tHint = document.getElementById('cmp-ext-tpl-hint');
+        if (tHint && _optsLoaded) {
+            tHint.textContent = _extOpts.templates_installed
+                ? `${(_extOpts.templates || []).length} notification template(s) ready (document/print layouts filtered out; templates apply only to matching channel).`
+                : 'Optional Templates library not installed — messages will be sent as clean plain text.';
+        }
+
+        const mWrap = document.getElementById('cmp-ext-mail-accounts');
+        if (!mWrap) return;
+        const accounts = _extOpts.mail_accounts || [];
+        if (!_extOpts.mail_installed && !accounts.length) {
+            mWrap.innerHTML = '<span style="color:var(--muted); font-size:0.78rem;">Mail plugin not installed — install it from Package Manager to enable email sending.</span>';
+        } else if (!accounts.length) {
+            mWrap.innerHTML = '<span style="color:#f59e0b; font-size:0.78rem;"><i class="fas fa-triangle-exclamation"></i> Mail is installed, but no account is configured yet. Click <strong>Open Mail</strong> above to add SMTP credentials.</span>';
+        } else {
+            const selected = new Set(_extState.default_mail_accounts || []);
+            mWrap.innerHTML = accounts.map((a) => `
+                <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.78rem; padding:3px 8px; border:1px solid var(--border); border-radius:6px; cursor:pointer;">
+                    <input type="checkbox" ${selected.has(a.id) ? 'checked' : ''} onchange="window.companionToggleExtMailAccount('${esc(a.id)}', this.checked)">
+                    <span>${esc(a.name || a.email || a.id)}</span>
+                </label>
+            `).join('');
+        }
+    }
+
     function _renderActiveRulesTable() {
         const container = document.getElementById('cmp-ext-active-rules');
         const badge = document.getElementById('cmp-ext-rules-count');
@@ -163,7 +179,6 @@
             container.innerHTML = '<div style="color:var(--muted); font-size:0.8rem;">No enabled rules currently have the <strong>External</strong> channel pill turned ON.</div>';
             return;
         }
-
         container.innerHTML = activeTopics.map(({ topic, rule, meta }) => {
             const lbl = (NS.pickLocalizedLabel ? NS.pickLocalizedLabel(meta, topic) : (meta.label_en || topic));
             const rp = rule.params || {};
@@ -197,9 +212,7 @@
             tabBadge.textContent = String(destEntries.length);
             tabBadge.classList.toggle('is-zero', destEntries.length === 0);
         }
-
-        const card = document.getElementById('cmp-ext-notif-section');
-        if (!card) return;
+        if (!document.getElementById('cmp-ext-notif-section')) return;
 
         const enCb = document.getElementById('cmp-ext-enabled');
         const afkCb = document.getElementById('cmp-ext-only-afk');
@@ -208,108 +221,16 @@
         if (afkCb) afkCb.checked = Boolean(_extState.only_when_afk);
         if (critCb) critCb.checked = Boolean(_extState.allow_critical_even_when_present);
 
-        // Capability badges
-        const badgeWrap = document.getElementById('cmp-ext-caps-badges');
-        if (badgeWrap && _optsLoaded) {
-            const pill = (lbl, ok, extra) =>
-                `<span class="cmp-meta-pill ${ok ? '' : 'is-warn'}" style="font-size:0.72rem;" title="${esc(extra || '')}"><i class="fas ${ok ? 'fa-check-circle' : 'fa-circle-xmark'}"></i> ${esc(lbl)}</span>`;
-            const qSize = Number(_extOpts.offline_queue_size || 0);
-            badgeWrap.innerHTML = [
-                pill('Mail', _extOpts.mail_installed, _extOpts.mail_installed ? 'Mail plugin installed' : 'Install Mail HPM plugin for email delivery'),
-                pill('Messenger', _extOpts.messenger_installed, _extOpts.messenger_installed ? 'Messenger plugin installed' : 'Install Messenger HPM plugin for Telegram/WhatsApp'),
-                pill(`Contacts (${(_extOpts.contacts || []).length})`, _extOpts.contacts_installed, 'Address Book bridge'),
-                pill(`Templates (${(_extOpts.templates || []).length})`, _extOpts.templates_installed, _extOpts.templates_installed ? 'Templates library ready' : 'Optional Templates library not installed'),
-                qSize > 0 ? `<span class="cmp-meta-pill is-warn" style="font-size:0.72rem;"><i class="fas fa-clock"></i> Queue: ${qSize}</span>` : '',
-            ].join(' ');
-        }
-
-        // Destinations list
-        const destList = document.getElementById('cmp-ext-dest-list');
-        if (destList) {
-            if (!destEntries.length) {
-                destList.innerHTML = '<div style="color:var(--muted); font-size:0.8rem;">No external destinations configured yet. Add a Contact, Email, Telegram, or WhatsApp target below.</div>';
-            } else {
-                const defs = new Set(_extState.default_destinations || []);
-                destList.innerHTML = destEntries.map(([name, uri]) => {
-                    const isDef = defs.has(name);
-                    const info = _describeDestinationUri(uri);
-                    return `
-                    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:rgba(15,23,42,0.45);">
-                        <label style="display:flex; align-items:center; gap:10px; margin:0; cursor:pointer; flex:1; min-width:0;">
-                            <input type="checkbox" ${isDef ? 'checked' : ''} onchange="window.companionToggleDefaultExtDest('${esc(name)}', this.checked)" title="Use as default target when External is enabled">
-                            <div style="min-width:0;">
-                                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                                    <strong style="font-size:0.84rem; color:var(--text);">${esc(name)}</strong>
-                                    <span class="cmp-meta-pill" style="font-size:0.68rem;">${esc(info.type)}</span>
-                                    <span style="font-size:0.8rem; color:#e2e8f0;">${esc(info.label)}</span>
-                                </div>
-                                <div style="font-size:0.74rem; color:var(--muted); margin-top:2px;">${esc(info.detail)}</div>
-                            </div>
-                        </label>
-                        <div style="display:flex; gap:6px; flex-shrink:0;">
-                            <button type="button" class="btn btn-sm btn-secondary" style="padding:3px 8px;" onclick="window.companionTestExternalNotif('${esc(name)}')" title="Send a test alert to ${esc(name)}">
-                                <i class="fas fa-paper-plane"></i>
-                            </button>
-                            <button type="button" class="btn btn-sm btn-danger" style="padding:3px 8px;" onclick="window.companionRemoveExtDest('${esc(name)}')" title="Remove destination">
-                                <i class="fas fa-trash"></i>
-                            </button>
-                        </div>
-                    </div>`;
-                }).join('');
+        _renderCapabilityBadges();
+        if (NS.ExternalDestinations) {
+            NS.ExternalDestinations.renderDestinationsList(_extState, _extOpts, _optsLoaded);
+            NS.ExternalDestinations.renderContactsPicker(_extOpts, _optsLoaded);
+            if (NS.ExternalDestinations.renderSenderOverrideDropdowns) {
+                NS.ExternalDestinations.renderSenderOverrideDropdowns(_extOpts);
             }
         }
+        _renderTemplatesAndMail();
 
-        // Contacts dropdown
-        const cSel = document.getElementById('cmp-ext-contact-pick');
-        if (cSel) {
-            const cur = cSel.value;
-            const contacts = _extOpts.contacts || [];
-            cSel.innerHTML = `<option value="">${contacts.length ? 'Select Contact from Address Book...' : (_optsLoaded ? 'No contacts found in Address Book' : 'Loading contacts...')}</option>` +
-                contacts.map((c) => {
-                    const icon = c.is_emergency ? '🆘 ' : (c.is_favorite ? '⭐ ' : '');
-                    const tags = _formatContactChannelTags(c.channels);
-                    const disabled = c.has_reachable ? '' : ' style="color:#94a3b8;"';
-                    return `<option value="${esc(c.id)}"${disabled}>${esc(icon + c.name + tags)}</option>`;
-                }).join('');
-            if (cur) cSel.value = cur;
-            window.companionOnExtContactChange(cSel.value);
-        }
-
-        // Template dropdown
-        const tSel = document.getElementById('cmp-ext-default-tpl');
-        if (tSel) {
-            const tpls = _extOpts.templates || [];
-            tSel.innerHTML = '<option value="">None (plain message)</option>' +
-                tpls.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} (${esc(t.channel)})</option>`).join('');
-            tSel.value = _extState.default_template_id || '';
-        }
-        const tHint = document.getElementById('cmp-ext-tpl-hint');
-        if (tHint && _optsLoaded) {
-            tHint.textContent = _extOpts.templates_installed
-                ? `${(_extOpts.templates || []).length} template(s) available from Templates library.`
-                : 'Optional Templates library not installed — messages will be sent as clean plain text.';
-        }
-
-        // Mail accounts picker
-        const mWrap = document.getElementById('cmp-ext-mail-accounts');
-        if (mWrap) {
-            const accounts = _extOpts.mail_accounts || [];
-            if (!_extOpts.mail_installed && !accounts.length) {
-                mWrap.innerHTML = '<span style="color:var(--muted); font-size:0.78rem;">Mail plugin not installed — install it from Package Manager to enable email sending.</span>';
-            } else if (!accounts.length) {
-                mWrap.innerHTML = '<span style="color:var(--muted); font-size:0.78rem;">Uses Mail plugin default account.</span>';
-            } else {
-                const selected = new Set(_extState.default_mail_accounts || []);
-                mWrap.innerHTML = accounts.map((a) => `
-                    <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.78rem; padding:3px 8px; border:1px solid var(--border); border-radius:6px; cursor:pointer;">
-                        <input type="checkbox" ${selected.has(a.id) ? 'checked' : ''} onchange="window.companionToggleExtMailAccount('${esc(a.id)}', this.checked)">
-                        <span>${esc(a.name || a.email || a.id)}</span>
-                    </label>
-                `).join('');
-            }
-        }
-
-        // Test target selector
         const testSel = document.getElementById('cmp-ext-test-target');
         if (testSel) {
             const prev = testSel.value;
@@ -317,7 +238,6 @@
                 destEntries.map(([name]) => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
             if (prev && _extState.destinations[prev]) testSel.value = prev;
         }
-
         _renderActiveRulesTable();
     }
 
@@ -326,97 +246,23 @@
         const afkCb = document.getElementById('cmp-ext-only-afk');
         const critCb = document.getElementById('cmp-ext-allow-crit');
         const tSel = document.getElementById('cmp-ext-default-tpl');
+        const tgSel = document.getElementById('cmp-ext-default-tg-bot');
         if (enCb) _extState.enabled = Boolean(enCb.checked);
         if (afkCb) _extState.only_when_afk = Boolean(afkCb.checked);
         if (critCb) _extState.allow_critical_even_when_present = Boolean(critCb.checked);
         if (tSel) _extState.default_template_id = String(tSel.value || '');
+        if (tgSel) _extState.default_telegram_bot = String(tgSel.value || '');
         if (typeof window.companionSaveConfig === 'function') window.companionSaveConfig();
     }
 
+    NS.ExternalState = {
+        getState: () => _extState,
+        getOptions: () => _extOpts,
+        save: _syncAndSave,
+        renderAndSave: () => { renderExternalUi(); _syncAndSave(); },
+    };
+
     window.companionExtToggleChanged = _syncAndSave;
-
-    window.companionOnExtKindChange = function (kind) {
-        const valInput = document.getElementById('cmp-ext-new-value');
-        const contactWrap = document.getElementById('cmp-ext-contact-wrap');
-        const preview = document.getElementById('cmp-ext-contact-preview');
-        if (kind === 'CONTACT') {
-            if (valInput) valInput.style.display = 'none';
-            if (contactWrap) contactWrap.style.display = 'flex';
-            window.companionOnExtContactChange(document.getElementById('cmp-ext-contact-pick')?.value || '');
-        } else {
-            if (valInput) {
-                valInput.style.display = 'block';
-                valInput.placeholder = kind === 'MAIL'
-                    ? 'user@example.com'
-                    : (kind === 'MESSENGER_TG' ? '@username or chat_id' : '+393331234567 or group name');
-            }
-            if (contactWrap) contactWrap.style.display = 'none';
-            if (preview) preview.textContent = '';
-        }
-    };
-
-    window.companionOnExtContactChange = function (contactId) {
-        const preview = document.getElementById('cmp-ext-contact-preview');
-        const kind = document.getElementById('cmp-ext-new-kind')?.value || 'CONTACT';
-        if (!preview || kind !== 'CONTACT') return;
-        if (!contactId) {
-            preview.textContent = '';
-            return;
-        }
-        const c = (_extOpts.contacts || []).find((x) => x.id === contactId);
-        preview.textContent = c ? _formatContactChannelsSummary(c.channels) : '';
-    };
-
-    window.companionAddExtDest = function () {
-        const nameEl = document.getElementById('cmp-ext-new-name');
-        const kindEl = document.getElementById('cmp-ext-new-kind');
-        const valEl = document.getElementById('cmp-ext-new-value');
-        const contactEl = document.getElementById('cmp-ext-contact-pick');
-        const contactChEl = document.getElementById('cmp-ext-contact-channel');
-        const kind = kindEl?.value || 'CONTACT';
-        let rawName = (nameEl?.value || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
-        let uri = '';
-
-        if (kind === 'CONTACT') {
-            const cid = (contactEl?.value || '').trim();
-            if (!cid) { NS.showStatus('Select a contact from Address Book first.', true); return; }
-            const ch = (contactChEl?.value || 'auto').trim().toLowerCase();
-            uri = ch && ch !== 'auto' ? `CONTACT:${cid}:${ch}` : `CONTACT:${cid}`;
-            if (!rawName) {
-                const c = (_extOpts.contacts || []).find((x) => x.id === cid);
-                if (c) rawName = c.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') + (ch !== 'auto' ? `_${ch}` : '');
-            }
-        } else {
-            const val = (valEl?.value || '').trim();
-            if (!val) { NS.showStatus('Enter a destination address.', true); return; }
-            if (kind === 'MAIL') uri = `MAIL:${val}`;
-            else if (kind === 'MESSENGER_TG') uri = `MESSENGER:Telegram:${val}`;
-            else if (kind === 'MESSENGER_WA') uri = `MESSENGER:WhatsApp:${val}`;
-        }
-
-        const key = rawName || `dest_${Object.keys(_extState.destinations || {}).length + 1}`;
-        _extState.destinations[key] = uri;
-        if (!_extState.default_destinations.includes(key)) _extState.default_destinations.push(key);
-        if (nameEl) nameEl.value = '';
-        if (valEl) valEl.value = '';
-        renderExternalUi();
-        _syncAndSave();
-    };
-
-    window.companionRemoveExtDest = function (name) {
-        delete _extState.destinations[name];
-        _extState.default_destinations = (_extState.default_destinations || []).filter((x) => x !== name);
-        renderExternalUi();
-        _syncAndSave();
-    };
-
-    window.companionToggleDefaultExtDest = function (name, checked) {
-        const set = new Set(_extState.default_destinations || []);
-        if (checked) set.add(name);
-        else set.delete(name);
-        _extState.default_destinations = Array.from(set);
-        _syncAndSave();
-    };
 
     window.companionToggleExtMailAccount = function (accId, checked) {
         const set = new Set(_extState.default_mail_accounts || []);
@@ -428,14 +274,12 @@
 
     window.companionTestExternalNotif = async function (singleDestName) {
         const resEl = document.getElementById('cmp-ext-test-result');
-        const subj = document.getElementById('cmp-ext-test-subject')?.value || 'Hecos Proactive Companion Test';
-        const msg = document.getElementById('cmp-ext-test-message')?.value || 'External notifications are properly connected!';
-        const picked = singleDestName || document.getElementById('cmp-ext-test-target')?.value || '';
         const body = {
-            subject: subj,
-            message: msg,
+            subject: document.getElementById('cmp-ext-test-subject')?.value || 'Hecos Proactive Companion Test',
+            message: document.getElementById('cmp-ext-test-message')?.value || 'External notifications are properly connected!',
             template_id: _extState.default_template_id || '',
         };
+        const picked = singleDestName || document.getElementById('cmp-ext-test-target')?.value || '';
         if (picked) body.destinations = [picked];
 
         try {
@@ -447,7 +291,7 @@
                 body: JSON.stringify(body),
             });
             const data = await res.json();
-            const details = (data.targets || []).map((t) => `${t.ok ? '✅' : '⚠️'} ${t.uri}${t.error ? ' (' + t.error + ')' : ''}`).join(' · ');
+            const details = (data.targets || []).map((t) => `${t.ok ? '✅' : '⚠️'} ${t.uri}${t.sender && t.sender !== 'default' ? ' via ' + t.sender : ''}${t.error ? ' (' + t.error + ')' : ''}`).join(' · ');
             if (res.ok && data.sent > 0) {
                 const txt = `Sent ${data.sent} alert(s)${data.failed ? `, ${data.failed} failed` : ''}${details ? ' — ' + details : ''}`;
                 if (resEl) { resEl.style.color = '#34d399'; resEl.textContent = txt; }

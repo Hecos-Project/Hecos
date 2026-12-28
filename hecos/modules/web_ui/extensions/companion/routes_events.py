@@ -24,6 +24,8 @@ from hecos.core.proactive.actions.targets_registry import list_execution_targets
 from hecos.core.proactive.flows_bridge import (
     export_events_bundle_yaml,
     flow_dict_to_event_and_rule,
+    get_event_pipeline_tree,
+    save_event_pipeline_tree,
     sync_event_to_flows,
 )
 from hecos.modules.web_ui.extensions.companion.routes_presets import _full_state_response
@@ -316,4 +318,52 @@ def init_event_routes(app) -> None:
             return jsonify({"ok": True, "flow_id": flow_id, "url": f"/flows?open={flow_id}"})
         except Exception as exc:
             logger.error(f"[Ext:Companion] POST open-in-flows error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/events/<path:topic>/pipeline", methods=["GET"])
+    @login_required
+    def api_companion_get_event_pipeline(topic):
+        """Return the event's Flows YAML pipeline parsed as a lossless nested block tree."""
+        try:
+            key = str(topic or "").strip()
+            cfg = load_companion_config()
+            catalog = get_merged_event_catalog(custom_events=cfg.custom_events)
+            meta = catalog.get(key)
+            if not meta:
+                return jsonify({"ok": False, "error": f"Event '{key}' not found"}), 404
+            rule = cfg.rules.get(key)
+            res = get_event_pipeline_tree(key, ev_meta=meta, rule=rule.model_dump() if rule else {})
+            return jsonify({"ok": True, "topic": key, **res})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] GET pipeline error for '{topic}': {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/events/<path:topic>/pipeline", methods=["POST"])
+    @login_required
+    def api_companion_save_event_pipeline(topic):
+        """Serialize a nested block tree back into the linked Flows YAML pipeline and reload."""
+        try:
+            key = str(topic or "").strip()
+            body = request.get_json(silent=True) or {}
+            tree = body.get("tree")
+            if not isinstance(tree, list):
+                return jsonify({"ok": False, "error": "Expected 'tree' list in request body."}), 400
+
+            cfg = load_companion_config()
+            catalog = get_merged_event_catalog(custom_events=cfg.custom_events)
+            meta = catalog.get(key) or (body.get("event") if isinstance(body.get("event"), dict) else None)
+            if not meta:
+                return jsonify({"ok": False, "error": f"Event '{key}' not found"}), 404
+            if isinstance(body.get("event"), dict):
+                meta = {**meta, **body["event"], "id": key}
+            rule = cfg.rules.get(key)
+            r_dict = rule.model_dump() if rule else {}
+            if isinstance(body.get("rule"), dict):
+                r_dict = {**r_dict, **body["rule"]}
+
+            saved = save_event_pipeline_tree(key, tree, ev_meta=meta, rule=r_dict)
+            cfg_after = load_companion_config(force_reload=True)
+            return _full_state_response(cfg_after, {"topic": key, **saved})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST pipeline error for '{topic}': {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500

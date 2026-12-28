@@ -43,9 +43,11 @@ def is_builtin_companion_enabled(runtime_config: Optional[Dict[str, Any]] = None
         pass
 
     try:
-        plugins_yaml_path = os.path.join(CONFIG_DATA_DIR, "plugins.yaml")
-        if os.path.isfile(plugins_yaml_path):
-            with open(plugins_yaml_path, "r", encoding="utf-8") as fh:
+        bm_path = os.path.join(CONFIG_DATA_DIR, "builtin_modules.yaml")
+        if not os.path.isfile(bm_path):
+            bm_path = os.path.join(CONFIG_DATA_DIR, "plugins.yaml")
+        if os.path.isfile(bm_path):
+            with open(bm_path, "r", encoding="utf-8") as fh:
                 raw = yaml.safe_load(fh) or {}
             plug_cfg = (raw.get("plugins") or {}).get("COMPANION")
             if isinstance(plug_cfg, dict) and "enabled" in plug_cfg:
@@ -57,7 +59,7 @@ def is_builtin_companion_enabled(runtime_config: Optional[Dict[str, Any]] = None
 
 
 def set_builtin_companion_enabled(enabled: bool) -> bool:
-    """Persist `plugins.COMPANION.enabled` into ConfigManager / plugins.yaml."""
+    """Persist `plugins.COMPANION.enabled` into ConfigManager / builtin_modules.yaml."""
     val = bool(enabled)
     try:
         cfg_mgr = getattr(sys, "hecos_config_manager", None)
@@ -70,20 +72,20 @@ def set_builtin_companion_enabled(enabled: bool) -> bool:
         logger.debug(f"[Proactive:Store] ConfigManager update notice: {exc}")
 
     try:
-        plugins_yaml_path = os.path.join(CONFIG_DATA_DIR, "plugins.yaml")
+        bm_path = os.path.join(CONFIG_DATA_DIR, "builtin_modules.yaml")
         raw: Dict[str, Any] = {}
-        if os.path.isfile(plugins_yaml_path):
-            with open(plugins_yaml_path, "r", encoding="utf-8") as fh:
+        if os.path.isfile(bm_path):
+            with open(bm_path, "r", encoding="utf-8") as fh:
                 raw = yaml.safe_load(fh) or {}
         if not isinstance(raw, dict):
             raw = {}
         raw.setdefault("plugins", {}).setdefault("COMPANION", {})["enabled"] = val
-        os.makedirs(os.path.dirname(plugins_yaml_path), exist_ok=True)
-        with open(plugins_yaml_path, "w", encoding="utf-8") as fh:
+        os.makedirs(os.path.dirname(bm_path), exist_ok=True)
+        with open(bm_path, "w", encoding="utf-8") as fh:
             yaml.safe_dump(raw, fh, sort_keys=False, allow_unicode=True)
         return True
     except Exception as exc:
-        logger.error(f"[Proactive:Store] Failed updating plugins.yaml for COMPANION: {exc}")
+        logger.error(f"[Proactive:Store] Failed updating builtin_modules.yaml for COMPANION: {exc}")
         return False
 
 

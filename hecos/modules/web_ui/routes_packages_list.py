@@ -109,10 +109,10 @@ def register_list_routes(app, _hecos_src: str, cfg_mgr, log):
                 if "enabled" in p_conf:
                     p["status"] = "installed" if p_conf["enabled"] else "disabled"
 
-                # lazy_load: prefer live system override (plugins.yaml), fall back to
+                # lazy_load: prefer live system override (builtin_modules.yaml), fall back to
                 # the package's own manifest declaration. Without the fallback, HPM packages
                 # always rendered lazy=False in the UI because they have no entry in
-                # plugins.yaml until the user explicitly toggles the checkbox.
+                # builtin_modules.yaml until the user explicitly toggles the checkbox.
                 if "lazy_load" in p_conf:
                     p["lazy_load"] = p_conf["lazy_load"]
                 else:

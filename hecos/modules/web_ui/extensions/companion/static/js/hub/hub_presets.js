@@ -10,6 +10,7 @@
     let _defaultPresetId = 'hecos_default';
     let _loadedPresetId = '';
     let _loadedSnapshot = null;
+    let _serverPresetDiff = null;
 
     function _buildComparableSnapshot(cfg) {
         if (!cfg || typeof cfg !== 'object') return null;
@@ -93,14 +94,91 @@
 
     NS.updatePresetDirtyState = function (cfgOverride) {
         const dirtyBadge = document.getElementById('cmp-preset-dirty-badge');
+        const diffBtn = document.getElementById('cmp-preset-diff-btn');
+        const panel = document.getElementById('cmp-preset-diff-panel');
         const cfg = cfgOverride || (NS.getConfig && NS.getConfig());
         if (!dirtyBadge) return;
-        if (!_loadedSnapshot || !cfg) {
+        const curr = cfg ? _buildComparableSnapshot(cfg) : null;
+        const sessionDirty = Boolean(_loadedSnapshot && curr && curr !== _loadedSnapshot);
+        const serverDirty = Boolean(_serverPresetDiff && _serverPresetDiff.is_modified);
+        if (!sessionDirty && !serverDirty) {
             dirtyBadge.style.display = 'none';
+            if (diffBtn) diffBtn.style.display = 'none';
+            if (panel) panel.style.display = 'none';
             return;
         }
-        const curr = _buildComparableSnapshot(cfg);
-        dirtyBadge.style.display = (curr && curr !== _loadedSnapshot) ? 'inline-flex' : 'none';
+        dirtyBadge.style.display = 'inline-flex';
+        dirtyBadge.style.cursor = 'default';
+        dirtyBadge.onclick = null;
+        if (serverDirty) {
+            const parts = [];
+            if (_serverPresetDiff.changed_rules > 0) parts.push(`${_serverPresetDiff.changed_rules} rule${_serverPresetDiff.changed_rules === 1 ? '' : 's'}`);
+            if (_serverPresetDiff.changed_settings && _serverPresetDiff.changed_settings.length) parts.push(`${_serverPresetDiff.changed_settings.length} setting${_serverPresetDiff.changed_settings.length === 1 ? '' : 's'}`);
+            if (_serverPresetDiff.live_channels_label) parts.push(_serverPresetDiff.live_channels_label);
+            const suffix = parts.length ? ` (${parts.join(' · ')})` : '';
+            dirtyBadge.textContent = sessionDirty ? `● Modified${suffix}*` : `● Modified${suffix}`;
+            dirtyBadge.title = _serverPresetDiff.summary || 'Differs from saved preset.';
+            if (diffBtn) {
+                diffBtn.style.display = 'inline-flex';
+                const open = panel && panel.style.display !== 'none';
+                diffBtn.innerHTML = open
+                    ? '<i class="fas fa-eye-slash"></i> Hide Diff'
+                    : '<i class="fas fa-code-compare"></i> View Diff';
+            }
+        } else {
+            dirtyBadge.textContent = '● Modified (unsaved)';
+            dirtyBadge.title = 'Rules or settings were modified in this session. Click Save / Update or New to keep them.';
+            if (diffBtn) diffBtn.style.display = 'none';
+            if (panel) panel.style.display = 'none';
+        }
+    };
+
+    window.companionTogglePresetDiffPanel = function () {
+        const panel = document.getElementById('cmp-preset-diff-panel');
+        const diffBtn = document.getElementById('cmp-preset-diff-btn');
+        if (!panel) return;
+        const showing = panel.style.display !== 'none';
+        if (showing) {
+            panel.style.display = 'none';
+            if (diffBtn) diffBtn.innerHTML = '<i class="fas fa-code-compare"></i> View Diff';
+            return;
+        }
+        const d = _serverPresetDiff || {};
+        const items = Array.isArray(d.changed_items) ? d.changed_items : [];
+        const lines = Array.isArray(d.changed_details) ? d.changed_details : [];
+        const esc = NS.escHtml || ((x) => String(x));
+        let bodyHtml = '';
+        if (items.length) {
+            const rows = items.map((it) => `
+                <li style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span class="cmp-meta-pill" style="font-size:0.68rem;">${esc(it.category_label || it.category_id || 'Other')}</span>
+                    <strong style="font-size:0.78rem; color:#f8fafc;">${esc(it.topic)}</strong>
+                    <code style="font-size:0.75rem; color:#e2e8f0;">${esc(it.detail)}</code>
+                    <button type="button" class="btn btn-secondary btn-sm" style="padding:1px 7px; font-size:0.7rem;"
+                        onclick="window.companionOpenEventEditor && window.companionOpenEventEditor('${esc(it.topic)}')" title="Open event editor for ${esc(it.topic)}">
+                        <i class="fas fa-pen"></i> Edit
+                    </button>
+                </li>`).join('');
+            const extraSettings = (Array.isArray(d.changed_settings) && d.changed_settings.length)
+                ? `<li style="font-size:0.76rem; color:#fcd34d;">settings changed: <code>${esc(d.changed_settings.join(', '))}</code></li>`
+                : '';
+            const extraMore = d.changed_rules > items.length
+                ? `<li style="font-size:0.74rem; color:var(--muted);">...and ${d.changed_rules - items.length} more rule(s)</li>`
+                : '';
+            bodyHtml = `<ul style="margin:6px 0 0 4px; padding:0; list-style:none; display:flex; flex-direction:column; gap:6px;">${rows}${extraMore}${extraSettings}</ul>`;
+        } else if (lines.length) {
+            bodyHtml = `<ul style="margin:6px 0 0 18px; padding:0; display:flex; flex-direction:column; gap:3px; font-size:0.78rem; color:#e2e8f0;">${lines.map((ln) => `<li><code>${esc(ln)}</code></li>`).join('')}</ul>`;
+        } else {
+            bodyHtml = `<div style="font-size:0.78rem; color:var(--muted); margin-top:4px;">${esc(d.summary || 'No detailed changes available.')}</div>`;
+        }
+        panel.innerHTML = `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <strong style="font-size:0.8rem; color:#fcd34d;"><i class="fas fa-code-compare"></i> Differences vs "${esc(d.preset_name || d.preset_id || 'preset')}" (${esc(d.live_rules_active ?? '?')}/${esc(d.live_rules_total ?? '?')} rules · ${esc(d.live_channels_label || '?')})</strong>
+                <button type="button" class="btn btn-sm btn-secondary" style="padding:2px 7px; font-size:0.7rem;" onclick="window.companionTogglePresetDiffPanel()">Close</button>
+            </div>
+            ${bodyHtml}`;
+        panel.style.display = 'block';
+        if (diffBtn) diffBtn.innerHTML = '<i class="fas fa-eye-slash"></i> Hide Diff';
     };
 
     NS.getCompanionPresets = () => _companionPresets;
@@ -108,6 +186,7 @@
     NS.renderCompanionPresetsBar = function (presetsList, activeId, opts) {
         _companionPresets = Array.isArray(presetsList) ? presetsList : [];
         if (opts && opts.defaultId) _defaultPresetId = opts.defaultId;
+        if (opts && opts.activePresetDiff !== undefined) _serverPresetDiff = opts.activePresetDiff;
         const sel = document.getElementById('cmp-active-preset-select');
         const descEl = document.getElementById('cmp-preset-desc');
         const typeBadge = document.getElementById('cmp-preset-type-badge');
@@ -134,10 +213,13 @@
             const packNote = reqPacks.length
                 ? ` · Req: ${reqPacks.join('+')}`
                 : '';
-            const fullLabel = `${p.name} [${p.rules_active}/${p.rules_total}${packNote}]${starTag}`;
+            const chNote = p.channels_label ? ` · ${p.channels_label}` : '';
+            const modTag = p.is_modified ? ' · Modified' : '';
+            const fullLabel = `${p.name} [${p.rules_active}/${p.rules_total} rules${chNote}${packNote}${modTag}]${starTag}`;
             // Non-breaking spaces widen the native OS <select> popup slightly so trailing "[Default]" never kisses the right border
             opt.textContent = `${fullLabel}\u00A0\u00A0\u00A0\u00A0`;
-            opt.title = p.description ? `${fullLabel}\n${p.description}` : fullLabel;
+            const extraDiff = p.diff_summary ? `\n${p.diff_summary}` : '';
+            opt.title = (p.description ? `${fullLabel}\n${p.description}` : fullLabel) + extraDiff;
             if (p.is_builtin) {
                 builtinCount++;
                 builtinGroup.appendChild(opt);
@@ -160,8 +242,16 @@
         if (activeObj) {
             const actPacks = (activeObj.required_flow_packs && activeObj.required_flow_packs.length) ? activeObj.required_flow_packs : (activeObj.required_event_packs || []);
             const actNote = actPacks.length ? ` · Req: ${actPacks.join('+')}` : '';
+            const actCh = (_serverPresetDiff && _serverPresetDiff.live_channels_label)
+                ? ` · ${_serverPresetDiff.live_channels_label}`
+                : (activeObj.channels_label ? ` · ${activeObj.channels_label}` : '');
+            const actRules = (_serverPresetDiff && _serverPresetDiff.preset_id === activeObj.id)
+                ? `${_serverPresetDiff.live_rules_active}/${_serverPresetDiff.live_rules_total} rules`
+                : `${activeObj.rules_active}/${activeObj.rules_total} rules`;
+            const actMod = (_serverPresetDiff && _serverPresetDiff.is_modified) ? ' · Modified' : '';
             const actDef = isDefActive ? ' ⭐ [Default]' : '';
-            sel.title = `${activeObj.name} [${activeObj.rules_active}/${activeObj.rules_total}${actNote}]${actDef}${activeObj.description ? '\n' + activeObj.description : ''}`;
+            const diffLine = (_serverPresetDiff && _serverPresetDiff.summary) ? `\n${_serverPresetDiff.summary}` : '';
+            sel.title = `${activeObj.name} [${actRules}${actCh}${actNote}${actMod}]${actDef}${activeObj.description ? '\n' + activeObj.description : ''}${diffLine}`;
         } else {
             sel.title = 'Select a Companion Rules Preset';
         }

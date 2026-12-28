@@ -163,6 +163,7 @@
                 (data.config && data.config.active_companion_preset) || 'hecos_default',
                 {
                     defaultId: data.default_companion_preset || (data.config && data.config.default_companion_preset) || 'hecos_default',
+                    activePresetDiff: data.active_preset_diff || null,
                     resetDirty: Boolean(!opts || opts.resetDirty !== false),
                     config: data.config || _cmpConfig,
                 }

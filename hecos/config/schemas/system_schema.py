@@ -2,7 +2,7 @@
 MODULE: System Config Schema
 DESCRIPTION: Pydantic v2 models for config/system.yaml (core system only).
              Plugins, extensions and widgets have their own schema files:
-               - plugins_schema.py  → config/plugins.yaml
+               - plugins_schema.py  → config/data/builtin_modules.yaml
                - widgets_schema.py  → config/widgets.yaml
 """
 
@@ -266,7 +266,7 @@ class HpmConfig(BaseModel):
 class SystemConfig(BaseModel):
     """Root schema for config/system.yaml (core system keys only).
     plugins, extensions and widgets are NOT part of this schema —
-    they live in plugins.yaml (PluginsFileConfig) and widgets.yaml (WidgetsFileConfig).
+    they live in builtin_modules.yaml (PluginsFileConfig) and widgets.yaml (WidgetsFileConfig).
     """
     model_config = ConfigDict(extra='ignore')
     ai: AIConfig = Field(default_factory=AIConfig)

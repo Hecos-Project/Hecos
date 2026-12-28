@@ -140,20 +140,21 @@ class WebUIPlugin:
     def _is_ui_active(self) -> bool:
         """Checks if there's a recent heartbeat from any UI page."""
         try:
-            # Use root_dir if available, else relative path
-            h_file = os.path.join(_ROOT, "logs", "webui_heartbeat.json")
+            import tempfile
+            h_file = os.path.join(tempfile.gettempdir(), "hecos_webui_heartbeat.json")
             if not os.path.exists(h_file):
                 return False
-            
-            with open(h_file, "r") as f:
+
+            with open(h_file, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            
+
             now = time.time()
             for page, last_time in data.items():
-                if now - last_time < 30: # 30 seconds threshold
+                if now - float(last_time) < 30:  # 30 seconds threshold
                     return True
             return False
-        except:
+        except Exception as exc:
+            logger.debug(f"[WEB_UI] Heartbeat check skipped: {exc}")
             return False
 
 

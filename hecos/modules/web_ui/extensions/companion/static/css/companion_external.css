@@ -1,0 +1,290 @@
+/* companion_external.css — Clean, structured styling for External Notifications tab */
+
+.cmp-ext-dest-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.cmp-ext-dest-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.cmp-ext-dest-row:hover {
+    border-color: rgba(56, 189, 248, 0.35);
+    background: rgba(15, 23, 42, 0.68);
+}
+
+.cmp-ext-dest-row.is-default {
+    border-color: rgba(56, 189, 248, 0.28);
+}
+
+.cmp-ext-dest-check {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.cmp-ext-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    flex-shrink: 0;
+}
+
+.cmp-ext-icon-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.cmp-ext-icon-badge.is-mail { background: rgba(167, 139, 250, 0.18); color: #c4b5fd; }
+.cmp-ext-icon-badge.is-telegram { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+.cmp-ext-icon-badge.is-whatsapp { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; }
+.cmp-ext-icon-badge.is-contact { background: rgba(244, 114, 182, 0.18); color: #f9a8d4; }
+
+.cmp-ext-dest-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.cmp-ext-dest-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.cmp-ext-dest-alias {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.cmp-ext-dest-target {
+    font-size: 0.78rem;
+    color: #cbd5e1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cmp-ext-dest-sub {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 0.73rem;
+    color: var(--muted);
+}
+
+.cmp-ext-dest-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.cmp-ext-dest-actions button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+#cmp-tab-pane-external .cmp-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.cmp-ext-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.67rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    color: #e2e8f0;
+}
+
+.cmp-ext-tag.is-default { background: rgba(56, 189, 248, 0.15); border-color: rgba(56, 189, 248, 0.35); color: #7dd3fc; }
+.cmp-ext-tag.is-mail { background: rgba(167, 139, 250, 0.15); border-color: rgba(167, 139, 250, 0.32); color: #c4b5fd; }
+.cmp-ext-tag.is-telegram { background: rgba(56, 189, 248, 0.15); border-color: rgba(56, 189, 248, 0.32); color: #7dd3fc; }
+.cmp-ext-tag.is-whatsapp { background: rgba(52, 211, 153, 0.15); border-color: rgba(52, 211, 153, 0.32); color: #6ee7b7; }
+.cmp-ext-tag.is-contact { background: rgba(244, 114, 182, 0.15); border-color: rgba(244, 114, 182, 0.32); color: #f9a8d4; }
+.cmp-ext-tag.is-warn { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.38); color: #fcd34d; }
+
+/* Add Destination Box */
+.cmp-ext-add-box {
+    margin-top: 14px;
+    padding: 14px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+}
+
+.cmp-ext-add-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.cmp-ext-add-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.cmp-ext-kind-tabs {
+    display: inline-flex;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    flex-wrap: wrap;
+}
+
+.cmp-ext-kind-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.cmp-ext-kind-btn:hover {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.cmp-ext-kind-btn.is-active {
+    background: rgba(56, 189, 248, 0.18);
+    color: #e0f2fe;
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.42);
+}
+
+.cmp-ext-form-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 0.8fr 0.85fr auto;
+    gap: 10px;
+    align-items: end;
+}
+
+.cmp-ext-form-grid.is-direct {
+    grid-template-columns: 1.5fr 0.9fr auto;
+}
+
+.cmp-ext-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.cmp-ext-field label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin: 0;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.cmp-ext-field .config-input,
+.cmp-ext-field select,
+.cmp-ext-field input[type="text"],
+#cmp-tab-pane-external .config-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 11px;
+    min-height: 38px;
+    height: auto;
+    line-height: 1.4;
+    border-radius: 9px;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+    background: rgba(10, 14, 26, 0.65);
+    color: var(--text, #f8fafc);
+    font-size: 0.86rem;
+}
+
+#cmp-tab-pane-external select.config-input option,
+#cmp-tab-pane-external select.config-input optgroup {
+    background: #0f172a;
+    color: #f8fafc;
+}
+
+.cmp-ext-add-btn {
+    min-height: 38px;
+    padding: 8px 16px;
+    white-space: nowrap;
+}
+
+.cmp-ext-preview-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: 0.74rem;
+    color: var(--muted);
+}
+
+.cmp-ext-empty {
+    padding: 16px;
+    border-radius: 9px;
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    background: rgba(0, 0, 0, 0.16);
+    color: var(--muted);
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+@media (max-width: 820px) {
+    .cmp-ext-form-grid,
+    .cmp-ext-form-grid.is-direct,
+    #cmp-tab-pane-external .cmp-grid {
+        grid-template-columns: 1fr;
+    }
+}

@@ -3,9 +3,9 @@ MODULE: Config Manager
 DESCRIPTION: Loads, validates and saves Hecos configuration from multiple YAML files.
 
 Layer architecture:
-  L0  config/data/system.yaml      → SystemConfig
-  L1  config/data/plugins.yaml     → PluginsFileConfig (plugins + extensions)
-  L2  config/data/widgets.yaml     → WidgetsFileConfig (widgets)
+  L0  config/data/system.yaml          → SystemConfig
+  L1  config/data/builtin_modules.yaml → PluginsFileConfig (built-in modules + extensions)
+  L2  config/data/widgets.yaml         → WidgetsFileConfig (widgets)
 
 The `self.config` dict is a UNIFIED flat view of L0 + L1 + L2 for backward compatibility.
 All saves correctly split data back to the appropriate files.
@@ -20,7 +20,7 @@ _HECOS_DIR = os.path.abspath(os.path.normpath(os.path.join(_PROJECT_ROOT, "hecos
 
 _CONFIG_YAML_PATH    = os.path.join(_HECOS_DIR, "config", "data", "system.yaml")
 _CONFIG_JSON_PATH    = os.path.join(_HECOS_DIR, "config", "data", "system.json")
-_PLUGINS_YAML_PATH   = os.path.join(_HECOS_DIR, "config", "data", "plugins.yaml")
+_PLUGINS_YAML_PATH   = os.path.join(_HECOS_DIR, "config", "data", "builtin_modules.yaml")
 _WIDGETS_YAML_PATH   = os.path.join(_HECOS_DIR, "config", "data", "widgets.yaml")
 
 
@@ -35,7 +35,7 @@ class ConfigManager:
             self._json_path = _CONFIG_JSON_PATH
 
         data_dir = os.path.dirname(self._yaml_path)
-        self._plugins_path = os.path.join(data_dir, "plugins.yaml")
+        self._plugins_path = os.path.join(data_dir, "builtin_modules.yaml")
         self._widgets_path = os.path.join(data_dir, "widgets.yaml")
 
         self._lock = threading.RLock()

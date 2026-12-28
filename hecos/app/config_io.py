@@ -15,11 +15,17 @@ def load_config_models(yaml_path, plugins_path, widgets_path):
         logger.error(f"[CONFIG] Failed to load system.yaml: {e}. Using defaults.")
         system_model = SystemConfig()
 
-    # --- L1: plugins.yaml ---
+    # --- L1: builtin_modules.yaml (auto-migrates legacy plugins.yaml once) ---
     try:
+        if not os.path.exists(plugins_path):
+            legacy_plugins = os.path.join(os.path.dirname(plugins_path), "plugins.yaml")
+            if os.path.exists(legacy_plugins):
+                import shutil
+                shutil.copy2(legacy_plugins, plugins_path)
+                logger.info("[CONFIG] Migrated legacy plugins.yaml -> builtin_modules.yaml.")
         plugins_model = load_yaml(plugins_path, PluginsFileConfig)
     except Exception as e:
-        logger.error(f"[CONFIG] Failed to load plugins.yaml: {e}. Using defaults.")
+        logger.error(f"[CONFIG] Failed to load builtin_modules.yaml: {e}. Using defaults.")
         plugins_model = PluginsFileConfig()
 
     # --- L2: widgets.yaml ---
@@ -65,7 +71,7 @@ def save_config(yaml_path, plugins_path, widgets_path, config_dict, project_root
     try:
         plugins_model = PluginsFileConfig.model_validate(plugins_dict)
     except Exception as e:
-        logger.error(f"[CONFIG] plugins.yaml validation failed: {e}")
+        logger.error(f"[CONFIG] builtin_modules.yaml validation failed: {e}")
         return False, None, None, None
 
     try:

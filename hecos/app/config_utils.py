@@ -6,9 +6,19 @@ def ensure_files_exist(yaml_path, hecos_dir):
     """Auto-generate config files from templates if missing."""
     data_dir = os.path.dirname(yaml_path)
 
+    # One-shot migration: legacy plugins.yaml -> builtin_modules.yaml
+    bm_file = os.path.join(data_dir, "builtin_modules.yaml")
+    legacy_plugins = os.path.join(data_dir, "plugins.yaml")
+    if not os.path.exists(bm_file) and os.path.exists(legacy_plugins):
+        try:
+            shutil.copy2(legacy_plugins, bm_file)
+            logger.info("[CONFIG] Auto-migrated legacy plugins.yaml -> builtin_modules.yaml.")
+        except Exception as e:
+            logger.error(f"[CONFIG] Failed to migrate plugins.yaml -> builtin_modules.yaml: {e}")
+
     files_to_check = [
         "system.yaml",
-        "plugins.yaml",
+        "builtin_modules.yaml",
         "widgets.yaml",
         "routing_overrides.yaml",
         "audio.yaml",

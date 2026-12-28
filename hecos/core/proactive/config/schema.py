@@ -97,6 +97,8 @@ class ExternalNotificationsConfig(BaseModel):
     destinations: Dict[str, str] = Field(default_factory=dict)
     default_destinations: List[str] = Field(default_factory=list)
     default_mail_accounts: List[str] = Field(default_factory=list)
+    default_telegram_bot: str = ""  # "" = Messenger auto-match / primary bot
+    destination_senders: Dict[str, Dict[str, Any]] = Field(default_factory=dict)  # alias -> {mail_accounts, telegram_bot}
     default_template_id: str = ""
     event_templates: Dict[str, Any] = Field(default_factory=dict)
 

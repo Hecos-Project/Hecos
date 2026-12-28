@@ -2,7 +2,7 @@
 
 MODULE: Plugins & Extensions Config Schema
 
-DESCRIPTION: Pydantic v2 models for config/plugins.yaml
+DESCRIPTION: Pydantic v2 models for config/data/builtin_modules.yaml
 
              Contains all plugin configurations (CORE + PLUGIN + EXT)
 
@@ -262,7 +262,7 @@ class PluginExecutor(BaseModel):
 
 # PluginDrive removed — Drive is now an HPM system_app (type='app').
 
-# It manages its own config independently and is NOT part of plugins.yaml.
+# It manages its own config independently and is NOT part of builtin_modules.yaml.
 
 
 
@@ -468,13 +468,13 @@ class ExtensionsConfig(BaseModel):
 
 
 
-# ─── ROOT SCHEMA FOR plugins.yaml ─────────────────────────────────────────────
+# ─── ROOT SCHEMA FOR builtin_modules.yaml ─────────────────────────────────────
 
 
 
 class PluginsFileConfig(BaseModel):
 
-    """Root schema for config/plugins.yaml"""
+    """Root schema for config/data/builtin_modules.yaml"""
 
     model_config = ConfigDict(extra='allow')
 

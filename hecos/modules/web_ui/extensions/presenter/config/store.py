@@ -13,7 +13,7 @@ def _get_config_path() -> str:
 def is_builtin_presenter_enabled(runtime_config: Optional[Dict[str, Any]] = None) -> bool:
     """
     Single source of truth for Presenter module enable/disable state:
-    Module Manager -> Built-in Modules (`plugins.PRESENTER.enabled` in plugins.yaml / cfg_mgr).
+    Module Manager -> Built-in Modules (`plugins.PRESENTER.enabled` in builtin_modules.yaml / cfg_mgr).
     """
     if isinstance(runtime_config, dict):
         plug_cfg = (runtime_config.get("plugins") or {}).get("PRESENTER")
@@ -32,9 +32,11 @@ def is_builtin_presenter_enabled(runtime_config: Optional[Dict[str, Any]] = None
     # Disk fallback (useful in CLI/tests or before cfg_mgr is attached)
     try:
         import yaml
-        plugins_yaml_path = os.path.join(CONFIG_DATA_DIR, "plugins.yaml")
-        if os.path.exists(plugins_yaml_path):
-            with open(plugins_yaml_path, "r", encoding="utf-8") as f:
+        bm_path = os.path.join(CONFIG_DATA_DIR, "builtin_modules.yaml")
+        if not os.path.exists(bm_path):
+            bm_path = os.path.join(CONFIG_DATA_DIR, "plugins.yaml")
+        if os.path.exists(bm_path):
+            with open(bm_path, "r", encoding="utf-8") as f:
                 raw = yaml.safe_load(f) or {}
             plug_cfg = (raw.get("plugins") or {}).get("PRESENTER")
             if isinstance(plug_cfg, dict) and "enabled" in plug_cfg:

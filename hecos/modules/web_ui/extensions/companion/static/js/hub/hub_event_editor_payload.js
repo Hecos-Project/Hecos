@@ -105,7 +105,7 @@
     }
 
     NS.EventEditorPayload = {
-        readAndValidatePayload({ editingTopic, editingMeta }) {
+        readAndValidatePayload({ editingTopic, editingMeta, skipExecValidation }) {
             const ui = NS.EventEditorUI;
             const label = getVal('cmp-ev-label');
             const topic = editingTopic ? editingTopic : ui.slugifyTopic(getVal('cmp-ev-topic') || label);
@@ -116,7 +116,9 @@
             const trig = readTriggerConfig(ui, topic);
             if (trig.error) return { ok: false, error: trig.error, focusId: trig.focusId };
 
-            const exec = readExecutionAction();
+            const exec = skipExecValidation
+                ? { execAction: 'trigger_flow', execMode: 'silent_only', suppressIfEmpty: false, execParams: {} }
+                : readExecutionAction();
             if (exec.error) return { ok: false, error: exec.error, focusId: exec.focusId };
 
             const selectedChannels = ui.getSelectedChannels();

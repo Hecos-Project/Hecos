@@ -191,8 +191,24 @@ def register_config_ui_routes(app, cfg_mgr, get_sm=None):
             if template_name.startswith("HPM_RAW:"):
                 file_path = template_name.split("HPM_RAW:")[1]
                 from flask import render_template_string
+                import re as _re
+
+                tpl_root = os.path.abspath(os.path.dirname(file_path))
+
+                def _expand_local_includes(raw_html: str, depth: int = 0) -> str:
+                    if depth > 4 or "{% include" not in raw_html:
+                        return raw_html
+                    def _repl(match):
+                        rel_name = match.group(1).strip()
+                        cand = os.path.abspath(os.path.join(tpl_root, rel_name))
+                        if os.path.commonpath([tpl_root, cand]) != tpl_root or not os.path.isfile(cand):
+                            return match.group(0)
+                        with open(cand, "r", encoding="utf-8") as _inc_f:
+                            return _expand_local_includes(_inc_f.read(), depth + 1)
+                    return _re.sub(r"\{%\s*include\s+['\"]([^'\"]+)['\"]\s*%\}", _repl, raw_html)
+
                 with open(file_path, "r", encoding="utf-8") as f:
-                    content = f.read()
+                    content = _expand_local_includes(f.read())
                 return render_template_string(
                     content,
                     zconfig=zconfig_data,

@@ -114,6 +114,9 @@ def init_routes(app, root_dir: str = None):
             cfg = load_companion_config()
             eng = get_proactive_engine()
             from hecos.modules.web_ui.extensions.companion.routes_presets import _enrich_preset_summaries
+            from hecos.core.proactive.presets.diff import compare_config_to_preset
+            packs = list_companion_presets()
+            active_pack = next((p for p in packs if p.id == cfg.active_companion_preset), None)
             _, _, loaded_epacks = load_installed_event_packs()
             return jsonify({
                 "ok": True,
@@ -123,7 +126,8 @@ def init_routes(app, root_dir: str = None):
                 "categories": get_category_catalog(),
                 "installed_event_packs": loaded_epacks,
                 "presets": _list_available_global_presets(),
-                "companion_presets": _enrich_preset_summaries(list_companion_presets(), cfg),
+                "companion_presets": _enrich_preset_summaries(packs, cfg),
+                "active_preset_diff": compare_config_to_preset(cfg, active_pack),
                 "default_companion_preset": getattr(cfg, "default_companion_preset", "hecos_default") or "hecos_default",
                 "status": eng.get_status(),
             })
@@ -165,6 +169,9 @@ def init_routes(app, root_dir: str = None):
             eng._broadcast_status(validated)
 
             from hecos.modules.web_ui.extensions.companion.routes_presets import _enrich_preset_summaries
+            from hecos.core.proactive.presets.diff import compare_config_to_preset
+            packs = list_companion_presets()
+            active_pack = next((p for p in packs if p.id == validated.active_companion_preset), None)
             _, _, loaded_epacks = load_installed_event_packs()
             return jsonify({
                 "ok": True,
@@ -172,7 +179,8 @@ def init_routes(app, root_dir: str = None):
                 "catalog": get_merged_event_catalog(validated.custom_events),
                 "categories": get_category_catalog(),
                 "installed_event_packs": loaded_epacks,
-                "companion_presets": _enrich_preset_summaries(list_companion_presets(), validated),
+                "companion_presets": _enrich_preset_summaries(packs, validated),
+                "active_preset_diff": compare_config_to_preset(validated, active_pack),
                 "default_companion_preset": getattr(validated, "default_companion_preset", "hecos_default") or "hecos_default",
                 "status": eng.get_status(),
             })

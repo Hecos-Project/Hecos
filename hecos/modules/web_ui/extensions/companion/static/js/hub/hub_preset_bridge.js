@@ -110,16 +110,27 @@
         }
     };
 
-    window.companionOpenAddressBook = function (filterKey) {
+    window.companionOpenHubTab = function (tabId) {
+        if (typeof window.showTab === 'function') {
+            window.showTab(tabId);
+            return true;
+        }
         if (typeof window.showPanel === 'function') {
-            window.showPanel('contacts');
-            if (filterKey) {
-                setTimeout(() => {
-                    if (window.contactsUI && typeof window.contactsUI.setFilter === 'function') {
-                        window.contactsUI.setFilter(filterKey);
-                    }
-                }, 140);
-            }
+            window.showPanel(tabId);
+            return true;
+        }
+        NS.showStatus(`Cannot open '${tabId}' tab from this view.`, true);
+        return false;
+    };
+
+    window.companionOpenAddressBook = function (filterKey) {
+        const opened = window.companionOpenHubTab('contacts');
+        if (opened && filterKey) {
+            setTimeout(() => {
+                if (window.contactsUI && typeof window.contactsUI.setFilter === 'function') {
+                    window.contactsUI.setFilter(filterKey);
+                }
+            }, 220);
         }
     };
 

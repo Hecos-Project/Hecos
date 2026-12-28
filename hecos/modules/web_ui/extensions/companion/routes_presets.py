@@ -31,15 +31,21 @@ from hecos.core.proactive import (
     save_companion_config,
     save_companion_preset,
 )
+from hecos.core.proactive.presets.diff import compare_config_to_preset
 from hecos.core.proactive.presets.schema import sanitize_preset_id
 
 
 def _enrich_preset_summaries(packs, cfg: CompanionConfig):
     def_id = getattr(cfg, "default_companion_preset", "hecos_default") or "hecos_default"
+    active_id = getattr(cfg, "active_companion_preset", "") or ""
     out = []
     for p in packs:
         s = p.to_summary()
         s["is_default"] = (p.id == def_id)
+        if p.id == active_id:
+            d = compare_config_to_preset(cfg, p)
+            s["is_modified"] = d["is_modified"]
+            s["diff_summary"] = d["summary"]
         out.append(s)
     return out
 
@@ -48,6 +54,9 @@ def _full_state_response(cfg: CompanionConfig, extra: dict | None = None):
     eng = get_proactive_engine()
     _, _, loaded_epacks = load_installed_event_packs()
     packs = list_companion_presets()
+    active_id = getattr(cfg, "active_companion_preset", "hecos_default") or "hecos_default"
+    active_pack = next((p for p in packs if p.id == active_id), None)
+    active_diff = compare_config_to_preset(cfg, active_pack)
     payload = {
         "ok": True,
         "config": cfg.model_dump(mode="json"),
@@ -55,6 +64,7 @@ def _full_state_response(cfg: CompanionConfig, extra: dict | None = None):
         "categories": get_category_catalog(),
         "installed_event_packs": loaded_epacks,
         "companion_presets": _enrich_preset_summaries(packs, cfg),
+        "active_preset_diff": active_diff,
         "default_companion_preset": getattr(cfg, "default_companion_preset", "hecos_default") or "hecos_default",
         "status": eng.get_status(),
     }
@@ -72,9 +82,11 @@ def init_preset_routes(app) -> None:
         try:
             cfg = load_companion_config()
             packs = list_companion_presets()
+            active_pack = next((p for p in packs if p.id == cfg.active_companion_preset), None)
             return jsonify({
                 "ok": True,
                 "active_companion_preset": cfg.active_companion_preset,
+                "active_preset_diff": compare_config_to_preset(cfg, active_pack),
                 "default_companion_preset": getattr(cfg, "default_companion_preset", "hecos_default") or "hecos_default",
                 "presets": _enrich_preset_summaries(packs, cfg),
             })
