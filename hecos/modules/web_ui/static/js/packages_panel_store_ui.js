@@ -58,7 +58,11 @@ window.hpmStoreInit = async function () {
       _hpmStoreApplyFilters();
     });
   }
-  await window.hpmStoreLoad();
+  const tasks = [window.hpmStoreLoad()];
+  if (typeof window.hpmLoadStoreTags === 'function') {
+    tasks.push(window.hpmLoadStoreTags(window._hpmActiveRepoUrl, false));
+  }
+  await Promise.allSettled(tasks);
 };
 
 // ── Catalog Loading ───────────────────────────────────────────────────────────
@@ -130,14 +134,42 @@ window._hpmStoreApplyFilters = _hpmStoreApplyFilters;
 function _hpmStoreBuildShell() {
   return `
     <div id="hpm-store-offline-banner" style="display:none;"></div>
+    <div id="hpm-store-ref-banner" style="display:none;"></div>
     <!-- Store Repository Selector Bar -->
     <div class="hpm-store-repo-bar" style="display:flex;align-items:center;justify-content:space-between;background:var(--bg2);border:1px solid var(--border-color);border-radius:10px;padding:8px 14px;margin-bottom:14px;gap:12px;flex-wrap:wrap;">
       <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:260px;">
         <i class="fas fa-database" style="color:var(--accent);font-size:15px;"></i>
         <label for="hpm-store-repo-select" style="font-size:0.85em;color:var(--text);font-weight:600;white-space:nowrap;">Repository:</label>
-        <select id="hpm-store-repo-select" onchange="window.hpmSelectRepository(this.value)" style="flex:1;min-width:260px;max-width:520px;background:var(--bg3);border:1px solid var(--border-color);border-radius:8px;padding:6px 10px;color:var(--text);font-size:0.82em;outline:none;cursor:pointer;text-overflow:ellipsis;">
+        <select id="hpm-store-repo-select" onchange="window.hpmSelectRepository(this.value)" style="flex:1;min-width:220px;max-width:460px;background:var(--bg3);border:1px solid var(--border-color);border-radius:8px;padding:6px 10px;color:var(--text);font-size:0.82em;outline:none;cursor:pointer;text-overflow:ellipsis;">
           <option value="">Loading repositories...</option>
         </select>
+      </div>
+      <!-- Channel / Git Tag Selector (auto-hidden for non-GitHub / local repos) -->
+      <div id="hpm-store-ref-wrap" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;">
+        <i class="fas fa-code-branch" style="color:var(--accent);font-size:13px;"></i>
+        <label for="hpm-store-ref-select" style="font-size:0.82em;color:var(--text);font-weight:600;white-space:nowrap;">${_t('Tag:', 'Tag:', 'Tag:')}</label>
+        <select id="hpm-store-ref-select" onchange="window.hpmSelectStoreRef(this.value)"
+                title="${_t('Select a release tag snapshot or use main (Latest)', 'Seleziona uno snapshot tag o usa main (Ultima)', 'Selecciona un snapshot de tag o usa main (Última)')}"
+                style="min-width:150px;max-width:220px;background:var(--bg3);border:1px solid var(--border-color);border-radius:8px;padding:6px 10px;color:var(--text);font-size:0.82em;outline:none;cursor:pointer;">
+          <option value="main">${_t('main (Latest)', 'main (Ultima)', 'main (Última)')}</option>
+        </select>
+        <div id="hpm-store-ref-custom-wrap" style="display:none;align-items:center;gap:5px;">
+          <input id="hpm-store-ref-custom-input" type="text"
+                 placeholder="${_t('e.g. compat-0.59.x', 'es. compat-0.59.x', 'ej. compat-0.59.x')}"
+                 autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"
+                 onkeydown="if(event.key==='Enter'){event.preventDefault();window.hpmApplyCustomStoreRef();}else if(event.key==='Escape'){window.hpmCancelCustomStoreRef();}"
+                 style="width:150px;background:var(--bg3);border:1px solid var(--accent);border-radius:7px;padding:5px 9px;color:var(--text);font-size:0.8em;outline:none;">
+          <button type="button" class="btn-icon" onclick="window.hpmApplyCustomStoreRef()"
+                  title="${_t('Load tag', 'Carica tag', 'Cargar tag')}"
+                  style="padding:5px 8px;border-radius:6px;font-size:0.78em;color:var(--accent);border:1px solid var(--border-color);background:var(--bg3);cursor:pointer;">
+            <i class="fas fa-check"></i>
+          </button>
+          <button type="button" class="btn-icon" onclick="window.hpmCancelCustomStoreRef()"
+                  title="${_t('Cancel', 'Annulla', 'Cancelar')}"
+                  style="padding:5px 8px;border-radius:6px;font-size:0.78em;color:var(--muted);border:1px solid var(--border-color);background:var(--bg3);cursor:pointer;">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
       </div>
       <div id="hpm-store-active-repo-badge" style="display:inline-flex;align-items:center;gap:8px;background:rgba(102,252,241,0.08);border:1px solid rgba(102,252,241,0.25);border-radius:20px;padding:6px 14px;font-size:0.84em;font-weight:600;color:var(--accent);max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="Active Repository">
         <i class="fas fa-server" style="font-size:12px;opacity:0.85;"></i>
@@ -410,6 +442,43 @@ function _hpmStoreShowBanner(text, type) {
 
 function _hpmStoreHideBanner() {
   const banner = document.getElementById('hpm-store-offline-banner');
+  if (banner) banner.style.display = 'none';
+}
+
+function _hpmStoreShowRefBanner(text, kind, showResetBtn) {
+  const banner = document.getElementById('hpm-store-ref-banner');
+  if (!banner) return;
+  const isErr = kind === 'error';
+  const color = isErr ? '#f59e0b' : '#38bdf8';
+  const icon = isErr ? 'fa-exclamation-triangle' : 'fa-code-branch';
+  const btnHtml = showResetBtn
+    ? `<button type="button" onclick="window.hpmResetStoreRef()"
+               style="background:${color}22;border:1px solid ${color}66;color:${color};border-radius:7px;padding:4px 10px;font-size:0.88em;font-weight:700;cursor:pointer;white-space:nowrap;">
+         <i class="fas fa-undo" style="margin-right:4px;"></i>${_t('Back to main (Latest)', 'Torna a main (Ultima)', 'Volver a main (Última)')}
+       </button>`
+    : '';
+  const closeHtml = isErr
+    ? `<button type="button" onclick="document.getElementById('hpm-store-ref-banner').style.display='none'"
+               title="${_t('Dismiss', 'Chiudi', 'Cerrar')}"
+               style="background:none;border:none;color:${color};cursor:pointer;font-size:14px;padding:0 4px;opacity:0.8;">✕</button>`
+    : '';
+  banner.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+                background:${color}16;border:1px solid ${color}44;color:${color};border-radius:8px;
+                padding:9px 14px;font-size:0.82em;margin-bottom:14px;">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+        <i class="fas ${icon}" style="flex-shrink:0;"></i>
+        <span>${_hesc(text)}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        ${btnHtml}${closeHtml}
+      </div>
+    </div>`;
+  banner.style.display = 'block';
+}
+
+function _hpmStoreHideRefBanner() {
+  const banner = document.getElementById('hpm-store-ref-banner');
   if (banner) banner.style.display = 'none';
 }
 

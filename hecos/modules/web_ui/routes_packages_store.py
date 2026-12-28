@@ -5,6 +5,7 @@ Hecos Package Manager — Remote Store API
 
 Endpoints:
   GET  /api/hpm/store/catalog         Fetch & cache the remote package catalog
+  GET  /api/hpm/store/tags            List available Git tags for a GitHub store repo
   GET  /api/hpm/store/search?q=term   Filter catalog by search term
   GET  /api/hpm/store/check-updates   Compare installed versions vs catalog
   POST /api/hpm/store/install         Download a .hpkg from URL and install it
@@ -35,6 +36,19 @@ from hecos.modules.web_ui.routes_packages_helpers import (
     add_to_pending_restart,
     _PENDING_RESTART_TYPES,
 )
+from hecos.modules.web_ui.routes_packages_store_refs import (
+    TAG_CATALOG_TIMEOUT_SECONDS,
+    build_ref_catalog_candidates,
+    extract_github_owner_repo,
+    fetch_repo_tags,
+    ref_cache_path,
+    rewrite_catalog_urls_for_ref,
+    sanitize_git_ref,
+)
+
+
+class _RefNotFoundError(RuntimeError):
+    """Raised when a requested Git tag/branch does not exist or has no catalog JSON."""
 
 # ── Configuration ────────────────────────────────────────────────────────────
 
@@ -54,14 +68,14 @@ def _cache_path(hecos_src: str, repo_url: str | None = None) -> str:
     return os.path.join(hecos_src, "data", f"store_cache_{h}.json")
 
 
-def _load_cache(cache_file: str) -> dict | None:
-    """Load the cached catalog if it exists and has not expired."""
+def _load_cache(cache_file: str, allow_stale: bool = False) -> dict | None:
+    """Load the cached catalog if it exists (and has not expired unless allow_stale=True)."""
     try:
         if not os.path.isfile(cache_file):
             return None
         with open(cache_file, "r", encoding="utf-8") as f:
             data = json.load(f)
-        if time.time() - data.get("cached_at", 0) < CACHE_TTL_SECONDS:
+        if allow_stale or (time.time() - data.get("cached_at", 0) < CACHE_TTL_SECONDS):
             return data
         return None
     except Exception:
@@ -247,6 +261,142 @@ def _fetch_remote_catalog(cfg_mgr, custom_url: str | None = None) -> dict:
     raise RuntimeError(f"All attempts to fetch catalog failed for {url}. Last error: {last_error}")
 
 
+def _fetch_remote_catalog_for_ref(owner: str, repo: str, ref: str, repo_url: str) -> dict:
+    """Fetch a catalog snapshot pinned to a Git tag/branch and rewrite asset URLs."""
+    import ssl
+    try:
+        ctx = ssl.create_default_context()
+    except Exception:
+        ctx = ssl._create_unverified_context()
+
+    from hecos.core.package_manager.repo_auth import resolve_token_for_url, build_auth_header
+
+    base_headers = {
+        "User-Agent": "Hecos-HPM/1.0",
+        "Accept": "application/json, text/plain, */*",
+    }
+    candidates = build_ref_catalog_candidates(owner, repo, ref)
+    saw_network_error = None
+    saw_404 = False
+
+    for attempt_url in candidates:
+        try:
+            curr_headers = dict(base_headers)
+            tok = resolve_token_for_url(attempt_url, repo_url=repo_url)
+            if tok:
+                curr_headers.update(build_auth_header(attempt_url, tok))
+            req = urllib.request.Request(attempt_url, headers=curr_headers)
+            with urllib.request.urlopen(req, timeout=TAG_CATALOG_TIMEOUT_SECONDS, context=ctx) as resp:
+                raw_data = resp.read()
+                cat = json.loads(raw_data.decode("utf-8"))
+                if isinstance(cat, dict) and "packages" in cat and isinstance(cat["packages"], list):
+                    for pkg in cat["packages"]:
+                        dl = pkg.get("download_url")
+                        if dl and not dl.startswith(("http://", "https://", "file://")):
+                            pkg["download_url"] = urllib.parse.urljoin(attempt_url, dl)
+                return rewrite_catalog_urls_for_ref(cat, owner, repo, ref)
+        except urllib.error.HTTPError as he:
+            if he.code == 404:
+                saw_404 = True
+            else:
+                saw_network_error = he
+            logger.debug(f"[HPM:Store] HTTP {he.code} fetching ref '{ref}' at {attempt_url}: {he.reason}")
+        except json.JSONDecodeError as je:
+            saw_network_error = je
+            logger.debug(f"[HPM:Store] Invalid JSON for ref '{ref}' at {attempt_url}: {je}")
+        except Exception as exc:
+            saw_network_error = exc
+            logger.debug(f"[HPM:Store] Error fetching ref '{ref}' at {attempt_url}: {exc}")
+
+    if saw_404 and saw_network_error is None:
+        raise _RefNotFoundError(
+            f"Tag or branch '{ref}' was not found on {owner}/{repo} (or has no store/index.json)."
+        )
+    raise RuntimeError(f"Could not fetch catalog for tag '{ref}' on {owner}/{repo}: {saw_network_error or 'not found'}")
+
+
+def _resolve_catalog_request(hecos_src: str, cfg_mgr, log, repo_url: str, raw_ref: str | None, force: bool = False):
+    """
+    Validate `raw_ref`, load/cache the catalog (isolated per ref), and return either:
+      (catalog, offline, active_ref, error_response_tuple_or_None)
+    """
+    active_ref, ref_err = sanitize_git_ref(raw_ref)
+    if ref_err:
+        return None, False, "main", (
+            jsonify({
+                "ok": False,
+                "invalid_ref": True,
+                "requested_ref": str(raw_ref or "").strip(),
+                "fallback_ref": "main",
+                "error": ref_err,
+                "repo_url": repo_url,
+            }),
+            400,
+        )
+
+    is_snapshot = active_ref != "main"
+    gh_info = None
+    if is_snapshot:
+        gh_info = extract_github_owner_repo(repo_url)
+        if gh_info is None:
+            return None, False, "main", (
+                jsonify({
+                    "ok": False,
+                    "unsupported_ref": True,
+                    "requested_ref": active_ref,
+                    "fallback_ref": "main",
+                    "error": "Tag selection is only available for GitHub repositories.",
+                    "repo_url": repo_url,
+                }),
+                400,
+            )
+        cache_file = ref_cache_path(hecos_src, repo_url, active_ref)
+    else:
+        cache_file = _cache_path(hecos_src, repo_url)
+
+    offline = False
+    catalog = None if force else _load_cache(cache_file)
+
+    if catalog is None:
+        try:
+            if is_snapshot and gh_info is not None:
+                catalog = _fetch_remote_catalog_for_ref(gh_info[0], gh_info[1], active_ref, repo_url)
+            else:
+                catalog = _fetch_remote_catalog(cfg_mgr, custom_url=repo_url)
+            _save_cache(cache_file, catalog)
+        except _RefNotFoundError as rnf:
+            log.info(f"[HPM:Store] Ref not found for {repo_url}@{active_ref}: {rnf}")
+            return None, False, active_ref, (
+                jsonify({
+                    "ok": False,
+                    "ref_not_found": True,
+                    "requested_ref": active_ref,
+                    "fallback_ref": "main",
+                    "error": str(rnf),
+                    "repo_url": repo_url,
+                }),
+                404,
+            )
+        except Exception as e:
+            log.warning(f"[HPM:Store] Remote fetch failed for {repo_url}@{active_ref}: {e} — serving cache if available")
+            catalog = _load_cache(cache_file, allow_stale=True)
+            if catalog is None:
+                return None, True, active_ref, (
+                    jsonify({
+                        "ok": False,
+                        "offline": True,
+                        "requested_ref": active_ref,
+                        "fallback_ref": "main",
+                        "error": str(e),
+                        "repo_url": repo_url,
+                    }),
+                    503,
+                )
+            offline = True
+
+    return catalog, offline, active_ref, None
+
+
 def _is_newer_version(remote_ver: str | None, local_ver: str | None) -> bool:
     """Return True if remote_ver is strictly newer than local_ver via SemVer comparison."""
     if not remote_ver or not local_ver:
@@ -351,6 +501,20 @@ def _download_hpkg(url: str, dest_dir: str, gh_token: str | None = None, on_prog
 
 def register_store_routes(app, _hecos_src: str, cfg_mgr, log):
 
+    # ── GET /api/hpm/store/tags ───────────────────────────────────────────────
+    @app.route("/api/hpm/store/tags", methods=["GET"])
+    @login_required
+    def api_hpm_store_tags():
+        """List available Git tags for a GitHub-backed store repository."""
+        force = request.args.get("refresh", "0") == "1"
+        repo_url = request.args.get("repo_url") or request.args.get("url")
+        if not repo_url and cfg_mgr:
+            repo_url = cfg_mgr.get("hpm.store_catalog_url")
+        repo_url = (repo_url or CATALOG_URL).strip()
+        result = fetch_repo_tags(_hecos_src, repo_url, force=force)
+        result["repo_url"] = repo_url
+        return jsonify(result)
+
     # ── GET /api/hpm/store/catalog ────────────────────────────────────────────
     @app.route("/api/hpm/store/catalog", methods=["GET"])
     @login_required
@@ -360,29 +524,21 @@ def register_store_routes(app, _hecos_src: str, cfg_mgr, log):
         Serves from local cache if fresh (< 1 hour old).
         Force-refresh by passing ?refresh=1.
         Select repository by passing ?repo_url=...
+        Select Git tag/snapshot by passing ?ref=... (defaults to "main").
         """
         force = request.args.get("refresh", "0") == "1"
+        raw_ref = request.args.get("ref")
         repo_url = request.args.get("repo_url") or request.args.get("url")
         if not repo_url and cfg_mgr:
             repo_url = cfg_mgr.get("hpm.store_catalog_url")
         repo_url = (repo_url or CATALOG_URL).strip()
 
-        offline = False
-        cache_file = _cache_path(_hecos_src, repo_url)
         registry, _, _ = _get_hpm_components(_hecos_src)
-
-        catalog = None if force else _load_cache(cache_file)
-
-        if catalog is None:
-            try:
-                catalog = _fetch_remote_catalog(cfg_mgr, custom_url=repo_url)
-                _save_cache(cache_file, catalog)
-            except Exception as e:
-                log.warning(f"[HPM:Store] Remote fetch failed for {repo_url}: {e} — serving cache if available")
-                catalog = _load_cache(cache_file)
-                if catalog is None:
-                    return jsonify({"ok": False, "offline": True, "error": str(e), "repo_url": repo_url}), 503
-                offline = True
+        catalog, offline, active_ref, err_resp = _resolve_catalog_request(
+            _hecos_src, cfg_mgr, log, repo_url, raw_ref, force=force
+        )
+        if err_resp is not None:
+            return err_resp
 
         enriched = _enrich_catalog(catalog, registry)
         return jsonify({
@@ -390,6 +546,8 @@ def register_store_routes(app, _hecos_src: str, cfg_mgr, log):
             "offline": offline,
             "catalog": enriched,
             "repo_url": repo_url,
+            "active_ref": active_ref,
+            "is_snapshot": active_ref != "main",
         })
 
     # ── GET /api/hpm/store/search ─────────────────────────────────────────────
@@ -402,24 +560,22 @@ def register_store_routes(app, _hecos_src: str, cfg_mgr, log):
           q         - search term
           type      - filter by module type (plugin, widget, app, persona, theme, ...)
           repo_url  - repository url
+          ref       - optional Git tag/snapshot (defaults to "main")
         """
         query = request.args.get("q", "").strip().lower()
         type_filter = request.args.get("type", "").strip().lower()
+        raw_ref = request.args.get("ref")
         repo_url = request.args.get("repo_url") or request.args.get("url")
         if not repo_url and cfg_mgr:
             repo_url = cfg_mgr.get("hpm.store_catalog_url")
         repo_url = (repo_url or CATALOG_URL).strip()
 
-        cache_file = _cache_path(_hecos_src, repo_url)
         registry, _, _ = _get_hpm_components(_hecos_src)
-
-        catalog = _load_cache(cache_file)
-        if catalog is None:
-            try:
-                catalog = _fetch_remote_catalog(cfg_mgr, custom_url=repo_url)
-                _save_cache(cache_file, catalog)
-            except Exception as e:
-                return jsonify({"ok": False, "error": str(e)}), 503
+        catalog, _, active_ref, err_resp = _resolve_catalog_request(
+            _hecos_src, cfg_mgr, log, repo_url, raw_ref, force=False
+        )
+        if err_resp is not None:
+            return err_resp
 
         enriched = _enrich_catalog(catalog, registry)
         packages = enriched.get("packages", [])
@@ -438,7 +594,14 @@ def register_store_routes(app, _hecos_src: str, cfg_mgr, log):
                 return query in haystack
             packages = [p for p in packages if _matches(p)]
 
-        return jsonify({"ok": True, "packages": packages, "total": len(packages), "repo_url": repo_url})
+        return jsonify({
+            "ok": True,
+            "packages": packages,
+            "total": len(packages),
+            "repo_url": repo_url,
+            "active_ref": active_ref,
+            "is_snapshot": active_ref != "main",
+        })
 
     # ── GET /api/hpm/store/check-updates ──────────────────────────────────────
     @app.route("/api/hpm/store/check-updates", methods=["GET"])
@@ -448,25 +611,29 @@ def register_store_routes(app, _hecos_src: str, cfg_mgr, log):
         Compare installed package versions against the remote catalog.
         Returns packages that have an update available.
         """
+        raw_ref = request.args.get("ref")
         repo_url = request.args.get("repo_url") or request.args.get("url")
         if not repo_url and cfg_mgr:
             repo_url = cfg_mgr.get("hpm.store_catalog_url")
         repo_url = (repo_url or CATALOG_URL).strip()
 
-        cache_file = _cache_path(_hecos_src, repo_url)
         registry, _, _ = _get_hpm_components(_hecos_src)
-
-        catalog = _load_cache(cache_file)
-        if catalog is None:
-            try:
-                catalog = _fetch_remote_catalog(cfg_mgr, custom_url=repo_url)
-                _save_cache(cache_file, catalog)
-            except Exception as e:
-                return jsonify({"ok": False, "error": str(e)}), 503
+        catalog, _, active_ref, err_resp = _resolve_catalog_request(
+            _hecos_src, cfg_mgr, log, repo_url, raw_ref, force=False
+        )
+        if err_resp is not None:
+            return err_resp
 
         enriched = _enrich_catalog(catalog, registry)
         updates = [p for p in enriched.get("packages", []) if p.get("update_available")]
-        return jsonify({"ok": True, "updates": updates, "count": len(updates), "repo_url": repo_url})
+        return jsonify({
+            "ok": True,
+            "updates": updates,
+            "count": len(updates),
+            "repo_url": repo_url,
+            "active_ref": active_ref,
+            "is_snapshot": active_ref != "main",
+        })
 
     # ── POST /api/hpm/store/install ────────────────────────────────────────────
     @app.route("/api/hpm/store/install", methods=["POST"])

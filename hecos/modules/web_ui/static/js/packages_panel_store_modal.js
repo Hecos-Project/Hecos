@@ -234,7 +234,8 @@ window.hpmStoreShowReadMe = async function (pkgId) {
       if (res.ok) mdText = await res.text();
     }
     if (!mdText) {
-      const fallbackReadme = `https://raw.githubusercontent.com/Hecos-Project/Hecos-Packages/main/${pkg.id}_src/README.md`;
+      const activeRef = encodeURIComponent(window._hpmActiveStoreRef || 'main').replace(/%2F/g, '/');
+      const fallbackReadme = `https://raw.githubusercontent.com/Hecos-Project/Hecos-Packages/${activeRef}/${pkg.id}_src/README.md`;
       const res = await fetch(fallbackReadme);
       if (res.ok) mdText = await res.text();
     }

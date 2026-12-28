@@ -13,7 +13,7 @@
     "webui_help_tech": "Technical Guide",
     "webui_help_community": "GitHub Community",
     "webui_help_diagnostics": "System Diagnostics",
-    "webui_help_desc": "Hecos is a native modular Helping Companion System designed for privacy, speed, and absolute simplicity.",
+    "webui_help_desc": "Hecos is a native, modular Helping Companion System — a local-first AI operating layer uniting proactive autonomy, multiple personas, multimodal perception, visual automation, and a multi-store package ecosystem, designed for privacy, speed, and simplicity.",
     "webui_help_safety_instructions": "Used for safety disclaimers or acting context (prepended to AI instructions).",
     "webui_help_full_check": "Full System Check",
     "webui_help_fix_paths": "Fix Broken Paths",

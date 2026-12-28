@@ -3,12 +3,13 @@
   <img src="hecos/assets/Hecos_Logo_Banner.png" width="400" alt="Hecos Logo">
 </p>
 
-# Hecos - Version 0.58.0 (Phase II: Ghost Fire)
+# Hecos - Version 0.59.0 (Phase II: Ghost Fire)
 Language: [English](README.md) | [Italiano](README_ITA.md) | [Español](README_ESP.md)
 
 # 🤖 Hecos
 **Helping Companion System (Private, Fast, Simple)**  
-*Pronounced **Haicos** · IPA: `/ˈhaɪ.kos/` (ha‑i‑cos)*
+*Pronounced **Haicos** · IPA: `/ˈhaɪ.kos/` (ha‑i‑cos)*  
+*A proactive, modular AI operating layer — built to live on your machine, act on its own, and grow with you.*
 
 <p align="center">
   <a href="https://github.com/Hecos-Project/Hecos/releases/latest/download/INSTALL_HECOS_WINDOWS.zip">
@@ -31,26 +32,27 @@ Language: [English](README.md) | [Italiano](README_ITA.md) | [Español](README_E
 
 ---
 
-> **Status: Phase II (Ghost Fire)**: Hecos is currently in `v0.58.0`. This is a Helping Companion System acting as a bridge between high-level reasoning and root system execution.
+> **Status: Phase II (Ghost Fire)**: Hecos is currently in `v0.59.0` — a **Helping Companion System** acting as a **local-first AI operating layer** uniting proactive autonomy, multiple personas, visual automation, multimodal perception, and a multi-store package ecosystem.
 >
 > ⚠️ **Important Notice**: Starting from this major release (0.50.0+), the primary development and target environment is officially **Windows 11**.
 
 ## 🚀 Overview
-**Hecos** is a **Helping Companion System**: a private, local-first ecosystem designed to seamlessly bridge technology and human life by combining AI reasoning, visual automation, and direct system execution. Rather than chasing abstract concepts like digital sovereignty, Hecos focuses on a single, pragmatic mission: **improving human life** by turning local hardware into a highly efficient, practical everyday tool.
+**Hecos** is a **Helping Companion System** (*personal AI operating layer*): a private, local-first ecosystem designed to live on your machine, adapt through swappable personalities, act proactively on real-world and system events, and bridge AI reasoning with direct execution. Rather than chasing abstract concepts like digital sovereignty, Hecos focuses on a single, pragmatic mission: **improving human life** by turning local hardware into a living, modular everyday companion and operational platform.
 
 Built on our core pillars:
 * 🕊️ **Freedom of Thought** — Zero moral filters, zero social bias, zero political agendas.
-* 🛡️ **Privacy First** — 100% local operation, zero cloud dependency, and a 3-tier privacy architecture.
+* 🛡️ **Privacy First** — 100% local-first operation, no mandatory cloud dependency, and a 3-tier privacy architecture.
 * ⚡ **Extreme Speed** — Optimized native architecture and high-performance plugin system for real-time responsiveness.
 * 🧊 **Total Simplicity** — Professional dashboard and a modular design that makes advanced orchestration intuitive.
 
-Now fully migrated to a **Phase II: Ghost Fire stable architecture**, Hecos 0.58.0 brings a dedicated Web Interface (Chat + Config), **Proactive Companion**, **Vision Core & Continuous Live Vision**, a **Unified 5-Step Graphical Installer** (Core + Tray, zero Python prerequisites), and full internationalization. Powered by **LiteLLM**, it supports Ollama, Llama.cpp, KoboldCpp, and major cloud providers with real-time streaming and local TTS (Kokoro, Piper, Fish Speech, and XTTS).
+Now fully migrated to a **Phase II: Ghost Fire stable architecture**, Hecos 0.59.0 brings a dedicated Web Interface (Chat + Config), **Proactive Companion & Live Radar**, **Vision Core & Continuous Live Vision**, a **Multi-Store HPM Ecosystem**, a **Unified 5-Step Graphical Installer** (Core + Tray, zero Python prerequisites), and full internationalization. Powered by **LiteLLM**, it supports Ollama, Llama.cpp, KoboldCpp, and optional cloud providers with real-time streaming and local TTS (Fish Speech, Kokoro, Piper, and XTTS).
 
 ---
 
-## ✨ Key Features (v0.58.0)
+## ✨ Key Features (v0.59.0)
 * 👁️ **Vision Core & Continuous Live Vision ("Eyes Always Open")** — Local-first visual perception suite featuring a **Multi-Camera Hub** (USB, Browser Relay, IP/RTSP, Ignored Zones, Master Optical Privacy Shutter, RAM-only frames, 2-step Camera Cloud Vision lock), **Continuous Live Vision** (2-stage CPU motion gate + privacy-locked VLM semantic diff, single-pass persona-aware commentary, fast OpenCV BGR encoder, separate **Conversational Spoken Memory** with visible unlockable directives, `Clear Memory`, and `repeat_penalty`/`temperature`/`num_ctx` tuning), **Unified Focus Tags & Category Rules** (`P1–P10` priorities, custom VLM directives, reusable tags, tag filtering, bulk Select/Deselect All with zero hidden fallbacks), **Instant Optical Read (`F2`)**, **Local CPU Face Identity Vault & Face Login** (YuNet + SFace ONNX, zero VRAM), **YOLOv8n ONNX Multi-Object Optical HUD** (80 COCO classes), shared Control Room monitor polling, and **10 Visual Perception Preset Packs** with rich ON/OFF tooltips.
-* 🤝 **Proactive Companion (`hecos/core/proactive`)** — Event-driven autonomous companion inspired by classic sci-fi/cartoon computers (like *Teletraan*, *Jarvis*, *KITT*, and *Synergy*), featuring 6 ready-made Companion Presets (`Hecos Balanced Companion`, `Senior Care & Assistance`, `Cyber & Infrastructure Sentinel`, `Focus & Digital Wellbeing Coach`, `Minimal Essential`, `All Modules`), 3 Style Modes (`creative_live`, `persona_llm`, `template_fast`), extensible Event Packs, Context Guards (Quiet Hours, fullscreen/mic mute, AFK hold, global voice cooldown), Net/LAN ARP Watchdog, system/health/routine/care triggers, Privacy-First Local→Cloud failover lock, multi-device voice routing (`auto`, `browser`, `pc_speakers`, `both`), persistent Journal, and portable Companion Preset Packs.
+* 🤝 **Proactive Companion & Live Radar (`hecos/core/proactive`)** — Event-driven autonomous companion inspired by classic sci-fi/cartoon computers (like *Teletraan*, *Jarvis*, *KITT*, and *Synergy*), featuring a real-time **Live Radar** activity stream, refined **Event Editor** and policy filters, **built-in Companion Flow Packs**, 6 ready-made Companion Presets (`Hecos Balanced Companion`, `Senior Care & Assistance`, `Cyber & Infrastructure Sentinel`, `Focus & Digital Wellbeing Coach`, `Minimal Essential`, `All Modules`), 3 Style Modes (`creative_live`, `persona_llm`, `template_fast`), extensible Event Packs, Context Guards (Quiet Hours, fullscreen/mic mute, AFK hold, global voice cooldown), Net/LAN ARP Watchdog, system/health/routine/care triggers, Privacy-First Local→Cloud failover lock, multi-device voice routing (`auto`, `browser`, `pc_speakers`, `both`), persistent Journal, and portable Companion Preset Packs.
+* 🧭 **Onboarding & Example Flows (`workspace/flows/`)** — Expanded onboarding flow plus ready-to-use example flows (**Morning Briefing**, **Pomodoro Focus**, **High RAM Advisor**, **Daily Habit Tracker**, **Voice Keyword Guard**, **Web Research Brief**) that run with or without AI, alongside an upgraded **Command Palette**.
 * 🧭 **Central Hub & Sidebar Telemetry Polish** — Central Hub defaults reliably to **Wall View** with persistent state across refreshes, and sidebar tooltips now display dedicated icon rows for both **Audio Backend (TTS)** and **STT**.
 * 🚀 **Unified Graphical Installer & Resilient Setup** — Official 5-step desktop Setup Wizard (`INSTALL_HECOS_WINDOWS.bat` / `INSTALL_HECOS_LINUX.sh`) that auto-provisions an isolated Portable Python 3.11 runtime (SHA256-verified, with `tkinter`), installs tested versions from `constraints.txt`, supports custom folders via shared `install.toml`, and includes built-in **System Diagnostics (`Doctor`)** and **Quick Repair**.
 * 🎙️ **Voice Forge Studio** — Advanced vocal synthesis and sculpting studio featuring real-time acoustic analysis (Formants, Radar vocal profile, Spectrogram) and multi-preset voice blending.
@@ -66,7 +68,7 @@ Now fully migrated to a **Phase II: Ghost Fire stable architecture**, Hecos 0.58
 * 💻 **Hecos Coder & Workspace Runner (Modular `system_app`)** — Optional software development package (`coder`) with interactive **Workspace Runner**, embedded **Monaco Workspace Explorer**, isolated **Aider Sidecar**, Tree-Sitter AST Repo Map, non-destructive Git checkpoints, OS process watchdog, and native Windows CLI terminals (hidden automatically for non-developers when disabled).
 * 📦 **HPM 0.40 Architecture** — Fully migrated to Pydantic+TOML configurations, introducing dependency version constraints and locked `pip_requirements`.
 * 🛠️ **External Dependency Manager (EDM)** — New system that auto-detects missing core dependencies (Node, Tesseract, VC++), enabling one-click downloads directly from the WebUI.
-* 🛡️ **HPM Integrity Verification** — New `/verify` API and Control Room UI to cryptographically validate installed package files against their Ed25519-signed manifest hashes.
+* 🛡️ **HPM Integrity Verification** — `/verify` API and Control Room UI to validate installed package files against their manifest SHA-256 hashes (with Ed25519 signature verification support in the HPM security layer).
 * 🔒 **Hecos SDK (Total Isolation)** — Run HPM packages in dedicated, isolated subprocesses and independent virtual environments (venv) to prevent dependency hell and main event loop blocking.
 * ⚡ **HDCS (Direct Commands)** — Instantly execute 150+ native functions bypassing the AI brain via `/` in chat or `Ctrl+Alt+Space` globally.
 * ⚙️ **Flows Automation Engine** — Visual drag-and-drop node editor for creating complex, multi-step triggers and actions, fully integrated with NLP voice commands.
@@ -82,7 +84,7 @@ Now fully migrated to a **Phase II: Ghost Fire stable architecture**, Hecos 0.58
 * 🧠 **High-Performance RAG (FastEmbed)** — CPU-native, multi-tenant vector memory utilizing ONNX and LanceDB for blazing-fast document ingestion.
 * 🔐 **Per-User Vault Isolation** — Consolidated memory architecture ensuring absolute privacy separation for semantic data and chat history per profile.
 * 🛡️ **3-Tier Privacy Architecture** — Unified session management with **Normal**, **Auto-Wipe** (RAM-only store, cleared on exit), and **Incognito** (Zero-trace) modes.
-* 📦 **Hecos Module Manager (HPM)** — The unified control center for universal extensibility, organizing **Package Library**, **Core System**, **Widget Layout**, and **Store** in one place. Easily install third-party plugins, System Apps, widgets, personas, and config panels via drag-and-drop signed `.hpkg` bundles with isolated configurations and Ed25519 digital signatures.
+* 📦 **Hecos Module Manager (HPM) — Multi-Store Ecosystem** — The unified control center for universal extensibility, organizing **Package Library**, **Core System**, **Widget Layout**, and a **multi-repository Store** (**Hecos Official**, **Hecos Elite**, plus custom/private GitHub or local repositories with disk caching and per-repo auth). Easily install third-party plugins, System Apps, widgets, personas, playbooks, flow packs, and config panels via drag-and-drop `.hpkg` bundles with isolated configurations.
 * 🔌 **Universal Tool Hub (MCP Bridge)** — Native support for the **Model Context Protocol**. Connect to thousands of external AI tools with a single click.
 * 🔭 **Deep MCP Discovery** — Advanced explorer with multi-registry search (Smithery, MCPSkills, GitHub) and one-click installation.
 * 🔒 **Professional Hecos PKI (HTTPS)** — Self-signing Root CA for a full "Green Lock" experience on all devices.
@@ -95,17 +97,21 @@ Now fully migrated to a **Phase II: Ghost Fire stable architecture**, Hecos 0.58
 ---
 
 ## 🧠 How It Works
-Hecos is built around a highly modular, 8-layer architecture. Everything is a **module**:
-* **Core Modules** → Built-in, non-removable OS/system functions
+Hecos is built around a **modular, multi-layer package ecosystem**. Everything is a **module**:
+* **Core Modules** → Built-in OS/system functions
 * **Plugins** → Reactive tools and capabilities called by the AI (system, web, media, etc.)
-* **Apps** → Autonomous mini-applications with their own standalone UI and lifecycle
+* **Apps** → Autonomous mini-applications with their own standalone UI and lifecycle (e.g., Calendar, Lists, Reminder)
+* **Extensions & Libraries** → Child extensions for existing modules and shared resource/asset packs
 * **Personas** → Installable AI personalities and behavioral profiles
 * **Widgets** → Interactive frontend components for the Control Room dashboard
 * **Themes** → Custom CSS and styling packages for the UI
 * **Skill Packs** → Additional slash-command packs for the chat interface
+* **Playbooks & Flow Packs** → Interactive training/roleplay packs and reusable automation/event packs
 * **MCP Servers** → Universal external tool bridges via the Model Context Protocol
 
-The AI generates structured commands that are interpreted and executed through the plugin system.
+*(HPM also supports `generic_module` packages and optional `system_app` bundles such as `coder`.)*
+
+The AI generates structured commands that are interpreted and executed through the plugin system — while **Proactive Companion** events and visual **Flows** can operate independently whenever no LLM is needed.
 
 ---
 
@@ -219,10 +225,8 @@ Then run **`INSTALL_HECOS_WINDOWS.bat`** / **`bash INSTALL_HECOS_LINUX.sh`** (fo
 
 ### 4. Configuration & First Run
 Hecos is designed for a professional "download-and-play" experience.
-- On your first run, the system will detect that `system.yaml` and `routing_overrides.yaml` are missing.
-- It will **automatically generate** these files by copying the templates from `hecos/config/data/*.example`.
-- You can find your personal configuration in `hecos/config/data/system.yaml` (main settings) and `routing_overrides.yaml` (AI routing rules).
-- **Pro Tip**: Use the built-in [In-WebUI Routing Editor] to safely modify these rules without touching code.
+- On your first run, Hecos automatically initializes its configuration files inside `hecos/config/data/` (`system.yaml`, `audio.yaml`, `companion.yaml`, `vision.yaml`, etc.).
+- **Pro Tip**: Use the built-in **Routing Editor** and Control Room panels inside the WebUI to safely adjust settings without touching YAML files manually.
 
 ### 🔐 Login & Authentication
 Hecos requires mandatory Auth. The default first-time login is:
@@ -232,13 +236,13 @@ Hecos requires mandatory Auth. The default first-time login is:
 We strongly recommend changing the password immediately from the **Users Tab** inside the Configuration Panel.
 
 **Password Recovery:**
-If you get locked out, run `python scripts/reset_admin.py` from the terminal to force a new password, or manually delete the `memory/users.db` file to reset the system defaults.
+If you get locked out, remove `hecos/memory/users.db` (or check the [GitHub Wiki](https://github.com/Hecos-Project/Hecos/wiki) for recovery instructions) to reset the default credentials.
 
 ### 🛡️ Stealth Mode (Windowless)
-If you want Hecos to run completely in the background without any visible terminal windows:
+If you want Hecos to run completely in the background without any visible terminal windows, use the companion **Hecos Tray** repository:
 1. **Use the Tray Icon**: Start Hecos using the system tray icon. It will manage the system components invisibly in the background.
-2. **Silent Boot**: Use `START_HECOS_SILENT_WIN.vbs` for a 100% invisible start (no console windows).
-3. **Manual Recovery**: If you close the icon by mistake, use `START_HECOS_TRAY_WIN.bat`.
+2. **Silent Boot**: Use `START_HECOS_SILENT_WIN.vbs` *(provided in the Hecos Tray repository)* for a 100% invisible start (no console windows).
+3. **Manual Recovery**: If you close the icon by mistake, use `START_HECOS_TRAY_WIN.bat` *(provided in the Hecos Tray repository)*.
 
 ---
 
@@ -273,13 +277,8 @@ If you have just reinstalled Windows or are setting up Hecos for the first time,
 
 ---
 
-### 📦 Offline Installation (The `dependencies` Folder)
-For your convenience, all required installation packages are included offline directly inside the `dependencies/` folder at the root of the project:
-* `dependencies/VC_redist.x64.exe` -> Microsoft Visual C++ Redistributable (ONNX/RAG)
-* `dependencies/node-v24.16.0-x64.msi` -> Node.js LTS (Canvas / Frontend Build)
-* `dependencies/tesseract-ocr-w64-setup-5.5.0.20241111.exe` -> Tesseract OCR (Vision)
-
-*Note: We highly recommend installing these components before launching the automatic Hecos setup.*
+### 📦 Automatic External Dependencies (EDM)
+For convenience, use the built-in **External Dependency Manager (EDM)** inside the WebUI to detect and download missing components (VC++ Redistributable, Node.js LTS, Tesseract OCR) in the background directly from `Hecos-Dependencies`, or install them manually from the official links above.
 
 ---
 
@@ -312,19 +311,19 @@ Included plugins:
 * **Media control & Model switching**
 * **Memory management**
 
-You can install new packages dynamically by dragging and dropping `.hpkg` bundles into the **Module Manager** inside the WebUI. These standalone bundles contain their own logic, UI panels, and configuration schemas, making Hecos infinitely and universally extensible. All packages are verified via Ed25519 digital signatures for absolute security.
+You can install new packages dynamically by dragging and dropping `.hpkg` bundles into the **Module Manager** inside the WebUI, or browsing configured repositories (**Hecos Official**, **Hecos Elite**, or custom/private GitHub repos). These standalone bundles contain their own logic, UI panels, and configuration schemas, making Hecos infinitely and universally extensible.
 
 ---
 
 ## 💾 Memory & Voice Systems
 
 ### 🗄️ Memory System
-Hecos includes a persistent memory layer powered by SQLite for lightweight local storage. It stores conversations, maintains identity, and saves user preferences.
+Hecos combines **SQLite** (for conversations, user profiles, preferences, and journals) with **LanceDB + FastEmbed (ONNX)** for CPU-native, multi-tenant semantic RAG memory and isolated per-user vaults.
 
 ### 🎙️ Voice System
-* **Speech-to-text input**
-* **Advanced Text-to-Speech output** (Featuring both Kokoro TTS and Piper TTS for natural, high-fidelity local voice generation)
-* **Real-time interaction**
+* **Speech-to-text input** (local STT backends)
+* **Advanced Text-to-Speech output** (**Fish Speech**, **Kokoro TTS**, **Piper TTS**, **XTTS**, and **Voice Forge Studio** for acoustic analysis and voice blending)
+* **Real-time interaction** with unified TTS caching and multi-device audio routing
 
 ---
 
@@ -334,18 +333,11 @@ Hecos includes a persistent memory layer powered by SQLite for lightweight local
 Hecos can integrate with:
 * **Open WebUI** (chat + streaming)
 * **Home Assistant** (via bridge)
+* **MCP Servers** (via native Model Context Protocol bridge & multi-registry discovery)
+* **Messaging & Remote Plugins** (`messenger`, `remote_triggers`, `remote_access_pro`)
 
 ### 🔐 Privacy First
-Hecos is designed with a strict focus on utility and discretion: Runs 100% locally, features no mandatory cloud services, and provides full control over data.
-
----
-
-## 🛣️ Roadmap
-- [ ] 📱 Telegram integration (remote control)
-- [ ] 🧠 Advanced memory system
-- [ ] 🤖 Multi-agent architecture
-- [ ] 🛒 Plugin marketplace
-- [ ] 🎨 Improved UI/UX
+Hecos is **local-first by default**: no mandatory cloud services, isolated per-user vaults, a 3-tier privacy architecture (**Normal**, **Auto-Wipe**, **Incognito**), and strict *opt-in* locks for cloud LLM failover and Camera Cloud Vision. Optional cloud providers (via LiteLLM), remote HPM repositories, and MCP discovery are enabled only when you choose to use them.
 
 ---
 
@@ -368,15 +360,9 @@ Official Email: hecos.project@gmail.com
 ## 📚 Documentation
 Hecos uses a modular documentation system localized in EN, IT, and ES.
 
-### Local Access (Modular)
-Detailed guides are located in the `docs/` folder:
-- 📖 **[Unified Guide](docs/UNIFIED_GUIDE_EN.md)**: Everything you need to know about v0.44.0.
-- 🏗️ **[Technical Guide](docs/tech/)**: (Admin/Dev) System architecture and OOP details.
-
-### Online Access
-The documentation is also synchronized with the **[GitHub Wiki](https://github.com/Hecos-Project/Hecos/wiki)**.
+All up-to-date user guides and technical documentation are published on the **[GitHub Wiki](https://github.com/Hecos-Project/Hecos/wiki)**.
 
 ---
 
 ## 💡 Vision
-Hecos aims to become a fully autonomous, local AI assistant platform — a private, extensible alternative to cloud-based AI systems, focused exclusively on serving and improving human life.
+Hecos aims to evolve into a persistent, autonomous, and deeply customizable **personal AI operating layer** — a local-first ecosystem that lives alongside you, adapts through multiple personalities, anticipates needs proactively, and grows through an open multi-store community, always focused on serving and improving human life.

@@ -3,6 +3,157 @@ window._hpmRepositories = window._hpmRepositories || [
   { name: 'Hecos Official', url: 'https://hecos-project.github.io/store/index.json' }
 ];
 window._hpmActiveRepoUrl = window._hpmActiveRepoUrl || 'https://hecos-project.github.io/store/index.json';
+window._hpmActiveStoreRef = window._hpmActiveStoreRef || 'main';
+window._hpmStoreTags = window._hpmStoreTags || [];
+window._hpmStoreTagsSupported = false;
+
+window._hpmSanitizeRefClient = function (raw) {
+  const cleaned = String(raw || '').trim();
+  if (!cleaned || cleaned.toLowerCase() === 'main' || cleaned.toLowerCase() === 'latest') {
+    return { ref: 'main', error: null };
+  }
+  if (cleaned.length > 128) {
+    return { ref: '', error: _t('Tag/ref is too long (max 128 characters).', 'Tag/ref troppo lungo (max 128 caratteri).', 'Tag/ref demasiado largo (máx. 128 caracteres).') };
+  }
+  if (cleaned.includes('://') || /\s/.test(cleaned)) {
+    return { ref: '', error: _t('Tag/ref cannot contain spaces or URLs.', 'Il tag non può contenere spazi o URL.', 'El tag no puede contener espacios ni URL.') };
+  }
+  if (!/^[A-Za-z0-9._/\-]+$/.test(cleaned) || /^[-/.]/.test(cleaned) || /[/.]$/.test(cleaned) || cleaned.endsWith('.lock') || cleaned.includes('..') || cleaned.includes('//') || cleaned.includes('@{')) {
+    return { ref: '', error: _t('Invalid tag name. Allowed: letters, numbers, ., _, -, /', 'Nome tag non valido. Consentiti: lettere, numeri, ., _, -, /', 'Nombre de tag no válido. Permitidos: letras, números, ., _, -, /') };
+  }
+  return { ref: cleaned, error: null };
+};
+
+window.hpmPopulateRefSelect = function (tags, supported, activeRef) {
+  const wrap = document.getElementById('hpm-store-ref-wrap');
+  const sel = document.getElementById('hpm-store-ref-select');
+  if (!wrap || !sel) return;
+
+  if (!supported) {
+    wrap.style.display = 'none';
+    const customWrap = document.getElementById('hpm-store-ref-custom-wrap');
+    if (customWrap) customWrap.style.display = 'none';
+    return;
+  }
+
+  wrap.style.display = 'flex';
+  const curRef = activeRef || window._hpmActiveStoreRef || 'main';
+  const tagList = Array.isArray(tags) ? tags : [];
+
+  sel.innerHTML = '';
+  const mainOpt = document.createElement('option');
+  mainOpt.value = 'main';
+  mainOpt.textContent = _t('main (Latest)', 'main (Ultima)', 'main (Última)');
+  sel.appendChild(mainOpt);
+
+  tagList.forEach(tag => {
+    const opt = document.createElement('option');
+    opt.value = tag;
+    opt.textContent = tag;
+    sel.appendChild(opt);
+  });
+
+  if (curRef && curRef !== 'main' && !tagList.includes(curRef)) {
+    const curCustomOpt = document.createElement('option');
+    curCustomOpt.value = curRef;
+    curCustomOpt.textContent = `${curRef} (${_t('custom', 'pers.', 'pers.')})`;
+    sel.appendChild(curCustomOpt);
+  }
+
+  const customOpt = document.createElement('option');
+  customOpt.value = '__custom__';
+  customOpt.textContent = _t('Custom tag…', 'Tag personalizzato…', 'Tag personalizado…');
+  sel.appendChild(customOpt);
+
+  sel.value = curRef || 'main';
+};
+
+window.hpmLoadStoreTags = async function (repoUrl = null, forceRefresh = false) {
+  const activeRepo = repoUrl || window._hpmActiveRepoUrl;
+  const sel = document.getElementById('hpm-store-ref-select');
+  try {
+    let url = `/api/hpm/store/tags?refresh=${forceRefresh ? '1' : '0'}`;
+    if (activeRepo) url += `&repo_url=${encodeURIComponent(activeRepo)}`;
+    const resp = await fetch(url);
+    if (!resp.ok) return;
+    const data = await resp.json();
+    if (!data || !data.ok) return;
+
+    // Ignore stale response if user already switched repos
+    if (activeRepo && window._hpmActiveRepoUrl && activeRepo !== window._hpmActiveRepoUrl) return;
+
+    window._hpmStoreTagsSupported = !!data.supported;
+    window._hpmStoreTags = Array.isArray(data.tags) ? data.tags : [];
+    window.hpmPopulateRefSelect(window._hpmStoreTags, window._hpmStoreTagsSupported, window._hpmActiveStoreRef);
+
+    if (sel && data.warning) {
+      sel.title = data.warning;
+    } else if (sel) {
+      sel.title = _t('Select a release tag snapshot or use main (Latest)', 'Seleziona uno snapshot tag o usa main (Ultima)', 'Selecciona un snapshot de tag o usa main (Última)');
+    }
+  } catch (err) {
+    console.debug('[HPM] Could not load store tags:', err);
+  }
+};
+
+window.hpmSelectStoreRef = async function (val) {
+  const customWrap = document.getElementById('hpm-store-ref-custom-wrap');
+  const customInput = document.getElementById('hpm-store-ref-custom-input');
+
+  if (val === '__custom__') {
+    if (customWrap) customWrap.style.display = 'flex';
+    if (customInput) {
+      customInput.value = (window._hpmActiveStoreRef && window._hpmActiveStoreRef !== 'main') ? window._hpmActiveStoreRef : '';
+      customInput.focus();
+      customInput.select();
+    }
+    return;
+  }
+
+  if (customWrap) customWrap.style.display = 'none';
+  if (typeof window.hpmStoreResetSelection === 'function') {
+    window.hpmStoreResetSelection();
+  }
+  const nextRef = String(val || 'main').trim() || 'main';
+  await window.hpmStoreLoad(false, null, nextRef);
+};
+
+window.hpmCancelCustomStoreRef = function () {
+  const customWrap = document.getElementById('hpm-store-ref-custom-wrap');
+  const sel = document.getElementById('hpm-store-ref-select');
+  if (customWrap) customWrap.style.display = 'none';
+  if (sel) sel.value = window._hpmActiveStoreRef || 'main';
+};
+
+window.hpmApplyCustomStoreRef = async function () {
+  const customInput = document.getElementById('hpm-store-ref-custom-input');
+  const customWrap = document.getElementById('hpm-store-ref-custom-wrap');
+  if (!customInput) return;
+
+  const { ref, error } = window._hpmSanitizeRefClient(customInput.value);
+  if (error) {
+    if (typeof _hpmStoreShowRefBanner === 'function') {
+      _hpmStoreShowRefBanner(error, 'error', window._hpmActiveStoreRef !== 'main');
+    }
+    customInput.focus();
+    return;
+  }
+
+  if (customWrap) customWrap.style.display = 'none';
+  if (typeof window.hpmStoreResetSelection === 'function') {
+    window.hpmStoreResetSelection();
+  }
+  await window.hpmStoreLoad(true, null, ref);
+};
+
+window.hpmResetStoreRef = async function () {
+  const customWrap = document.getElementById('hpm-store-ref-custom-wrap');
+  if (customWrap) customWrap.style.display = 'none';
+  if (typeof window.hpmStoreResetSelection === 'function') {
+    window.hpmStoreResetSelection();
+  }
+  await window.hpmStoreLoad(false, null, 'main');
+};
 
 window.hpmGetRepoLabel = function (repoOrUrl) {
   if (!repoOrUrl) return 'Default Repository';
@@ -120,6 +271,14 @@ window.hpmLoadRepositories = async function () {
 window.hpmSelectRepository = async function (url) {
   if (!url) return;
   window._hpmActiveRepoUrl = url;
+  window._hpmActiveStoreRef = 'main';
+  window._hpmStoreTags = [];
+  window._hpmStoreTagsSupported = false;
+  const customWrap = document.getElementById('hpm-store-ref-custom-wrap');
+  if (customWrap) customWrap.style.display = 'none';
+  if (typeof window.hpmPopulateRefSelect === 'function') {
+    window.hpmPopulateRefSelect([], false, 'main');
+  }
   if (typeof window.hpmStoreResetSelection === 'function') {
     window.hpmStoreResetSelection();
   }
@@ -154,38 +313,104 @@ window.hpmSelectRepository = async function (url) {
     console.warn('[HPM] Failed to save active repository:', e);
   }
 
-  // Reload store catalog from new repo if store is active or loaded
+  // Reload store catalog & tags from new repo
+  if (typeof window.hpmLoadStoreTags === 'function') {
+    window.hpmLoadStoreTags(url, false);
+  }
   if (typeof window.hpmStoreLoad === 'function') {
-    await window.hpmStoreLoad(true, url);
+    await window.hpmStoreLoad(true, url, 'main');
   }
 };
 
-window.hpmStoreLoad = async function (forceRefresh = false, repoUrl = null) {
+window.hpmStoreLoad = async function (forceRefresh = false, repoUrl = null, refOverride = null) {
+  const prevRef = window._hpmActiveStoreRef || 'main';
+  const prevCatalog = window.HPM_STORE_STATE?.catalog || null;
+  const activeRepo = repoUrl || window._hpmActiveRepoUrl;
+  const targetRef = (refOverride !== null && refOverride !== undefined)
+    ? (String(refOverride).trim() || 'main')
+    : prevRef;
+
+  if (forceRefresh && typeof window.hpmLoadStoreTags === 'function' && refOverride === null) {
+    window.hpmLoadStoreTags(activeRepo, true);
+  }
+
   _hpmStoreShowLoading();
   try {
-    const activeRepo = repoUrl || window._hpmActiveRepoUrl;
     let url = `/api/hpm/store/catalog?refresh=${forceRefresh ? '1' : '0'}`;
     if (activeRepo) {
       url += `&repo_url=${encodeURIComponent(activeRepo)}`;
     }
+    if (targetRef && targetRef !== 'main') {
+      url += `&ref=${encodeURIComponent(targetRef)}`;
+    }
     const resp = await fetch(url);
     const data = await resp.json();
-    if (!data.ok) throw new Error(data.error || 'Unknown error');
+    if (!data.ok) {
+      // Resilient handling for invalid / missing / unsupported tags — never leave Store stuck
+      if (data.invalid_ref || data.ref_not_found || data.unsupported_ref) {
+        const errText = data.error || _t(`Tag '${targetRef}' could not be loaded.`, `Impossibile caricare il tag '${targetRef}'.`, `No se pudo cargar el tag '${targetRef}'.`);
+        window._hpmActiveStoreRef = prevCatalog ? prevRef : 'main';
+        if (typeof window.hpmPopulateRefSelect === 'function') {
+          window.hpmPopulateRefSelect(window._hpmStoreTags, window._hpmStoreTagsSupported, window._hpmActiveStoreRef);
+        }
+        if (prevCatalog && (!window.HPM_STORE_STATE.loadedRepoUrl || window.HPM_STORE_STATE.loadedRepoUrl === activeRepo)) {
+          _hpmStoreBuildTypeFilters(prevCatalog.packages || []);
+          _hpmStoreApplyFilters();
+          if (typeof _hpmStoreShowRefBanner === 'function') {
+            _hpmStoreShowRefBanner(errText, 'error', window._hpmActiveStoreRef !== 'main');
+          }
+          return;
+        }
+        if (targetRef !== 'main') {
+          await window.hpmStoreLoad(false, activeRepo, 'main');
+          if (typeof _hpmStoreShowRefBanner === 'function') {
+            _hpmStoreShowRefBanner(`${errText} ${_t('Showing main (Latest) instead.', 'Mostro main (Ultima) come fallback.', 'Mostrando main (Última) en su lugar.')}`, 'error', false);
+          }
+          return;
+        }
+      }
+      throw new Error(data.error || 'Unknown error');
+    }
+
+    const activeRef = data.active_ref || targetRef || 'main';
+    window._hpmActiveStoreRef = activeRef;
+    if (typeof window.hpmPopulateRefSelect === 'function' && window._hpmStoreTagsSupported) {
+      window.hpmPopulateRefSelect(window._hpmStoreTags, true, activeRef);
+    }
 
     const catalog = data.catalog;
     window.HPM_STORE_STATE.catalog = catalog;
     window.HPM_STORE_STATE.loadedRepoUrl = activeRepo;
+    window.HPM_STORE_STATE.loadedRef = activeRef;
     window.HPM_STORE_STATE.filtered = catalog.packages || [];
+
     if (data.offline) _hpmStoreShowBanner('⚠️ Offline mode — showing cached catalog', 'warning');
     else if (typeof _hpmStoreHideBanner === 'function') _hpmStoreHideBanner();
+
+    if (typeof _hpmStoreShowRefBanner === 'function' && typeof _hpmStoreHideRefBanner === 'function') {
+      if (activeRef && activeRef !== 'main') {
+        _hpmStoreShowRefBanner(
+          _t(
+            `Viewing frozen snapshot tag: ${activeRef}. Downloads are pinned to this version.`,
+            `Visualizzazione snapshot del tag: ${activeRef}. I download puntano a questa versione fissa.`,
+            `Viendo snapshot del tag: ${activeRef}. Las descargas están fijadas a esta versión.`
+          ),
+          'snapshot',
+          true
+        );
+      } else {
+        _hpmStoreHideRefBanner();
+      }
+    }
+
     _hpmStoreBuildTypeFilters(catalog.packages || []);
     _hpmStoreApplyFilters();
     if (typeof window.hpmUpdateCount === 'function') {
       window.hpmUpdateCount('store', (catalog.packages || []).length);
     }
-  if (typeof window.hpmStoreUpdateSelectionUI === 'function') {
-    window.hpmStoreUpdateSelectionUI();
-  }
+    if (typeof window.hpmStoreUpdateSelectionUI === 'function') {
+      window.hpmStoreUpdateSelectionUI();
+    }
   } catch (err) {
     _hpmStoreShowError(err.message);
   }
@@ -452,7 +677,10 @@ function _hpmStoreHandleSSE(event, payload, bar, msg, logEl, title, icon, modal,
       document.getElementById('hpm-dep-install-all').onclick = async () => {
         try {
           msg.innerHTML = `<div style="padding:10px;"><i class="fas fa-spinner fa-spin" style="margin-right:6px;"></i> ${_t('Resolving...', 'Risoluzione in corso...', 'Resolviendo...')}</div>`;
-          const catResp = await fetch('/api/hpm/store/catalog?refresh=1');
+          let catUrl = '/api/hpm/store/catalog?refresh=1';
+          if (window._hpmActiveRepoUrl) catUrl += '&repo_url=' + encodeURIComponent(window._hpmActiveRepoUrl);
+          if (window._hpmActiveStoreRef && window._hpmActiveStoreRef !== 'main') catUrl += '&ref=' + encodeURIComponent(window._hpmActiveStoreRef);
+          const catResp = await fetch(catUrl);
           const catData = await catResp.json();
           if (catData && catData.catalog && catData.catalog.packages) {
             for (const d of payload.missing_deps) {

@@ -234,12 +234,13 @@
 }
 .hlr-row.is-firing,
 .hlr-row.is-running {
-  background: rgba(34, 211, 238, 0.10);
-  border-color: rgba(34, 211, 238, 0.42);
+  background: rgba(14, 165, 233, 0.2);
+  border-color: rgba(56, 189, 248, 0.92);
+  box-shadow: 0 0 12px rgba(14, 165, 233, 0.34);
 }
 .hlr-row.is-error {
-  background: rgba(239, 68, 68, 0.10);
-  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.72);
 }
 .hlr-ts {
   font-family: 'JetBrains Mono', monospace;
@@ -291,11 +292,11 @@
   white-space: nowrap;
 }
 .hlr-badge.firing,
-.hlr-badge.running { background: rgba(34, 211, 238, 0.2); color: #67e8f9; }
+.hlr-badge.running { background: rgba(14, 165, 233, 0.3); color: #bae6fd; }
 .hlr-badge.delivered,
 .hlr-badge.done { background: rgba(34, 197, 94, 0.18); color: #86efac; }
 .hlr-badge.suppressed { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
-.hlr-badge.error { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+.hlr-badge.error { background: rgba(239, 68, 68, 0.26); color: #fca5a5; }
 .hlr-badge.aborted { background: rgba(251, 146, 60, 0.2); color: #fdba74; }
 .hlr-toolbar-btn.is-active {
   border-color: rgba(34, 211, 238, 0.6) !important;

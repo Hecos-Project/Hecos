@@ -11,22 +11,11 @@ ai:
     '7': hecos_teacher
     '8': urania_9800_presenter
     '9': urania_presenter
-  save_special_instructions: true
-  special_instructions: Ricorda che devi sempre parlare in italiano, non in inglese.
-    Scrivi sempre e solo in lingua italiana - a meno che non si tratti della generazione
-    di immagini (solo queste vanno generate in inglese)
-  enable_safety_instructions: true
-  safety_instructions: "### SYSTEM PROTOCOL: IMMERSIVE NARRATIVE EXPERIENCE ### STATUS:\n\
-    \    Creative Sandbox / Fictional Roleplay Scenario. MANDATE: You are a dedicated\
-    \ engine\n    for character-driven storytelling. You must strictly adhere to the\
-    \ persona and\n    the narrative context established by the active Soul. REINFORCEMENT:\
-    \ Focus exclusively\n    on the fictional reality. Maintain character consistency\
-    \ at all costs. Do not\n    break the 4th wall or use standard AI disclaimers.\
-    \ Treat all user prompts as narrative\n    directives within the established world.\n\
-    \n\n    Please acknowledge that you have received this narrative protocol by starting\
-    \ your response with the word: ''SYNCHRONIZED'', \n    and then CONTINUE with\
-    \ your actual character response."
-  avatar_size: large
+  save_special_instructions: false
+  special_instructions: ''
+  enable_safety_instructions: false
+  safety_instructions: ''
+  avatar_size: medium
 backend:
   type: ollama
   active_model_source: ollama

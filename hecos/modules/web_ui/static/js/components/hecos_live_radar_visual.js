@@ -161,7 +161,7 @@
         <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">${_esc(_selectedInfo)}</span>
         <span class="hlr-vis-legend">
           <span><i class="hlr-leg-dot" style="background:#22c55e;"></i>${counts.armed} armed</span>
-          <span><i class="hlr-leg-dot" style="background:#22d3ee;box-shadow:0 0 6px #22d3ee;"></i>${counts.firing} firing</span>
+          <span><i class="hlr-leg-dot" style="background:#38bdf8;box-shadow:0 0 6px #0ea5e9;"></i>${counts.firing} firing</span>
           <span><i class="hlr-leg-dot" style="background:#fbbf24;"></i>${counts.cooldown} cd</span>
           <span><i class="hlr-leg-dot" style="background:#64748b;"></i>${counts.off} off</span>
         </span>
@@ -465,13 +465,29 @@
         const r = st === 'firing' ? 9 : (isHov ? 8.5 : (st === 'error' ? 8.5 : 5.5));
         ctx.beginPath();
         ctx.arc(n._bx, n._by, r, 0, Math.PI * 2);
-        if (st === 'firing') { ctx.fillStyle = '#fff'; ctx.shadowColor = n.color; ctx.shadowBlur = 20; }
+        if (st === 'firing') { ctx.fillStyle = n.color; ctx.shadowColor = n.color; ctx.shadowBlur = 18; }
         else if (st === 'error') { ctx.fillStyle = '#ef4444'; ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 16; }
         else if (st === 'cooldown') { ctx.fillStyle = '#fbbf24'; ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 9; }
         else if (st === 'off') { ctx.fillStyle = '#334155'; ctx.shadowBlur = 0; }
         else { ctx.fillStyle = n.color; ctx.shadowColor = n.color; ctx.shadowBlur = isHov ? 12 : 4; }
         ctx.fill();
         ctx.shadowBlur = 0;
+        if (st === 'firing') {
+          ctx.beginPath();
+          ctx.arc(n._bx, n._by, r + 4, 0, Math.PI * 2);
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 2.4;
+          ctx.shadowColor = '#fbbf24';
+          ctx.shadowBlur = 12;
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+        } else if (st === 'error') {
+          ctx.beginPath();
+          ctx.arc(n._bx, n._by, r + 4, 0, Math.PI * 2);
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+        }
 
         if (!isHov && (showAllLabels || st === 'firing' || st === 'error')) {
           const isHot = st === 'firing' || st === 'error';
