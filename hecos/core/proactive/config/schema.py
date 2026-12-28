@@ -81,6 +81,26 @@ class WatchdogNetConfig(BaseModel):
     trusted_macs: List[str] = Field(default_factory=list)
 
 
+class ExternalNotificationsConfig(BaseModel):
+    """
+    External delivery channel configuration (`notifications_ext`) absorbed from
+    the legacy Notification Center into Proactive Companion.
+    Supports named destinations (`MAIL:<addr>`, `MESSENGER:<platform>:<target>`,
+    `CONTACT:<uuid>`), multi-account Mail senders, Templates rendering, and
+    AFK-aware routing.
+    """
+    model_config = ConfigDict(extra="ignore")
+
+    enabled: bool = True
+    only_when_afk: bool = False
+    allow_critical_even_when_present: bool = True
+    destinations: Dict[str, str] = Field(default_factory=dict)
+    default_destinations: List[str] = Field(default_factory=list)
+    default_mail_accounts: List[str] = Field(default_factory=list)
+    default_template_id: str = ""
+    event_templates: Dict[str, Any] = Field(default_factory=dict)
+
+
 class RuleConfig(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -145,6 +165,7 @@ class CompanionConfig(BaseModel):
     allow_console_actions: bool = False  # Explicit opt-in gate for `run_shell_command` actions
     context_guards: ContextGuardsConfig = Field(default_factory=ContextGuardsConfig)
     network_watchdog: WatchdogNetConfig = Field(default_factory=WatchdogNetConfig)
+    external_notifications: ExternalNotificationsConfig = Field(default_factory=ExternalNotificationsConfig)
     useful_contacts: List[UsefulContactEntry] = Field(default_factory=list)
     custom_events: Dict[str, ProactiveEventDefinition] = Field(default_factory=dict)
     rules: Dict[str, RuleConfig] = Field(default_factory=build_default_rules)

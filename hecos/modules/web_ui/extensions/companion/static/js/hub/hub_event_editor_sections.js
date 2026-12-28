@@ -42,14 +42,16 @@
 
     function renderChannelPillsHtml() {
         const channels = NS.CHANNELS_ALL || [
-            { id: 'voice_tts', label: 'Voice TTS', icon: 'fa-volume-high' },
-            { id: 'webui_toast', label: 'Toast', icon: 'fa-bell' },
-            { id: 'webui_chat', label: 'Chat', icon: 'fa-comment-dots' },
-            { id: 'presenter_feed', label: 'Presenter', icon: 'fa-chalkboard-user' },
-            { id: 'os_tray', label: 'OS Tray', icon: 'fa-desktop' },
+            { id: 'voice_tts', label: 'Voice TTS', icon: 'fa-volume-high', desc: 'Speak the alert aloud via TTS.' },
+            { id: 'webui_toast', label: 'Toast', icon: 'fa-bell', desc: 'Show a popup toast in the WebUI.' },
+            { id: 'webui_chat', label: 'Chat', icon: 'fa-comment-dots', desc: 'Post the alert into the active chat.' },
+            { id: 'presenter_feed', label: 'Presenter', icon: 'fa-chalkboard-user', desc: 'Mirror to the Presenter live feed.' },
+            { id: 'os_tray', label: 'OS Tray', icon: 'fa-desktop', desc: 'Send a desktop tray notification.' },
+            { id: 'notifications_ext', label: 'External', icon: 'fa-paper-plane', desc: 'Send via Mail, Telegram, WhatsApp, or Address Book Contacts (configured in Guards & ICE -> External Notifications).' },
         ];
         return channels.map((ch) =>
             `<button type="button" class="cmp-ch-pill cmp-ev-ch-pill" data-ev-ch="${esc(ch.id)}" aria-pressed="false"
+                title="${esc(ch.desc ? `${ch.label} — ${ch.desc}` : ch.label)}"
                 onclick="this.classList.toggle('is-active'); this.setAttribute('aria-pressed', this.classList.contains('is-active') ? 'true' : 'false');">
                 <i class="fas ${esc(ch.icon)}"></i> ${esc(ch.label)}
             </button>`

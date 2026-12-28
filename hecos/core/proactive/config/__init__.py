@@ -2,6 +2,7 @@
 from hecos.core.proactive.config.schema import (
     CompanionConfig,
     ContextGuardsConfig,
+    ExternalNotificationsConfig,
     FailoverPrivacyConfig,
     RuleConfig,
     WatchdogNetConfig,
@@ -20,6 +21,7 @@ from hecos.core.proactive.config.store import (
 __all__ = [
     "CompanionConfig",
     "ContextGuardsConfig",
+    "ExternalNotificationsConfig",
     "FailoverPrivacyConfig",
     "RuleConfig",
     "WatchdogNetConfig",

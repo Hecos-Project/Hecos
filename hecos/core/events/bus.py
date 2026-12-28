@@ -164,3 +164,38 @@ def list_subscribers() -> Dict[str, int]:
     """Return subscriber counts per topic (useful for diagnostics/testing)."""
     with _lock:
         return {topic: len(cbs) for topic, cbs in _subscribers.items()}
+
+
+_critical_err_last_ts: Dict[str, float] = {}
+
+
+def emit_critical_error(
+    source_module: str,
+    error_message: str,
+    *,
+    cooldown_sec: float = 60.0,
+) -> Optional[Dict[str, Any]]:
+    """Emit a rate-limited `sys.error.critical` event (prevents crash-loop alert storms)."""
+    import time
+
+    src = str(source_module or "HECOS_CORE").strip()
+    msg = str(error_message or "").strip()[:500]
+    if not msg:
+        return None
+    sig = f"{src}:{msg[:120]}"
+    now = time.monotonic()
+    with _lock:
+        last = _critical_err_last_ts.get(sig, 0.0)
+        if last > 0 and (now - last) < cooldown_sec:
+            return None
+        _critical_err_last_ts[sig] = now
+        if len(_critical_err_last_ts) > 200:
+            oldest = next(iter(_critical_err_last_ts))
+            _critical_err_last_ts.pop(oldest, None)
+    return emit_async(
+        "sys.error.critical",
+        {"source_module": src, "error_message": msg},
+        source=src,
+        severity="critical",
+        offline_safe=True,
+    )

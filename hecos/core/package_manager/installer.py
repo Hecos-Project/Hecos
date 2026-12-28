@@ -246,13 +246,38 @@ class PackageInstaller:
 
             # ── Step 13: Emit event ───────────────────────────────────────────
             self._emit("hpm:progress", {"step": "done", "message": "Installed successfully", "percent": 100})
-            self._emit("hpm:package_installed", {
+            ev_payload = {
                 "id": manifest.id,
+                "package_id": manifest.id,
                 "name": manifest.name,
                 "version": manifest.version,
                 "type": manifest.type,
+                "updated": bool(is_update),
                 "config_panel": manifest.config_panel.model_dump() if manifest.config_panel else None,
-            })
+            }
+            self._emit("hpm:package_installed", ev_payload)
+            try:
+                from hecos.core.proactive.events.pack_loader import invalidate_event_packs_cache
+                invalidate_event_packs_cache()
+            except Exception:
+                pass
+            try:
+                from hecos.core.events import bus as event_bus
+                bus_topic = "hpm.package.updated" if is_update else "hpm.package.installed"
+                event_bus.emit_async(
+                    bus_topic,
+                    {
+                        "package_id": manifest.id,
+                        "name": manifest.name,
+                        "version": manifest.version,
+                        "type": manifest.type,
+                    },
+                    source="HPM_INSTALLER",
+                    severity="info",
+                    offline_safe=True,
+                )
+            except Exception:
+                pass
 
             result.success = True
             logger.info(f"[HPM:Installer] ✅ Package '{manifest.name}' v{manifest.version} installed successfully.")

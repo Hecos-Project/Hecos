@@ -9,7 +9,7 @@
 1. **SCANNER:** Eseguire una scansione ricorsiva della cartella `/docs_ai/`.
 2. **SYNC:** Sincronizzare la memoria con i file in `capabilities/*.json`.
 3. **NO MEMORY:** È vietato procedere basandosi sulla memoria della sessione precedente. La "Verità" risiede solo nei file di documentazione attuali.
-4. **CONTEXT CHECK:** Verificare se l'operazione impatta il Kernel (`main.py`) o un plugin specifico (Blueprints).
+4. **CONTEXT CHECK:** Verificare se l'operazione impatta il Kernel (`hecos/main.py`, `hecos/core/`), un modulo built-in (`hecos/modules/`) o un pacchetto HPM (`hecos/hpm/`).
 
 ---
 

@@ -53,6 +53,22 @@ def init_auth_routes(app, cfg_mgr, logger):
             # Auth failed
             locked, lock_s = record_login_failure(client_ip, webui_cfg)
             logger.warning(f"[WebUI Auth] Failed login attempt for user '{username}' from '{client_ip}'.")
+            try:
+                from hecos.core.events import bus as event_bus
+                event_bus.emit_async(
+                    "sec.auth.login_failed",
+                    {
+                        "username": username or "unknown",
+                        "client_ip": client_ip,
+                        "locked": bool(locked),
+                        "lock_seconds": int(lock_s or 0),
+                    },
+                    source="WEB_UI_AUTH",
+                    severity="critical",
+                    offline_safe=True,
+                )
+            except Exception:
+                pass
             from hecos.core.i18n.translator import t
             if locked:
                 error = f"Troppi tentativi falliti. Accesso bloccato per {lock_s} secondi."

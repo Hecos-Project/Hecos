@@ -52,6 +52,8 @@ class ProactiveEngine:
         self._sensors = SensorSupervisor()
         self._last_result: Optional[Dict[str, Any]] = None
         self._startup_announced: bool = False
+        self._shutdown_announced: bool = False
+        self._ext_listener_registered: bool = False
         self._stats = {"received": 0, "delivered": 0, "suppressed": 0, "errors": 0}
 
     @property
@@ -73,6 +75,10 @@ class ProactiveEngine:
     def start(self, start_sensors: bool = True) -> bool:
         """Start engine, subscribe to Event Bus, and optionally launch sentinels."""
         with self._lock:
+            if not self._ext_listener_registered:
+                from hecos.core.proactive.external_dispatcher import dispatch_external_notification
+                self._outbox.register_external_notification_listener(dispatch_external_notification)
+                self._ext_listener_registered = True
             if not self._started:
                 event_bus.subscribe("*", self._on_bus_event)
                 self._started = True
@@ -146,6 +152,39 @@ class ProactiveEngine:
             offline_safe=True,
         )
         return self.process_event(envelope, is_interactive_test=from_browser, dry_run=dry_run)
+
+    def trigger_shutdown_notice(self, reason: str = "normal", *, timeout_sec: float = 3.0) -> Dict[str, Any]:
+        """Fire `sys.shutdown` once synchronously (with a short join timeout) before process exit."""
+        with self._lock:
+            if self._shutdown_announced:
+                return {"ok": True, "delivered": False, "already_announced": True}
+            self._shutdown_announced = True
+
+        cfg = load_companion_config()
+        rule = (cfg.rules or {}).get("sys.shutdown")
+        if not cfg.enabled or not rule or not rule.enabled:
+            return {"ok": True, "delivered": False, "reason": "shutdown_rule_disabled"}
+
+        envelope = event_bus.build_event_envelope(
+            "sys.shutdown",
+            payload={"reason": str(reason or "normal")},
+            source="HECOS_SHUTDOWN",
+            severity=rule.severity,
+            offline_safe=True,
+        )
+        result_box: Dict[str, Any] = {}
+
+        def _send_sync() -> None:
+            result_box["res"] = self.process_event(
+                envelope,
+                ignore_cooldowns=True,
+                ignore_quiet_hours=True,
+            )
+
+        t = threading.Thread(target=_send_sync, daemon=True, name="ProactiveShutdownNotice")
+        t.start()
+        t.join(timeout=max(0.5, float(timeout_sec)))
+        return result_box.get("res") or {"ok": True, "delivered": False, "reason": "shutdown_timeout"}
 
     def set_master_enabled(self, enabled: bool) -> CompanionConfig:
         """Sync Built-in Module Manager toggle (`plugins.COMPANION.enabled`) with Engine & SSE."""

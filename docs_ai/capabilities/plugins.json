@@ -1,9 +1,174 @@
 {
-  "domain": "Plugins",
+  "domain": "Modules & HPM Packages",
   "capabilities": [
     {
+      "id": "web_ui",
+      "description": "Native Flask Browser Interface (Chat, Central Hub, Control Room, Standalone Widgets, Mobile-responsive UI).",
+      "risk": "low",
+      "available_in": ["cli", "web"],
+      "implementation": {
+        "core_files": [
+          "hecos/modules/web_ui/server_flask.py",
+          "hecos/modules/web_ui/server.py",
+          "hecos/modules/web_ui/main.py",
+          "hecos/modules/web_ui/routes.py"
+        ],
+        "entry_points": ["Flask app on localhost:7070 (HTTPS optional via Hecos PKI)"],
+        "config_keys": ["plugins.WEB_UI.enabled"]
+      },
+      "verification_step": "Navigate to http(s)://127.0.0.1:7070/chat and verify the UI loads.",
+      "notes": "Flask-based Blueprint architecture (not FastAPI)."
+    },
+    {
+      "id": "flows_engine",
+      "description": "Visual drag-and-drop node automation engine supporting scheduled triggers, system/proactive events, scripts, and optional AI steps (works with or without an LLM).",
+      "risk": "medium",
+      "available_in": ["web", "ai"],
+      "implementation": {
+        "core_files": [
+          "hecos/modules/flows/api.py",
+          "hecos/modules/flows/commands.py",
+          "hecos/core/flows_packs/loader.py",
+          "hecos/core/flows_packs/builtin_companion.py",
+          "workspace/flows/onboarding.yaml"
+        ],
+        "entry_points": [
+          "WebUI Flows Canvas",
+          "Proactive Companion -> flows_bridge.py"
+        ],
+        "config_keys": ["workspace/flows/"]
+      },
+      "verification_step": "Open Flows, inspect onboarding.yaml or example flows, and verify node graph renders cleanly.",
+      "notes": "Ships ready-to-use example flows in workspace/flows/."
+    },
+    {
+      "id": "mcp_multi_registry",
+      "description": "Universal Tool Hub & Multi-Registry MCP Bridge (Model Context Protocol) with discovery and server management.",
+      "risk": "medium",
+      "available_in": ["web", "ai"],
+      "implementation": {
+        "core_files": [
+          "hecos/modules/mcp_bridge/plugin/main.py",
+          "hecos/modules/mcp_bridge/plugin/bridge.py",
+          "hecos/modules/mcp_bridge/plugin/proxy.py",
+          "hecos/modules/mcp_bridge/web/routes.py"
+        ],
+        "entry_points": ["WebUI -> MCP Bridge -> Discovery / Servers"],
+        "config_keys": ["hecos/modules/mcp_bridge/plugin/mcp_bridge.toml"]
+      },
+      "verification_step": "Open the MCP Bridge tab and verify configured servers and discovery search work.",
+      "notes": "Connects external MCP servers and tools dynamically."
+    },
+    {
+      "id": "drive_module",
+      "description": "Hecos Drive dual-panel HTTP file manager with path-traversal protection and integrated Monaco remote code editor extension.",
+      "risk": "medium",
+      "available_in": ["web"],
+      "implementation": {
+        "core_files": [
+          "hecos/modules/drive/main.py",
+          "hecos/modules/drive/routes.py",
+          "hecos/modules/drive/extensions/editor/main.py",
+          "hecos/modules/drive/extensions/editor/routes_ide.py",
+          "hecos/modules/drive/extensions/editor/routes_git.py"
+        ],
+        "entry_points": ["Flask route /drive", "Flask route /drive/editor"],
+        "config_keys": ["plugins.DRIVE.enabled", "plugins.DRIVE.root_dir"]
+      },
+      "verification_step": "Navigate to /drive and open a file in the integrated editor.",
+      "notes": "Foundation for Workspace Explorer and Hecos Coder."
+    },
+    {
+      "id": "coder_workspace",
+      "description": "Optional modular software development environment (system_app) with Workspace Runner, Monaco explorer, Aider sidecar bridge, AST repo map, Git checkpoints, and process watchdog.",
+      "risk": "high",
+      "available_in": ["web", "ai"],
+      "implementation": {
+        "core_files": [
+          "hecos/modules/coder/hpkg_manifest.toml",
+          "hecos/modules/web_ui/routes_workspace_runner.py",
+          "hecos/modules/executor/aider_bridge.py",
+          "hecos/modules/executor/code_intel.py",
+          "hecos/modules/executor/git_tools.py",
+          "hecos/modules/executor/process_watchdog.py"
+        ],
+        "entry_points": ["WebUI Workspace Runner / Coder app (hidden when disabled)"],
+        "config_keys": ["plugins.CODER.enabled"]
+      },
+      "verification_step": "Enable coder module and verify Workspace Runner and code tools are accessible.",
+      "notes": "Designed to stay invisible for non-developer users."
+    },
+    {
+      "id": "builder_studio",
+      "description": "Built-in HPM Package Builder & Compiler Studio for authoring, validating, and packaging .hpkg modules.",
+      "risk": "medium",
+      "available_in": ["web"],
+      "implementation": {
+        "core_files": [
+          "hecos/modules/builder_studio/main.py",
+          "hecos/modules/builder_studio/compiler.py",
+          "hecos/modules/builder_studio/routes.py",
+          "hecos/modules/builder_studio/routes_compiler.py"
+        ],
+        "entry_points": ["WebUI Builder Studio panel"],
+        "config_keys": []
+      },
+      "verification_step": "Open Builder Studio and validate a sample package manifest.",
+      "notes": "Enforces [guide] and README metadata contracts."
+    },
+    {
+      "id": "executor_module",
+      "description": "AST-sandboxed Python executor plus controlled file, dev, git, and process execution tools.",
+      "risk": "high",
+      "available_in": ["ai", "plugin"],
+      "implementation": {
+        "core_files": [
+          "hecos/modules/executor/main.py",
+          "hecos/modules/executor/sandbox.py",
+          "hecos/modules/executor/file_manager.py",
+          "hecos/modules/executor/process_runner.py"
+        ],
+        "entry_points": ["AI tool calls -> EXECUTOR"],
+        "config_keys": ["plugins.EXECUTOR.enabled"]
+      },
+      "verification_step": "Run a harmless Python snippet via sandbox and verify output and isolation.",
+      "notes": "High-risk module; strictly preserve sandbox guards."
+    },
+    {
+      "id": "browser_and_pc_automation",
+      "description": "Semantic Playwright browser automation and native OS mouse/keyboard UI automation modules.",
+      "risk": "high",
+      "available_in": ["ai", "plugin"],
+      "implementation": {
+        "core_files": [
+          "hecos/modules/browser_automation/main.py",
+          "hecos/modules/pc_automation/main.py"
+        ],
+        "entry_points": ["AI tool calls & /b slash commands"],
+        "config_keys": ["plugins.BROWSER.enabled"]
+      },
+      "verification_step": "Open a test URL with /b or inspect active window safely.",
+      "notes": "PC automation UI inspection targets Windows primarily."
+    },
+    {
+      "id": "dashboard_and_net_search",
+      "description": "System hardware telemetry dashboard (CPU, RAM, GPU VRAM) and integrated web search module.",
+      "risk": "low",
+      "available_in": ["cli", "web", "ai"],
+      "implementation": {
+        "core_files": [
+          "hecos/modules/dashboard/main.py",
+          "hecos/modules/net_search/main.py"
+        ],
+        "entry_points": ["AI tool calls -> DASHBOARD / NETSEARCH", "Control Room telemetry widgets"],
+        "config_keys": ["plugins.DASHBOARD.enabled"]
+      },
+      "verification_step": "Check Control Room hardware telemetry or run a net search query.",
+      "notes": "Core built-in operational modules."
+    },
+    {
       "id": "sys_net",
-      "description": "Strumenti di rete avanzati: tracciamento IP locale e pubblico, mappatura LAN (ARP), latenza (ping) e manipolazione DNS per evasione blocchi regionali.",
+      "description": "Advanced network tools: local/public IP tracking, LAN ARP mapping, ping diagnostics, DNS configuration, and Watchdog sentinel.",
       "risk": "high",
       "available_in": ["ai", "plugin"],
       "implementation": {
@@ -13,222 +178,50 @@
           "hecos/hpm/sys_net/watchdog/net_watchdog.py",
           "hecos/hpm/sys_net/watchdog/lan_arp_guard.py"
         ],
-        "entry_points": ["AI Function Calling tramite get_network_info, set_dns_servers, get_watchdog_status, ecc."],
+        "entry_points": ["AI Function Calling -> get_network_info, set_dns_servers, get_watchdog_status"],
         "config_keys": ["companion.network_watchdog"]
       },
-      "verification_step": "Chiedere: 'Qual è il mio IP pubblico?' o verificare lo stato sentinella con get_watchdog_status / test caduta rete.",
-      "notes": "Le funzioni di modifica DNS richiedono privilegi di Amministratore di sistema. Include sottocartella isolata watchdog/ per monitoraggio link, IP pubblico, Proxy/VPN e intrusi ARP LAN."
+      "verification_step": "Call get_watchdog_status or query local/public network status.",
+      "notes": "DNS modification requires Administrator privileges."
     },
     {
-      "id": "web_ui",
-      "description": "Native Browser Interface (localhost:7070) providing Chat and Configuration panels. Now migrated to Core Plugin structure.",
-      "risk": "low",
-      "available_in": ["cli", "web"],
-      "implementation": {
-        "core_files": ["hecos/plugins/web_ui/server.py", "hecos/plugins/web_ui/main.py"],
-        "entry_points": ["FastAPI app on localhost:7070"],
-        "config_keys": ["plugins.WEB_UI.enabled"]
-      },
-      "verification_step": "Navigate to http://127.0.0.1:7070/chat to verify UI loads."
-    },
-    {
-      "id": "mcp_multi_registry",
-      "description": "Multi-Registry MCP Discovery Hub. Search and auto-install AI tools from Smithery.ai, MCPSkills, GitHub, and Hugging Face.",
+      "id": "image_gen_and_webcam",
+      "description": "Generative image module (with metadata sidecar persistence) and webcam capture HPM plugins.",
       "risk": "medium",
-      "available_in": ["web", "ai"],
-      "implementation": {
-        "core_files": ["hecos/plugins/mcp_bridge/main.py", "hecos/plugins/mcp_bridge/discovery.py"],
-        "entry_points": ["WebUI -> MCP Bridge -> Discovery Tab"],
-        "config_keys": ["plugins.MCP_BRIDGE.discovery_enabled"]
-      },
-      "verification_step": "Search for 'Brave' in the MCP Discovery tab and verify results appear from Smithery.",
-      "notes": "Simplifies tool expansion via npx auto-execution."
-    }
-,
-    {
-      "id": "DRIVE_plugin",
-      "description": "Hecos Drive HTTP File Manager. Native browser-based dual-panel interface with Absolute Path Navigation to all host volumes (C:, D:) and Monaco Remote Code Editor Extension.",
-      "risk": "medium",
-      "available_in": ["web"],
-      "implementation": {
-        "core_files": ["plugins/drive/main.py", "plugins/drive/routes.py", "plugins/drive/extensions/editor/main.py"],
-        "entry_points": ["FastAPI app route /drive", "FastAPI app route /drive/editor"],
-        "config_keys": ["plugins.DRIVE.enabled", "plugins.DRIVE.root_dir", "plugins.DRIVE.max_upload_mb"]
-      },
-      "verification_step": "Navigate to http://127.0.0.1:7070/drive and open a file in the editor.",
-      "notes": "Integrates path-traversal protection (_safe_path) mapping absolute Windows volume directories."
-    },
-    {
-      "id": "DASHBOARD_plugin",
-      "description": "Hardware monitoring (GPU VRAM, CPU Load, RAM) and AI backend status verification.",
-      "risk": "low",
       "available_in": ["cli", "web", "ai", "plugin"],
       "implementation": {
-        "core_files": ["plugins/dashboard/main.py"],
-        "entry_points": ["AI Plugin Call (Class-based)"],
-        "config_keys": ["plugins.DASHBOARD.enabled"]
+        "core_files": [
+          "hecos/hpm/image_gen/main.py",
+          "hecos/hpm/webcam/main.py",
+          "hecos/hpm/webcam_feed_pro/main.py",
+          "hecos/core/media_config.py"
+        ],
+        "entry_points": ["AI tool calls -> IMAGE_GEN / WEBCAM"],
+        "config_keys": ["hecos/config/data/media.yaml"]
       },
-      "verification_step": "Ask AI 'Qual è lo stato delle risorse?', verify telemetry response.",
-      "notes": "Essential for system health awareness."
+      "verification_step": "Verify image output saves in hecos/media/images/ and camera access respects Vision Core optical shutter.",
+      "notes": "Webcam feeds integrate with Vision Core privacy locks."
     },
     {
-      "id": "IMAGE_GEN_plugin",
-      "description": "Generates AI images from text prompts using Pollinations or Airforce APIs.",
-      "risk": "low",
-      "available_in": ["cli", "web", "ai", "plugin"],
-      "implementation": {
-        "core_files": ["plugins/image_gen/main.py"],
-        "entry_points": ["AI Plugin Call (Class-based)"],
-        "config_keys": ["plugins.IMAGE_GEN.api_key", "plugins.IMAGE_GEN.enabled"]
-      },
-      "verification_step": "Ask AI 'Genera un'immagine di un gatto', verify file saved in data/images/.",
-      "notes": "Saves results to data/images/."
-    },
-    {
-      "id": "FILE_MANAGER_plugin",
-      "description": "Capability to list, count, and read files from the local filesystem.",
-      "risk": "high",
-      "available_in": ["ai", "plugin"],
-      "implementation": {
-        "core_files": ["plugins/file_manager/main.py"],
-        "entry_points": ["AI Plugin Call (Class-based)"],
-        "config_keys": ["plugins.FILE_MANAGER.enabled"]
-      },
-      "verification_step": "Ask AI to read a harmless file, verify output matches file content.",
-      "notes": "Highly sensitive OS access."
-    },
-    {
-      "id": "EXECUTOR_plugin",
-      "description": "Safe Python code execution environment (Hecos AST Code Jail). Can execute algorithmic tasks, math, data processing. Blocks dangerous imports (os, sys, etc).",
-      "risk": "medium",
-      "available_in": ["ai", "plugin"],
-      "implementation": {
-        "core_files": ["plugins/executor/main.py"],
-        "entry_points": ["AI Plugin Call (Class-based) -> run_python_code"],
-        "config_keys": ["plugins.EXECUTOR.enabled", "plugins.EXECUTOR.timeout_seconds"]
-      },
-      "verification_step": "Ask AI to print 'Hello Sandbox', check workspace/sandbox/ai_last_script.py",
-      "notes": "Native strict AST Sandbox. No external tools like Docker required."
-    },
-    {
-      "id": "DOMOTICA_plugin",
-      "description": "Smart home device control simulation and status reporting.",
-      "risk": "low",
-      "available_in": ["ai", "plugin"],
-      "implementation": {
-        "core_files": ["plugins/domotica/main.py"],
-        "entry_points": ["AI Plugin Call (Class-based)"],
-        "config_keys": ["plugins.DOMOTICA.enabled"]
-      },
-      "verification_step": "Ask AI to turn off the lights, verify JSON simulation response.",
-      "notes": "Currently in integration/simulation phase."
-    },
-    {
-      "id": "MEDIA_plugin",
-      "description": "Hardware volume control and audio mute/unmute functions.",
-      "risk": "low",
-      "available_in": ["ai", "plugin"],
-      "implementation": {
-        "core_files": ["plugins/media/main.py"],
-        "entry_points": ["AI Plugin Call (Class-based)"],
-        "config_keys": ["plugins.MEDIA.enabled"]
-      },
-      "verification_step": "Ask AI to mute system volume, verify OS mute state changes.",
-      "notes": "Directly interacts with OS audio mixers."
-    },
-    {
-      "id": "WEBCAM_plugin",
-      "description": "Takes snapshots via the connected webcam for environmental awareness.",
-      "risk": "medium",
-      "available_in": ["ai", "plugin"],
-      "implementation": {
-        "core_files": ["plugins/webcam/main.py"],
-        "entry_points": ["AI Plugin Call (Class-based)"],
-        "config_keys": ["plugins.WEBCAM.enabled"]
-      },
-      "verification_step": "Ask AI to take a picture, verify snapshot saved in snapshots/ folder.",
-      "notes": "Accesses hardware peripherals."
-    },
-    {
-      "id": "image_generation",
-      "description": "Generates images from text using Pollinations or Airforce APIs.",
-      "risk": "low",
-      "available_in": ["cli", "web", "ai"],
-      "implementation": {
-        "core_files": ["plugins/image_gen/main.py", "core/media_config.py"],
-        "entry_points": ["plugins/image_gen/main.py -> generate_image"],
-        "config_keys": ["config_media.json -> image_gen"]
-      },
-      "verification_step": "Instruct AI to draw an image or use /image prompt command.",
-      "notes": "Configuration previously in config.json, now isolated in config_media.json."
-    },
-    {
-      "id": "ROLEPLAY_plugin",
-      "description": "Immersive scenario management: loading characters and scenes for AI interaction.",
-      "risk": "low",
-      "available_in": ["ai", "plugin"],
-      "implementation": {
-        "core_files": ["plugins/roleplay/main.py"],
-        "entry_points": ["AI Plugin Call (Class-based)"],
-        "config_keys": ["plugins.ROLEPLAY.enabled"]
-      },
-      "verification_step": "Ask AI to list default roleplay characters, verify list is accurate.",
-      "notes": "Uses specialized tag routing."
-    },
-    {
-      "id": "SYSTEM_legacy_plugin",
-      "description": "Legacy system tool. Root Access: terminal management, reboot, log diagnostics.",
-      "risk": "high",
-      "available_in": ["cli", "ai", "plugin"],
-      "implementation": {
-        "core_files": ["plugins/system/main.py"],
-        "entry_points": ["Legacy tag routing for [SYSTEM: ...]"],
-        "config_keys": ["plugins.SYSTEM.enabled"]
-      },
-      "verification_step": "Send [SYSTEM: time] to AI, verify it responds with local time.",
-      "notes": "Commands: time, reboot, terminal, open:<name>, explore:<folder>, shell:<command>."
-    },
-    {
-      "id": "WEB_legacy_plugin",
-      "description": "Legacy web tool. Network access for Google searches and websites.",
-      "risk": "low",
-      "available_in": ["cli", "ai", "plugin"],
-      "implementation": {
-        "core_files": ["plugins/web/main.py"],
-        "entry_points": ["Legacy tag routing for [WEB: ...]"],
-        "config_keys": ["plugins.WEB.enabled"]
-      },
-      "verification_step": "Send [WEB: search:Test] to AI, verify it triggers a browser search.",
-      "notes": "Commands: search:<text>, open:<site>."
-    },
-    {
-      "id": "HPM_backup_contract",
-      "description": "Dynamic Global Backup via HPM manifest discovery. Each installed HPM package can opt-in to the global backup/restore cycle by declaring a [backup] section in its hpkg_manifest.toml. The orchestrator auto-discovers all installed packages at runtime and registers their backup/restore endpoints without requiring hardcoded module lists.",
+      "id": "hpm_backup_contract",
+      "description": "Dynamic Global Backup via HPM manifest discovery. HPM packages storing user data declare [backup] in hpkg_manifest.toml and are discovered automatically at runtime.",
       "risk": "low",
       "available_in": ["web"],
       "implementation": {
         "core_files": [
-          "hecos/modules/backup/orchestrator.py -> get_backup_fns(), get_restore_fns(), get_backup_metadata()",
-          "hecos/modules/backup/api.py -> backup_get_config()",
-          "hecos/modules/web_ui/static/js/backup_panel.js -> backupLoadConfig()"
+          "hecos/hpm/global_backup/core_logic/orchestrator.py",
+          "hecos/hpm/global_backup/core_logic/api.py",
+          "hecos/hpm/global_backup/web_ui/assets/js/panel.js"
         ],
         "entry_points": [
-          "GET /hecos/api/backup/config  ->  returns modules_meta (dynamic)",
-          "POST /hecos/api/backup/run   ->  triggers full backup using discovered fns",
-          "POST /hecos/api/backup/restore -> restores selected modules"
+          "GET /hecos/api/backup/config",
+          "POST /hecos/api/backup/run",
+          "POST /hecos/api/backup/restore"
         ],
-        "config_keys": [],
-        "hpkg_manifest_schema": {
-          "[backup]": {
-            "enabled": "bool  — must be true for the package to appear in the backup UI",
-            "backup_endpoint": "str  — relative URL called via POST to export data, e.g. /api/lists/backup. Must return {ok, data}",
-            "restore_endpoint": "str  — relative URL called via POST to import data, e.g. /api/lists/restore. Receives {data} payload",
-            "icon": "str  — optional emoji shown next to the module name in the UI (default: 📦)"
-          }
-        }
+        "config_keys": ["hecos/hpm/global_backup/core_logic/backup_config.toml"]
       },
-      "verification_step": "Open Config > Backup tab. Verify the 'Lists Manager' module appears dynamically (no hardcoded entry). Run backup and confirm lists.json is present in the ZIP.",
-      "notes": "Core built-in modules (contacts, chat, memory, flows, users, system_config) use static functions. HPM packages use the _make_hpm_backup_fn/_make_hpm_restore_fn proxy pattern. The UI (backup_panel.js) builds all checkboxes dynamically via _dynamicModules array populated from the /config endpoint."
+      "verification_step": "Open Global Backup settings and confirm HPM modules with [backup] appear dynamically.",
+      "notes": "Never hardcode HPM package names inside backup panel arrays."
     }
   ]
 }

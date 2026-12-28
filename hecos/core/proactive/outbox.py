@@ -201,6 +201,7 @@ class ProactiveOutbox:
             "is_interactive_test": bool(is_interactive_test),
             "show_toast": "webui_toast" in channels,
             "show_in_chat": "webui_chat" in channels,
+            "afk_seen": bool(afk_seen),
             "session_id": chat_session_id or "",
             "dry_run": bool(dry_run),
             "ts": datetime.now().astimezone().isoformat(timespec="seconds"),

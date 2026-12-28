@@ -3,46 +3,80 @@
   "capabilities": [
     {
       "id": "voice_output_tts",
-      "description": "Text-to-Speech conversion using Piper or System engines. Toggleable output.",
+      "description": "Modular local Text-to-Speech synthesis supporting Fish Speech, Kokoro (with voice cloning), Piper, and XTTS v2 with unified TTS caching and multi-device routing.",
       "risk": "low",
       "available_in": ["cli", "web"],
       "implementation": {
-        "core_files": ["core/audio/voice.py", "core/audio/device_manager.py"],
-        "entry_points": ["F5 in app/application.py -> _handle_function_key"],
-        "config_keys": ["voice_status", "tts_destination", "audio_mode"]
+        "core_files": [
+          "hecos/core/audio/voice.py",
+          "hecos/core/audio/tts_manager.py",
+          "hecos/core/audio/tts_cache.py",
+          "hecos/core/audio/device_manager.py",
+          "hecos/core/audio/tts/kokoro_engine.py",
+          "hecos/core/audio/tts/piper_engine.py",
+          "hecos/core/audio/tts/xtts_engine.py",
+          "hecos/core/audio/tts/fish_speech_engine.py",
+          "hecos/modules/web_ui/routes_audio_engines.py",
+          "hecos/modules/web_ui/routes_kokoro_cloning.py"
+        ],
+        "entry_points": [
+          "F5 in hecos/app/application.py",
+          "WebUI Audio Control Room (routes_audio*.py)"
+        ],
+        "config_keys": ["hecos/config/data/audio.yaml", "voice_status", "tts_destination"]
       },
-      "verification_step": "Press F5, check status bar voice indicator toggles ON/OFF.",
-      "notes": "F5 toggle. Can be directed to Local or Web UI."
+      "verification_step": "Toggle voice output ON, trigger a test phrase in the Audio Control Room, and verify playback via the active TTS engine.",
+      "notes": "Supports local PC speakers, browser audio stream, or both."
     },
     {
       "id": "voice_input_stt",
-      "description": "Speech-to-Text conversion using System/Faster-Whisper engines. Toggleable listening.",
+      "description": "Local Speech-to-Text recognition (built-in Whisper / optional faster-whisper) with dynamic language detection and hardware microphone management.",
       "risk": "low",
       "available_in": ["cli", "web"],
       "implementation": {
-        "core_files": ["core/audio/listen.py", "app/threads.py", "core/audio/device_manager.py"],
-        "entry_points": ["F4 in app/application.py -> _handle_function_key"],
-        "config_keys": ["listening_status", "stt_source"]
+        "core_files": [
+          "hecos/core/audio/listen.py",
+          "hecos/core/audio/stt/stt_manager.py",
+          "hecos/core/audio/stt/whisper_local_engine.py",
+          "hecos/core/audio/stt_language.py",
+          "hecos/core/audio/device_manager.py",
+          "hecos/app/threads.py"
+        ],
+        "entry_points": [
+          "F4 in hecos/app/application.py",
+          "WebUI Audio Input / STT routes"
+        ],
+        "config_keys": ["hecos/config/data/audio.yaml", "listening_status", "stt_source"]
       },
-      "verification_step": "Press F4, check status bar mic indicator toggles ON/OFF.",
-      "notes": "F4 toggle. Supports PTT (Push-To-Talk)."
+      "verification_step": "Toggle microphone listening ON and verify speech transcription returns text accurately.",
+      "notes": "Optional faster-whisper runtime installable via pyproject extra [stt_whisper]."
     },
     {
       "id": "push_to_talk",
-      "description": "Manual activation of the microphone. Server-side via hotkey (Ctrl+Shift) or F8 toggle. Client-side via WebRTC Browser MediaRecorder.",
+      "description": "Manual microphone capture via server-side PTT bus/hotkey and browser WebRTC audio recorder.",
       "risk": "low",
       "available_in": ["cli", "web"],
       "implementation": {
-        "core_files": ["app/input_handler.py", "plugins/web_ui/routes_audio.py", "plugins/web_ui/static/js/web_audio.js"],
-        "entry_points": ["F8 -> _handle_function_key", "Ctrl+Shift listener thread", "POST /api/audio/transcribe"],
+        "core_files": [
+          "hecos/core/audio/ptt_bus.py",
+          "hecos/app/input_handler.py",
+          "hecos/modules/web_ui/routes_audio.py",
+          "hecos/modules/web_ui/routes_audio_stream.py",
+          "hecos/modules/web_ui/static/js/audio_recorder.js",
+          "hecos/modules/web_ui/static/js/audio_encoder.js"
+        ],
+        "entry_points": [
+          "F8 in hecos/app/application.py",
+          "WebUI microphone PTT button (routes_audio.py)"
+        ],
         "config_keys": ["push_to_talk", "ptt_hotkey"]
       },
-      "verification_step": "Press F8 to enable server PTT, or hold tap WebUI mic icon to test WebRTC upload.",
-      "notes": "WebRTC PTT uses pydub backend conversion to map remote Mobile Dictation to standard Hecos STT."
+      "verification_step": "Trigger PTT via hotkey or WebUI mic button and verify recorded audio is transcribed.",
+      "notes": "Supports desktop and mobile browser dictation."
     },
     {
       "id": "fish_speech_local_daemon",
-      "description": "Standalone local Fish Speech S2-Pro FastAPI daemon (port 18480) with zero-duplicate meta-device CUDA weight streaming, mid-token disconnect/cancel abort, VRAM paging telemetry, and lifecycle decoupled from global active_engine for Voice Forge Studio.",
+      "description": "Standalone local Fish Speech S2-Pro daemon (port 18480) with zero-duplicate meta-device CUDA weight streaming, mid-token cancel abort, VRAM paging telemetry, and lifecycle decoupled from active_engine for Voice Forge Studio.",
       "risk": "low",
       "available_in": ["web", "plugin"],
       "implementation": {

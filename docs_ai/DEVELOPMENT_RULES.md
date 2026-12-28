@@ -11,10 +11,10 @@ Ogni modulo Python che introduce una nuova interazione deve essere accompagnato 
 - **English Only:** Tutto il codice sorgente (classi, funzioni, variabili) e TUTTI i commenti nel codice devono essere scritti in inglese.
 - **No Translation:** Non tradurre termini tecnici nella lingua della conversazione. Il codebase deve essere internazionalizzato.
 
-### 3. Architettura a Plugin (Flask Blueprints)
-Hecos non è più un bridge, ma un ecosistema nativo.
-- Le interfacce Web (Chat, Config, Dashboard) devono essere sviluppate come **Flask Blueprints**.
-- Ogni plugin deve trovarsi nella cartella `/plugins/` e registrare il proprio `web_bp` (Blueprint) nel sistema.
+### 3. Architettura Modulare (Flask Blueprints + HPM)
+Hecos è un ecosistema nativo e modulare (*Helping Companion System / personal AI operating layer*):
+- Le interfacce Web (Chat, Config, Control Room, Extensions) devono essere sviluppate come **Flask Blueprints** dentro `hecos/modules/web_ui/` (server principale: `hecos/modules/web_ui/server_flask.py`).
+- I moduli built-in risiedono in `hecos/modules/`; i pacchetti estensibili installati via HPM risiedono in `hecos/hpm/` (inclusi `plugin`, `app`, `core_module`, `extension`, `library`, `playbook`, `flow_packs`, ecc.).
 
 ### 4. Integrità e Sincronizzazione
 - Il sistema segue un'architettura dove il nucleo (`main.py`) comunica con i Blueprints.
@@ -24,9 +24,9 @@ Hecos non è più un bridge, ma un ecosistema nativo.
 - Ogni rotta Flask deve includere un blocco `try/except` che restituisca un errore loggato correttamente.
 - Non far mai crashare il server principale per un errore in un plugin.
 
-### 6. Configurazione Persistente (YAML + Pydantic)
-- Il sistema ha deprecato `config.json` a favore di schemi **Pydantic v2** serializzati in `.yaml` all'interno della cartella `/config/`.
-- Le modifiche alla configurazione devono sempre passare per il `ConfigManager`, che si occuperà in automatico della validazione dei tipi e del salvataggio nel giusto file YAML (`system.yaml`, `audio.yaml`, ecc.).
+### 6. Configurazione Persistente (YAML / TOML + Pydantic)
+- Il sistema ha deprecato `config.json`: il **Core** usa schemi **Pydantic v2** serializzati in `.yaml` dentro `hecos/config/data/` (`system.yaml`, `audio.yaml`, `companion.yaml`, `vision.yaml`, ecc.).
+- I pacchetti **HPM** usano schemi **Pydantic + TOML** tramite `HPMBaseConfigManager` (`hecos/core/package_manager/config.py`).
 - Nessuna modifica raw va fatta al JSON storico.
 
 ### 7. Mobile Responsiveness (MANDATORY)

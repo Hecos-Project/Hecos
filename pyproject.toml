@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hecos-core"
-version = "0.55.2"
-description = "Helping Companion System"
+version = "0.59.0"
+description = "Helping Companion System — a local-first, proactive, modular AI operating layer"
 dependencies = [
     "pydantic>=2.0,<3.0",
     "pyyaml>=6.0,<7.0",

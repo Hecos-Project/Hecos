@@ -9,11 +9,12 @@
     const STORAGE_KEY_OPEN = 'hecos_cmp_rules_open_cats_v1';
 
     NS.CHANNELS_ALL = [
-        { id: 'voice_tts', label: 'Voice TTS', icon: 'fa-volume-high' },
-        { id: 'webui_toast', label: 'Toast', icon: 'fa-bell' },
-        { id: 'webui_chat', label: 'Chat', icon: 'fa-comment-dots' },
-        { id: 'presenter_feed', label: 'Presenter', icon: 'fa-chalkboard-user' },
-        { id: 'os_tray', label: 'OS Tray', icon: 'fa-desktop' },
+        { id: 'voice_tts', label: 'Voice TTS', icon: 'fa-volume-high', desc: 'Speak the alert aloud via TTS (respects Quiet Hours and global voice toggle).' },
+        { id: 'webui_toast', label: 'Toast', icon: 'fa-bell', desc: 'Show a temporary popup toast notification in the WebUI.' },
+        { id: 'webui_chat', label: 'Chat', icon: 'fa-comment-dots', desc: 'Post the alert message into the active chat conversation.' },
+        { id: 'presenter_feed', label: 'Presenter', icon: 'fa-chalkboard-user', desc: 'Mirror the alert to the Presenter live activity feed.' },
+        { id: 'os_tray', label: 'OS Tray', icon: 'fa-desktop', desc: 'Send a native desktop tray notification (when Hecos Tray is running).' },
+        { id: 'notifications_ext', label: 'External', icon: 'fa-paper-plane', desc: 'External delivery via Mail, Telegram, WhatsApp, or Address Book Contacts (with optional Templates and AFK-only filter). Configure targets in Guards & ICE -> External Notifications.' },
     ];
 
     NS.DEFAULT_CATEGORIES = {
@@ -24,6 +25,9 @@
         security: { order: 5, icon: 'fa-shield-halved', color: '#f87171', label_en: 'Security & Defense', label_it: 'Sicurezza & Difesa' },
         system: { order: 6, icon: 'fa-microchip', color: '#f59e0b', label_en: 'System & Hardware', label_it: 'Sistema & Hardware' },
         ecosystem: { order: 7, icon: 'fa-cubes', color: '#a78bfa', label_en: 'HPM & Ecosystem', label_it: 'HPM & Ecosistema' },
+        flows: { order: 10, icon: 'fa-diagram-project', color: '#38bdf8', label_en: 'Flows & Automations', label_it: 'Flows & Automazioni' },
+        backup: { order: 11, icon: 'fa-box-archive', color: '#fbbf24', label_en: 'Backups & Recovery', label_it: 'Backup & Ripristino' },
+        messaging: { order: 12, icon: 'fa-comments', color: '#34d399', label_en: 'Messaging (Telegram / WhatsApp)', label_it: 'Messaggistica (Telegram / WhatsApp)' },
         other: { order: 99, icon: 'fa-shapes', color: '#94a3b8', label_en: 'Custom & Other Triggers', label_it: 'Trigger Personalizzati & Altro' },
     };
 

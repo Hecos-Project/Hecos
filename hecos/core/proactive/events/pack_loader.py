@@ -34,8 +34,13 @@ _EVENT_PACKS_CACHE: Dict[Tuple[Optional[str], Optional[str]], Tuple[float, Any]]
 
 
 def invalidate_event_packs_cache() -> None:
-    """Clear cached Flow Pack & legacy Event Pack manifests after HPM changes."""
+    """Clear cached Flow Pack, manifest emits, & legacy Event Pack manifests after HPM changes."""
     invalidate_flow_packs_cache()
+    try:
+        from hecos.core.proactive.events.emits_loader import invalidate_manifest_emits_cache
+        invalidate_manifest_emits_cache()
+    except Exception:
+        pass
     with _PACK_CACHE_LOCK:
         _EVENT_PACKS_CACHE.clear()
 

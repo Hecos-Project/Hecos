@@ -46,6 +46,21 @@ from hecos.core.proactive.events.catalog_audio import (
     EVT_AUDIO_AMBIENT_REACTION,
     EVT_AUDIO_TRANSCRIPT_HEARD,
 )
+from hecos.core.proactive.events.catalog_system_events import (
+    EVT_BACKUP_COMPLETED,
+    EVT_BACKUP_FAILED,
+    EVT_BACKUP_STARTED,
+    EVT_FLOW_COMPLETED,
+    EVT_FLOW_FAILED,
+    EVT_FLOW_STARTED,
+    EVT_HPM_PKG_INSTALLED,
+    EVT_HPM_PKG_REMOVED,
+    EVT_HPM_PKG_UPDATED,
+    EVT_SEC_LOGIN_FAILED,
+    EVT_SYS_ERROR_CRITICAL,
+    EVT_SYS_SHUTDOWN,
+    SYSTEM_LIFECYCLE_EVENT_CATALOG,
+)
 from hecos.core.proactive.events.catalog_vision import (
     EVT_VISION_CHANGED,
     EVT_VISION_LEFT,
@@ -73,6 +88,8 @@ PROACTIVE_PREFIXES: Tuple[str, ...] = (
     "vision.",
     "audio.",
     "hpm.",
+    "flows.",
+    "backup.",
 )
 
 # Category metadata catalog for scalable UI grouping & filtering
@@ -149,6 +166,30 @@ CATEGORY_CATALOG: Dict[str, Dict[str, Any]] = {
         "label_it": "Percezione Audio & Ambiente",
         "label_es": "Percepción de Audio y Ambiente",
     },
+    "flows": {
+        "order": 10,
+        "icon": "fa-diagram-project",
+        "color": "#38bdf8",
+        "label_en": "Flows & Automations",
+        "label_it": "Flows & Automazioni",
+        "label_es": "Flujos y Automatizaciones",
+    },
+    "backup": {
+        "order": 11,
+        "icon": "fa-box-archive",
+        "color": "#fbbf24",
+        "label_en": "Backups & Recovery",
+        "label_it": "Backup & Ripristino",
+        "label_es": "Respaldos y Recuperación",
+    },
+    "messaging": {
+        "order": 12,
+        "icon": "fa-comments",
+        "color": "#34d399",
+        "label_en": "Messaging (Telegram / WhatsApp)",
+        "label_it": "Messaggistica (Telegram / WhatsApp)",
+        "label_es": "Mensajería (Telegram / WhatsApp)",
+    },
     "other": {
         "order": 99,
         "icon": "fa-shapes",
@@ -164,6 +205,7 @@ BUILTIN_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
     **CARE_EVENT_CATALOG,
     **VISION_EVENT_CATALOG,
     **AUDIO_EVENT_CATALOG,
+    **SYSTEM_LIFECYCLE_EVENT_CATALOG,
 }
 
 __all__ = [

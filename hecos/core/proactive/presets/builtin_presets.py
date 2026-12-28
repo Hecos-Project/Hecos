@@ -58,13 +58,13 @@ def _rules_from_enabled(
     return base
 
 
-ALL_DELIVERY_CHANNELS = ["voice_tts", "webui_chat", "webui_toast", "presenter_feed", "os_tray"]
+ALL_DELIVERY_CHANNELS = ["voice_tts", "webui_chat", "webui_toast", "presenter_feed", "os_tray", "notifications_ext"]
 
 
 def _rules_all_enabled(extra_topics: list[str] | None = None, custom_events: dict | None = None) -> Dict[str, RuleConfig]:
     """
     Dynamically enable EVERY known rule (all built-ins + installed Flow Packs +
-    any provided custom/flow topics) across ALL 5 delivery channels.
+    any provided custom/flow topics) across ALL delivery channels (ALL_DELIVERY_CHANNELS).
     """
     base = build_default_rules()
     try:
@@ -371,7 +371,7 @@ def build_builtin_companion_presets() -> Dict[str, CompanionPresetPack]:
     all_modules = CompanionPresetPack(
         id="all_modules",
         name="All Modules & All Channels (Everything ON)",
-        description="Testing/diagnostics mode: enables EVERY rule (including unfiltered raw sensors like audio.transcript.heard, Flow Packs, and custom flows) across ALL 5 channels (Voice, Chat, Toast, Presenter, Tray). Auto-updates when new packs are installed.",
+        description="Testing/diagnostics mode: enables EVERY rule (including unfiltered raw sensors like audio.transcript.heard, Flow Packs, and custom flows) across ALL 6 channels (Voice, Chat, Toast, Presenter, Tray, External). Auto-updates when new packs are installed.",
         icon="fa-layer-group",
         author="Hecos",
         version="1.0.0",

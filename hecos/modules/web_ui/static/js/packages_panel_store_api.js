@@ -683,13 +683,39 @@ function _hpmStoreHandleSSE(event, payload, bar, msg, logEl, title, icon, modal,
           const catResp = await fetch(catUrl);
           const catData = await catResp.json();
           if (catData && catData.catalog && catData.catalog.packages) {
+            const unresolved = [];
             for (const d of payload.missing_deps) {
               const depPkg = catData.catalog.packages.find(p => p.id === d);
               if (depPkg) {
                 await _doSingleInstall(depPkg.id, depPkg.download_url, depPkg.name);
+              } else {
+                unresolved.push(d);
               }
             }
-            await _doSingleInstall(pkgId, downloadUrl, pkgName);
+            if (unresolved.length > 0) {
+              bar.style.width = '100%';
+              bar.style.background = '#f59e0b';
+              icon.innerHTML = '<i class="fas fa-exclamation-triangle" style="color:#f59e0b;"></i>';
+              title.textContent = _t('Unresolved Dependencies', 'Dipendenze non trovate', 'Dependencias no encontradas');
+              const listHtml = unresolved.map(x => `<b>${x}</b>`).join(', ');
+              msg.innerHTML = `
+                <div style="font-size:0.95em; margin-bottom:14px; color:var(--text);">
+                  ${_t('Not found in the Store catalog (may be a pip package or missing repo entry):', 'Non trovate nel catalogo dello Store (potrebbe essere un pacchetto pip o mancante nel repository):', 'No encontradas en el catálogo del Store (puede ser un paquete pip o faltar en el repositorio):')} ${listHtml}
+                </div>
+                <div style="display:flex; gap:10px; justify-content:center;">
+                  <button id="hpm-dep-force-only" style="background:linear-gradient(135deg,var(--accent),var(--accent2,#7c3aed));color:#fff;border:none;padding:10px 18px;border-radius:8px;font-weight:700;cursor:pointer;flex:1;">
+                    ${_t('Install Only Anyway', 'Installa comunque solo questo', 'Instalar igualmente')}
+                  </button>
+                  <button id="hpm-dep-close" style="background:rgba(255,255,255,0.05);color:var(--text);border:1px solid rgba(255,255,255,0.1);padding:10px 18px;border-radius:8px;font-weight:600;cursor:pointer;">
+                    ${_t('Cancel', 'Annulla', 'Cancelar')}
+                  </button>
+                </div>
+              `;
+              document.getElementById('hpm-dep-force-only').onclick = () => _doSingleInstall(pkgId, downloadUrl, pkgName, true);
+              document.getElementById('hpm-dep-close').onclick = () => { modal.style.display = 'none'; modal.ondblclick = function () { this.style.display = 'none'; }; };
+              return;
+            }
+            await _doSingleInstall(pkgId, downloadUrl, pkgName, true);
             if (window.hpmStoreReloadRemote) window.hpmStoreReloadRemote();
           }
         } catch(e) {

@@ -71,8 +71,8 @@ def _hydrate_dynamic_all_modules(pack: CompanionPresetPack) -> CompanionPresetPa
     pack.name = "All Modules & All Channels (Everything ON)"
     pack.description = (
         "Testing/diagnostics mode: enables EVERY rule (including unfiltered raw sensors like "
-        "audio.transcript.heard, Flow Packs, and custom flows) across ALL 5 channels "
-        "(Voice, Chat, Toast, Presenter, Tray). Auto-updates when new packs are installed."
+        "audio.transcript.heard, Flow Packs, and custom flows) across ALL 6 channels "
+        "(Voice, Chat, Toast, Presenter, Tray, External). Auto-updates when new packs are installed."
     )
     return pack
 
@@ -126,8 +126,19 @@ def ensure_builtin_presets(presets_dir: Optional[str] = None) -> Dict[str, Compa
                     if isinstance(existing_raw, dict):
                         changed = False
                         if pid == "all_modules":
+                            from hecos.core.proactive.presets.builtin_presets import ALL_DELIVERY_CHANNELS
                             new_dump = pack.model_dump(mode="json")
-                            if set((existing_raw.get("rules") or {}).keys()) != set(new_dump["rules"].keys()) or existing_raw.get("description") != new_dump["description"]:
+                            ex_rules = existing_raw.get("rules") or {}
+                            expected_ch = set(ALL_DELIVERY_CHANNELS)
+                            needs_sync = (
+                                set(ex_rules.keys()) != set(new_dump["rules"].keys())
+                                or existing_raw.get("description") != new_dump["description"]
+                                or any(
+                                    not r.get("enabled") or not expected_ch.issubset(set(r.get("channels") or []))
+                                    for r in ex_rules.values()
+                                )
+                            )
+                            if needs_sync:
                                 _atomic_write_json(fpath, new_dump)
                                 continue
                         else:

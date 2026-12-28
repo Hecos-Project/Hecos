@@ -129,6 +129,14 @@ def get_topic_category(
         return "ecosystem"
     if et.startswith("vision."):
         return "vision"
+    if et.startswith("flows."):
+        return "flows"
+    if et.startswith("backup."):
+        return "backup"
+    if et.startswith("messenger."):
+        return "messaging"
+    if et.startswith("reminder.") or et.startswith("calendar."):
+        return "routine"
     return "other"
 
 
@@ -139,7 +147,7 @@ def is_proactive_topic(
     packages_data_dir: Optional[str] = None,
     event_packs_dir: Optional[str] = None,
 ) -> bool:
-    """Return True if the topic belongs to proactive namespaces, installed HPM event packs, or custom events."""
+    """Return True if the topic belongs to proactive namespaces, installed HPM event packs, manifest `emits`, or custom events."""
     et = str(event_type or "").strip().lower()
     if not et:
         return False
@@ -151,6 +159,13 @@ def is_proactive_topic(
     )
     if event_type in pack_events or et in pack_events:
         return True
+    try:
+        from hecos.core.proactive.events.emits_loader import load_installed_manifest_emits
+        emits_map = load_installed_manifest_emits(packages_data_dir=packages_data_dir)
+        if event_type in emits_map or et in emits_map:
+            return True
+    except Exception:
+        pass
     return any(et.startswith(prefix) for prefix in PROACTIVE_PREFIXES)
 
 

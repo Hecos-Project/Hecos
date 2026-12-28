@@ -207,9 +207,26 @@ class PackageUninstaller:
         config_panel = manifest.get("config_panel") or {}
         self._emit("hpm:package_removed", {
             "id": pkg_id,
+            "package_id": pkg_id,
             "name": pkg_name,
             "config_panel_tab_id": config_panel.get("tab_id"),
         })
+        try:
+            from hecos.core.proactive.events.pack_loader import invalidate_event_packs_cache
+            invalidate_event_packs_cache()
+        except Exception:
+            pass
+        try:
+            from hecos.core.events import bus as event_bus
+            event_bus.emit_async(
+                "hpm.package.removed",
+                {"package_id": pkg_id, "name": pkg_name},
+                source="HPM_UNINSTALLER",
+                severity="info",
+                offline_safe=True,
+            )
+        except Exception:
+            pass
 
         result.success = True
         logger.info(

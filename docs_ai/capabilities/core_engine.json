@@ -3,172 +3,324 @@
   "capabilities": [
     {
       "id": "agentic_loop",
-      "description": "Motore cognitivo autonomo (Chain of Thought). Valuta l'input, seleziona in autonomia i tool necessari, esegue step multipli di ragionamento e formula una risposta finale basata sui risultati.",
+      "description": "Autonomous reasoning loop with context budgeting, stagnation breaker, hallucination guards, checkpointing, and trace streaming.",
       "risk": "medium",
       "available_in": ["cli", "web"],
       "implementation": {
-        "core_files": ["core/agent/loop.py", "core/agent/traces.py", "core/agent/prompt.py"],
-        "entry_points": ["core/llm/manager.py -> AgentExecutor"],
-        "config_keys": []
+        "core_files": [
+          "hecos/core/agent/loop.py",
+          "hecos/core/agent/loop_guards.py",
+          "hecos/core/agent/context_budget.py",
+          "hecos/core/agent/stagnation_breaker.py",
+          "hecos/core/agent/hallucination_guards.py",
+          "hecos/core/agent/traces.py"
+        ],
+        "entry_points": [
+          "hecos/core/llm/manager.py -> AgentExecutor",
+          "WebUI SSE trace stream"
+        ],
+        "config_keys": ["hecos/config/data/agent.yaml"]
       },
-      "verification_step": "Richiedere operazioni complesse (es. 'Calcola X o cerca Y') e verificare l'emissione dei Trace di sistema.",
-      "notes": "Sostituisce il vecchio paradigma single-shot. Supporta SSE per streaming in tempo reale dei ragionamenti (Agentic Traces) alla WebUI."
+      "verification_step": "Submit a multi-step tool task and verify structured Agentic Traces and final response are emitted.",
+      "notes": "Includes checkpointing and AgentResume recovery."
     },
     {
       "id": "process_exchange",
-      "description": "Core AI interaction cycle: processes text or voice input, retrieves memory, and generates an LLM response.",
+      "description": "Core AI interaction cycle: processes text or voice input, retrieves memory/RAG context, invokes tools, and generates an LLM response.",
       "risk": "low",
       "available_in": ["cli", "web"],
       "implementation": {
-        "core_files": ["core/processing/processore.py", "app/input_handler.py", "core/llm/manager.py"],
-        "entry_points": ["app/input_handler.py -> handle_keyboard_input / handle_voice_input", "app/application.py -> run"],
-        "config_keys": []
+        "core_files": [
+          "hecos/core/processing/processore.py",
+          "hecos/core/processing/tool_dispatcher.py",
+          "hecos/app/input_handler.py",
+          "hecos/core/llm/manager.py"
+        ],
+        "entry_points": [
+          "hecos/app/input_handler.py",
+          "hecos/app/application.py",
+          "hecos/modules/web_ui/routes_chat_inference.py"
+        ],
+        "config_keys": ["hecos/config/data/system.yaml"]
       },
-      "verification_step": "Submit any prompt via CLI or WebUI and verify the AI responds.",
-      "notes": "Fundamental loop of the system."
+      "verification_step": "Submit a prompt via CLI or WebUI chat and verify a coherent response returns.",
+      "notes": "Fundamental request/response pipeline."
+    },
+    {
+      "id": "action_plans",
+      "description": "Multimodal Action Plans ('Plan First' / /plan): domain-agnostic structured Blueprint authoring, revision versioning, Execute Plan / Next Step execution, checkpoints, and export/import (.md, .html, .yaml, .json).",
+      "risk": "low",
+      "available_in": ["web", "ai"],
+      "implementation": {
+        "core_files": [
+          "hecos/core/action_plans/manager.py",
+          "hecos/core/action_plans/models.py",
+          "hecos/core/action_plans/store.py",
+          "hecos/core/action_plans/approval_gate.py",
+          "hecos/core/action_plans/io_codec.py",
+          "hecos/modules/action_plans/main.py"
+        ],
+        "entry_points": [
+          "Slash command /plan",
+          "ACTION_PLANS tool calls (create_plan, revise_plan, update_step, complete_plan)",
+          "WebUI Action Plan drawer & /action-plan-viewer pop-out"
+        ],
+        "config_keys": ["hecos/media/action_plans/"]
+      },
+      "verification_step": "Enable Plan First or send /plan, verify blueprint creation, revision, step execution, and Markdown mirroring.",
+      "notes": "Supports pairing with specialized Global Presets via Run with Preset."
     },
     {
       "id": "console_dashboard",
-      "description": "Real-time ASCII terminal interface with hardware telemetry and system status bar.",
+      "description": "Real-time terminal interface with hardware telemetry, menus, and system status bar.",
       "risk": "low",
       "available_in": ["cli"],
       "implementation": {
-        "core_files": ["ui/interface.py", "ui/graphics.py", "ui/ui_updater.py"],
-        "entry_points": ["app/application.py -> show_complete_ui / show_welcome"],
+        "core_files": [
+          "hecos/ui/interface.py",
+          "hecos/ui/graphics.py",
+          "hecos/ui/ui_updater.py",
+          "hecos/ui/terminal_renderer.py"
+        ],
+        "entry_points": ["hecos/app/application.py"],
         "config_keys": ["system.fast_boot"]
       },
-      "verification_step": "Run application, check if CLI status bar and header appear correctly.",
-      "notes": "Main interaction point for the user."
+      "verification_step": "Launch console mode and verify terminal status bar and header render cleanly.",
+      "notes": "Optional headless/CLI interaction surface."
     },
     {
-      "id": "config_editor",
-      "description": "Standalone GUI and CLI menus for editing detailed system configuration (config.json).",
+      "id": "config_system",
+      "description": "Unified configuration layer: Pydantic + YAML for Core settings (hecos/config/data/*.yaml) and Pydantic + TOML for HPM packages.",
       "risk": "medium",
-      "available_in": ["cli"],
+      "available_in": ["cli", "web"],
       "implementation": {
-        "core_files": ["ui/config_editor/core.py", "app/config.py"],
-        "entry_points": ["F7 in app/application.py -> _handle_f7"],
-        "config_keys": ["*"]
+        "core_files": [
+          "hecos/app/config.py",
+          "hecos/config/session_config_manager.py",
+          "hecos/config/yaml_utils.py",
+          "hecos/core/package_manager/config.py"
+        ],
+        "entry_points": [
+          "F7 in hecos/app/application.py",
+          "WebUI Central Hub (routes_config*.py)"
+        ],
+        "config_keys": ["hecos/config/data/*.yaml"]
       },
-      "verification_step": "Press F7, verify config menu opens, change a value and verify reload.",
-      "notes": "F7 shortcut. Reloads system after save."
+      "verification_step": "Update a setting in Central Hub and verify the corresponding YAML file persists and reloads.",
+      "notes": "Legacy config.json is deprecated."
     },
     {
       "id": "help_system",
-      "description": "Dynamic documentation system listing active commands and module explanations.",
+      "description": "Dynamic documentation & capability guide listing active commands, modules, and official quick-reference guides.",
       "risk": "low",
-      "available_in": ["cli", "ai"],
-      "implementation": {
-        "core_files": ["core/system/plugin_loader.py", "ui/interface.py", "plugins/help/main.py"],
-        "entry_points": ["F1 in app/application.py -> _handle_f1", "HELP plugin tag"],
-        "config_keys": []
-      },
-      "verification_step": "Press F1, verify dynamic list of all installed plugins appears.",
-      "notes": "F1 shortcut. Reads registry.json."
-    },
-    {
-      "id": "memory_vault",
-      "description": "Access to long-term memory, identity profiles, and chat history. Includes Tabula Rasa protocol.",
-      "risk": "medium",
       "available_in": ["cli", "web", "ai"],
       "implementation": {
-        "core_files": ["memory/brain_interface.py", "plugins/memory/main.py"],
-        "entry_points": ["MEMORY plugin commands"],
+        "core_files": [
+          "hecos/core/system/module_loader.py",
+          "hecos/core/system/module_guide.py",
+          "hecos/core/system/module_docs.py",
+          "hecos/core/system/builtin_core_guides.py",
+          "hecos/modules/help/main.py"
+        ],
+        "entry_points": [
+          "F1 in hecos/app/application.py",
+          "HELP module commands",
+          "Module Manager -> View Capabilities / Read Docs"
+        ],
         "config_keys": []
       },
-      "verification_step": "Ask 'Who am I?', verify system reads identity from vault.",
-      "notes": "Resetting memory clears episodic chat databases."
+      "verification_step": "Open Module Manager -> Read Docs or run HELP list and verify active module docs display.",
+      "notes": "Reads hecos/core/registry.json and package [guide] metadata."
+    },
+    {
+      "id": "memory_vault_and_rag",
+      "description": "Persistent SQLite memory paired with CPU-native multi-tenant vector RAG (FastEmbed ONNX + LanceDB) and isolated per-user vaults.",
+      "risk": "high",
+      "available_in": ["cli", "web", "ai"],
+      "implementation": {
+        "core_files": [
+          "hecos/memory/brain_interface.py",
+          "hecos/memory/user_vault_manager.py",
+          "hecos/memory/session_manager.py",
+          "hecos/core/rag/engine.py",
+          "hecos/core/rag/store.py",
+          "hecos/core/rag/ingestor.py",
+          "hecos/core/rag/retriever.py",
+          "hecos/modules/memory/main.py",
+          "hecos/modules/web_ui/routes_rag.py"
+        ],
+        "entry_points": [
+          "MEMORY module commands",
+          "hecos/modules/web_ui/routes_rag.py",
+          "User-session contextual routing"
+        ],
+        "config_keys": ["hecos/memory/users.db"]
+      },
+      "verification_step": "Ingest a test document per user profile and verify semantic recall stays isolated per vault.",
+      "notes": "Respects 3-Tier Privacy modes (Normal, Auto-Wipe, Incognito)."
+    },
+    {
+      "id": "three_tier_privacy",
+      "description": "Unified session privacy enforcement with Normal, Auto-Wipe (RAM-only cleared on exit), and Incognito (strict zero-trace) modes.",
+      "risk": "high",
+      "available_in": ["cli", "web"],
+      "implementation": {
+        "core_files": [
+          "hecos/core/privacy/privacy_manager.py",
+          "hecos/memory/session_state.py",
+          "hecos/modules/web_ui/security_guards.py"
+        ],
+        "entry_points": [
+          "WebUI Privacy Mode selector",
+          "hecos/core/privacy/privacy_manager.py"
+        ],
+        "config_keys": ["hecos/config/data/system.yaml"]
+      },
+      "verification_step": "Start an Incognito session and verify no chat history, proactive journal records, or camera frames hit disk.",
+      "notes": "Enforced across Chat, Proactive Companion, and Vision Core."
     },
     {
       "id": "reboot_system",
-      "description": "Software-level system reboot to refresh configuration and plugins.",
+      "description": "Software-level system restart to refresh configuration, core modules, and HPM packages.",
       "risk": "medium",
-      "available_in": ["cli", "ai"],
+      "available_in": ["cli", "web", "ai"],
       "implementation": {
-        "core_files": ["app/application.py", "app/bootstrapper.py", "HECOS_RUN.bat"],
-        "entry_points": ["F6 in app/application.py -> _handle_function_key", "SYSTEM plugin -> reboot"],
-        "config_keys": []
+        "core_files": [
+          "hecos/app/application.py",
+          "hecos/app/bootstrapper.py",
+          "hecos/modules/web_ui/routes_system_control.py",
+          "HECOS_WEBUI_RUN_WIN.bat"
+        ],
+        "entry_points": [
+          "F6 in hecos/app/application.py",
+          "WebUI restart controls (routes_system_control.py)"
+        ],
+        "config_keys": ["hpm.restart_mode"]
       },
-      "verification_step": "Press F6, verify app exits with code 42 and bat script restarts it.",
-      "notes": "F6 shortcut. Exits with code 42."
+      "verification_step": "Trigger a controlled restart and verify Hecos reloads cleanly.",
+      "notes": "Supports auto_batch restart mode for HPM package updates."
     },
     {
       "id": "process_manager",
-      "description": "Process monitoring tool to prevent duplicate instances and manage Hecos threads.",
+      "description": "Process monitoring and duplicate-instance guard for Hecos runtimes.",
       "risk": "medium",
-      "available_in": ["cli"],
+      "available_in": ["cli", "web"],
       "implementation": {
-        "core_files": ["hecos_proc_manager.py", "HECOS_PROC_MANAGER.bat"],
-        "entry_points": ["Execution of HECOS_PROC_MANAGER.bat"],
+        "core_files": [
+          "scripts/utils/hecos_proc_manager.py",
+          "scripts/windows/run/HECOS_PROC_MANAGER.bat",
+          "hecos/core/system/instance_lock.py",
+          "hecos/modules/web_ui/instance_guard.py"
+        ],
+        "entry_points": [
+          "scripts/windows/run/HECOS_PROC_MANAGER.bat",
+          "hecos/modules/web_ui/routes_instance_guard.py"
+        ],
         "config_keys": []
       },
-      "verification_step": "Run process manager bat, verify it lists active main.py pids.",
-      "notes": "Utility for system stability."
+      "verification_step": "Run hecos_proc_manager.py or open the instance guard endpoint to verify active PIDs are tracked.",
+      "notes": "Prevents conflicting dual WebUI servers."
     },
     {
       "id": "i18n_support",
-      "description": "Full system internationalization (translations) for English and Italian.",
+      "description": "Modular internationalization (EN, IT, ES) across Core, CLI, and WebUI.",
       "risk": "low",
       "available_in": ["cli", "web"],
       "implementation": {
-        "core_files": ["core/i18n/translator.py", "core/i18n/locales/en.json", "core/i18n/locales/it.json"],
-        "entry_points": ["app/application.py -> _initialize"],
+        "core_files": [
+          "hecos/core/i18n/translator.py",
+          "hecos/core/i18n/locales/en/webui/help.json",
+          "hecos/core/i18n/locales/it/webui/help.json",
+          "hecos/core/i18n/locales/es/webui/help.json"
+        ],
+        "entry_points": [
+          "hecos/app/application.py",
+          "WebUI language selector"
+        ],
         "config_keys": ["language"]
       },
-      "verification_step": "Switch language in F7, verify UI prompts change to chosen language.",
-      "notes": "Affects terminal logs, UI labels, and voice responses."
+      "verification_step": "Switch language in WebUI settings and verify localized labels update immediately.",
+      "notes": "Uses modular domain JSON files under hecos/core/i18n/locales/<lang>/."
     },
     {
       "id": "path_standardization",
-      "description": "Hermetic path management system. Ensures all operational data (logs, snapshots, media) is contained within the 'hecos/' directory by using centralized constants.",
+      "description": "Hermetic path management keeping operational data (logs, snapshots, media, action plans, workspace) behind centralized constants.",
       "risk": "low",
       "available_in": ["cli", "web", "ai", "plugin"],
       "implementation": {
         "core_files": ["hecos/core/constants.py"],
-        "entry_points": ["Importing constants.py in any module"],
+        "entry_points": ["Import constants from hecos.core.constants"],
         "config_keys": []
       },
-      "verification_step": "Check that no 'logs/', 'snapshots/', or 'data/' folders are created in the project root after execution.",
-      "notes": "Introduced in v0.15.2 to improve repository cleanliness and privacy."
+      "verification_step": "Check that operational data is created inside hecos/data, hecos/memory, hecos/media, and hecos/logs.",
+      "notes": "Prevents hardcoded relative paths across modules."
     },
     {
       "id": "pki_https",
-      "description": "Professional Hecos PKI (Root CA). Automatically generates and signs host-specific SSL certificates to enable HTTPS and browser features (Mic/Cam) across LAN.",
+      "description": "Professional Hecos PKI (self-signed Root CA). Generates and signs host-specific SSL certificates for HTTPS and browser Mic/Cam APIs across LAN.",
       "risk": "medium",
       "available_in": ["web", "plugin"],
       "implementation": {
-        "core_files": ["scripts/setup_pki.py", "hecos/core/system/ssl_manager.py"],
-        "entry_points": ["scripts/setup_pki.py", "plugins/web_ui/server.py startup"],
+        "core_files": [
+          "hecos/core/security/pki/ca_manager.py",
+          "hecos/core/security/pki/cert_generator.py",
+          "hecos/modules/web_ui/server_ssl.py",
+          "hecos/modules/web_ui/routes_security.py"
+        ],
+        "entry_points": [
+          "hecos/modules/web_ui/server_ssl.py startup",
+          "hecos/modules/web_ui/routes_security.py"
+        ],
         "config_keys": ["plugins.WEB_UI.https_enabled"]
       },
-      "verification_step": "Run scripts/setup_pki.py and check if 'certs/root_ca.crt' is generated.",
-      "notes": "Allows 'Green Lock' SSL on all LAN devices."
+      "verification_step": "Enable HTTPS and verify Root CA + host certificate generation under certs/.",
+      "notes": "Allows green-lock HTTPS across local LAN devices."
     },
     {
       "id": "multi_user_auth",
-      "description": "Secure multi-user authentication system with SQLite-based credentials management and role-based access.",
+      "description": "Mandatory multi-user authentication with SQLite credentials management and Flask-Login session protection.",
       "risk": "high",
       "available_in": ["cli", "web"],
       "implementation": {
-        "core_files": ["hecos/core/auth/auth_manager.py", "memory/users.db"],
-        "entry_points": ["FastAPI Auth Middleware", "scripts/reset_admin.py"],
+        "core_files": [
+          "hecos/core/auth/auth_manager.py",
+          "hecos/core/auth/decorators.py",
+          "hecos/modules/web_ui/routes_auth.py",
+          "hecos/modules/web_ui/routes_users.py",
+          "hecos/memory/users.db"
+        ],
+        "entry_points": [
+          "Flask-Login Auth Middleware (server_flask.py)",
+          "WebUI Users Tab"
+        ],
         "config_keys": ["system.auth_required"]
       },
-      "verification_step": "Login with default admin/hecos credentials on WebUI.",
-      "notes": "Mandatory for v0.17.0+ deployment."
+      "verification_step": "Verify /login requires authentication and supports per-user roles and profile settings.",
+      "notes": "Default first-run account is admin/hecos; change immediately after setup."
     },
     {
-      "id": "hecos_vaults",
-      "description": "Isolated per-user encrypted/private storage for files, avatars, and episodic memory.",
-      "risk": "high",
+      "id": "hpm_multistore",
+      "description": "Hecos Package Manager (HPM) with Pydantic+TOML manifests, SemVer resolution, isolated venv/subprocess support, manifest hash verification (/verify), and multi-repository store aggregation (Hecos Official, Hecos Elite, custom/private GitHub or local repos).",
+      "risk": "medium",
       "available_in": ["cli", "web", "ai"],
       "implementation": {
-        "core_files": ["hecos/memory/vault_interface.py"],
-        "entry_points": ["User-session contextual routing"],
-        "config_keys": []
+        "core_files": [
+          "hecos/core/package_manager/package_schema.py",
+          "hecos/core/package_manager/installer.py",
+          "hecos/core/package_manager/remote_registry.py",
+          "hecos/core/package_manager/repo_auth.py",
+          "hecos/core/package_manager/signature.py",
+          "hecos/modules/web_ui/routes_packages_store.py",
+          "hecos/modules/web_ui/routes_packages_store_refs.py"
+        ],
+        "entry_points": [
+          "WebUI Module Manager -> Package Library / Store",
+          "hecos/modules/web_ui/routes_packages*.py"
+        ],
+        "config_keys": ["hpm.store_catalog_url", "hpm.repositories", "hpm.restart_mode"]
       },
-      "verification_step": "Verify folder 'memory/vaults/[username]' is created after user registration.",
-      "notes": "Ensures privacy in multi-user environments."
+      "verification_step": "Open Module Manager -> Store and verify packages aggregate from all configured repositories.",
+      "notes": "Supports plugin, app, core_module, generic_module, library, extension, widget, persona, theme, skill_pack, playbook, and flow_packs."
     },
     {
       "id": "module_awareness",
@@ -202,51 +354,39 @@
           "awareness.trusted_repositories"
         ]
       },
-      "verification_step": "Ask AI which packages are available in the store but not yet installed, or ask for a capability provided by an uninstalled package (e.g. weather_pro) and verify AWARENESS__search_capability discovers it.",
+      "verification_step": "Ask AI which packages are available in the store but not yet installed and verify AWARENESS__search_capability discovers them.",
       "notes": "Supports Global Presets overrides (SoulAwareness) and mid-turn hot-loading of newly installed Python tools."
     },
     {
       "id": "proactive_companion",
-      "description": "Isolated Proactive Companion & System Sentinel core engine. Subscribes to standardized Event Bus envelopes, resolves user spoken language dynamically (TTS voice locale -> system language -> explicit override), supports Creative Live (free LLM with RAM anti-repetition), Guided Persona LLM, and localized Static Fast Templates, evaluates Central Hub + Global Preset (SoulCompanion) cascades, enforces a Privacy-Locked Cloud Failover policy (Local -> Cloud locked by default, Cloud -> Local safe offline fallback), and dispatches multi-channel alerts (TTS voice dispatcher, WebUI SSE Toast/Chat, Event Journal with Incognito RAM-only protection).",
+      "description": "Isolated Proactive Companion, Live Radar & System Sentinel core engine. Subscribes to Event Bus envelopes, supports built-in Companion Flow Packs, 6 ready-made presets, dynamic spoken language resolution, Creative Live / Persona LLM / Template Fast modes, context guards, privacy-locked cloud failover, and multi-channel alerts.",
       "risk": "low",
       "available_in": ["cli", "web"],
       "implementation": {
         "core_files": [
           "hecos/core/events/bus.py",
           "hecos/core/proactive/engine.py",
+          "hecos/core/proactive/engine_dispatch.py",
+          "hecos/core/proactive/live_activity.py",
           "hecos/core/proactive/sensors.py",
-          "hecos/core/proactive/test_fixtures.py",
           "hecos/core/proactive/policy.py",
           "hecos/core/proactive/composer.py",
-          "hecos/core/proactive/generation/language_resolver.py",
-          "hecos/core/proactive/generation/template_renderer.py",
-          "hecos/core/proactive/generation/creative_generator.py",
-          "hecos/core/proactive/generation/text_cleaner.py",
           "hecos/core/proactive/failover.py",
           "hecos/core/proactive/outbox.py",
           "hecos/core/proactive/voice_dispatcher.py",
           "hecos/core/proactive/journal.py",
-          "hecos/core/proactive/config/schema.py",
-          "hecos/core/proactive/config/store.py",
-          "hecos/core/global_presets/schema.py",
-          "hecos/core/global_presets/merger.py",
-          "hecos/modules/web_ui/extensions/companion/main.py",
-          "hecos/modules/web_ui/extensions/companion/static/js/hub/hub_core.js",
-          "hecos/modules/web_ui/extensions/companion/static/js/hub/hub_rules_bulk.js",
-          "hecos/modules/web_ui/extensions/companion/static/js/hub/hub_rules.js",
-          "hecos/modules/web_ui/extensions/companion/static/js/hub/hub_journal.js",
-          "hecos/modules/web_ui/extensions/companion/static/js/hub/hub_utils.js"
+          "hecos/core/proactive/flows_bridge.py",
+          "hecos/core/flows_packs/builtin_companion.py",
+          "hecos/core/proactive/presets/builtin_presets.py",
+          "hecos/modules/web_ui/extensions/companion/main.py"
         ],
         "entry_points": [
           "hecos.core.proactive -> start_proactive() / get_proactive_engine()",
           "GET/POST /api/ext/companion/config",
           "POST /api/ext/companion/toggle",
           "POST /api/ext/companion/test",
-          "POST /api/ext/companion/startup-checkin",
-          "GET /api/ext/companion/audio/{clip_id}",
           "GET /api/ext/companion/journal",
-          "Module Manager -> Core System (Built-in) -> Companion (plugins.COMPANION.enabled)",
-          "WebUI Central Hub -> Proactive Companion & Topbar Master Switch"
+          "WebUI Central Hub -> Proactive Companion & Live Radar"
         ],
         "config_keys": [
           "plugins.COMPANION.enabled",
@@ -254,25 +394,25 @@
           "companion.language",
           "companion.default_style_mode",
           "companion.voice_output",
-          "companion.dedicated_preset_id",
           "companion.failover.offline_fallback_to_local",
           "companion.failover.cloud_failover_unlocked",
-          "companion.failover.allow_local_to_cloud_failover",
-          "companion.network_watchdog"
+          "companion.failover.allow_local_to_cloud_failover"
         ]
       },
-      "verification_step": "Enable Companion in Module Manager (Built-in), open Central Hub -> Proactive Companion, verify Spoken Language='auto' detects active TTS locale and Generation Style defaults to 'creative_live', verify Cloud Failover is LOCKED by default, trigger rule tests and verify fresh localized voice playback + '[PROACTIVE]' Live Logs.",
-      "notes": "Strictly isolated in hecos/core/proactive/ (with generation/ subpackage) and hecos/modules/web_ui/extensions/companion/ (with hub/ modular JS). Respects 3-Tier Privacy (Incognito writes zero records/audio to disk and permanently blocks Cloud failover)."
+      "verification_step": "Enable Companion, open Central Hub -> Proactive Companion & Live Radar, trigger rule tests, and verify localized playback and activity stream.",
+      "notes": "Respects 3-Tier Privacy (Incognito writes zero records/audio to disk and permanently blocks Cloud failover)."
     },
     {
       "id": "vision_core",
-      "description": "Shared Core Vision, Multi-Camera Hub, Optical Privacy Shutter, Local CPU Face Identity Vault (OpenCV YuNet + SFace ONNX, zero VRAM), Chat Viewer Identity Awareness (owner vs guest vs unknown mismatch detection), and Opt-in Biometric Face Login.",
+      "description": "Shared Core Vision, Multi-Camera Hub, Continuous Live Vision, Optical Privacy Shutter, Local CPU Face Identity Vault (YuNet + SFace ONNX, zero VRAM), YOLOv8n HUD tracker, Chat Viewer Identity Awareness, and Opt-in Biometric Face Login.",
       "risk": "medium",
       "available_in": ["cli", "web", "ai"],
       "implementation": {
         "core_files": [
           "hecos/config/schemas/vision_schema.py",
           "hecos/core/vision_core/service.py",
+          "hecos/core/vision_core/hud_tracker.py",
+          "hecos/core/vision_core/face_identity.py",
           "hecos/core/vision_core/config/store.py",
           "hecos/core/vision_core/camera/device_registry.py",
           "hecos/core/vision_core/camera/browser_relay.py",
@@ -282,11 +422,7 @@
           "hecos/core/vision_core/identity/face_vault.py",
           "hecos/core/vision_core/identity/presence_tracker.py",
           "hecos/core/vision_core/scene/scene_analyzer.py",
-          "hecos/modules/web_ui/extensions/vision_core/main.py",
-          "hecos/modules/web_ui/extensions/vision_core/static/js/vision_hub_cameras.js",
-          "hecos/modules/web_ui/extensions/vision_core/static/js/vision_hub_identity.js",
-          "hecos/modules/web_ui/extensions/vision_core/static/js/vision_hub_core.js",
-          "hecos/modules/web_ui/extensions/vision_core/static/js/vision_face_login.js"
+          "hecos/modules/web_ui/extensions/vision_core/main.py"
         ],
         "entry_points": [
           "hecos.core.vision_core -> get_vision_core() / get_prompt_viewer_block()",
@@ -294,10 +430,6 @@
           "GET /api/ext/vision_core/cameras",
           "POST /api/ext/vision_core/test-capture",
           "POST /api/ext/vision_core/frame-relay",
-          "POST /api/ext/vision_core/models/download",
-          "GET/POST/DELETE /api/ext/vision_core/identities",
-          "POST /api/ext/vision_core/identify",
-          "GET/POST /api/ext/vision_core/face-login/status & /authenticate",
           "Central Hub -> Multimodal Perception (#tab-vision)"
         ],
         "config_keys": [
@@ -307,14 +439,11 @@
           "vision.optical_privacy.cloud_vision_unlocked",
           "vision.optical_privacy.allow_cloud_vision_on_camera",
           "vision.face_identity.enabled",
-          "vision.face_identity.presence_tracking_enabled",
-          "vision.face_identity.inject_viewer_in_chat",
           "vision.face_identity.face_login_enabled"
         ]
       },
-      "verification_step": "Open Central Hub -> Multimodal Perception, verify Optical Shutter is CLOSED and Camera Cloud Lock is LOCKED by default, scan cameras / test RAM snapshot, download YuNet+SFace ONNX models (1-click), enroll face profiles, verify 'Who Is Here Now?' detects owner vs guest mismatch, and verify /login shows Face Unlock only when explicitly opted-in.",
-      "notes": "Strictly isolated in hecos/core/vision_core/ and hecos/modules/web_ui/extensions/vision_core/. Stores ONLY 128-D float32 vectors in hecos/memory/face_identities.db (zero raw face images on disk). Shared foundation for Auth, Chat, Proactive Companion, and future OmniStage Viewer."
+      "verification_step": "Open Central Hub -> Multimodal Perception, verify Optical Shutter is CLOSED and Camera Cloud Lock is LOCKED by default, and test RAM-only capture.",
+      "notes": "Stores ONLY 128-D float32 vectors in hecos/memory/face_identities.db (zero raw face images on disk)."
     }
-
   ]
 }

@@ -131,6 +131,8 @@ def apply_preset_to_config(
             )
 
     if pack.id == "all_modules":
+        from hecos.core.proactive.presets.builtin_presets import ALL_DELIVERY_CHANNELS
+        all_channels = list(ALL_DELIVERY_CHANNELS)
         try:
             from hecos.core.proactive.events.builtin_catalog import BUILTIN_EVENT_CATALOG
             for topic, ev_meta in BUILTIN_EVENT_CATALOG.items():
@@ -139,12 +141,11 @@ def apply_preset_to_config(
                         enabled=True,
                         severity=ev_meta.get("severity") or "info",
                         cooldown_sec=int(ev_meta.get("default_cooldown_sec") or 300),
-                        channels=["voice_tts", "webui_chat", "webui_toast", "presenter_feed", "os_tray"],
+                        channels=list(all_channels),
                         fallback_template="",
                     )
         except Exception:
             pass
-        all_channels = ["voice_tts", "webui_chat", "webui_toast", "presenter_feed", "os_tray"]
         for topic, r_cfg in list(merged_rules.items()):
             r_cfg.enabled = True
             r_cfg.channels = list(all_channels)

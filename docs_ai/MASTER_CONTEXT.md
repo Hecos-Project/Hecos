@@ -23,5 +23,10 @@ Questo documento stabilisce le regole d'oro per l'evoluzione e la manutenzione d
 ---
 
 > [!IMPORTANT]
-> Hecos-Core è in una fase stabile di **v0.26.0 (Alpha)**. La sicurezza PKI (Root CA), l'interfaccia mobile-first, l'**Architettura Privacy a 3 Livelli** (Normal, Auto-Wipe, Incognito), l'autenticazione Multi-Utente, i Vault isolati, il **Multi-Registry MCP Discovery Hub** e il sandbox AST Code Jail sono standard di sistema operativi che devono essere rigorosamente documentati e preservati in ogni modifica.
+> Hecos-Core is currently at **`v0.59.0` (Phase II: Ghost Fire)** — a **Helping Companion System** (*personal AI operating layer*). Core standards that MUST be documented and preserved across changes include:
+> - **Architecture**: decoupled Python Core (`hecos/core/`, 29 subsystems), built-in modules (`hecos/modules/`, 19 modules), and extensible HPM packages (`hecos/hpm/` — multi-store: `Hecos Official`, `Hecos Elite`, custom/private repos).
+> - **WebUI**: **Flask-based** (`hecos/modules/web_ui/server_flask.py`, Blueprints) — NOT FastAPI.
+> - **Configuration**: **Pydantic + YAML** (`hecos/config/data/*.yaml`) for Core; **Pydantic + TOML** (`HPMBaseConfigManager`) for HPM packages.
+> - **Autonomy & Perception**: **Proactive Companion & Live Radar** (`hecos/core/proactive`), **Event Bus** (`hecos/core/events`), **Companion Flow Packs** (`hecos/core/flows_packs`), **Vision Core & Continuous Live Vision** (`hecos/core/vision_core`), **Multimodal Action Plans** (`hecos/core/action_plans`), and **Global Presets** (`hecos/core/global_presets`).
+> - **Security & Privacy**: **Hecos PKI (HTTPS Root CA)**, **3-Tier Privacy Architecture** (`Normal`, `Auto-Wipe`, `Incognito`), **Multi-User Auth** & isolated per-user **Vaults** (`hecos/memory/`), **Multi-Registry MCP Discovery Hub**, and **AST Code Jail** (`executor`).
 

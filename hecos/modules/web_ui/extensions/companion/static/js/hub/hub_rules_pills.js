@@ -146,9 +146,11 @@
         const activeList = Array.isArray(channels) ? channels : [];
         return channelsAll.map((ch) => {
             const active = activeList.includes(ch.id);
+            const tip = ch.desc ? `${ch.label} — ${ch.desc}` : ch.label;
             return `<button type="button" class="cmp-ch-pill ${active ? 'is-active' : ''}"
                 aria-pressed="${active ? 'true' : 'false'}"
                 data-rule-ch="${ch.id}"
+                title="${esc(tip)}"
                 onclick="window.companionToggleRuleChannel('${esc(topic)}', '${ch.id}', this)">
                 <i class="fas ${ch.icon}"></i> ${esc(ch.label)}
             </button>`;

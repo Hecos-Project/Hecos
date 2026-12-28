@@ -74,6 +74,12 @@ _MODULE_LABELS: Dict[str, str] = {
     "security": "Security & Defense (Sys Net / LAN)",
     "ecosystem": "HPM & Ecosystem",
     "hpm": "HPM Package Manager",
+    "flows": "Flows & Automations",
+    "backup": "Backups & Recovery",
+    "messaging": "Messaging (Telegram / WhatsApp)",
+    "messenger": "Messenger (Telegram / WhatsApp)",
+    "reminder": "Reminders",
+    "calendar": "Calendar",
     "vision": "Vision Core & Cameras",
     "audio": "Audio Perception & Wake Word",
     "companion": "Companion & AFK Monitor",
@@ -243,6 +249,30 @@ def list_event_sources(
                 "is_builtin": False,
                 "source_origin": "core_bus",
             }
+
+    # Merge declarative `emits` from active HPM packages & built-in modules
+    try:
+        from hecos.core.proactive.events.emits_loader import load_installed_manifest_emits
+        for t, em in load_installed_manifest_emits().items():
+            if t not in by_topic:
+                mod_key = str(em.get("module") or "other").lower()
+                by_topic[t] = {
+                    "module": mod_key,
+                    "module_label": str(em.get("module_label") or _MODULE_LABELS.get(mod_key, mod_key.title())),
+                    "topic": t,
+                    "label": str(em.get(f"label_{lang_code}") or em.get("label_en") or t),
+                    "description": str(em.get("description") or ""),
+                    "severity": str(em.get("severity") or "info"),
+                    "payload_fields": list(em.get("payload_fields") or []),
+                    "is_builtin": False,
+                    "source_origin": str(em.get("source_origin") or "manifest_emits"),
+                }
+            elif em.get("payload_fields"):
+                merged_fields = set(by_topic[t].get("payload_fields") or [])
+                merged_fields.update(em["payload_fields"])
+                by_topic[t]["payload_fields"] = sorted(merged_fields)
+    except Exception:
+        pass
 
     try:
         for seen in event_bus.get_recent_topics():

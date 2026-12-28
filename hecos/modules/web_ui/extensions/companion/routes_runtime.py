@@ -183,6 +183,45 @@ def init_runtime_routes(app) -> None:
             logger.error(f"[Ext:Companion] POST activity/clear error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
 
+    @app.route("/api/ext/companion/external/options", methods=["GET"])
+    @login_required
+    def api_companion_external_options():
+        try:
+            from hecos.core.proactive.external_dispatcher import list_external_options
+            return jsonify({"ok": True, **list_external_options()})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] GET external/options error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/external/test", methods=["POST"])
+    @login_required
+    def api_companion_external_test():
+        try:
+            from datetime import datetime
+            from hecos.core.proactive.external_dispatcher import dispatch_external_notification
+            data = request.get_json(silent=True) or {}
+            dest_list = data.get("destinations") if isinstance(data.get("destinations"), list) else None
+            tpl_id = str(data.get("template_id") or "").strip()
+            msg = str(data.get("message") or "Hecos Proactive Companion external notification test.").strip()
+            subj = str(data.get("subject") or "Hecos Test Notification").strip()
+            res = dispatch_external_notification(
+                {
+                    "event_type": "companion.external.test",
+                    "severity": "important",
+                    "subject": subj,
+                    "text": msg,
+                    "afk_seen": False,
+                    "ts": datetime.now().astimezone().isoformat(timespec="seconds"),
+                },
+                override_destinations=dest_list,
+                override_template_id=tpl_id,
+                force_send=True,
+            )
+            return jsonify(res)
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST external/test error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
     @app.route("/api/ext/companion/audio/<clip_id>", methods=["GET"])
     @login_required
     def api_companion_audio(clip_id):

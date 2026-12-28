@@ -43,9 +43,10 @@
         const pillsHtml = channels.map((ch) => {
             const st = (stats.channels && stats.channels[ch.id]) || { count: 0, total: stats.total, state: 'none' };
             const cls = st.state === 'all' ? 'is-active' : (st.state === 'partial' ? 'is-partial' : '');
-            const hint = st.state === 'all'
+            const actionTxt = st.state === 'all'
                 ? `Disable ${ch.label} for ${catId ? 'this category' : 'all rules'}`
                 : `Enable ${ch.label} for ${catId ? 'this category' : 'all rules'}`;
+            const hint = ch.desc ? `${actionTxt}\n${ch.desc}` : actionTxt;
             return `<button type="button" class="cmp-ch-pill cmp-ch-bulk-pill ${cls}"
                 aria-pressed="${st.state === 'all' ? 'true' : (st.state === 'partial' ? 'mixed' : 'false')}"
                 data-bulk-scope="${catId ? esc(catId) : '__all__'}" data-bulk-ch="${ch.id}"
@@ -59,11 +60,11 @@
 
         return `${pillsHtml}
             <span class="cmp-bulk-sep" aria-hidden="true"></span>
-            <button type="button" class="btn btn-sm btn-secondary cmp-bulk-mini" title="Enable all 5 channels"
+            <button type="button" class="btn btn-sm btn-secondary cmp-bulk-mini" title="Enable all ${channels.length} channels"
                 onclick="window.companionBulkSetAllChannels(true, ${scopeArg})">
                 <i class="fas fa-check-double"></i> All
             </button>
-            <button type="button" class="btn btn-sm btn-secondary cmp-bulk-mini" title="Disable all 5 channels"
+            <button type="button" class="btn btn-sm btn-secondary cmp-bulk-mini" title="Disable all ${channels.length} channels"
                 onclick="window.companionBulkSetAllChannels(false, ${scopeArg})">
                 <i class="fas fa-ban"></i> None
             </button>`;

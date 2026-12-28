@@ -13,7 +13,7 @@
     let _globalPresetsCache = [];
 
     const TAB_STORAGE_KEY = 'hecos_cmp_active_tab_v1';
-    const VALID_TABS = new Set(['events', 'voice_safety', 'guards_ice', 'journal']);
+    const VALID_TABS = new Set(['events', 'voice_safety', 'guards_ice', 'external', 'journal']);
 
     window.companionSwitchTab = function (tabId) {
         const key = VALID_TABS.has(String(tabId)) ? String(tabId) : 'events';
@@ -32,6 +32,9 @@
         if (key === 'guards_ice') {
             if (typeof NS.refreshAddressBookEmergencyBridge === 'function') NS.refreshAddressBookEmergencyBridge();
             if (typeof NS.refreshLanDevices === 'function') NS.refreshLanDevices();
+        }
+        if (key === 'external') {
+            if (typeof NS.refreshExternalOptions === 'function') NS.refreshExternalOptions();
         }
     };
 
@@ -140,6 +143,7 @@
         setVal('cmp-wd-macs', Array.isArray(wd.trusted_macs) ? wd.trusted_macs.join('\n') : '');
 
         if (typeof NS.renderRules === 'function') NS.renderRules(cfg.rules || {}, _cmpCatalog, _cmpCategories);
+        if (typeof NS.applyExternalConfig === 'function') NS.applyExternalConfig(cfg.external_notifications || {});
         if (typeof NS.refreshAddressBookEmergencyBridge === 'function') NS.refreshAddressBookEmergencyBridge();
         if (typeof NS.refreshLanDevices === 'function') NS.refreshLanDevices();
         if (typeof NS.renderTelemetry === 'function') NS.renderTelemetry(status);
@@ -213,6 +217,9 @@
                 check_public_ip: getChk('cmp-wd-ip', true),
                 trusted_macs: trustedMacs,
             },
+            external_notifications: (typeof NS.getExternalConfig === 'function')
+                ? NS.getExternalConfig()
+                : ((_cmpConfig && _cmpConfig.external_notifications) || {}),
             useful_contacts: (_cmpConfig && _cmpConfig.useful_contacts) || [],
             category_styles: (_cmpConfig && _cmpConfig.category_styles) ? _cmpConfig.category_styles : {},
             rules: (_cmpConfig && _cmpConfig.rules) ? _cmpConfig.rules : {},

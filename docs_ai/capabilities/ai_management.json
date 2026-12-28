@@ -3,67 +3,114 @@
   "capabilities": [
     {
       "id": "personality_management",
-      "description": "Dynamic switching between AI 'Souls' or personalities, affecting system prompt and behavior.",
+      "description": "Dynamic switching between AI 'Souls' or personalities (Urania 9800, Sebastian Pro, Atlas, Nova X-01, Hecos System Soul, and Store personas), affecting system prompt, voice, and behavior.",
       "risk": "low",
       "available_in": ["cli", "web", "ai"],
       "implementation": {
-        "core_files": ["app/personality_manager.py", "app/config.py", "ui/interface.py", "core/system/plugin_loader.py"],
-        "entry_points": ["F3 in app/application.py -> _handle_f3"],
+        "core_files": [
+          "hecos/app/personality_manager.py",
+          "hecos/core/persona/persona_media.py",
+          "hecos/modules/personality/main.py",
+          "hecos/modules/web_ui/routes_system_persona.py"
+        ],
+        "entry_points": [
+          "F3 in hecos/app/application.py -> _handle_f3",
+          "WebUI Preset Manager (F3) / Persona Panel",
+          "hecos/modules/web_ui/routes_system_persona.py"
+        ],
         "config_keys": ["ai.active_personality", "ai.available_personalities"]
       },
-      "verification_step": "Press F3, select a personality, verify config.json updates.",
-      "notes": "Accessible via F3 shortcut in CLI."
+      "verification_step": "Switch persona from the WebUI Preset Manager (F3) or CLI menu and verify prompt/voice profile updates.",
+      "notes": "Hot-swappable at runtime; pairs with Global Presets for full model + persona + voice + tool snapshots."
+    },
+    {
+      "id": "global_presets",
+      "description": "Unified Global Presets & Inference Presets system combining LLM model, persona, voice, thinking mode, companion/awareness overrides, and granular tool selection.",
+      "risk": "low",
+      "available_in": ["web", "ai"],
+      "implementation": {
+        "core_files": [
+          "hecos/core/global_presets/schema.py",
+          "hecos/core/global_presets/manager.py",
+          "hecos/core/global_presets/merger.py",
+          "hecos/core/global_presets/inference_presets.py",
+          "hecos/modules/web_ui/routes_global_presets.py",
+          "hecos/modules/web_ui/routes_global_presets_activation.py"
+        ],
+        "entry_points": [
+          "WebUI Preset Manager (F3)",
+          "hecos/modules/web_ui/routes_global_presets.py",
+          "Action Plans 'Run with Preset' selector"
+        ],
+        "config_keys": ["hecos/config/data/inference_presets.yaml"]
+      },
+      "verification_step": "Open Preset Manager (F3), switch or save a Global Preset, and verify live draft or active preset updates.",
+      "notes": "Includes usage stats tracking and granular tool token-budget estimation."
     },
     {
       "id": "model_management",
-      "description": "Switching between AI backends (Ollama, Kobold, Cloud) and selecting specific local models.",
+      "description": "Switching between local AI backends (Ollama, Llama.cpp, KoboldCpp) and optional cloud providers via LiteLLM, with hybrid model routing and health checks.",
       "risk": "medium",
       "available_in": ["cli", "web"],
       "implementation": {
-        "core_files": ["app/model_manager.py", "ui/interface.py", "plugins/models/main.py"],
-        "entry_points": ["F2 in app/application.py -> _handle_f2", "MODELS plugin"],
+        "core_files": [
+          "hecos/app/model_manager.py",
+          "hecos/core/llm/manager.py",
+          "hecos/core/llm/routing_manager.py",
+          "hecos/core/llm/hybrid_model_manager.py",
+          "hecos/core/llm/backend_health.py",
+          "hecos/modules/models/main.py"
+        ],
+        "entry_points": [
+          "F2 in hecos/app/application.py -> _handle_f2",
+          "MODELS module commands",
+          "WebUI Central Hub -> AI Backend / Routing Editor"
+        ],
         "config_keys": ["llm.active_model", "plugins.MODELS.enabled"]
       },
-      "verification_step": "Press F2, switch model, check if backend connects successfully.",
-      "notes": "Accessible via F2 shortcut in CLI. Impacts performance."
+      "verification_step": "Switch model via WebUI or CLI F2 and confirm backend health check connects successfully.",
+      "notes": "Local-first by default; cloud failover stays locked unless explicitly unlocked."
     },
     {
       "id": "special_instructions",
-      "description": "On-the-fly modification of AI behavior using the /istruzione or /instruction commands.",
+      "description": "On-the-fly modification of AI instructions using /istruzione or /instruction commands.",
       "risk": "low",
-      "available_in": ["cli", "ai"],
+      "available_in": ["cli", "web", "ai"],
       "implementation": {
-        "core_files": ["app/input_handler.py"],
-        "entry_points": ["app/input_handler.py -> _process_text_input"],
+        "core_files": [
+          "hecos/app/input_handler.py",
+          "hecos/core/llm/prompt_builder.py"
+        ],
+        "entry_points": [
+          "hecos/app/input_handler.py",
+          "Slash command /instruction or /istruzione"
+        ],
         "config_keys": ["ai.special_instructions", "ai.save_special_instructions"]
       },
-      "verification_step": "Type /istruzione test, check if AI follows 'test'.",
+      "verification_step": "Run /instruction test and verify subsequent replies honor the instruction.",
       "notes": "Can be ephemeral (RAM) or persistent."
     },
     {
-      "id": "roleplay_mode",
-      "description": "Engages an unstructured roleplay session bypassing tool restrictions.",
-      "risk": "medium",
-      "available_in": ["cli", "web"],
-      "implementation": {
-        "core_files": ["plugins/roleplay/main.py"],
-        "entry_points": ["plugins/roleplay/main.py -> manage_mode"],
-        "config_keys": ["plugins.ROLEPLAY.enabled"]
-      },
-      "verification_step": "Enable roleplay via /roleplay on/off command.",
-      "notes": "Alters AI behavior significantly."
-    },
-    {
       "id": "api_key_management",
-      "description": "Multi-key pool management with automatic failover, description mining from .env, and real-time status tracking.",
+      "description": "Multi-key pool management with automatic failover, .env loading, validation, and real-time status tracking.",
       "risk": "medium",
       "available_in": ["ai", "web"],
       "implementation": {
-        "core_files": ["core/keys/key_manager.py", "core/keys/key_loader.py", "plugins/web_ui/routes_keys.py"],
-        "entry_points": ["KeyManager.get_key()", "WebUI Key Manager Tab"],
-        "config_keys": ["keys.yaml", ".env (Extended Format)"]
+        "core_files": [
+          "hecos/core/keys/key_manager.py",
+          "hecos/core/keys/key_loader.py",
+          "hecos/core/keys/key_store.py",
+          "hecos/core/keys/key_validator.py",
+          "hecos/modules/web_ui/routes_keys.py",
+          "hecos/modules/web_ui/static/js/key_manager_panel.js"
+        ],
+        "entry_points": [
+          "KeyManager.get_key()",
+          "WebUI Key Manager Tab (routes_keys.py)"
+        ],
+        "config_keys": ["hecos/config/data/keys.yaml"]
       },
-      "verification_step": "Check Key Manager tab in WebUI, verify keys load from .env with the new indexed format.",
+      "verification_step": "Open the Key Manager panel in WebUI and verify configured provider keys load and validate.",
       "notes": "Handles 400/401/403/429 errors automatically with key rotation."
     }
   ]
