@@ -267,8 +267,13 @@ class ProactiveVoiceDispatcher:
                     cls._playback_cond.wait()
                 item = cls._pc_queue.popleft()
             # Defer host-speaker playback while user is actively speaking into PTT
+            was_ptt = False
             while item["epoch"] == cls._playback_epoch and cls._is_user_ptt_active():
+                was_ptt = True
                 time.sleep(0.15)
+            # Small post-release grace period so STT finishes cleanly before speakers speak
+            if was_ptt and item["epoch"] == cls._playback_epoch:
+                time.sleep(1.2)
             if item["epoch"] != cls._playback_epoch:
                 continue
             try:

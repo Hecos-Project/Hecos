@@ -15,6 +15,40 @@
     let _pillState = { enabled: true, session_paused: false, preset_override: null, quiet_hours_active: false, quiet_hours_window: '', quiet_hours_override: null };
     const _seenRenderIds = [];
     const _playedAudioIds = [];
+    const _deferredEvents = [];
+    let _deferredFlushTimer = null;
+    const MAX_DEFERRED_EVENTS = 12;
+
+    function _isUserBusyWithMic() {
+        return Boolean(
+            window.isBackendPTTActive
+            || window.isWebAudioRecording
+            || window.isTouchHold
+            || window._webptt_transcribeAbortController
+        );
+    }
+
+    function _flushDeferredEvents() {
+        if (_deferredFlushTimer !== null) {
+            clearTimeout(_deferredFlushTimer);
+            _deferredFlushTimer = null;
+        }
+        if (!_deferredEvents.length) return;
+        if (_isUserBusyWithMic()) {
+            _deferredFlushTimer = setTimeout(_flushDeferredEvents, 700);
+            return;
+        }
+        const batch = _deferredEvents.splice(0, _deferredEvents.length);
+        for (const item of batch) {
+            handleCompanionEvent(item.d, Object.assign({}, item.opts, { _fromDeferred: true }));
+        }
+    }
+
+    NS.flushDeferredEvents = function (delayMs) {
+        if (!_deferredEvents.length) return;
+        if (_deferredFlushTimer !== null) clearTimeout(_deferredFlushTimer);
+        _deferredFlushTimer = setTimeout(_flushDeferredEvents, Math.max(0, Number(delayMs ?? 600)));
+    };
 
     function _rememberId(arr, key) {
         if (!key) return false;
@@ -146,13 +180,27 @@
     function handleCompanionEvent(d, opts) {
         if (!d || typeof d !== 'object') return;
         const fromStartupHttp = Boolean(opts && opts.fromStartupHttp);
+        const fromDeferred = Boolean(opts && opts._fromDeferred);
+        const isStartup = d.event_type === 'companion.system.startup';
+
+        // Never interrupt active PTT (Ctrl+Shift), Web chat mic hold, or ongoing STT transcription!
+        // Buffer the entire proactive event (bubble + toast + audio) until the user finishes speaking.
+        if (!fromDeferred && !isStartup && !d.is_interactive_test && _isUserBusyWithMic()) {
+            if (_deferredEvents.length >= MAX_DEFERRED_EVENTS) _deferredEvents.shift();
+            _deferredEvents.push({ d, opts: opts || {} });
+            // Safety polling fallback in case a release event is missed
+            if (_deferredFlushTimer === null) {
+                _deferredFlushTimer = setTimeout(_flushDeferredEvents, 1200);
+            }
+            return;
+        }
+
         const dedupKey = _buildEventDedupKey(d);
         const alreadyRendered = _rememberId(_seenRenderIds, dedupKey);
 
         const channels = Array.isArray(d.channels) ? d.channels : [];
         const wantsChat = d.show_in_chat === true || channels.includes('webui_chat');
         const wantsToast = d.show_toast === true || channels.includes('webui_toast');
-        const isStartup = d.event_type === 'companion.system.startup';
         const allowAudioHere = fromStartupHttp || isStartup || !d.is_interactive_test;
         const globalTtsEnabled = window.currentTTSOn !== false;
         const canAutoplay = Boolean(globalTtsEnabled && d.audio_url && d.auto_play_browser !== false && allowAudioHere);

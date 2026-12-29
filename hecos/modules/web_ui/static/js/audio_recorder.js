@@ -359,5 +359,8 @@ async function uploadWebAudio(wasLockedMode) {
     }
     window._webptt_chatInputOriginalPlaceholder = null;
     if (window.updateStopAllBtn) window.updateStopAllBtn();
+    if (window.HecosCompanionChat && typeof window.HecosCompanionChat.onUserMicReleased === 'function') {
+      window.HecosCompanionChat.onUserMicReleased();
+    }
   }
 }

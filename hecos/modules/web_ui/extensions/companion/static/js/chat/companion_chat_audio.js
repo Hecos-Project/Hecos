@@ -60,7 +60,12 @@
     }
 
     function _isUserUsingMic() {
-        return Boolean(window.isWebAudioRecording || window.isBackendPTTActive);
+        return Boolean(
+            window.isWebAudioRecording
+            || window.isBackendPTTActive
+            || window.isTouchHold
+            || window._webptt_transcribeAbortController
+        );
     }
 
     function _isAnyTtsBusy() {
@@ -297,8 +302,11 @@
         _scheduleNextDrain(QUEUE_GAP_MS);
     };
 
-    // Called when user releases PTT / finishes mic recording so deferred proactive messages can play
+    // Called when user releases PTT / finishes mic recording or transcription so deferred proactive messages can play
     NS.onUserMicReleased = function () {
+        if (typeof NS.flushDeferredEvents === 'function') {
+            NS.flushDeferredEvents(650);
+        }
         if (!_proactiveQueue.length) {
             _syncStopButtons();
             return;

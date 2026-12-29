@@ -92,6 +92,13 @@ class CommandRegistry:
         except Exception as e:
             _log.error(f"[HDCS Registry] Error loading HPM commands: {e}")
 
+        try:
+            from .builtins.companion_commands import COMPANION_COMMANDS
+            for cmd in COMPANION_COMMANDS:
+                self._register(cmd)
+        except Exception as e:
+            _log.error(f"[HDCS Registry] Error loading Companion commands: {e}")
+
         # 2. Plugin auto-discovery
         try:
             from .discovery import discover_plugin_commands

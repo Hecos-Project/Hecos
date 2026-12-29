@@ -204,6 +204,22 @@
         "category": "PLUGINS",
         "slash_commands": []
     },
+    "COMPANION_CTRL": {
+        "description": "Control Proactive Companion delivery channels (os_tray, voice_tts, webui_toast, webui_chat), rules, and pause state.",
+        "commands": {
+            "get_status": "Return Proactive Companion status and active rule counts per channel.",
+            "set_channel": "Enable or disable a delivery channel across all rules or selected topics.",
+            "set_paused": "Pause or resume Proactive Companion globally.",
+            "set_rule": "Enable or disable one or more proactive rules matching topic."
+        },
+        "status": "ONLINE",
+        "example": "",
+        "routing_instructions": "",
+        "is_class_based": true,
+        "icon": "fas fa-sliders",
+        "category": "CORE",
+        "slash_commands": []
+    },
     "DASHBOARD": {
         "description": "plugin_dashboard_desc",
         "commands": {

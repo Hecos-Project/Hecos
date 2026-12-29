@@ -123,6 +123,12 @@ def create_flask_app(config_manager, root_dir, logger, get_state_manager):
                     return
             except Exception:
                 pass
+        # Loopback-only feed for desktop Hecos-Tray `os_tray` native notifications
+        if (request.path == "/api/ext/companion/tray/pending"
+                and request.remote_addr in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+                and not request.headers.get("X-Forwarded-For")
+                and not request.headers.get("Forwarded")):
+            return
         exempt_paths = [
             '/login', '/logout', '/static', '/assets', '/favicon.ico', '/ext', '/hpm_plugin',
             '/api/ext/vision_core/face-login/',
