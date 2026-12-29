@@ -48,10 +48,63 @@
         return merged;
     }
 
-    function saveSettings() {
+    function _normalizeSettings(raw) {
+        const merged = Object.assign({}, DEFAULTS, (raw && typeof raw === 'object') ? raw : {});
+        const dbMs = parseInt(merged.debounce_ms, 10);
+        merged.debounce_ms = Number.isFinite(dbMs) ? Math.min(2000, Math.max(50, dbMs)) : DEFAULTS.debounce_ms;
+        if (!/^#[0-9a-f]{3,8}$/i.test(String(merged.highlight_color || ''))) {
+            merged.highlight_color = DEFAULTS.highlight_color;
+        }
+        return merged;
+    }
+
+    function _writeLocalSettings() {
         try {
             localStorage.setItem(SETTINGS_KEY, JSON.stringify(S));
             localStorage.setItem(PRELOAD_KEY, S.preload_panels ? '1' : '0');
+        } catch {}
+    }
+
+    function _persistServerSettings() {
+        try {
+            fetch('/api/hecos/config/search_settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(S),
+            }).catch(() => {});
+        } catch {}
+    }
+
+    function saveSettings() {
+        _writeLocalSettings();
+        _persistServerSettings();
+    }
+
+    async function syncSettingsFromServer() {
+        try {
+            const res = await fetch('/api/hecos/config/search_settings', { cache: 'no-store' });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (!data || !data.ok || !data.settings) return;
+            if (!data.exists) {
+                // One-time migration: push existing localStorage settings up to server
+                if (localStorage.getItem(SETTINGS_KEY) || localStorage.getItem(PRELOAD_KEY) === '1') {
+                    _persistServerSettings();
+                }
+                return;
+            }
+            const prevPreload = !!S.preload_panels;
+            S = _normalizeSettings(data.settings);
+            _writeLocalSettings();
+            const p = document.getElementById('zs-settings-panel');
+            if (p && p.style.display !== 'none') {
+                p.innerHTML = buildSettingsHTML();
+            }
+            if (S.preload_panels && (!prevPreload || !(window._hecosSearchIndex && window._hecosSearchIndex.done))) {
+                if (typeof window._startProgressiveHydration === 'function') {
+                    window._startProgressiveHydration(200);
+                }
+            }
         } catch {}
     }
 
@@ -397,7 +450,7 @@
                     <div style="color:var(--text); font-weight:600; margin-bottom:6px;">Global Search is not active</div>
                     <div style="font-size:12px;">Only panels you've already visited are being searched.<br>
                     To search across <strong style="color:var(--accent)">all settings</strong>, enable 
-                    <strong style="color:var(--accent)"><i class="fas fa-bolt"></i> Preload all panels for search</strong> 
+                    <strong style="color:var(--accent)">Preload all panels for search</strong> 
                     in <button type="button" onclick="event.stopPropagation(); window.HecosSearch && window.HecosSearch.openSettings();" 
                         style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:12px;padding:0;text-decoration:underline;"><i class="fas fa-sliders"></i> Search Settings</button>.</div>
                 </div>`;
@@ -507,7 +560,7 @@
             ${sRow('Highlight Matches',          'zs-s-hl',      S.highlight_results)}
             ${sRow('Auto-Navigate (most hits)',  'zs-s-nav',     S.auto_navigate)}
             ${sRow('Search in Input Values',     'zs-s-vals',    S.search_in_values)}
-            ${sRow('<i class="fas fa-bolt" style="color:var(--accent);margin-right:4px;"></i>Preload all panels for search <span style="font-size:9px;color:var(--muted);">(may slow old PCs)</span>', 'zs-s-preload', S.preload_panels)}
+            ${sRow('Preload all panels for search <span style="font-size:9px;color:var(--muted);">(may slow old PCs)</span>', 'zs-s-preload', S.preload_panels)}
             <div style="display:flex;align-items:center;gap:8px;">
                 <span style="flex:1;font-size:12px;color:var(--muted);">Highlight Color</span>
                 <input type="color" id="zs-s-color" value="${S.highlight_color}" style="width:36px;height:24px;border:none;background:none;cursor:pointer;padding:0;">
@@ -636,6 +689,7 @@
         inject();
         setTimeout(inject, 100);
         setTimeout(inject, 500);
+        syncSettingsFromServer();
     }
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', safeBootInject);

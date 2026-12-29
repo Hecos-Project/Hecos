@@ -1,11 +1,17 @@
 import logging
-from logging.handlers import RotatingFileHandler
 import os
 import sys
 import subprocess
 from datetime import datetime
 from hecos.core.constants import LOGS_DIR
 from .hub import get_hub
+from .rotation import (
+    DEFAULT_LOG_RETENTION,
+    DEFAULT_MAX_FILE_MB,
+    DatedRotatingFileHandler,
+    normalize_retention,
+    prune_rotated_logs,
+)
 
 # Set verbose levels for internal libraries - default WARNING/ERROR to avoid chat pollution
 logging.getLogger("requests").setLevel(logging.WARNING)
@@ -43,20 +49,21 @@ logger.setLevel(logging.DEBUG)
 file_formatter = logging.Formatter('%(asctime)s [%(levelname)s] %(message)s')
 
 
-class SafeRotatingFileHandler(RotatingFileHandler):
-    """RotatingFileHandler resilient to Windows file-sharing locks (WinError 32)."""
-    def doRollover(self):
-        try:
-            super().doRollover()
-        except OSError:
-            # Another process (e.g. external PowerShell log tailer) currently holds the file open;
-            # skip rollover on this write rather than raising PermissionError.
-            pass
+_log_retention = DEFAULT_LOG_RETENTION
+_log_max_file_mb = DEFAULT_MAX_FILE_MB
 
 
-# Handler for INFO/WARN/ERROR/DEBUG file (capped at 10 MB x 3 backups)
-info_file_handler = SafeRotatingFileHandler(
-    info_filename, maxBytes=10 * 1024 * 1024, backupCount=3, encoding='utf-8'
+def get_log_rotation_policy():
+    """Return active `(max_bytes, retention)` used by rotated log files."""
+    return (_log_max_file_mb * 1024 * 1024, _log_retention)
+
+
+# Handler for INFO/WARN/ERROR/DEBUG file (dated rollover, Windows-safe)
+info_file_handler = DatedRotatingFileHandler(
+    info_filename,
+    max_bytes=_log_max_file_mb * 1024 * 1024,
+    retention=_log_retention,
+    encoding='utf-8',
 )
 info_file_handler.setLevel(logging.DEBUG)
 info_file_handler.setFormatter(file_formatter)
@@ -68,8 +75,11 @@ class LevelFilter(logging.Filter):
     def filter(self, record):
         return record.levelno == self.level
 
-debug_file_handler = SafeRotatingFileHandler(
-    debug_filename, maxBytes=10 * 1024 * 1024, backupCount=2, encoding='utf-8'
+debug_file_handler = DatedRotatingFileHandler(
+    debug_filename,
+    max_bytes=_log_max_file_mb * 1024 * 1024,
+    retention=_log_retention,
+    encoding='utf-8',
 )
 debug_file_handler.setLevel(logging.DEBUG)
 debug_file_handler.addFilter(LevelFilter(logging.DEBUG))
@@ -83,8 +93,11 @@ class BackupFilter(logging.Filter):
         except Exception:
             return False
 
-backup_file_handler = SafeRotatingFileHandler(
-    backup_filename, maxBytes=5 * 1024 * 1024, backupCount=2, encoding='utf-8'
+backup_file_handler = DatedRotatingFileHandler(
+    backup_filename,
+    max_bytes=5 * 1024 * 1024,
+    retention=_log_retention,
+    encoding='utf-8',
 )
 backup_file_handler.setLevel(logging.DEBUG)
 backup_file_handler.addFilter(BackupFilter())
@@ -235,11 +248,24 @@ def init_logger(config, allow_external_windows=True):
     Initializes logging settings read from config.json.
     CLEANS ALL HANDLERS first to ensure strict isolation.
     """
-    global _console_window_started
-    
+    global _console_window_started, _log_retention, _log_max_file_mb
+
     logging_config = config.get('logging', {})
     destination = logging_config.get('destination', 'chat')
     message_types = logging_config.get('message_types', 'both')
+    _log_retention = normalize_retention(logging_config.get('retention', DEFAULT_LOG_RETENTION))
+    try:
+        _log_max_file_mb = max(1, min(200, int(logging_config.get('max_file_mb', DEFAULT_MAX_FILE_MB) or DEFAULT_MAX_FILE_MB)))
+    except Exception:
+        _log_max_file_mb = DEFAULT_MAX_FILE_MB
+    max_bytes = _log_max_file_mb * 1024 * 1024
+    info_file_handler.set_policy(max_bytes=max_bytes, retention=_log_retention)
+    debug_file_handler.set_policy(max_bytes=max_bytes, retention=_log_retention)
+    backup_file_handler.set_policy(max_bytes=min(max_bytes, 5 * 1024 * 1024), retention=_log_retention)
+    try:
+        prune_rotated_logs(LOGS_DIR, retention=_log_retention)
+    except Exception:
+        pass
     
     # Toggle LiteLLM library debug verbosity dynamically based on config
     llm_cfg = config.get('llm', {})

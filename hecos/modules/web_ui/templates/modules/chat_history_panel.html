@@ -181,7 +181,44 @@
 .history-item.active .history-icon i.is-incognito { color:var(--accent2); }
 .history-item-info { flex:1; min-width:0; }
 .history-title { font-size: var(--font-size-sm); font-weight:500; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.history-meta { font-size: var(--font-size-xs); color:var(--muted); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.history-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size-xs);
+  color: var(--muted);
+  margin-top: 1px;
+  white-space: nowrap;
+}
+.history-meta-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-meta-sep {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+.ch-proactive-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #38bdf8;
+  font-weight: 600;
+}
+.ch-proactive-badge .hecos-brand-glyph {
+  width: 0.98em;
+  height: 0.98em;
+  vertical-align: -0.1em;
+  flex-shrink: 0;
+}
 .history-pin-indicator { background:none; border:none; padding:2px 4px; border-radius:4px; font-size:10.5px; color:var(--accent); opacity:.85; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; pointer-events:none; }
 .history-item:hover .history-pin-indicator,
 .history-item:focus-within .history-pin-indicator,
@@ -283,6 +320,37 @@
   border-color: rgba(var(--accent-rgb), 0.45);
   background: rgba(var(--accent-rgb), 0.10);
 }
+/* Option C — dynamic semantic accents only on hover / active state */
+#cs-sidebar-search-btn:hover {
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.12);
+}
+#toggle-archive-btn:hover,
+#toggle-archive-btn.active {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.12);
+}
+#ch-delete-all-btn:hover {
+  color: #fb923c;
+  border-color: rgba(251, 146, 60, 0.45);
+  background: rgba(251, 146, 60, 0.12);
+}
+#ch-expand-all-btn:hover {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.12);
+}
+#ch-collapse-all-btn:hover {
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.10);
+}
+#mode-btn-normal.active .mode-icon { color: #38bdf8; }
+#mode-btn-incognito.active .mode-icon,
+.history-item .fa-user-secret.is-incognito { color: #a78bfa; }
+.history-pin-indicator { color: #fbbf24; }
 .ch-toolbar-row {
   display: flex;
   margin-bottom: 8px;

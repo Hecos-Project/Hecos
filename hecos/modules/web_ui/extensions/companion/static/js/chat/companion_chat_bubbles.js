@@ -5,7 +5,7 @@
 (function () {
     'use strict';
     const NS = (window.HecosCompanionChat = window.HecosCompanionChat || {});
-    const CSS_VERSION = '20261229_lan2';
+    const CSS_VERSION = '20261229_afk1';
 
     const EVENT_LABELS = {
         'companion.system.startup': 'Startup Check-in',

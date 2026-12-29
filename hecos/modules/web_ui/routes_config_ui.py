@@ -418,3 +418,72 @@ def register_config_ui_routes(app, cfg_mgr, get_sm=None):
         except Exception as e:
             logger.warning(f"[WebUI] hpm_plugin_static error for {plugin_id}/{filename}: {e}")
             abort(404)
+
+    @app.route("/api/hecos/config/search_settings", methods=["GET", "POST"])
+    def api_ui_search_settings():
+        """Persist Control Center Search Settings server-side (survives restarts & origins)."""
+        import json as _json
+        import re as _re
+        from flask import request
+        from flask_login import current_user
+        from hecos.core.constants import CONFIG_DATA_DIR
+
+        if not current_user.is_authenticated:
+            return jsonify({"ok": False, "error": "unauthorized"}), 401
+
+        path = os.path.join(CONFIG_DATA_DIR, "ui_search_settings.json")
+        defaults = {
+            "case_sensitive": False,
+            "highlight_results": True,
+            "highlight_color": "#66fcf1",
+            "auto_navigate": False,
+            "search_in_values": False,
+            "debounce_ms": 280,
+            "preload_panels": False,
+        }
+
+        if request.method == "GET":
+            exists = os.path.isfile(path)
+            data = dict(defaults)
+            if exists:
+                try:
+                    with open(path, "r", encoding="utf-8") as fh:
+                        raw = _json.load(fh)
+                    if isinstance(raw, dict):
+                        data.update({k: raw[k] for k in defaults if k in raw})
+                except Exception as exc:
+                    logger.warning(f"[WebUI] Failed reading ui_search_settings.json: {exc}")
+            return jsonify({"ok": True, "exists": exists, "settings": data})
+
+        try:
+            payload = request.get_json(silent=True) or {}
+            clean = dict(defaults)
+            if os.path.isfile(path):
+                try:
+                    with open(path, "r", encoding="utf-8") as fh:
+                        existing = _json.load(fh)
+                    if isinstance(existing, dict):
+                        clean.update({k: existing[k] for k in defaults if k in existing})
+                except Exception:
+                    pass
+            for bk in ("case_sensitive", "highlight_results", "auto_navigate", "search_in_values", "preload_panels"):
+                if bk in payload:
+                    clean[bk] = bool(payload[bk])
+            if "highlight_color" in payload:
+                col = str(payload["highlight_color"] or "").strip()
+                if _re.match(r"^#[0-9a-fA-F]{3,8}$", col):
+                    clean["highlight_color"] = col
+            if "debounce_ms" in payload:
+                try:
+                    clean["debounce_ms"] = max(50, min(2000, int(payload["debounce_ms"])))
+                except Exception:
+                    pass
+            os.makedirs(CONFIG_DATA_DIR, exist_ok=True)
+            tmp_path = path + ".tmp"
+            with open(tmp_path, "w", encoding="utf-8") as fh:
+                _json.dump(clean, fh, indent=2, ensure_ascii=False)
+            os.replace(tmp_path, path)
+            return jsonify({"ok": True, "settings": clean})
+        except Exception as exc:
+            logger.error(f"[WebUI] Failed saving ui_search_settings.json: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500

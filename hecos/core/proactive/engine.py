@@ -30,6 +30,10 @@ from hecos.core.proactive.events_catalog import (
 from hecos.core.proactive.failover import is_network_offline
 from hecos.core.proactive.journal import ProactiveJournal
 from hecos.core.proactive.outbox import ProactiveOutbox
+from hecos.core.proactive.system_audit_bridge import (
+    SystemErrorAuditHandler,
+    record_system_lifecycle,
+)
 from hecos.core.proactive.policy import (
     PolicyEvaluator,
     resolve_effective_companion_config,
@@ -55,6 +59,7 @@ class ProactiveEngine:
         self._shutdown_announced: bool = False
         self._ext_listener_registered: bool = False
         self._tray_listener_registered: bool = False
+        self._audit_log_handler: Optional[SystemErrorAuditHandler] = None
         self._stats = {"received": 0, "delivered": 0, "suppressed": 0, "errors": 0}
 
     @property
@@ -87,6 +92,15 @@ class ProactiveEngine:
             if not self._started:
                 event_bus.subscribe("*", self._on_bus_event)
                 self._started = True
+                if self._audit_log_handler is None:
+                    self._audit_log_handler = SystemErrorAuditHandler(self._journal)
+                    logger.addHandler(self._audit_log_handler)
+                record_system_lifecycle(
+                    self._journal,
+                    "system.lifecycle.started",
+                    "Hecos Proactive & System Audit Engine started.",
+                    severity="info",
+                )
                 logger.info("[PROACTIVE] Engine started and subscribed to Event Bus.")
 
         if start_sensors:
@@ -104,6 +118,18 @@ class ProactiveEngine:
             if self._started:
                 event_bus.unsubscribe("*", self._on_bus_event)
                 self._started = False
+                record_system_lifecycle(
+                    self._journal,
+                    "system.lifecycle.stopped",
+                    "Hecos Proactive & System Audit Engine stopped.",
+                    severity="info",
+                )
+            if self._audit_log_handler is not None:
+                try:
+                    logger.removeHandler(self._audit_log_handler)
+                except Exception:
+                    pass
+                self._audit_log_handler = None
         self._sensors.stop_all()
         logger.info("[PROACTIVE] Engine stopped.")
 

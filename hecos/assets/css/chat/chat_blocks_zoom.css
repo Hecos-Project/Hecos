@@ -201,7 +201,7 @@
 .chat-html-preview.expanded {
     position: fixed !important;
     top: 50px !important;
-    left: var(--sidebar-w, 260px) !important;
+    left: var(--sidebar-w, 300px) !important;
     right: 0 !important;
     bottom: 0 !important;
     width: auto !important;

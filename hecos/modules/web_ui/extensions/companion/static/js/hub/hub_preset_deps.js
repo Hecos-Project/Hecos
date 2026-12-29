@@ -111,18 +111,24 @@
             row.innerHTML = '';
             return;
         }
-        const esc = NS.escHtml;
+        const totalFlows = arr.reduce((acc, p) => acc + Number(p.flows_count || p.events_count || 0), 0);
         row.style.display = 'flex';
-        row.innerHTML = `<span class="cmp-epacks-lbl"><i class="fas fa-diagram-project"></i> Installed Flow Packs:</span>` +
-            arr.map((p) => {
-                const flowCnt = Number(p.flows_count || p.events_count || 0);
-                const evCnt = Number(p.companion_flows_count ?? p.events_count ?? flowCnt);
-                const detail = flowCnt !== evCnt ? `${evCnt}/${flowCnt} rules` : `${flowCnt} flows`;
-                return `<span class="cmp-dep-chip is-ok" title="${esc((p.topics || p.flow_ids || []).join(', '))}">
-                    <i class="fas fa-check-circle"></i> ${esc(p.name || p.pack_id)} (${detail})
-                </span>`;
-            }).join('') +
-            `<a href="/flows" target="_blank" class="cmp-dep-chip" style="text-decoration:none;cursor:pointer;" title="Open Flow Packs in visual node editor"><i class="fas fa-external-link-alt"></i> Flows</a>`;
+        row.innerHTML = `
+            <span class="cmp-epacks-summary">
+                <i class="fas fa-diagram-project" style="color:var(--accent);margin-right:4px;"></i>
+                <strong>${arr.length}</strong> flow pack${arr.length === 1 ? '' : 's'} &middot; <strong>${totalFlows}</strong> flows
+            </span>
+            <div class="cmp-epacks-actions">
+                <button type="button" class="btn btn-sm btn-secondary cmp-epacks-link-btn"
+                        onclick="if(typeof showTab==='function'){showTab('flows');}else if(typeof showPanel==='function'){showPanel('flows');}"
+                        title="Open Saved Flows list in Automation → Flows">
+                    <i class="fas fa-list-check"></i> Saved Flows
+                </button>
+                <a href="/flows" target="_blank" class="btn btn-sm btn-secondary cmp-epacks-link-btn"
+                   title="Open visual node editor (/flows)">
+                    <i class="fas fa-external-link-alt"></i> Visual Editor
+                </a>
+            </div>`;
     };
 
     window.companionDismissDepBanner = function () {

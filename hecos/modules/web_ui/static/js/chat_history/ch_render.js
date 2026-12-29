@@ -99,12 +99,13 @@ function _renderSessionItemHtml(s, activeId) {
         : msgCount;
     const proCount    = Number(s.proactive_message_count || 0);
     const proBadge    = proCount > 0
-        ? `<span title="${proCount} proactive message(s)" style="display:inline-flex;align-items:center;gap:2px;"><i class="hecos-brand-glyph" aria-hidden="true" style="width:0.92em;height:0.92em;vertical-align:-0.08em;"></i>${proCount}</span>`
+        ? `<span class="ch-proactive-badge" title="${proCount} proactive message(s)"><i class="hecos-brand-glyph is-brand-active" aria-hidden="true"></i>${proCount}</span>`
         : '';
-    const metaCounts  = proCount > 0
-        ? (chatCount > 0 ? `${chatCount} msg · ${proBadge}` : proBadge)
-        : `${chatCount} msg`;
     const timeStr     = s.updated_at ? s.updated_at.slice(11, 16) : '';
+    const metaBaseText = (proCount > 0 && chatCount === 0)
+        ? timeStr
+        : (timeStr ? `${timeStr} · ${chatCount} msg` : `${chatCount} msg`);
+    const metaSep     = (proCount > 0 && metaBaseText) ? '<span class="history-meta-sep" aria-hidden="true">·</span>' : '';
     const title       = escapeHistoryHtml(s.title || window.I18N?.webui_chat_untitled || 'Untitled chat');
 
     const st = window.HecosChatStatus && typeof window.HecosChatStatus.getSessionState === 'function'
@@ -126,7 +127,7 @@ function _renderSessionItemHtml(s, activeId) {
             <span class="history-icon">${modeIconHtml}</span>
             <div class="history-item-info">
               <div class="history-title" ondblclick="window.startRenameSession(event, '${s.id}')">${title}</div>
-              <div class="history-meta">${timeStr} · ${metaCounts}</div>
+              <div class="history-meta"><span class="history-meta-text" title="${escapeHistoryHtml(metaBaseText)}">${metaBaseText}</span>${metaSep}${proBadge}</div>
             </div>
             ${pinBadge}
             <span class="history-speaking-tag" data-session-speaking-tag="${s.id}" style="display:${ledStatus === 'speaking' ? 'inline-flex' : 'none'};" title="${speakingTitle}"><i class="fas fa-volume-up"></i></span>

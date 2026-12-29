@@ -131,13 +131,13 @@ class VisionCoreService(_VisionFaceIdentityMixin):
             self._live_watcher.stop()
 
         hud_cfg = getattr(cfg, "optical_hud", None)
+        tripwires = list(getattr(getattr(cfg, "camera_hub", None), "tripwires", None) or [])
+        has_tw_obj = any(bool(getattr(tw, "enabled", True) and getattr(tw, "watch_objects", True)) for tw in tripwires)
         need_obj = bool(
             cfg.enabled
             and cfg.optical_privacy.shutter_open
-            and hud_cfg
-            and hud_cfg.enabled
-            and hud_cfg.show_object_reticles
             and is_object_model_ready("yolov8n")
+            and ((hud_cfg and hud_cfg.enabled and hud_cfg.show_object_reticles) or has_tw_obj)
         )
         need_standalone_motion = bool(
             cfg.enabled

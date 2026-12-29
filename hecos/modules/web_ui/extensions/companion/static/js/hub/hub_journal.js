@@ -338,9 +338,77 @@
         });
     };
 
+    let _filterTimer = null;
+
+    function _readJournalFilters() {
+        const val = (id) => String((document.getElementById(id) || {}).value || '').trim();
+        return {
+            from: val('cmp-journal-from'),
+            to: val('cmp-journal-to'),
+            severity: val('cmp-journal-sev'),
+            status: val('cmp-journal-status'),
+            q: val('cmp-journal-q'),
+        };
+    }
+
+    function _buildFilterQueryString(extra) {
+        const f = _readJournalFilters();
+        const params = new URLSearchParams();
+        if (f.from) params.set('from', f.from);
+        if (f.to) params.set('to', f.to);
+        if (f.severity) params.set('severity', f.severity);
+        if (f.status) params.set('status', f.status);
+        if (f.q) params.set('q', f.q);
+        if (extra) {
+            Object.entries(extra).forEach(([k, v]) => {
+                if (v !== undefined && v !== null && v !== '') params.set(k, String(v));
+            });
+        }
+        return params.toString();
+    }
+
+    window.companionDebouncedFilterJournal = function () {
+        if (_filterTimer) clearTimeout(_filterTimer);
+        _filterTimer = setTimeout(() => {
+            _filterTimer = null;
+            window.companionRefreshJournal();
+        }, 220);
+    };
+
+    window.companionResetJournalFilters = function () {
+        ['cmp-journal-from', 'cmp-journal-to', 'cmp-journal-sev', 'cmp-journal-status', 'cmp-journal-q'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        window.companionRefreshJournal();
+    };
+
+    window.companionExportJournal = function (format) {
+        const fmt = ['html', 'csv', 'json'].includes(String(format || '').toLowerCase())
+            ? String(format).toLowerCase()
+            : 'html';
+        const qs = _buildFilterQueryString({ format: fmt });
+        const url = `/api/ext/companion/journal/export?${qs}`;
+        if (fmt === 'html') {
+            window.open(url, '_blank', 'noopener,noreferrer');
+        } else {
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = '';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+    };
+
     window.companionRefreshJournal = async function () {
         try {
-            const res = await fetch('/api/ext/companion/journal?limit=2000');
+            const f = _readJournalFilters();
+            const hasFilter = Boolean(f.from || f.to || f.severity || f.status || f.q);
+            const url = hasFilter
+                ? `/api/ext/companion/journal/query?${_buildFilterQueryString({ limit: 2000 })}`
+                : '/api/ext/companion/journal?limit=2000';
+            const res = await fetch(url);
             const data = await res.json();
             if (res.ok && data.ok) {
                 if (data.retention) {

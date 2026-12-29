@@ -26,6 +26,32 @@
         <option value="file_only">{{ t('webui_conf_sys_log_file') }}</option>
       </select>
     </div>
+    <div style="border-top:1px solid var(--border); margin:14px 0 12px; padding-top:12px;">
+      <div style="font-size:12px; font-weight:600; color:var(--text); margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+        <i class="fas fa-rotate" style="color:var(--accent);"></i> Log Rotation &amp; Retention
+      </div>
+      <div class="field">
+        <label>Retention Period (archived dated logs)</label>
+        <select id="log-retention">
+          <option value="today_only">Today Only</option>
+          <option value="1_month">1 Month</option>
+          <option value="3_months" selected>3 Months (Default)</option>
+          <option value="6_months">6 Months</option>
+          <option value="forever">Forever (Keep All)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Max File Size Before Split (MB)</label>
+        <input type="number" id="log-max-file-mb" min="1" max="200" value="10">
+        <small style="display:block; color:var(--muted); margin-top:4px;">When a log exceeds this size, it splits into a timestamped archive (e.g. <code>hecos_main_2026-12-29_12-19-00.log</code>). Applies to main, debug, backup, payloads, and PTT logs.</small>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px; margin-top:10px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-rotate-logs-now" onclick="window.rotateAndPruneLogsNow && window.rotateAndPruneLogsNow()">
+          <i class="fas fa-broom"></i> Rotate &amp; Prune Now
+        </button>
+        <span id="log-rotate-status" style="font-size:11.5px; color:var(--muted);"></span>
+      </div>
+    </div>
   </div>
 
   <div class="card">

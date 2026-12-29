@@ -599,3 +599,8 @@ input:checked + .slider:before { transform: translateX(20px); background: white;
   -webkit-mask: var(--hecos-brand-glyph-mask) center / contain no-repeat;
   mask: var(--hecos-brand-glyph-mask) center / contain no-repeat;
 }
+/* Active Hecos Brand Glow — authentic gradient sampled from Hecos_Logo_SQR_NBG_LogoOnly.png */
+.hecos-brand-glyph.is-brand-active {
+  background: linear-gradient(160deg, #10e0e0 0%, #12c9e1 44%, #0b84d3 100%);
+  filter: drop-shadow(0 0 3px rgba(18, 201, 225, 0.35));
+}

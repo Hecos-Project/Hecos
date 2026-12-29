@@ -64,6 +64,7 @@ def run_hud_tracker_loop(service: Any) -> None:
     """Continuously scan for object & motion reticles while Optical HUD overlays are active."""
     from hecos.config.schemas.vision_schema import match_ignored_zone
     from hecos.core.vision_core.contour_mask import apply_ignored_zones_mask
+    from hecos.core.vision_core.tripwire import get_tripwire_evaluator
     from hecos.core.vision_core.scene.motion_detector import (
         compute_frame_motion_score,
         compute_motion_regions,
@@ -75,14 +76,18 @@ def run_hud_tracker_loop(service: Any) -> None:
         try:
             cfg = service.get_config()
             hud = getattr(cfg, "optical_hud", None)
-            if not cfg.enabled or not cfg.optical_privacy.shutter_open or not hud or not hud.enabled:
+            tripwires = list(getattr(getattr(cfg, "camera_hub", None), "tripwires", []) or [])
+            has_tw_obj = any(bool(getattr(tw, "enabled", True) and getattr(tw, "watch_objects", True)) for tw in tripwires)
+            hud_active = bool(hud and hud.enabled)
+            if not cfg.enabled or not cfg.optical_privacy.shutter_open or (not hud_active and not has_tw_obj):
                 break
             if cfg.optical_privacy.pause_in_incognito and is_incognito():
                 service._hud_prev_gray = None
                 service._hud_stop_ev.wait(1.5)
                 continue
-            do_obj = bool(hud.show_object_reticles and is_object_model_ready("yolov8n"))
-            do_motion = bool(hud.show_motion_regions and not service._live_watcher.is_running())
+            yolo_ready = is_object_model_ready("yolov8n")
+            do_obj = bool(yolo_ready and ((hud_active and hud.show_object_reticles) or has_tw_obj))
+            do_motion = bool(hud_active and hud.show_motion_regions and not service._live_watcher.is_running())
             if not do_obj and not do_motion:
                 break
             interval = max(0.25, float(getattr(hud, "object_det_interval_sec", 1.2) or 1.2))
@@ -125,6 +130,23 @@ def run_hud_tracker_loop(service: Any) -> None:
                             objects=objs,
                         )
                         _emit_detected_objects(frame.source_id, objs)
+                        if has_tw_obj and objs:
+                            tw_targets = [
+                                {
+                                    "key": f"obj_{str(o.get('label') or 'obj').lower()}_{idx}",
+                                    "label": str(o.get("label") or "object").upper(),
+                                    "norm_bbox": o.get("norm_bbox"),
+                                }
+                                for idx, o in enumerate(objs)
+                                if isinstance(o, dict) and o.get("norm_bbox")
+                            ]
+                            get_tripwire_evaluator().evaluate_targets(
+                                tripwires,
+                                tw_targets,
+                                camera_id=frame.source_id,
+                                kind="object",
+                                source="VISION_TRIPWIRE",
+                            )
                     if do_motion:
                         m_score, next_gray = compute_frame_motion_score(
                             service._hud_prev_gray,

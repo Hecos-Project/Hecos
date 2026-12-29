@@ -91,7 +91,6 @@
         [
             `/static/js/config_search.js${VER}`,
             `/static/js/chat_events.js${VER}`,
-            `/ext/calendar/static/js/hecos_wheel_picker.js${VER}`,
         ],
     ];
 

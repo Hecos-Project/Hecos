@@ -33,8 +33,8 @@ if not os.path.exists(_log_dir):
     os.makedirs(_log_dir, exist_ok=True)
 
 _log_file = os.path.join(_log_dir, "ptt_bus.log")
-# Force encoding to avoid Windows console issues
-fh = logging.FileHandler(_log_file, encoding='utf-8', mode='a')
+from hecos.core.logging.rotation import DatedRotatingFileHandler
+fh = DatedRotatingFileHandler(_log_file, max_bytes=5 * 1024 * 1024, retention="3_months", encoding='utf-8')
 fh.setFormatter(logging.Formatter('%(asctime)s [%(levelname)s] %(message)s'))
 ptt_log.addHandler(fh)
 ptt_log.propagate = False  # Avoid double-logging to root

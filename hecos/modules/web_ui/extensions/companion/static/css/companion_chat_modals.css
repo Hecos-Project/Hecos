@@ -173,6 +173,58 @@
     display: inline-block;
 }
 
+/* Expandable Welcome-Back / Missed Events entries in Chat */
+.cmp-afk-item-row,
+.cmp-afk-item-more > summary {
+    padding: 5px 8px;
+    margin: 3px 0;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: 0.85em;
+    line-height: 1.45;
+}
+.cmp-afk-item-more > summary,
+.cmp-afk-list-more > summary {
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+.cmp-afk-item-more > summary::-webkit-details-marker,
+.cmp-afk-list-more > summary::-webkit-details-marker {
+    display: none;
+}
+.cmp-afk-item-more > summary:hover {
+    border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.35);
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.08);
+}
+.cmp-afk-more-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    margin-left: 4px;
+    border-radius: 5px;
+    font-size: 0.78em;
+    font-weight: 600;
+    color: var(--accent, #6c8cff);
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.14);
+    border: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.32);
+    vertical-align: middle;
+}
+.cmp-afk-full-text {
+    margin: 2px 0 6px 8px;
+    padding: 8px 11px;
+    border-left: 2px solid var(--accent, #6c8cff);
+    border-radius: 0 7px 7px 0;
+    background: rgba(0, 0, 0, 0.22);
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 0.86em;
+    line-height: 1.5;
+}
+.cmp-afk-list-more { margin-top: 6px; }
+.cmp-afk-extra-wrap { margin-top: 4px; }
+
 /* Dynamic Event Editor Modal */
 .cmp-modal-card {
     width: min(680px, calc(100vw - 28px));

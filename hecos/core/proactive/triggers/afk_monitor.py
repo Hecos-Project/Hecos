@@ -177,6 +177,14 @@ class AfkReturnSensor:
             e for e in missed
             if isinstance(e, dict) and (include_info or str(e.get("severity") or "info").lower() in ("important", "critical"))
         ]
+        import html as _html
+
+        _read_more_lbl = {"it": "Leggi tutto", "es": "Leer más"}.get(resolved_lang, "Read more")
+        _more_events_lbl = {
+            "it": lambda n: f"Mostra altri {n} eventi",
+            "es": lambda n: f"Mostrar {n} eventos más",
+        }.get(resolved_lang, lambda n: f"Show {n} more event{'s' if n != 1 else ''}")
+
         sev_counts: dict[str, int] = {}
         summary_parts: list[str] = []
         md_lines: list[str] = []
@@ -186,20 +194,65 @@ class AfkReturnSensor:
             raw_ts = str(ev.get("created_at") or "")
             hhmm = raw_ts[11:16] if len(raw_ts) >= 16 else ""
             ev_type = str(ev.get("event_type") or "event")
-            txt = str(ev.get("delivered_text") or ev.get("reason") or ev_type).replace("\n", " ").strip()
-            if len(txt) > 90:
-                txt = txt[:87].rstrip() + "..."
-            label = f"{hhmm} [{sev}] {txt}" if hhmm else f"[{sev}] {txt}"
+            full_txt = str(ev.get("delivered_text") or ev.get("reason") or ev_type).replace("\r\n", "\n").strip()
+            flat_txt = " ".join(full_txt.split())
+            short_txt = (flat_txt[:87].rstrip() + "...") if len(flat_txt) > 90 else flat_txt
+
+            # Concise spoken summary for TTS
+            label = f"{hhmm} [{sev}] {short_txt}" if hhmm else f"[{sev}] {short_txt}"
             if idx < max_items:
                 summary_parts.append(label)
-            md_lines.append(f"- `{hhmm or '--:--'}` **[{sev}]** `{ev_type}` — {txt}")
+
+            # Rich expandable chat line with native tooltip + full text on click
+            esc_full = _html.escape(full_txt, quote=True)
+            esc_flat_tip = _html.escape(flat_txt, quote=True)
+            esc_ts = _html.escape(hhmm or "--:--", quote=True)
+            esc_sev = _html.escape(sev, quote=True)
+            esc_type = _html.escape(ev_type, quote=True)
+            if len(flat_txt) > 110:
+                preview_txt = _html.escape(flat_txt[:108].rstrip() + "…", quote=True)
+                md_lines.append(
+                    f'<details class="cmp-afk-item-more">'
+                    f'<summary title="{esc_flat_tip}">'
+                    f'<code>{esc_ts}</code> <strong>[{esc_sev}]</strong> <code>{esc_type}</code> — {preview_txt} '
+                    f'<span class="cmp-afk-more-btn">{_read_more_lbl}</span>'
+                    f'</summary>'
+                    f'<div class="cmp-afk-full-text">{esc_full}</div>'
+                    f'</details>'
+                )
+            else:
+                esc_short = _html.escape(flat_txt, quote=True)
+                md_lines.append(
+                    f'<div class="cmp-afk-item-row" title="{esc_flat_tip}">'
+                    f'<code>{esc_ts}</code> <strong>[{esc_sev}]</strong> <code>{esc_type}</code> — {esc_short}'
+                    f'</div>'
+                )
 
         if len(filtered) > max_items:
             summary_parts.append(f"(+{len(filtered) - max_items} more)")
 
         missed_summary = "; ".join(summary_parts) if summary_parts else "none"
         sev_text = ", ".join(f"{k}={v}" for k, v in sorted(sev_counts.items())) if sev_counts else ""
-        md_appendix = "\n".join(md_lines[:20]) if md_lines else ""
+        if md_lines:
+            visible_html = "\n".join(md_lines[:20])
+            extra_html = ""
+            if len(md_lines) > 20:
+                rest_cnt = len(md_lines) - 20
+                rest_body = "\n".join(md_lines[20:])
+                extra_html = (
+                    f'\n<details class="cmp-afk-list-more">'
+                    f'<summary><span class="cmp-afk-more-btn">{_more_events_lbl(rest_cnt)}</span></summary>'
+                    f'<div class="cmp-afk-extra-wrap">{rest_body}</div>'
+                    f'</details>'
+                )
+            md_appendix = f"{visible_html}{extra_html}"
+        else:
+            md_appendix = ""
+
+        _hdr = {
+            "it": f"Eventi registrati mentre eri assente ({len(filtered)}):",
+            "es": f"Eventos registrados mientras no estabas ({len(filtered)}):",
+        }.get(resolved_lang, f"Events logged while away ({len(filtered)}):")
 
         self._emit_fn(
             EVT_COMPANION_WELCOME_BACK,
@@ -209,7 +262,7 @@ class AfkReturnSensor:
                 "missed_count": len(filtered),
                 "missed_by_severity": sev_text,
                 "missed_summary": missed_summary,
-                "append_markdown_to_chat": (f"**Events logged while away ({len(filtered)}):**\n{md_appendix}" if md_appendix else ""),
+                "append_markdown_to_chat": (f"**{_hdr}**\n{md_appendix}" if md_appendix else ""),
             },
             source="PROACTIVE_AFK",
             severity="info",

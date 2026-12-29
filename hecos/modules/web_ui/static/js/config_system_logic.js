@@ -9,6 +9,8 @@ function populateSystemUI() {
     setVal('log-level', slg.level || 'INFO');
     setVal('log-type', slg.message_types || 'both');
     setVal('log-dest', slg.destination || 'console');
+    setVal('log-retention', slg.retention || '3_months');
+    setVal('log-max-file-mb', slg.max_file_mb ?? 10);
     setCheck('log-error-beeps', slg.ui_error_beeps ?? true);
 
     const sys = c.system || {};
@@ -112,6 +114,8 @@ function buildSystemPayload() {
             level: getV('log-level', slg.level || 'INFO'),
             destination: getV('log-dest', slg.destination || 'console'),
             message_types: getV('log-type', slg.message_types || 'both'),
+            retention: getV('log-retention', slg.retention || '3_months'),
+            max_file_mb: Math.max(1, Math.min(200, parseInt(getV('log-max-file-mb', slg.max_file_mb ?? 10), 10) || 10)),
             ui_error_beeps: getC('log-error-beeps', slg.ui_error_beeps ?? true)
         },
         system: {
@@ -351,3 +355,34 @@ if (typeof updateLogGridLayout !== 'undefined') window.updateLogGridLayout = upd
 if (typeof clearWindow !== 'undefined') window.clearWindow = clearWindow;
 if (typeof clearAllLogWindows !== 'undefined') window.clearAllLogWindows = clearAllLogWindows;
 if (typeof refreshLogFiles !== 'undefined') window.refreshLogFiles = refreshLogFiles;
+
+window.rotateAndPruneLogsNow = async function () {
+  const btn = document.getElementById('btn-rotate-logs-now');
+  const st = document.getElementById('log-rotate-status');
+  const retention = (document.getElementById('log-retention') || {}).value || '3_months';
+  const maxMb = parseInt((document.getElementById('log-max-file-mb') || {}).value || '10', 10) || 10;
+  if (btn) btn.disabled = true;
+  if (st) st.textContent = 'Rotating...';
+  try {
+    const res = await fetch('/api/logs/rotate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ retention, max_file_mb: maxMb, force: true }),
+    });
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      const msg = `Rotated ${data.rotated_count || 0} file(s), pruned ${data.pruned_count || 0} old archive(s) (${data.freed_mb || 0} MB freed).`;
+      if (st) st.textContent = msg;
+      if (typeof window.showToast === 'function') window.showToast(msg, 'success');
+      if (typeof window.refreshLogFiles === 'function') window.refreshLogFiles();
+    } else {
+      const err = (data && data.error) || 'Rotation failed';
+      if (st) st.textContent = err;
+      if (typeof window.showToast === 'function') window.showToast(err, 'error');
+    }
+  } catch (err) {
+    if (st) st.textContent = String(err);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};

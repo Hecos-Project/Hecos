@@ -148,7 +148,7 @@
 
             <div class="cmp-field" id="cmp-ev-row-time" style="display:none;">
                 <label for="cmp-ev-time">Scheduled Time (HH:MM)</label>
-                <input type="time" id="cmp-ev-time" value="09:00">
+                <input type="text" readonly data-hecos-picker="time" data-hwp-title="Scheduled Time" id="cmp-ev-time" value="09:00" placeholder="HH:MM">
             </div>
             <div class="cmp-field" id="cmp-ev-row-days" style="display:none;">
                 <label>Days of Week (none = Every Day)</label>
@@ -166,9 +166,9 @@
             <div class="cmp-field" id="cmp-ev-row-window" style="display:none;">
                 <label>Active Daytime Window (Start – End)</label>
                 <div style="display:flex; gap:8px; align-items:center;">
-                    <input type="time" id="cmp-ev-win-start" value="09:00">
+                    <input type="text" readonly data-hecos-picker="time" data-hwp-title="Window Start" id="cmp-ev-win-start" value="09:00" placeholder="HH:MM">
                     <span style="color:var(--muted);">to</span>
-                    <input type="time" id="cmp-ev-win-end" value="21:00">
+                    <input type="text" readonly data-hecos-picker="time" data-hwp-title="Window End" id="cmp-ev-win-end" value="21:00" placeholder="HH:MM">
                 </div>
             </div>
 
@@ -361,9 +361,9 @@
                     <div class="cmp-field" style="margin:0;">
                         <label>Active Time Window ${tipIcon('Only fire between these hours (supports overnight ranges like 22:00 to 07:00). Leave blank for 24/7.', 'Time Window')}</label>
                         <div style="display:flex; gap:6px; align-items:center;">
-                            <input type="time" id="cmp-ev-tw-start">
+                            <input type="text" readonly data-hecos-picker="time" data-hwp-clear="1" data-hwp-title="Active Window Start" id="cmp-ev-tw-start" placeholder="--:--">
                             <span style="color:var(--muted); font-size:11px;">to</span>
-                            <input type="time" id="cmp-ev-tw-end">
+                            <input type="text" readonly data-hecos-picker="time" data-hwp-clear="1" data-hwp-title="Active Window End" id="cmp-ev-tw-end" placeholder="--:--">
                             <button type="button" class="btn btn-sm btn-secondary" title="Clear time window (24/7)"
                                 onclick="document.getElementById('cmp-ev-tw-start').value=''; document.getElementById('cmp-ev-tw-end').value='';">
                                 <i class="fas fa-times"></i>

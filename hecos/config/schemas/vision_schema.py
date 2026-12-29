@@ -96,6 +96,19 @@ class VisionCameraSourceConfig(BaseModel):
     enabled: bool = Field(default=True)
 
 
+class VisionTripwireConfig(BaseModel):
+    """Normalized camera-space virtual Laser Tripwire segment persisted server-side in vision.yaml."""
+    id: str = Field(min_length=1, max_length=64)
+    camera_id: str = Field(default="", description="Optional camera ID filter; empty = applies to active/all cameras")
+    label: str = Field(default="Tripwire", max_length=80)
+    p1: List[float] = Field(min_length=2, max_length=2, description="Start point [x, y] normalized [0.0 .. 1.0]")
+    p2: List[float] = Field(min_length=2, max_length=2, description="End point [x, y] normalized [0.0 .. 1.0]")
+    enabled: bool = Field(default=True)
+    cooldown_sec: float = Field(default=3.5, ge=0.5, le=60.0)
+    watch_faces: bool = Field(default=True)
+    watch_objects: bool = Field(default=True)
+
+
 class VisionIgnoredZoneConfig(BaseModel):
     """Normalized camera-space rectangle or polygon masked out as a known false-positive / privacy zone (e.g. mirror, TV, poster)."""
     id: str = Field(min_length=1, max_length=64)
@@ -237,6 +250,10 @@ class VisionCameraHubConfig(BaseModel):
     ignored_zones: List[VisionIgnoredZoneConfig] = Field(
         default_factory=list,
         description="User-masked false-positive camera zones (e.g. mirrors/posters) excluded from Face, Motion, and Object alerts",
+    )
+    tripwires: List[VisionTripwireConfig] = Field(
+        default_factory=list,
+        description="Server-side virtual Laser Tripwire segments monitored 24/7 by Vision Core (even when browser is closed)",
     )
 
 

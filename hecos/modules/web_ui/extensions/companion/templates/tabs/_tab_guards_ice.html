@@ -37,12 +37,12 @@
 
               <div class="cmp-field">
                 <label for="cmp-quiet-start">Quiet Start {{ cmp_tip('Local start time for Quiet Hours (24h format, supports overnight windows like 23:30 to 08:00).') }}</label>
-                <input type="time" id="cmp-quiet-start" value="23:30" onchange="window.companionSaveConfig()">
+                <input type="text" readonly data-hecos-picker="time" data-hwp-title="Quiet Hours Start" id="cmp-quiet-start" value="23:30" placeholder="HH:MM" onchange="window.companionSaveConfig()">
               </div>
 
               <div class="cmp-field">
                 <label for="cmp-quiet-end">Quiet End {{ cmp_tip('Local end time when normal proactive voice alerts resume.') }}</label>
-                <input type="time" id="cmp-quiet-end" value="08:00" onchange="window.companionSaveConfig()">
+                <input type="text" readonly data-hecos-picker="time" data-hwp-title="Quiet Hours End" id="cmp-quiet-end" value="08:00" placeholder="HH:MM" onchange="window.companionSaveConfig()">
               </div>
 
               <div class="cmp-field">

@@ -372,10 +372,13 @@ def update_usage_telemetry(usage: Any) -> None:
 
 
 def dump_debug_payload(params: Dict[str, Any], model_name: str) -> None:
-    """Dumps request parameters and payload structure to logs/payloads.log."""
+    """Dumps request parameters and payload structure to rotated logs/payloads.log."""
     try:
         from hecos.core.constants import LOGS_DIR
+        from hecos.core.logging.logger import get_log_rotation_policy
+        from hecos.core.logging.rotation import append_rotated_text
         payload_log_path = os.path.join(LOGS_DIR, "payloads.log")
+        max_bytes, retention = get_log_rotation_policy()
         dump_data = {
             "timestamp": datetime.datetime.now().isoformat(),
             "model": model_name,
@@ -384,14 +387,16 @@ def dump_debug_payload(params: Dict[str, Any], model_name: str) -> None:
             "ollama_options": params.get("extra_body", {}).get("options", {}),
             "think_param": params.get("extra_body", {}).get("think", "<not set>"),
         }
-        with open(payload_log_path, "a", encoding="utf-8") as pf:
-            pf.write("\n" + "=" * 80 + "\n")
-            pf.write(f"=== PAYLOAD START | {dump_data['timestamp']} | model: {model_name} ===\n")
-            pf.write("=" * 80 + "\n\n")
-            pf.write(json.dumps(dump_data, indent=2))
-            pf.write("\n\n" + "=" * 80 + "\n")
-            pf.write(f"=== PAYLOAD END | {dump_data['timestamp']} ===\n")
-            pf.write("=" * 80 + "\n")
+        chunk = (
+            "\n" + "=" * 80 + "\n"
+            f"=== PAYLOAD START | {dump_data['timestamp']} | model: {model_name} ===\n"
+            + "=" * 80 + "\n\n"
+            + json.dumps(dump_data, indent=2)
+            + "\n\n" + "=" * 80 + "\n"
+            f"=== PAYLOAD END | {dump_data['timestamp']} ===\n"
+            + "=" * 80 + "\n"
+        )
+        append_rotated_text(payload_log_path, chunk, max_bytes=max_bytes, retention=retention)
     except Exception as e:
         zlog_debug("LiteLLM", f"Could not dump payload to log: {e}")
 

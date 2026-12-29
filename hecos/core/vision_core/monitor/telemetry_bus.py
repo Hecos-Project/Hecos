@@ -44,6 +44,7 @@ class VisionMonitorHub:
         self._mask_active_zone_ids: List[str] = []
         self._mask_blocked_by_zone: Dict[str, int] = {}
         self._mask_updated_ts: float = 0.0
+        self._tripwire_last_breach: Dict[str, Any] = {}
         self._motion: Dict[str, Any] = {
             "score": 0.0,
             "threshold": 0.024,
@@ -124,6 +125,35 @@ class VisionMonitorHub:
                 severity=severity,
                 title=title,
                 detail=detail,
+                camera_id=camera_id,
+            )
+
+    def record_tripwire_breach(
+        self,
+        *,
+        tripwire_id: str = "",
+        tripwire_label: str = "Tripwire",
+        target: str = "Target",
+        direction: str = "crossed",
+        camera_id: str = "",
+    ) -> None:
+        """Record a Laser Tripwire breach so all connected HUDs flash immediately."""
+        with self._lock:
+            now_w = round(time.time(), 3)
+            self._tripwire_last_breach = {
+                "ts": now_w,
+                "tripwire_id": str(tripwire_id or ""),
+                "tripwire_label": str(tripwire_label or "Tripwire"),
+                "target": str(target or "Target"),
+                "direction": str(direction or "crossed"),
+                "camera_id": str(camera_id or ""),
+            }
+            cam_txt = f" ({camera_id})" if camera_id else ""
+            self._append_event_locked(
+                kind="TRIPWIRE",
+                severity="warning",
+                title=f"Laser Tripwire crossed{cam_txt}",
+                detail=f"{target} {direction} [{tripwire_label}]",
                 camera_id=camera_id,
             )
 
@@ -609,6 +639,7 @@ class VisionMonitorHub:
                     "blocked_by_zone": mask_blocked,
                     "total_blocked": sum(mask_blocked.values()),
                 },
+                "tripwire_breach": dict(self._tripwire_last_breach),
                 "motion": dict(self._motion),
                 "vlm": dict(self._vlm),
                 "events": ev_list,

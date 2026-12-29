@@ -413,9 +413,11 @@ class _VisionFaceIdentityMixin:
             inconclusive = bool(faces and not primary_person and (not primary_quality_ok or static_ghost))
             try:
                 fh, fw = frame.bgr.shape[:2]
+                fw_i = int(getattr(frame, "width", 0) or fw or 640)
+                fh_i = int(getattr(frame, "height", 0) or fh or 480)
                 get_vision_monitor().record_face_scan(
-                    frame_width=int(getattr(frame, "width", 0) or fw or 640),
-                    frame_height=int(getattr(frame, "height", 0) or fh or 480),
+                    frame_width=fw_i,
+                    frame_height=fh_i,
                     faces=all_faces,
                     status=status,
                     camera_id=frame.source_id,
@@ -423,6 +425,33 @@ class _VisionFaceIdentityMixin:
                     static_ghost=static_ghost,
                     filtered_phantoms=rejected_phantoms,
                 )
+                tripwires = list(getattr(getattr(cfg, "camera_hub", None), "tripwires", None) or [])
+                if tripwires and all_faces and not static_ghost:
+                    from hecos.core.vision_core.tripwire import get_tripwire_evaluator
+                    face_targets = []
+                    for idx, f_ent in enumerate(all_faces):
+                        fb = f_ent.get("bbox")
+                        if not fb or len(fb) < 4:
+                            continue
+                        lbl = str(f_ent.get("display_name") or "Unknown").upper()
+                        face_targets.append({
+                            "key": f"face_{f_ent.get('person_key') or lbl}_{idx}",
+                            "label": lbl,
+                            "norm_bbox": [
+                                float(fb[0]) / max(1, fw_i),
+                                float(fb[1]) / max(1, fh_i),
+                                float(fb[2]) / max(1, fw_i),
+                                float(fb[3]) / max(1, fh_i),
+                            ],
+                        })
+                    if face_targets:
+                        get_tripwire_evaluator().evaluate_targets(
+                            tripwires,
+                            face_targets,
+                            camera_id=frame.source_id,
+                            kind="face",
+                            source="VISION_TRIPWIRE",
+                        )
             except Exception:
                 pass
             obs = {

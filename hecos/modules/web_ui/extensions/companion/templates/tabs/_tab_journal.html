@@ -33,6 +33,39 @@
           </div>
         </div>
         <div class="cmp-sec-collapse-body">
+          <div class="cmp-journal-audit-bar" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;margin-bottom:10px;border-radius:8px;background:var(--bg3, rgba(255,255,255,0.03));border:1px solid var(--border);">
+            <input type="text" readonly data-hecos-picker="date" data-hwp-clear="1" data-hwp-min-year="2020" data-hwp-title="From Date" id="cmp-journal-from" class="cmp-journal-ret-select" placeholder="From..." aria-label="From date" title="Filter start date (click to pick)" onchange="window.companionRefreshJournal()">
+            <input type="text" readonly data-hecos-picker="date" data-hwp-clear="1" data-hwp-min-year="2020" data-hwp-title="To Date" id="cmp-journal-to" class="cmp-journal-ret-select" placeholder="To..." aria-label="To date" title="Filter end date (click to pick)" onchange="window.companionRefreshJournal()">
+            <select id="cmp-journal-sev" class="cmp-journal-ret-select" aria-label="Severity filter" onchange="window.companionRefreshJournal()">
+              <option value="">All Severities</option>
+              <option value="info">Info</option>
+              <option value="warning+">Warning+</option>
+              <option value="error+">Error+</option>
+              <option value="critical">Critical</option>
+            </select>
+            <select id="cmp-journal-status" class="cmp-journal-ret-select" aria-label="Status filter" onchange="window.companionRefreshJournal()">
+              <option value="">All Statuses</option>
+              <option value="delivered">Delivered</option>
+              <option value="audit">System Audit</option>
+              <option value="suppressed">Suppressed</option>
+              <option value="error">Error</option>
+            </select>
+            <input type="search" id="cmp-journal-q" class="cmp-journal-ret-select" style="flex:1 1 160px;min-width:140px;" placeholder="Filter event, source, text..." oninput="window.companionDebouncedFilterJournal && window.companionDebouncedFilterJournal()">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionResetJournalFilters()" title="Reset all filters">
+              <i class="fas fa-rotate-left"></i>
+            </button>
+            <div style="display:inline-flex;align-items:center;gap:4px;margin-left:auto;">
+              <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionExportJournal('html')" title="Open printable official Audit Report (Save as PDF via browser print, SHA-256 stamped)">
+                <i class="fas fa-print"></i> Print / PDF
+              </button>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionExportJournal('csv')" title="Download filtered Audit Log as Excel-safe CSV">
+                <i class="fas fa-file-csv"></i> CSV
+              </button>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionExportJournal('json')" title="Download filtered Audit Log as structured JSON with SHA-256 integrity hash">
+                <i class="fas fa-file-code"></i> JSON
+              </button>
+            </div>
+          </div>
           <div class="cmp-journal-list" id="cmp-journal-list"></div>
         </div>
       </div>

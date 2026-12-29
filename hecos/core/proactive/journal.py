@@ -335,6 +335,60 @@ class ProactiveJournal:
                 logger.error(f"[Proactive:Journal] Failed querying AFK events: {exc}")
                 return []
 
+    def query_entries(
+        self,
+        *,
+        date_from: Optional[str] = None,
+        date_to: Optional[str] = None,
+        severity: Optional[str] = None,
+        status: Optional[str] = None,
+        q: Optional[str] = None,
+        limit: int = 5000,
+        retention: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """Filter retained entries by date range, severity, status, and keyword (Incognito-safe)."""
+        safe_limit = max(1, min(int(limit or 5000), 20000))
+        d_from = str(date_from or "").strip()[:10]
+        d_to = str(date_to or "").strip()[:10]
+        sev_f = str(severity or "").strip().lower()
+        st_f = str(status or "").strip().lower()
+        q_f = str(q or "").strip().lower()
+
+        sev_rank = {"info": 1, "warning": 2, "error": 3, "critical": 4}
+        min_sev = 0
+        if sev_f.endswith("+"):
+            min_sev = sev_rank.get(sev_f[:-1], 0)
+            sev_f = ""
+
+        items = self.get_recent(limit=safe_limit, retention=retention)
+        out: List[Dict[str, Any]] = []
+        for e in items:
+            dk = str(e.get("created_at") or "")[:10]
+            if d_from and dk < d_from:
+                continue
+            if d_to and dk > d_to:
+                continue
+            e_sev = str(e.get("severity") or "info").lower()
+            if min_sev and sev_rank.get(e_sev, 1) < min_sev:
+                continue
+            if sev_f and e_sev != sev_f:
+                continue
+            e_st = str(e.get("status") or "").lower()
+            if st_f and e_st != st_f:
+                continue
+            if q_f:
+                hay = " ".join([
+                    str(e.get("event_type") or ""),
+                    str(e.get("source") or ""),
+                    str(e.get("delivered_text") or ""),
+                    str(e.get("reason") or ""),
+                    json.dumps(e.get("payload") or {}, ensure_ascii=False, default=str),
+                ]).lower()
+                if q_f not in hay:
+                    continue
+            out.append(e)
+        return out
+
     def clear(self) -> bool:
         """Clear both RAM ring buffer and persistent SQLite rows."""
         with self._lock:

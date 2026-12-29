@@ -241,33 +241,45 @@ Injects compact, accurate runtime awareness (date/time, active capabilities, env
         "tag": "COMPANION",
         "name": "Proactive Companion",
         "category": "INTELLIGENCE",
-        "description": "Autonomous event-driven companion commenting on Live Vision scenes, network/LAN presence, disk alerts, and custom Event Packs.",
-        "llm_tools": [],
-        "slash_commands": [],
+        "description": "Event-driven proactive intelligence sharing the Flows engine and Event Bus: Live Vision, LAN presence, External Notifications, self-control commands, and exportable Audit Journal.",
+        "llm_tools": [
+            "COMPANION_CTRL__get_status",
+            "COMPANION_CTRL__set_channel",
+            "COMPANION_CTRL__set_rule",
+            "COMPANION_CTRL__set_paused",
+        ],
+        "slash_commands": ["/companion", "/cmp", "/proactive"],
         "has_config_panel": True,
         "has_api_routes": True,
         "has_system_calls": False,
-        "notes": "Network & LAN presence triggers require the `sys_net` core module to be installed and enabled.",
+        "notes": "Network & LAN presence triggers require `sys_net`. Native `os_tray` notifications require `Hecos-Tray`. Flow Packs are managed in Automation -> Flows.",
         "guide": {
             "shortcuts": [
                 "Esc — Immediately stop any active or queued Proactive Companion voice playback",
+                "/companion status | channel <name> on|off | rule <topic> on|off | pause | resume",
             ],
-            "voice_examples": [],
+            "voice_examples": [
+                "Disable all tray notifications",
+                "What is the status of Proactive Companion?",
+            ],
             "tips": [
-                "Proactive Companion queues spoken messages sequentially (never overlapping) and automatically yields whenever you press Push-to-Talk to speak.",
-                "Install and enable `sys_net` to unlock internet offline/online alerts and LAN MAC-address presence detection.",
+                "Proactive voice queues sequentially and defers alerts while you hold Push-to-Talk or record audio.",
+                "Live Journal doubles as the Official Audit Log (system lifecycle, deduplicated errors, proactive events) with printable HTML/PDF, CSV, and JSON exports stamped with SHA-256.",
+                "Rules and Flow Packs share the unified Flows engine and Event Bus — open Automation -> Flows to browse or edit them visually.",
             ],
         },
         "readme": """# Proactive Companion (`COMPANION`)
 
-Event-driven proactive intelligence that observes sensors and speaks or notifies you autonomously using your active Global Preset.
+Event-driven proactive intelligence sharing the unified **Event Bus** and **Flows** pipeline.
 
 ## Key Features
 
-- **Live Vision Commentary**: Reacts naturally to camera scenes, gestures, attire, and room activity.
-- **Network & LAN Presence**: Alerts on internet outage/recovery and known LAN devices joining/leaving *(requires `sys_net`)*.
-- **Queued Voice & Barge-In**: Proactive voice messages play in a clean FIFO queue without cutting each other off and immediately pause/silence when you use your microphone or press `Esc`.
-- **Event Packs**: Extend proactive rules cleanly via installable `.hpkg` Event Packs.
+- **Unified Rules & Flows**: Manage rules (including nested IF/ELSE condition blocks) in Companion or open them in **Automation → Flows** (`Saved Flows` / `/flows`).
+- **Delivery Channels**: `webui_chat`, `webui_toast`, `voice_tts`, `presenter_feed`, `os_tray` (via `Hecos-Tray`), and External Notifications (Mail, Messenger, Contacts, Templates).
+- **Live Vision & LAN Presence**: Reacts to camera scenes/Tripwire events (`vision.tripwire.crossed`) and network/LAN devices *(requires `sys_net`)*.
+- **Self-Control (Voice & HDCS)**: Toggle channels, rules, or pause/resume via `COMPANION_CTRL__*` tools or `/companion` (`/cmp`, `/proactive`).
+- **Mic-Safe Queue**: Plays speech sequentially and defers proactive alerts during active Push-to-Talk/STT recording. Press `Esc` to silence immediately.
+- **Official Audit Log (Live Journal)**: Incognito-safe SQLite history (`today_only` / `1_month` / `3_months` / `6_months` / `forever`) with selective system lifecycle/error entries, date/severity/status filters, and **Print / PDF**, **CSV**, and **JSON** exports with SHA-256 hash.
 """,
     },
     "vision": {

@@ -58,6 +58,51 @@ def init_log_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
         except Exception as e:
             return jsonify({"ok": False, "error": str(e)}), 500
 
+    @app.route("/api/logs/rotate", methods=["POST"])
+    def rotate_logs_now():
+        """Manually rotate active/oversized log files into dated archives and prune expired ones."""
+        try:
+            from hecos.core.logging.logger import (
+                get_log_rotation_policy,
+                info_file_handler,
+                debug_file_handler,
+                backup_file_handler,
+            )
+            from hecos.core.logging.rotation import (
+                normalize_retention,
+                rotate_and_prune_directory,
+            )
+
+            data = request.get_json(silent=True) or {}
+            cur_max_bytes, cur_ret = get_log_rotation_policy()
+            retention = normalize_retention(data.get("retention", cur_ret))
+            try:
+                max_mb = max(1, min(200, int(data.get("max_file_mb", cur_max_bytes // (1024 * 1024)) or 10)))
+            except Exception:
+                max_mb = 10
+            force_rotate = bool(data.get("force", True))
+
+            info_file_handler.set_policy(max_bytes=max_mb * 1024 * 1024, retention=retention)
+            debug_file_handler.set_policy(max_bytes=max_mb * 1024 * 1024, retention=retention)
+            backup_file_handler.set_policy(max_bytes=min(max_mb, 5) * 1024 * 1024, retention=retention)
+
+            if force_rotate:
+                for h in (info_file_handler, debug_file_handler, backup_file_handler):
+                    try:
+                        h.doRollover()
+                    except Exception:
+                        pass
+
+            result = rotate_and_prune_directory(
+                LOGS_DIR,
+                max_file_mb=max_mb,
+                retention=retention,
+                force_rotate=force_rotate,
+            )
+            return jsonify({"ok": True, **result})
+        except Exception as e:
+            return jsonify({"ok": False, "error": str(e)}), 500
+
 
     @app.route("/api/logs/tail/<filename>")
     def tail_log_file(filename):

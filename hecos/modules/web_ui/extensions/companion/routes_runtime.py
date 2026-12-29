@@ -8,7 +8,8 @@ from __future__ import annotations
 import io
 import os
 import re
-from flask import jsonify, request, send_file
+from datetime import datetime
+from flask import Response, jsonify, request, send_file
 from flask_login import login_required
 
 from hecos.core.constants import AUDIO_DIR
@@ -80,6 +81,88 @@ def init_runtime_routes(app) -> None:
             return jsonify({"ok": True})
         except Exception as exc:
             logger.error(f"[Ext:Companion] POST journal/clear error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/journal/query", methods=["GET"])
+    @login_required
+    def api_companion_journal_query():
+        try:
+            cfg = load_companion_config()
+            eng = get_proactive_engine()
+            entries = eng.journal.query_entries(
+                date_from=request.args.get("from"),
+                date_to=request.args.get("to"),
+                severity=request.args.get("severity"),
+                status=request.args.get("status"),
+                q=request.args.get("q"),
+                limit=int(request.args.get("limit", "2000") or 2000),
+                retention=cfg.journal_retention,
+            )
+            return jsonify({
+                "ok": True,
+                "retention": cfg.journal_retention,
+                "count": len(entries),
+                "entries": entries,
+            })
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] GET journal/query error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/journal/export", methods=["GET"])
+    @login_required
+    def api_companion_journal_export():
+        """Export filtered official audit log as printable HTML, Excel-safe CSV, or JSON with SHA-256."""
+        try:
+            from hecos.core.proactive.journal_export import (
+                render_journal_csv,
+                render_journal_html,
+                render_journal_json,
+            )
+
+            fmt = str(request.args.get("format") or "html").strip().lower()
+            download = str(request.args.get("download") or "").strip().lower() in ("1", "true", "yes")
+            filters = {
+                "date_from": (request.args.get("from") or "").strip(),
+                "date_to": (request.args.get("to") or "").strip(),
+                "severity": (request.args.get("severity") or "").strip(),
+                "status": (request.args.get("status") or "").strip(),
+                "q": (request.args.get("q") or "").strip(),
+            }
+            cfg = load_companion_config()
+            eng = get_proactive_engine()
+            entries = eng.journal.query_entries(
+                date_from=filters["date_from"],
+                date_to=filters["date_to"],
+                severity=filters["severity"],
+                status=filters["status"],
+                q=filters["q"],
+                limit=20000,
+                retention=cfg.journal_retention,
+            )
+            stamp = datetime.now().strftime("%Y-%m-%d_%H%M")
+            if fmt == "json":
+                body = render_journal_json(entries, retention=cfg.journal_retention, filters=filters)
+                return Response(
+                    body,
+                    mimetype="application/json; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="hecos_audit_log_{stamp}.json"'},
+                )
+            if fmt == "csv":
+                body = render_journal_csv(entries)
+                return Response(
+                    body,
+                    mimetype="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="hecos_audit_log_{stamp}.csv"'},
+                )
+            body = render_journal_html(entries, retention=cfg.journal_retention, filters=filters)
+            disp = f'attachment; filename="hecos_audit_report_{stamp}.html"' if download else "inline"
+            return Response(
+                body,
+                mimetype="text/html; charset=utf-8",
+                headers={"Content-Disposition": disp},
+            )
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] GET journal/export error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
 
     @app.route("/api/ext/companion/test", methods=["POST"])
