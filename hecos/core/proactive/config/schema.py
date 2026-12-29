@@ -79,6 +79,7 @@ class WatchdogNetConfig(BaseModel):
     arp_scan_interval_sec: int = Field(default=60, ge=15, le=1800)
     auto_trust_initial_lan: bool = True
     trusted_macs: List[str] = Field(default_factory=list)
+    device_names: Dict[str, str] = Field(default_factory=dict)  # mac (normalized) -> friendly alias (e.g. "TV Lab")
 
 
 class ExternalNotificationsConfig(BaseModel):

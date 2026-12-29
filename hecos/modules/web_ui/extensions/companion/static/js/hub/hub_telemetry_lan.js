@@ -7,6 +7,7 @@
     const NS = (window.HecosCompanionHub = window.HecosCompanionHub || {});
 
     let _telemetryTimer = null;
+    let _lanDeviceCache = {};
 
     NS.renderTelemetry = function (status) {
         if (!status) return;
@@ -163,36 +164,127 @@
         }
     };
 
-    NS.refreshLanDevices = async function () {
+    NS.refreshLanDevices = async function (opts) {
         const container = document.getElementById('cmp-lan-devices-list');
         if (!container) return;
         const esc = NS.escHtml;
+        const forceRefresh = Boolean(opts && opts.refresh);
+        if (forceRefresh) {
+            container.innerHTML = '<div style="color:var(--muted); font-size:0.79rem;"><i class="fas fa-spinner fa-spin"></i> Probing LAN device names (UPnP/SSDP, DNS, NetBIOS)...</div>';
+        }
         try {
-            const res = await fetch('/api/ext/companion/lan/devices');
+            const url = forceRefresh ? '/api/ext/companion/lan/devices?refresh=1' : '/api/ext/companion/lan/devices';
+            const res = await fetch(url);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
             const devices = (data && data.ok && Array.isArray(data.devices)) ? data.devices : [];
             const trusted = new Set((data.trusted_macs || []).map((m) => String(m || '').toLowerCase().replace(/-/g, ':')));
+            const devNames = (data && data.device_names && typeof data.device_names === 'object') ? data.device_names : {};
+            const cfg = NS.getConfig && NS.getConfig();
+            if (cfg && cfg.network_watchdog) {
+                cfg.network_watchdog.device_names = { ...devNames };
+            }
+            _lanDeviceCache = {};
             if (!devices.length) {
                 container.innerHTML = '<div style="color:var(--muted); font-size:0.79rem;">No LAN ARP devices discovered yet (watchdog scans periodically while active).</div>';
                 return;
             }
+            const srcLabels = { alias: 'Alias', ssdp: 'UPnP', ssdp_vendor: 'UPnP', dns: 'DNS', netbios: 'NetBIOS' };
             container.innerHTML = devices.slice(0, 24).map((d) => {
                 const mac = String(d.mac || '').toLowerCase().replace(/-/g, ':');
                 const ip = String(d.ip || '');
+                const alias = String(d.alias || devNames[mac] || '');
+                const displayName = String(alias || d.device_name || d.hostname || '').trim();
+                _lanDeviceCache[mac] = displayName;
+                const nameSrc = String(alias ? 'alias' : (d.name_source || ''));
+                const isRandom = Boolean(d.is_random_mac);
                 const isTrusted = trusted.has(mac) || Boolean(d.trusted);
-                const actionHtml = isTrusted
+
+                const srcBadge = nameSrc
+                    ? `<span class="cmp-lan-badge is-src">${esc(srcLabels[nameSrc] || nameSrc)}</span>`
+                    : '';
+                const randBadge = isRandom
+                    ? '<span class="cmp-lan-badge is-rand" title="Locally-administered (private/randomized) MAC address — typical on smartphones, tablets, and laptops.">Private MAC</span>'
+                    : '';
+                const primaryTitle = displayName
+                    ? `<strong class="cmp-lan-dev-name">${esc(displayName)}</strong> ${srcBadge} ${randBadge}`
+                    : `<strong class="cmp-lan-dev-name is-unnamed">${esc(ip || 'LAN Host')}</strong> ${randBadge}`;
+                const subLine = displayName
+                    ? `<span class="cmp-lan-dev-meta">${esc(ip || '?')} · <code>${esc(mac)}</code>${d.manufacturer && !alias ? ' · ' + esc(d.manufacturer) : ''}</span>`
+                    : `<span class="cmp-lan-dev-meta"><code>${esc(mac)}</code> · <em style="opacity:0.75;">no hostname reported</em></span>`;
+
+                const renameBtn = `<button type="button" class="btn btn-sm btn-secondary cmp-lan-btn" onclick="window.companionRenameLanDevice('${esc(mac)}')" title="Set friendly device name (e.g. TV Lab)">
+                    <i class="fas fa-pen"></i>
+                </button>`;
+                const clearAliasBtn = alias
+                    ? `<button type="button" class="btn btn-sm btn-secondary cmp-lan-btn" onclick="window.companionSaveLanDeviceName('${esc(mac)}', '')" title="Remove custom alias">
+                        <i class="fas fa-xmark"></i>
+                    </button>`
+                    : '';
+                const trustHtml = isTrusted
                     ? '<span class="cmp-ab-pill is-pub"><i class="fas fa-check" style="margin-right:3px;"></i>Trusted</span>'
-                    : `<button type="button" class="btn btn-sm btn-secondary" style="padding:2px 8px; font-size:0.74rem;" onclick="window.companionTrustLanMac('${esc(mac)}')">
+                    : `<button type="button" class="btn btn-sm btn-secondary cmp-lan-btn" onclick="window.companionTrustLanMac('${esc(mac)}')">
                            <i class="fas fa-shield-check"></i> Trust
                        </button>`;
                 return `<div class="cmp-lan-dev-row">
-                    <span><strong>${esc(ip || 'LAN Host')}</strong> <code style="color:var(--muted); margin-left:6px;">${esc(mac)}</code></span>
-                    ${actionHtml}
+                    <div class="cmp-lan-dev-info">
+                        <div class="cmp-lan-dev-title">${primaryTitle}</div>
+                        ${subLine}
+                    </div>
+                    <div class="cmp-lan-dev-actions">
+                        ${renameBtn}
+                        ${clearAliasBtn}
+                        ${trustHtml}
+                    </div>
                 </div>`;
             }).join('');
         } catch (_) {
             container.innerHTML = '<div style="color:var(--muted); font-size:0.79rem;">LAN ARP device table unavailable right now.</div>';
+        }
+    };
+
+    window.companionSaveLanDeviceName = async function (mac, name) {
+        if (!mac) return;
+        try {
+            const res = await fetch('/api/ext/companion/lan/rename', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mac, name: String(name || '').trim() }),
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+                const cfg = NS.getConfig && NS.getConfig();
+                if (cfg && cfg.network_watchdog && data.device_names) {
+                    cfg.network_watchdog.device_names = { ...data.device_names };
+                }
+                NS.showStatus(data.name ? `✓ Device ${mac} named "${data.name}".` : `✓ Removed custom name for ${mac}.`, false);
+                NS.refreshLanDevices();
+            } else {
+                NS.showStatus('Rename failed: ' + (data.error || 'Unknown error'), true);
+            }
+        } catch (err) {
+            NS.showStatus('Rename error: ' + err, true);
+        }
+    };
+
+    window.companionRenameLanDevice = async function (mac) {
+        if (!mac) return;
+        const currentName = _lanDeviceCache[mac] || '';
+        if (typeof NS.promptModal === 'function') {
+            const result = await NS.promptModal({
+                title: 'Name LAN Device',
+                message: `Assign a friendly name for ${mac} (used in Proactive Companion alerts before IP & MAC).`,
+                value: currentName || '',
+                placeholder: 'e.g. TV Lab, Router, Phone',
+                confirmLabel: 'Save Name',
+                iconClass: 'fas fa-tag',
+            });
+            if (!result) return;
+            await window.companionSaveLanDeviceName(mac, result.value);
+        } else {
+            const val = window.prompt(`Friendly name for ${mac}:`, currentName || '');
+            if (val === null) return;
+            await window.companionSaveLanDeviceName(mac, val);
         }
     };
 

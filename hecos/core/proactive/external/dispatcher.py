@@ -277,7 +277,12 @@ def dispatch_external_notification(
                 _subj, msg_body, _is_html = apply_template(
                     tpl_id, subject, message, tpl_vars, target_channel=plat_low
                 )
-                send_kwargs: Dict[str, Any] = {"to": recipient.strip(), "text": msg_body, "platform": plat_low}
+                send_kwargs: Dict[str, Any] = {
+                    "to": recipient.strip(),
+                    "text": msg_body,
+                    "platform": plat_low,
+                    "skip_default_template": True,
+                }
                 if plat_low == "telegram" and eff_tg_bot:
                     send_kwargs["bot_name"] = eff_tg_bot
                 ts_send = time.monotonic()

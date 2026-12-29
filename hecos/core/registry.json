@@ -1475,6 +1475,7 @@
         "description": "Send and receive messages, photos, and documents via WhatsApp and Telegram.",
         "commands": {
             "check_connection": "Checks live connectivity and readiness of one or all messaging providers.",
+            "get_messaging_overview": "Returns a live summary table of all configured Mail accounts, Telegram bots, WhatsApp status, External destinations, sender overrides, Contacts, and Templates.",
             "list_accounts": "Lists all configured messaging providers, accounts, and active delivery methods.",
             "msg_command": "Slash command handler invoked via `/msg <target> <text>` or `/send <target> <text>`.",
             "register_pre_callback": "Registers an inbound message pre-callback interceptor.",

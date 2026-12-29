@@ -290,6 +290,12 @@ class CommandInterceptor:
             if plan_or_code is not None:
                 return plan_or_code
 
+            if cmd_verb.lower() in ("/messaging", "/messaging_overview", "/ext_status"):
+                from hecos.core.proactive.external.overview import build_messaging_overview
+                ov = build_messaging_overview()
+                AgentTracer.end_step(cmd_step, ok=True, summary="Messaging overview generated")
+                return True, ov["markdown"]
+
             from hecos.core.commands.executor import get_executor
             executor = get_executor()
 

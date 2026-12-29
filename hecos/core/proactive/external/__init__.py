@@ -12,6 +12,7 @@ from hecos.core.proactive.external.options import (
     list_external_options,
     migrate_legacy_notifications_toml,
 )
+from hecos.core.proactive.external.overview import build_messaging_overview
 from hecos.core.proactive.external.template_renderer import (
     apply_template,
     load_templates_store,
@@ -19,6 +20,7 @@ from hecos.core.proactive.external.template_renderer import (
 
 __all__ = [
     "apply_template",
+    "build_messaging_overview",
     "dispatch_external_notification",
     "extract_contact_channels",
     "get_plugin_tools",

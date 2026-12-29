@@ -1,216 +1,267 @@
-    <!-- ═══ TAB 4: EXTERNAL NOTIFICATIONS (DEDICATED) ═════════════════════ -->
+    <!-- ═══ TAB 4: EXTERNAL NOTIFICATIONS (DEDICATED, 4 SUB-TABS) ══════════ -->
     <div id="cmp-tab-pane-external" class="cmp-tab-pane" data-cmp-pane="external">
-      <div class="cmp-grid-2col" style="display:grid; grid-template-columns:1fr; gap:14px;">
 
-        <!-- 4A. Policy, AFK Routing & Module Readiness -->
-        <div class="cmp-card" id="cmp-ext-notif-section">
-          <div class="cmp-sec-head-row" style="flex-wrap:wrap; gap:8px;">
-            <div class="cmp-sec-title" style="margin-bottom:0;">
-              <i class="fas fa-paper-plane" style="color:#38bdf8;"></i>
-              <span>External Notifications Router</span>
-              {{ cmp_tip('Delivers events with the External (notifications_ext) channel enabled via Mail, Telegram, WhatsApp, or Address Book Contacts — with optional Templates rendering and AFK-only routing.') }}
+      <!-- Sub-tab Navigation Bar -->
+      <div class="cmp-ext-subtabs" role="tablist" aria-label="External Notifications Sections">
+        <button type="button" class="cmp-ext-subtab-btn is-active" data-ext-tab="overview" onclick="window.companionSwitchExtSubtab('overview')" role="tab" aria-selected="true">
+          <i class="fas fa-table-list"></i>
+          <span>Overview</span>
+        </button>
+        <button type="button" class="cmp-ext-subtab-btn" data-ext-tab="destinations" onclick="window.companionSwitchExtSubtab('destinations')" role="tab" aria-selected="false">
+          <i class="fas fa-address-book"></i>
+          <span>Destinations &amp; Senders</span>
+        </button>
+        <button type="button" class="cmp-ext-subtab-btn" data-ext-tab="rules" onclick="window.companionSwitchExtSubtab('rules')" role="tab" aria-selected="false">
+          <i class="fas fa-route"></i>
+          <span>Routed Rules</span>
+          <span class="cmp-tab-badge" id="cmp-ext-rules-count">0</span>
+        </button>
+        <button type="button" class="cmp-ext-subtab-btn" data-ext-tab="test" onclick="window.companionSwitchExtSubtab('test')" role="tab" aria-selected="false">
+          <i class="fas fa-vial"></i>
+          <span>Test</span>
+        </button>
+      </div>
+
+      <!-- ── SUB-TAB 1: OVERVIEW (Router Policy + Live Summary Table) ─────── -->
+      <div class="cmp-ext-subpane is-active" data-ext-pane="overview">
+        <div class="cmp-grid-2col" style="display:grid; grid-template-columns:1fr; gap:14px;">
+
+          <!-- Policy, AFK Routing & Module Readiness -->
+          <div class="cmp-card" id="cmp-ext-notif-section">
+            <div class="cmp-sec-head-row" style="flex-wrap:wrap; gap:8px;">
+              <div class="cmp-sec-title" style="margin-bottom:0;">
+                <i class="fas fa-paper-plane" style="color:#38bdf8;"></i>
+                <span>External Notifications Router</span>
+                {{ cmp_tip('Delivers events with the External (notifications_ext) channel enabled via Mail, Telegram, WhatsApp, or Address Book Contacts — with optional Templates rendering and AFK-only routing.') }}
+              </div>
+              <div id="cmp-ext-caps-badges" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;"></div>
             </div>
-            <div id="cmp-ext-caps-badges" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;"></div>
-          </div>
-          <p class="cmp-sec-desc" style="margin-top:6px;">
-            Central hub replacing the legacy Notification Center. Configure named destinations linked directly to <strong>Address Book Contacts</strong>, optional <strong>Templates</strong>, and <strong>Mail accounts</strong>, then route any Companion rule or Flow through the <code>External</code> channel pill.
-          </p>
-          <div class="cmp-toggle-row">
-            <div class="cmp-toggle-text">
-              <span class="cmp-toggle-title">Enable External Delivery Channel</span>
-              <span class="cmp-toggle-sub">Master switch for all outgoing Mail / Telegram / WhatsApp / Contact notifications.</span>
+            <p class="cmp-sec-desc" style="margin-top:6px;">
+              Central hub replacing the legacy Notification Center. Configure named destinations linked directly to <strong>Address Book Contacts</strong>, optional <strong>Templates</strong>, and <strong>Mail accounts</strong>, then route any Companion rule or Flow through the <code>External</code> channel pill.
+            </p>
+            <div class="cmp-toggle-row">
+              <div class="cmp-toggle-text">
+                <span class="cmp-toggle-title">Enable External Delivery Channel</span>
+                <span class="cmp-toggle-sub">Master switch for all outgoing Mail / Telegram / WhatsApp / Contact notifications.</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="cmp-ext-enabled" onchange="window.companionExtToggleChanged()">
+                <span class="slider"></span>
+              </label>
             </div>
-            <label class="switch">
-              <input type="checkbox" id="cmp-ext-enabled" onchange="window.companionExtToggleChanged()">
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="cmp-toggle-row">
-            <div class="cmp-toggle-text">
-              <span class="cmp-toggle-title">Forward Only When AFK</span>
-              <span class="cmp-toggle-sub">Skip external delivery while you are actively using the PC (avoids duplicate phone pings).</span>
+            <div class="cmp-toggle-row">
+              <div class="cmp-toggle-text">
+                <span class="cmp-toggle-title">Forward Only When AFK</span>
+                <span class="cmp-toggle-sub">Skip external delivery while you are actively using the PC (avoids duplicate phone pings).</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="cmp-ext-only-afk" onchange="window.companionExtToggleChanged()">
+                <span class="slider"></span>
+              </label>
             </div>
-            <label class="switch">
-              <input type="checkbox" id="cmp-ext-only-afk" onchange="window.companionExtToggleChanged()">
-              <span class="slider"></span>
-            </label>
-          </div>
-          <div class="cmp-toggle-row">
-            <div class="cmp-toggle-text">
-              <span class="cmp-toggle-title">Always Send Critical Alerts Even When Present</span>
-              <span class="cmp-toggle-sub">Security, backup failure, and critical events bypass the AFK-only filter.</span>
+            <div class="cmp-toggle-row">
+              <div class="cmp-toggle-text">
+                <span class="cmp-toggle-title">Always Send Critical Alerts Even When Present</span>
+                <span class="cmp-toggle-sub">Security, backup failure, and critical events bypass the AFK-only filter.</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="cmp-ext-allow-crit" onchange="window.companionExtToggleChanged()">
+                <span class="slider"></span>
+              </label>
             </div>
-            <label class="switch">
-              <input type="checkbox" id="cmp-ext-allow-crit" onchange="window.companionExtToggleChanged()">
-              <span class="slider"></span>
-            </label>
           </div>
+
+          <!-- Unified Messaging Overview (Auto Table) -->
+          <div class="cmp-card" id="cmp-ext-overview-card">
+            <div class="cmp-sec-head-row" style="flex-wrap:wrap; gap:8px;">
+              <div class="cmp-sec-title" style="margin-bottom:0;">
+                <i class="fas fa-table-list" style="color:#38bdf8;"></i>
+                <span>Messaging Overview (Senders &amp; Destinations)</span>
+                {{ cmp_tip('Live summary of all Mail accounts, Telegram bots, WhatsApp, External destinations, sender overrides, Contacts, and Templates. Also available via /messaging in chat.') }}
+              </div>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="window.HecosCompanionHub && window.HecosCompanionHub.refreshExternalOverview && window.HecosCompanionHub.refreshExternalOverview()">
+                <i class="fas fa-sync"></i> Refresh Table
+              </button>
+            </div>
+            <div id="cmp-ext-overview-body" style="margin-top:8px; font-size:0.79rem; color:var(--muted);">Loading live overview...</div>
+          </div>
+
         </div>
+      </div>
 
-        <!-- 4B. Named Destinations & Contacts Bridge -->
-        <div class="cmp-card">
-          <div class="cmp-sec-head-row" style="flex-wrap:wrap; gap:8px;">
-            <div class="cmp-sec-title" style="margin-bottom:0;">
-              <i class="fas fa-address-book" style="color:#f472b6;"></i>
-              <span>Named Destinations &amp; Contacts</span>
-              {{ cmp_tip('Saved destinations listed here are reusable across rules and Flows. Checked rows act as the default targets whenever a rule enables the External channel pill.') }}
+      <!-- ── SUB-TAB 2: DESTINATIONS & SENDERS ────────────────────────────── -->
+      <div class="cmp-ext-subpane" data-ext-pane="destinations">
+        <div class="cmp-grid-2col" style="display:grid; grid-template-columns:1fr; gap:14px;">
+
+          <!-- Named Destinations & Contacts Bridge -->
+          <div class="cmp-card">
+            <div class="cmp-sec-head-row" style="flex-wrap:wrap; gap:8px;">
+              <div class="cmp-sec-title" style="margin-bottom:0;">
+                <i class="fas fa-address-book" style="color:#f472b6;"></i>
+                <span>Named Destinations &amp; Contacts</span>
+                {{ cmp_tip('Saved destinations listed here are reusable across rules and Flows. Checked rows act as the default targets whenever a rule enables the External channel pill.') }}
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-sm btn-secondary" onclick="window.HecosCompanionHub && window.HecosCompanionHub.refreshExternalOptions && window.HecosCompanionHub.refreshExternalOptions()" title="Reload Contacts, Mail accounts, and Templates">
+                  <i class="fas fa-sync"></i> Refresh
+                </button>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionOpenAddressBook && window.companionOpenAddressBook('')" title="Open Address Book to add or edit contacts">
+                  <i class="fas fa-address-book"></i> Open Address Book
+                </button>
+              </div>
             </div>
-            <div style="display:flex; gap:6px;">
-              <button type="button" class="btn btn-sm btn-secondary" onclick="window.HecosCompanionHub && window.HecosCompanionHub.refreshExternalOptions && window.HecosCompanionHub.refreshExternalOptions()" title="Reload Contacts, Mail accounts, and Templates">
-                <i class="fas fa-sync"></i> Refresh
-              </button>
-              <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionOpenAddressBook && window.companionOpenAddressBook('')" title="Open Address Book to add or edit contacts">
-                <i class="fas fa-address-book"></i> Open Address Book
-              </button>
+
+            <p class="cmp-sec-desc" style="margin-top:4px; margin-bottom:0;">
+              Check the destinations you want as <strong>default</strong> for <code>External</code> alerts. Click <i class="fas fa-paper-plane"></i> on any row to test that single recipient.
+            </p>
+
+            <div id="cmp-ext-dest-list" class="cmp-ext-dest-list"></div>
+
+            <div class="cmp-ext-add-box" id="cmp-ext-add-box">
+              <div class="cmp-ext-add-head">
+                <span class="cmp-ext-add-title" id="cmp-ext-form-title"><i class="fas fa-plus-circle" style="color:#38bdf8;"></i> Add Destination</span>
+                <div class="cmp-ext-kind-tabs" role="tablist" aria-label="Destination Type">
+                  <button type="button" class="cmp-ext-kind-btn is-active" data-ext-kind="CONTACT" onclick="window.companionOnExtKindChange('CONTACT')">
+                    <i class="fas fa-address-book"></i> Contact
+                  </button>
+                  <button type="button" class="cmp-ext-kind-btn" data-ext-kind="MAIL" onclick="window.companionOnExtKindChange('MAIL')">
+                    <i class="fas fa-envelope"></i> Email
+                  </button>
+                  <button type="button" class="cmp-ext-kind-btn" data-ext-kind="MESSENGER_TG" onclick="window.companionOnExtKindChange('MESSENGER_TG')">
+                    <i class="fab fa-telegram"></i> Telegram
+                  </button>
+                  <button type="button" class="cmp-ext-kind-btn" data-ext-kind="MESSENGER_WA" onclick="window.companionOnExtKindChange('MESSENGER_WA')">
+                    <i class="fab fa-whatsapp"></i> WhatsApp
+                  </button>
+                </div>
+                <input type="hidden" id="cmp-ext-new-kind" value="CONTACT">
+                <input type="hidden" id="cmp-ext-edit-alias" value="">
+              </div>
+
+              <div id="cmp-ext-form-grid" class="cmp-ext-form-grid">
+                <div class="cmp-ext-field" id="cmp-ext-contact-field">
+                  <label for="cmp-ext-contact-pick">Address Book Contact</label>
+                  <select id="cmp-ext-contact-pick" class="config-input" onchange="window.companionOnExtContactChange && window.companionOnExtContactChange(this.value)">
+                    <option value="">Select Contact...</option>
+                  </select>
+                </div>
+
+                <div class="cmp-ext-field" id="cmp-ext-channel-field">
+                  <label for="cmp-ext-contact-channel">Preferred Channel</label>
+                  <select id="cmp-ext-contact-channel" class="config-input" onchange="window.companionOnExtContactChange && window.companionOnExtContactChange(document.getElementById('cmp-ext-contact-pick')?.value || '')">
+                    <option value="auto">Auto (Best)</option>
+                    <option value="telegram">Telegram</option>
+                    <option value="whatsapp">WhatsApp</option>
+                    <option value="email">Email</option>
+                    <option value="all">All Available</option>
+                  </select>
+                </div>
+
+                <div class="cmp-ext-field" id="cmp-ext-direct-field" style="display:none;">
+                  <label for="cmp-ext-new-value" id="cmp-ext-direct-label">Email Address</label>
+                  <input type="text" id="cmp-ext-new-value" class="config-input" placeholder="user@example.com">
+                </div>
+
+                <div class="cmp-ext-field">
+                  <label for="cmp-ext-new-name">Alias (optional)</label>
+                  <input type="text" id="cmp-ext-new-name" class="config-input" placeholder="e.g. admin_tg">
+                </div>
+
+                <div style="display:flex; gap:6px; align-items:flex-end;">
+                  <button type="button" id="cmp-ext-save-btn" class="btn btn-sm btn-primary cmp-ext-add-btn" onclick="window.companionAddExtDest()">
+                    <i class="fas fa-plus"></i> Add
+                  </button>
+                  <button type="button" id="cmp-ext-cancel-edit-btn" class="btn btn-sm btn-secondary cmp-ext-add-btn" style="display:none;" onclick="window.companionCancelEditExtDest()">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+
+              <div class="cmp-grid" style="margin-top:10px;" id="cmp-ext-sender-override-row">
+                <div class="cmp-ext-field" id="cmp-ext-dest-tg-sender-wrap">
+                  <label for="cmp-ext-dest-tg-bot">Telegram Sender Bot (override)</label>
+                  <select id="cmp-ext-dest-tg-bot" class="config-input">
+                    <option value="">Use Default Telegram Bot</option>
+                  </select>
+                </div>
+                <div class="cmp-ext-field" id="cmp-ext-dest-mail-sender-wrap">
+                  <label for="cmp-ext-dest-mail-acc">Mail Sender Account (override)</label>
+                  <select id="cmp-ext-dest-mail-acc" class="config-input">
+                    <option value="">Use Default Mail Account(s)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="cmp-ext-contact-preview" class="cmp-ext-preview-strip" style="display:none;"></div>
             </div>
           </div>
 
-          <p class="cmp-sec-desc" style="margin-top:4px; margin-bottom:0;">
-            Check the destinations you want as <strong>default</strong> for <code>External</code> alerts. Click <i class="fas fa-paper-plane"></i> on any row to test that single recipient.
-          </p>
-
-          <div id="cmp-ext-dest-list" class="cmp-ext-dest-list"></div>
-
-          <div class="cmp-ext-add-box" id="cmp-ext-add-box">
-            <div class="cmp-ext-add-head">
-              <span class="cmp-ext-add-title" id="cmp-ext-form-title"><i class="fas fa-plus-circle" style="color:#38bdf8;"></i> Add Destination</span>
-              <div class="cmp-ext-kind-tabs" role="tablist" aria-label="Destination Type">
-                <button type="button" class="cmp-ext-kind-btn is-active" data-ext-kind="CONTACT" onclick="window.companionOnExtKindChange('CONTACT')">
-                  <i class="fas fa-address-book"></i> Contact
+          <!-- Default Senders & Templates -->
+          <div class="cmp-card">
+            <div class="cmp-sec-head-row" style="flex-wrap:wrap; gap:8px;">
+              <div class="cmp-sec-title" style="margin-bottom:0;">
+                <i class="fas fa-paper-plane" style="color:#a78bfa;"></i>
+                <span>Default Senders &amp; Templates</span>
+                {{ cmp_tip('Default sender accounts and template applied when a destination does not specify its own override.') }}
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionOpenHubTab && window.companionOpenHubTab('messenger')" title="Open Messenger settings (Telegram bots & WhatsApp)">
+                  <i class="fas fa-comments"></i> Open Messenger
                 </button>
-                <button type="button" class="cmp-ext-kind-btn" data-ext-kind="MAIL" onclick="window.companionOnExtKindChange('MAIL')">
-                  <i class="fas fa-envelope"></i> Email
+                <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionOpenHubTab && window.companionOpenHubTab('mail')" title="Open Mail settings to configure SMTP accounts">
+                  <i class="fas fa-envelope"></i> Open Mail
                 </button>
-                <button type="button" class="cmp-ext-kind-btn" data-ext-kind="MESSENGER_TG" onclick="window.companionOnExtKindChange('MESSENGER_TG')">
-                  <i class="fab fa-telegram"></i> Telegram
-                </button>
-                <button type="button" class="cmp-ext-kind-btn" data-ext-kind="MESSENGER_WA" onclick="window.companionOnExtKindChange('MESSENGER_WA')">
-                  <i class="fab fa-whatsapp"></i> WhatsApp
+                <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionOpenHubTab && window.companionOpenHubTab('templates')" title="Open Templates manager">
+                  <i class="fas fa-file-alt"></i> Open Templates
                 </button>
               </div>
-              <input type="hidden" id="cmp-ext-new-kind" value="CONTACT">
-              <input type="hidden" id="cmp-ext-edit-alias" value="">
             </div>
-
-            <div id="cmp-ext-form-grid" class="cmp-ext-form-grid">
-              <div class="cmp-ext-field" id="cmp-ext-contact-field">
-                <label for="cmp-ext-contact-pick">Address Book Contact</label>
-                <select id="cmp-ext-contact-pick" class="config-input" onchange="window.companionOnExtContactChange && window.companionOnExtContactChange(this.value)">
-                  <option value="">Select Contact...</option>
-                </select>
-              </div>
-
-              <div class="cmp-ext-field" id="cmp-ext-channel-field">
-                <label for="cmp-ext-contact-channel">Preferred Channel</label>
-                <select id="cmp-ext-contact-channel" class="config-input" onchange="window.companionOnExtContactChange && window.companionOnExtContactChange(document.getElementById('cmp-ext-contact-pick')?.value || '')">
-                  <option value="auto">Auto (Best)</option>
-                  <option value="telegram">Telegram</option>
-                  <option value="whatsapp">WhatsApp</option>
-                  <option value="email">Email</option>
-                  <option value="all">All Available</option>
-                </select>
-              </div>
-
-              <div class="cmp-ext-field" id="cmp-ext-direct-field" style="display:none;">
-                <label for="cmp-ext-new-value" id="cmp-ext-direct-label">Email Address</label>
-                <input type="text" id="cmp-ext-new-value" class="config-input" placeholder="user@example.com">
-              </div>
-
+            <div class="cmp-grid" style="margin-top:10px;">
               <div class="cmp-ext-field">
-                <label for="cmp-ext-new-name">Alias (optional)</label>
-                <input type="text" id="cmp-ext-new-name" class="config-input" placeholder="e.g. admin_tg">
-              </div>
-
-              <div style="display:flex; gap:6px; align-items:flex-end;">
-                <button type="button" id="cmp-ext-save-btn" class="btn btn-sm btn-primary cmp-ext-add-btn" onclick="window.companionAddExtDest()">
-                  <i class="fas fa-plus"></i> Add
-                </button>
-                <button type="button" id="cmp-ext-cancel-edit-btn" class="btn btn-sm btn-secondary cmp-ext-add-btn" style="display:none;" onclick="window.companionCancelEditExtDest()">
-                  Cancel
-                </button>
-              </div>
-            </div>
-
-            <div class="cmp-grid" style="margin-top:10px;" id="cmp-ext-sender-override-row">
-              <div class="cmp-ext-field" id="cmp-ext-dest-tg-sender-wrap">
-                <label for="cmp-ext-dest-tg-bot">Telegram Sender Bot (override)</label>
-                <select id="cmp-ext-dest-tg-bot" class="config-input">
-                  <option value="">Use Default Telegram Bot</option>
+                <label for="cmp-ext-default-tg-bot">Default Telegram Bot Sender</label>
+                <select id="cmp-ext-default-tg-bot" class="config-input" onchange="window.companionExtToggleChanged()">
+                  <option value="">Auto / Primary Bot (Messenger default)</option>
                 </select>
+                <div id="cmp-ext-tg-hint" style="font-size:0.73rem; color:var(--muted); margin-top:2px;"></div>
               </div>
-              <div class="cmp-ext-field" id="cmp-ext-dest-mail-sender-wrap">
-                <label for="cmp-ext-dest-mail-acc">Mail Sender Account (override)</label>
-                <select id="cmp-ext-dest-mail-acc" class="config-input">
-                  <option value="">Use Default Mail Account(s)</option>
+              <div class="cmp-ext-field">
+                <label for="cmp-ext-default-tpl">Default Template (Templates Library)</label>
+                <select id="cmp-ext-default-tpl" class="config-input" onchange="window.companionExtToggleChanged()">
+                  <option value="">None (plain message)</option>
                 </select>
+                <div id="cmp-ext-tpl-hint" style="font-size:0.73rem; color:var(--muted); margin-top:2px;"></div>
+              </div>
+              <div class="cmp-ext-field" style="grid-column: 1 / -1;">
+                <label>Default Mail Sender Account(s)</label>
+                <div id="cmp-ext-mail-accounts" style="display:flex; flex-wrap:wrap; gap:6px; padding-top:4px;"></div>
               </div>
             </div>
-
-            <div id="cmp-ext-contact-preview" class="cmp-ext-preview-strip" style="display:none;"></div>
           </div>
+
         </div>
+      </div>
 
-        <!-- 4C. Default Senders & Templates -->
-        <div class="cmp-card">
-          <div class="cmp-sec-head-row" style="flex-wrap:wrap; gap:8px;">
-            <div class="cmp-sec-title" style="margin-bottom:0;">
-              <i class="fas fa-paper-plane" style="color:#a78bfa;"></i>
-              <span>Default Senders &amp; Templates</span>
-              {{ cmp_tip('Default sender accounts and template applied when a destination does not specify its own override.') }}
-            </div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionOpenHubTab && window.companionOpenHubTab('messenger')" title="Open Messenger settings (Telegram bots & WhatsApp)">
-                <i class="fas fa-comments"></i> Open Messenger
-              </button>
-              <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionOpenHubTab && window.companionOpenHubTab('mail')" title="Open Mail settings to configure SMTP accounts">
-                <i class="fas fa-envelope"></i> Open Mail
-              </button>
-              <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionOpenHubTab && window.companionOpenHubTab('templates')" title="Open Templates manager">
-                <i class="fas fa-file-alt"></i> Open Templates
-              </button>
-            </div>
-          </div>
-          <div class="cmp-grid" style="margin-top:10px;">
-            <div class="cmp-ext-field">
-              <label for="cmp-ext-default-tg-bot">Default Telegram Bot Sender</label>
-              <select id="cmp-ext-default-tg-bot" class="config-input" onchange="window.companionExtToggleChanged()">
-                <option value="">Auto / Primary Bot (Messenger default)</option>
-              </select>
-              <div id="cmp-ext-tg-hint" style="font-size:0.73rem; color:var(--muted); margin-top:2px;"></div>
-            </div>
-            <div class="cmp-ext-field">
-              <label for="cmp-ext-default-tpl">Default Template (Templates Library)</label>
-              <select id="cmp-ext-default-tpl" class="config-input" onchange="window.companionExtToggleChanged()">
-                <option value="">None (plain message)</option>
-              </select>
-              <div id="cmp-ext-tpl-hint" style="font-size:0.73rem; color:var(--muted); margin-top:2px;"></div>
-            </div>
-            <div class="cmp-ext-field" style="grid-column: 1 / -1;">
-              <label>Default Mail Sender Account(s)</label>
-              <div id="cmp-ext-mail-accounts" style="display:flex; flex-wrap:wrap; gap:6px; padding-top:4px;"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 4D. Rules Using External Channel -->
+      <!-- ── SUB-TAB 3: ROUTED RULES ──────────────────────────────────────── -->
+      <div class="cmp-ext-subpane" data-ext-pane="rules">
         <div class="cmp-card">
           <div class="cmp-sec-head-row">
             <div class="cmp-sec-title" style="margin-bottom:0;">
               <i class="fas fa-route" style="color:#34d399;"></i>
               <span>Rules Currently Routed to External</span>
-              <span class="cmp-tab-badge" id="cmp-ext-rules-count">0</span>
             </div>
           </div>
-          <div id="cmp-ext-active-rules" style="margin-top:8px; max-height:260px; overflow-y:auto;"></div>
+          <div id="cmp-ext-active-rules" style="margin-top:8px; max-height:520px; overflow-y:auto;"></div>
         </div>
+      </div>
 
-        <!-- 4E. Test Dispatch -->
+      <!-- ── SUB-TAB 4: TEST DISPATCH ─────────────────────────────────────── -->
+      <div class="cmp-ext-subpane" data-ext-pane="test">
         <div class="cmp-card">
           <div class="cmp-sec-title" style="margin-bottom:10px;">
             <i class="fas fa-vial" style="color:#fbbf24;"></i>
             <span>Send Test External Notification</span>
           </div>
-          <div style="display:grid; grid-template-columns: 1fr 1fr 180px; gap:8px; margin-bottom:8px;">
+          <div style="display:grid; grid-template-columns: 1fr 1fr 180px; gap:8px; margin-bottom:10px;">
             <input type="text" id="cmp-ext-test-subject" class="config-input" value="Hecos Proactive Companion Test" placeholder="Subject">
             <input type="text" id="cmp-ext-test-message" class="config-input" value="External notifications are properly connected!" placeholder="Test message body">
             <select id="cmp-ext-test-target" class="config-input" title="Send to all checked defaults or a single destination">
@@ -224,6 +275,6 @@
             <div id="cmp-ext-test-result" style="font-size:0.79rem; color:var(--muted);"></div>
           </div>
         </div>
-
       </div>
+
     </div>

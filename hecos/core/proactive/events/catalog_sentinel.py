@@ -116,11 +116,12 @@ SENTINEL_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
         "label_en": "Unknown LAN Device Detected (ARP)",
         "label_it": "Nuovo Dispositivo Sconosciuto sulla LAN (ARP)",
         "label_es": "Nuevo Dispositivo Desconocido en la LAN (ARP)",
-        "description": "Alerts immediately when an untrusted MAC address appears on the local network.",
+        "description": "Alerts immediately when an untrusted MAC address appears on the local network, leading with the device name when known (alias, UPnP/SSDP, DNS, or NetBIOS).",
+        "payload_fields": ["device_name", "ip", "mac", "hostname", "alias", "manufacturer", "name_source", "is_random_mac"],
         "templates": {
-            "it": "Avviso sicurezza {user}: nuovo dispositivo sconosciuto rilevato sulla rete locale ({ip} - {mac}).",
-            "en": "Security alert {user}: an unknown device was detected on your local network ({ip} - {mac}).",
-            "es": "Aviso de seguridad {user}: se detectó un dispositivo desconocido en la red local ({ip} - {mac}).",
+            "it": "Avviso sicurezza {user}: {device_name} si è collegato alla rete locale (IP {ip}, MAC {mac}).",
+            "en": "Security alert {user}: {device_name} joined your local network (IP {ip}, MAC {mac}).",
+            "es": "Aviso de seguridad {user}: {device_name} se unió a tu red local (IP {ip}, MAC {mac}).",
         },
     },
 

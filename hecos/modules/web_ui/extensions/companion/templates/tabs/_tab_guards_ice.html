@@ -118,9 +118,9 @@
 
               <div class="cmp-field full-span">
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                  <label style="margin:0;">Detected LAN Devices (ARP) {{ cmp_tip('Live devices detected on your local network by Sys Net Watchdog. Click Trust to allowlist a device in 1 click.') }}</label>
-                  <button type="button" class="btn btn-sm btn-secondary" onclick="window.HecosCompanionHub && window.HecosCompanionHub.refreshLanDevices && window.HecosCompanionHub.refreshLanDevices()" title="Refresh detected LAN ARP devices">
-                    <i class="fas fa-sync"></i> Refresh
+                  <label style="margin:0;">Detected LAN Devices (ARP) {{ cmp_tip('Live devices detected on your local network by Sys Net Watchdog. Auto-resolves UPnP/SSDP, DNS, and NetBIOS names locally; click Rename to set a custom label like "TV Lab", and Trust to allowlist.') }}</label>
+                  <button type="button" class="btn btn-sm btn-secondary" onclick="window.HecosCompanionHub && window.HecosCompanionHub.refreshLanDevices && window.HecosCompanionHub.refreshLanDevices({ refresh: true })" title="Refresh detected LAN ARP devices and re-probe device names">
+                    <i class="fas fa-sync"></i> Refresh Names
                   </button>
                 </div>
                 <div id="cmp-lan-devices-list" class="cmp-lan-devices-list">

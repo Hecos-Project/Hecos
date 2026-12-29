@@ -84,6 +84,63 @@
         } finally {
             _optsLoading = false;
         }
+        NS.refreshExternalOverview();
+    };
+
+    NS.refreshExternalOverview = async function () {
+        const bodyEl = document.getElementById('cmp-ext-overview-body');
+        if (!bodyEl) return;
+        try {
+            const res = await fetch('/api/ext/companion/external/overview');
+            const d = await res.json();
+            if (!res.ok || !d.ok) {
+                bodyEl.textContent = d.error || 'Could not load overview.';
+                return;
+            }
+            const pill = (txt, cls) => `<span class="cmp-ext-tag ${cls || ''}">${esc(txt)}</span>`;
+            const pillGroup = (arr) => `<div class="cmp-ov-pill-group">${arr.join('')}</div>`;
+            const senderRows = [];
+            (d.mail_accounts || []).forEach((m) => {
+                const flags = [];
+                if (m.is_default_external) flags.push(pill('External Default', 'is-default'));
+                if (m.is_active_mail) flags.push(pill('Mail Active', 'is-mail'));
+                senderRows.push(`<tr><td>${pill('Mail', 'is-mail')}</td><td><strong>${esc(m.name)}</strong></td><td><code>${esc(m.email || '-')}</code></td><td>${pillGroup(flags.length ? flags : [pill('Ready', '')])}</td></tr>`);
+            });
+            if (!(d.mail_accounts || []).length) senderRows.push(`<tr><td>${pill('Mail', 'is-mail')}</td><td colspan="3" style="color:var(--muted);">No SMTP accounts configured</td></tr>`);
+            (d.telegram_bots || []).forEach((b) => {
+                const flags = [pill(b.enabled ? 'Enabled' : 'Disabled', b.enabled ? 'is-telegram' : 'is-warn')];
+                if (b.is_primary) flags.push(pill('Primary', ''));
+                if (b.is_default_external) flags.push(pill('External Default', 'is-default'));
+                senderRows.push(`<tr><td>${pill('Telegram', 'is-telegram')}</td><td><strong>${esc(b.name)}</strong></td><td><code>${esc(b.default_chat_id || '-')}</code></td><td>${pillGroup(flags)}</td></tr>`);
+            });
+            const wa = d.whatsapp || {};
+            senderRows.push(`<tr><td>${pill('WhatsApp', 'is-whatsapp')}</td><td><strong>WhatsApp</strong></td><td><code>${esc(wa.default_recipient || '-')}</code></td><td>${pillGroup([pill(wa.enabled ? 'Enabled' : 'Disabled', wa.enabled ? 'is-whatsapp' : 'is-warn')])}</td></tr>`);
+
+            const destRows = (d.destinations || []).map((x) => {
+                const ov = x.sender_override || {};
+                const ovParts = [];
+                if (ov.telegram_bot) ovParts.push(pill(`TG: ${ov.telegram_bot}`, 'is-telegram'));
+                if (Array.isArray(ov.mail_accounts) && ov.mail_accounts.length) ovParts.push(pill(`Mail: ${ov.mail_accounts.join(', ')}`, 'is-mail'));
+                const resTxt = (x.resolved_uris || []).map((u) => `<code>${esc(u)}</code>`).join(', ') || '<span style="color:#f59e0b;">unresolved</span>';
+                return `<tr><td><code>${esc(x.alias)}</code></td><td>${esc(x.label || x.uri)}</td><td>${resTxt}</td><td>${x.is_default ? pill('Default', 'is-default') : '<span style="color:var(--muted);">—</span>'}</td><td>${ovParts.length ? pillGroup(ovParts) : '<span style="color:var(--muted);">Default</span>'}</td></tr>`;
+            });
+            const cs = d.contacts_summary || {};
+            const ts = d.templates_summary || {};
+            bodyEl.innerHTML = `
+                <div class="cmp-ov-section-title">Senders</div>
+                <div class="cmp-ov-table-wrap"><table class="cmp-ov-table"><thead><tr><th>Channel</th><th>Account / Bot</th><th>Address / Chat ID</th><th>Status</th></tr></thead><tbody>${senderRows.join('')}</tbody></table></div>
+                <div class="cmp-ov-section-title">External Destinations</div>
+                <div class="cmp-ov-table-wrap"><table class="cmp-ov-table"><thead><tr><th>Alias</th><th>Target</th><th>Resolved</th><th>Default</th><th>Sender Override</th></tr></thead><tbody>${destRows.join('') || '<tr><td colspan="5" style="color:var(--muted); text-align:center;">No destinations configured.</td></tr>'}</tbody></table></div>
+                <div class="cmp-ov-footer">
+                    <span>Contacts: <strong>${esc(cs.reachable ?? 0)}/${esc(cs.total ?? 0)}</strong> reachable (Email: ${esc(cs.with_email ?? 0)}, TG: ${esc(cs.with_telegram ?? 0)}, WA: ${esc(cs.with_whatsapp ?? 0)}, Phone: ${esc(cs.with_phone ?? 0)})</span>
+                    <span>•</span>
+                    <span>Templates: <strong>${esc(ts.total ?? 0)}</strong> (Default: <code>${esc(ts.default_template_name || 'None')}</code>)</span>
+                    <span>•</span>
+                    <span>Chat / CLI: <code>/messaging</code></span>
+                </div>`;
+        } catch (err) {
+            bodyEl.textContent = String(err);
+        }
     };
 
     function _renderCapabilityBadges() {
@@ -253,6 +310,7 @@
         if (tSel) _extState.default_template_id = String(tSel.value || '');
         if (tgSel) _extState.default_telegram_bot = String(tgSel.value || '');
         if (typeof window.companionSaveConfig === 'function') window.companionSaveConfig();
+        setTimeout(() => { if (NS.refreshExternalOverview) NS.refreshExternalOverview(); }, 350);
     }
 
     NS.ExternalState = {
@@ -261,6 +319,30 @@
         save: _syncAndSave,
         renderAndSave: () => { renderExternalUi(); _syncAndSave(); },
     };
+
+    window.companionSwitchExtSubtab = function (pane) {
+        const valid = new Set(['overview', 'destinations', 'rules', 'test']);
+        const target = valid.has(pane) ? pane : 'overview';
+        document.querySelectorAll('.cmp-ext-subtab-btn[data-ext-tab]').forEach((btn) => {
+            const on = btn.dataset.extTab === target;
+            btn.classList.toggle('is-active', on);
+            btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        document.querySelectorAll('.cmp-ext-subpane[data-ext-pane]').forEach((el) => {
+            el.classList.toggle('is-active', el.dataset.extPane === target);
+        });
+        try { sessionStorage.setItem('cmp_ext_subtab', target); } catch (_) {}
+        if (target === 'overview' && NS.refreshExternalOverview) {
+            NS.refreshExternalOverview();
+        }
+    };
+
+    try {
+        const _savedSub = sessionStorage.getItem('cmp_ext_subtab');
+        if (_savedSub && document.querySelector('.cmp-ext-subtab-btn[data-ext-tab]')) {
+            window.companionSwitchExtSubtab(_savedSub);
+        }
+    } catch (_) {}
 
     window.companionExtToggleChanged = _syncAndSave;
 

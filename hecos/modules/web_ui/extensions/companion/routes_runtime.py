@@ -130,15 +130,48 @@ def init_runtime_routes(app) -> None:
         try:
             eng = get_proactive_engine()
             wd = eng.get_sensor("sys_net_watchdog")
-            devices = wd.get_known_devices() if (wd and hasattr(wd, "get_known_devices")) else []
+            force_refresh = str(request.args.get("refresh") or "").strip().lower() in ("1", "true", "yes")
+            if wd and force_refresh and hasattr(wd, "refresh_device_names"):
+                devices = wd.refresh_device_names(force=True)
+            else:
+                devices = wd.get_known_devices() if (wd and hasattr(wd, "get_known_devices")) else []
             cfg = load_companion_config()
             return jsonify({
                 "ok": True,
                 "devices": devices,
                 "trusted_macs": cfg.network_watchdog.trusted_macs,
+                "device_names": cfg.network_watchdog.device_names,
             })
         except Exception as exc:
             logger.error(f"[Ext:Companion] GET lan/devices error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/lan/rename", methods=["POST"])
+    @login_required
+    def api_companion_lan_rename():
+        try:
+            data = request.get_json(silent=True) or {}
+            mac = str(data.get("mac") or "").strip().lower().replace("-", ":")
+            name = str(data.get("name") or "").strip()[:80]
+            if not mac:
+                return jsonify({"ok": False, "error": "Missing MAC address"}), 400
+            cfg = load_companion_config()
+            if name:
+                cfg.network_watchdog.device_names[mac] = name
+            else:
+                cfg.network_watchdog.device_names.pop(mac, None)
+            if not save_companion_config(cfg):
+                return jsonify({"ok": False, "error": "Failed saving device name"}), 500
+            eng = get_proactive_engine()
+            eng.sync_sensors_with_config(cfg)
+            return jsonify({
+                "ok": True,
+                "mac": mac,
+                "name": name,
+                "device_names": cfg.network_watchdog.device_names,
+            })
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST lan/rename error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
 
     @app.route("/api/ext/companion/lan/trust", methods=["POST"])
@@ -191,6 +224,16 @@ def init_runtime_routes(app) -> None:
             return jsonify({"ok": True, **list_external_options()})
         except Exception as exc:
             logger.error(f"[Ext:Companion] GET external/options error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/external/overview", methods=["GET"])
+    @login_required
+    def api_companion_external_overview():
+        try:
+            from hecos.core.proactive.external.overview import build_messaging_overview
+            return jsonify({"ok": True, **build_messaging_overview()})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] GET external/overview error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
 
     @app.route("/api/ext/companion/external/test", methods=["POST"])

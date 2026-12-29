@@ -39,6 +39,7 @@ def export_companion_pack(
     # Defensive scrub of any forbidden privacy keys
     data.pop("failover", None)
     data.pop("trusted_macs", None)
+    data.pop("device_names", None)
     data.pop("cloud_failover_unlocked", None)
     data.pop("allow_local_to_cloud_failover", None)
     return data
@@ -63,6 +64,7 @@ def import_companion_pack(
     candidate = dict(raw_data.get("pack") if isinstance(raw_data.get("pack"), dict) else raw_data)
     candidate.pop("failover", None)
     candidate.pop("trusted_macs", None)
+    candidate.pop("device_names", None)
     candidate.pop("cloud_failover_unlocked", None)
     candidate.pop("allow_local_to_cloud_failover", None)
     candidate["is_builtin"] = False

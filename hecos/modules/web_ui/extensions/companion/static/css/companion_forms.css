@@ -19,9 +19,74 @@
     justify-content: space-between;
     gap: 10px;
     font-size: 0.8rem;
-    padding: 4px 6px;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.025);
+    padding: 6px 8px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.cmp-lan-dev-row:nth-child(even) {
+    background: rgba(255, 255, 255, 0.055);
+}
+
+.cmp-lan-dev-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.cmp-lan-dev-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.cmp-lan-dev-name {
+    color: var(--text, #f8fafc);
+    font-weight: 700;
+}
+
+.cmp-lan-dev-meta {
+    font-size: 0.74rem;
+    color: var(--muted, #94a3b8);
+}
+
+.cmp-lan-dev-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.cmp-lan-btn {
+    padding: 2px 7px;
+    font-size: 0.73rem;
+}
+
+.cmp-lan-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 600;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: #cbd5e1;
+}
+
+.cmp-lan-badge.is-src {
+    border-color: rgba(56, 189, 248, 0.35);
+    background: rgba(56, 189, 248, 0.14);
+    color: #7dd3fc;
+}
+
+.cmp-lan-badge.is-rand {
+    border-color: rgba(245, 158, 11, 0.38);
+    background: rgba(245, 158, 11, 0.14);
+    color: #fcd34d;
 }
 
 /* Address Book Emergency (ICE) Bridge inside Companion Hub */

@@ -217,6 +217,9 @@
                 check_proxy_vpn: getChk('cmp-wd-proxy', true),
                 check_public_ip: getChk('cmp-wd-ip', true),
                 trusted_macs: trustedMacs,
+                device_names: (_cmpConfig && _cmpConfig.network_watchdog && _cmpConfig.network_watchdog.device_names)
+                    ? { ..._cmpConfig.network_watchdog.device_names }
+                    : {},
             },
             external_notifications: (typeof NS.getExternalConfig === 'function')
                 ? NS.getExternalConfig()
