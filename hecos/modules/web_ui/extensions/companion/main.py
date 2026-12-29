@@ -224,12 +224,14 @@ def init_routes(app, root_dir: str = None):
             logger.error(f"[Ext:Companion] POST toggle error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
 
-    # Mount modular runtime, presets, and dynamic events routes
+    # Mount modular runtime, presets, dynamic events, and loopback OS tray routes
     from hecos.modules.web_ui.extensions.companion.routes_runtime import init_runtime_routes
     from hecos.modules.web_ui.extensions.companion.routes_presets import init_preset_routes
     from hecos.modules.web_ui.extensions.companion.routes_events import init_event_routes
+    from hecos.modules.web_ui.extensions.companion.routes_tray import init_tray_routes
     init_runtime_routes(app)
     init_preset_routes(app)
     init_event_routes(app)
+    init_tray_routes(app)
 
     logger.info("[Ext:Companion] Proactive Companion routes and Central Hub panel mounted.")

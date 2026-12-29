@@ -188,7 +188,7 @@
     <div style="border-top: 1px solid var(--border); margin-top: 16px; padding-top: 16px;">
       <div style="font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
         <span style="display:flex; align-items:center; gap:8px;">
-          <i class="fas fa-bolt" style="color:var(--accent);"></i> Startup & Speed Optimization
+          <i class="fas fa-gauge-high" style="color:#fb923c;"></i> Startup &amp; Speed Optimization
           <span id="ollama-live-badge" style="font-size:10px; font-weight:600; padding:2px 8px; border-radius:12px; background:rgba(255,255,255,0.06); color:var(--text-muted); display:inline-flex; align-items:center; gap:4px;">
             <i class="fas fa-circle" style="font-size:7px;"></i> Checking...
           </span>
@@ -201,7 +201,7 @@
             <i class="fas fa-stop" style="font-size:10px;"></i> Stop Server Now
           </button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="triggerOllamaWarmup()" id="btn-ollama-warmup" style="font-size:11px; padding:3px 10px; height:auto; display:inline-flex; align-items:center; gap:6px;">
-            <i class="fas fa-bolt" style="font-size:10px;"></i> Preload Model Now
+            <i class="fas fa-fire" style="font-size:10px; color:#fb923c;"></i> Preload Model Now
           </button>
         </div>
       </div>
@@ -324,17 +324,17 @@
             <span class="tooltip-icon" title="The engine will always use this profile, regardless of current VRAM state. Useful when you want a predictable context size without automatic switching.">ⓘ</span>
           </label>
           <select id="adaptive-ctx-profile" style="width:100%; max-width:360px; margin-bottom:10px;">
-            <option value="HIGH_POWER">🚀 HIGH_POWER  — 65 536 tokens  (~49K words)</option>
-            <option value="BALANCED">⚖️  BALANCED    — 40 960 tokens  (~30K words)</option>
-            <option value="ECONOMY">💡  ECONOMY     — 24 576 tokens  (~18K words)</option>
-            <option value="MINIMAL">🔋  MINIMAL     — 16 384 tokens  (~12K words)</option>
+            <option value="HIGH_POWER">HIGH_POWER — 65 536 tokens (~49K words)</option>
+            <option value="BALANCED">BALANCED — 40 960 tokens (~30K words)</option>
+            <option value="ECONOMY">ECONOMY — 24 576 tokens (~18K words)</option>
+            <option value="MINIMAL">MINIMAL — 16 384 tokens (~12K words)</option>
           </select>
           <!-- Profile descriptions -->
           <div style="font-size:11px; color:var(--text-muted); line-height:1.8; padding: 8px 10px; background:rgba(255,255,255,0.03); border-radius:6px;">
-            <div><span style="font-weight:700; color:var(--accent);">🚀 HIGH_POWER</span> — &ge;80% VRAM free. LLM running alone, maximum context. Best for coding / long documents.</div>
-            <div><span style="font-weight:700; color:#22c55e;">⚖️  BALANCED</span>  — &ge;50% VRAM free. LLM + TTS or light background services. Recommended for everyday use.</div>
-            <div><span style="font-weight:700; color:#f59e0b;">💡  ECONOMY</span>   — &ge;25% VRAM free. LLM + TTS + image generation (Flux/ComfyUI/SwarmUI) active.</div>
-            <div><span style="font-weight:700; color:#ef4444;">🔋  MINIMAL</span>   — &ge;0% VRAM free. All services active, very low headroom. Use only if other profiles fail.</div>
+            <div><span style="font-weight:700; color:#38bdf8;"><i class="fas fa-rocket" style="color:#fb923c;width:14px;"></i> HIGH_POWER</span> — &ge;80% VRAM free. LLM running alone, maximum context. Best for coding / long documents.</div>
+            <div><span style="font-weight:700; color:#34d399;"><i class="fas fa-scale-balanced" style="color:#34d399;width:14px;"></i> BALANCED</span> — &ge;50% VRAM free. LLM + TTS or light background services. Recommended for everyday use.</div>
+            <div><span style="font-weight:700; color:#fbbf24;"><i class="fas fa-lightbulb" style="color:#fbbf24;width:14px;"></i> ECONOMY</span> — &ge;25% VRAM free. LLM + TTS + image generation (Flux/ComfyUI/SwarmUI) active.</div>
+            <div><span style="font-weight:700; color:#f87171;"><i class="fas fa-battery-quarter" style="color:#f87171;width:14px;"></i> MINIMAL</span> — &ge;0% VRAM free. All services active, very low headroom. Use only if other profiles fail.</div>
           </div>
         </div>
       </div>

@@ -54,6 +54,7 @@ class ProactiveEngine:
         self._startup_announced: bool = False
         self._shutdown_announced: bool = False
         self._ext_listener_registered: bool = False
+        self._tray_listener_registered: bool = False
         self._stats = {"received": 0, "delivered": 0, "suppressed": 0, "errors": 0}
 
     @property
@@ -79,6 +80,10 @@ class ProactiveEngine:
                 from hecos.core.proactive.external_dispatcher import dispatch_external_notification
                 self._outbox.register_external_notification_listener(dispatch_external_notification)
                 self._ext_listener_registered = True
+            if not self._tray_listener_registered:
+                from hecos.core.proactive.tray_queue import enqueue_tray_notification
+                self._outbox.register_tray_listener(enqueue_tray_notification)
+                self._tray_listener_registered = True
             if not self._started:
                 event_bus.subscribe("*", self._on_bus_event)
                 self._started = True

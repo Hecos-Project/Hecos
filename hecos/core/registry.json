@@ -1113,7 +1113,7 @@
                 ],
                 "description": "Generates an AI image from a text description",
                 "example": "/img photorealistic photo of a cat on Mars",
-                "icon": "ðŸ–¼ï¸",
+                "icon": "fas fa-image",
                 "id": "img",
                 "manifest_version": "1",
                 "method": "generate_image",
@@ -1509,7 +1509,7 @@
         "routing_instructions": "QUICK_LINKS CONTROL RULE: When the user asks to list, save/pin, add, delete/remove, or open a Quick Link / bookmark (e.g. 'salva google.it nei quick links', 'aggiungi un link rapido', 'apri il link docs', 'mostra i miei link salvati', 'togli il link google'), ALWAYS call `QUICK_LINKS__list_links`, `QUICK_LINKS__add_link`, `QUICK_LINKS__remove_link`, or `QUICK_LINKS__open_link`. Never claim a link was added, deleted, or opened without actually invoking the corresponding `QUICK_LINKS__*` tool.",
         "is_class_based": true,
         "is_lazy": true,
-        "icon": "⚡",
+        "icon": "fas fa-link",
         "category": "PLUGINS",
         "module_type": "hpm",
         "slash_commands": [

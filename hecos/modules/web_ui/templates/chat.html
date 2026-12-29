@@ -109,10 +109,10 @@
   <script src="/static/js/chat_extensions.js"></script>
   <script src="/static/vendor/marked.min.js"></script>
   {% if mermaid_enabled %}
-  <link rel="stylesheet" href="/assets/vendor/mermaid/hecos_mermaid.css?v={{ version }}&t=20261208_mm6">
+  <link rel="stylesheet" href="/assets/vendor/mermaid/hecos_mermaid.css?v={{ version }}&t=20261229_mm7">
   <script>window.HECOS_MERMAID_AVAILABLE = true;</script>
   <script src="/assets/vendor/mermaid/mermaid.min.js?v=11.17.2"></script>
-  <script src="/assets/vendor/mermaid/hecos_mermaid.js?v={{ version }}&t=20261208_mm6"></script>
+  <script src="/assets/vendor/mermaid/hecos_mermaid.js?v={{ version }}&t=20261229_mm7"></script>
   {% else %}
   <script>window.HECOS_MERMAID_AVAILABLE = false;</script>
   {% endif %}
@@ -250,7 +250,8 @@
   <script defer src="/ext/companion/static/js/companion_chat_hook.js?v={{ version }}&t=20261222_chsync1"></script>
   <!-- HDCS Command Palette (self-contained, no ES modules) -->
   <link rel="stylesheet" href="/assets/css/cmd_palette.css?v={{ version }}">
-  <script src="/static/js/commands/hecos_cmd_palette.js?v={{ version }}&t=20261229_hdcs3"></script>
+  <script src="/static/js/hecos_icon_map.js?v={{ version }}&t=20261229_ssot1"></script>
+  <script src="/static/js/commands/hecos_cmd_palette.js?v={{ version }}&t=20261229_ssot1"></script>
 
   <!-- ⚡ Preset Manager -->
   <link rel="stylesheet" href="/static/css/global_presets.css?v={{ version }}&t=20261216_split1">

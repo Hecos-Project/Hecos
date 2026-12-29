@@ -15,7 +15,7 @@
 
   <!-- PYTHON SANDBOX -->
   <div class="card">
-    <div class="card-title"><i class="fas fa-bolt"></i> Python Sandbox</div>
+    <div class="card-title"><i class="fas fa-code" style="color:#38bdf8;"></i> Python Sandbox</div>
     <p style="font-size:12px; color:var(--muted); margin-bottom:14px;">{{ t('webui_executor_sandbox_desc') or 'The Sandbox executes Python code in a strict AST security jail. Network and filesystem access are blocked inside the sandbox.' }}</p>
     <div class="field">
       <label>{{ t('webui_executor_timeout') or 'Execution Timeout (seconds)' }}</label>
@@ -27,7 +27,7 @@
 
   <!-- SHELL COMMANDS -->
   <div class="card">
-    <div class="card-title"><i class="fas fa-bolt"></i> Shell Command Execution</div>
+    <div class="card-title"><i class="fas fa-terminal" style="color:#00f3ff;"></i> Shell Command Execution</div>
     <div class="toggle-row">
       <div class="toggle-info">{{ t('webui_executor_shell_enable') or 'Allow Shell Commands (cmd / bash)' }}</div>
       <label class="switch"><input type="checkbox" id="executor-shell-enabled" onchange="savePluginKey('EXECUTOR','enable_shell_commands',this.checked)"><span class="slider"></span></label>
@@ -42,7 +42,7 @@
 
   <!-- FILE MANAGER (EXECUTOR) -->
   <div class="card">
-    <div class="card-title"><i class="fas fa-bolt"></i> Executor (AI File Manager)</div>
+    <div class="card-title"><i class="fas fa-folder-open" style="color:#fbbf24;"></i> Executor (AI File Manager)</div>
     <p style="font-size:12px; color:var(--muted); margin-bottom:14px;">{{ t('webui_executor_fm_desc') or 'Configure safety boundaries for internal AI file read/write operations (this is not the Drive UI).' }}</p>
     <div class="field">
       <label>{{ t('webui_executor_max_read_lines') or 'Max Lines to Read per Request' }}</label>

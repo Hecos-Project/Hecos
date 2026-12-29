@@ -312,6 +312,9 @@
     }
 
     function _renderIconHtml(icon, fallbackCls) {
+        if (window.HecosIconMap && typeof window.HecosIconMap.render === 'function') {
+            return window.HecosIconMap.render(icon, fallbackCls);
+        }
         const fb = fallbackCls || 'fas fa-terminal';
         const wrap = (cls) => `<i class="${_escHtml(cls)}" style="color:${_colorForFa(cls)};" aria-hidden="true"></i>`;
         const raw = String(icon || '').trim();

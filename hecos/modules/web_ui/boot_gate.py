@@ -372,17 +372,27 @@ _BOOT_HTML = r"""<!DOCTYPE html>
             setTimeout(() => {
               shellEl.classList.add('launching');
               setTimeout(() => {
-                window.location.reload();
+                // Use GET navigation (`replace`) instead of `reload()` so a POST form (e.g. /login)
+                // never triggers "Confirm Form Resubmission" or gets stuck.
+                window.location.replace(window.location.href);
               }, 200);
             }, 220);
           }
         } catch (_err) {
           // Server still binding or transient step — next poll will catch up
+        } finally {
+          inFlight = false;
         }
       }
 
-      const pollId = setInterval(pollBoot, 250);
-      pollBoot();
+      let inFlight = false;
+      function tickBoot() {
+        if (transitioning || inFlight) return;
+        inFlight = true;
+        pollBoot();
+      }
+      const pollId = setInterval(tickBoot, 300);
+      tickBoot();
     })();
   </script>
 </body>
@@ -525,20 +535,55 @@ class BootGateWSGI:
             "/hecos/status",
             "/static/",
             "/assets/",
+            "/drive_static/",
+            "/editor_static/",
             "/ext/",
             "/hpm_plugin/",
             "/hpm/",
             "/snapshots/",
-        ))
+        )) or path.startswith(("/drive/api/", "/flows/api/", "/coder/api/", "/builder/api/"))
         accept = (environ.get("HTTP_ACCEPT") or "").lower()
+        sec_fetch_dest = (environ.get("HTTP_SEC_FETCH_DEST") or "").lower()
+        sec_fetch_mode = (environ.get("HTTP_SEC_FETCH_MODE") or "").lower()
+        xhr = (environ.get("HTTP_X_REQUESTED_WITH") or "").lower() == "xmlhttprequest"
+
+        # Any real browser document navigation (including GET/HEAD to /drive, /flows, /editor,
+        # tab restores with Accept: */*, and POST form submissions such as POST /login!)
+        # must receive the animated Boot Splash so the user is never stuck on plain-text "Service Booting".
+        is_browser_document = (
+            sec_fetch_dest in ("document", "iframe")
+            or sec_fetch_mode == "navigate"
+        )
+        is_non_doc_fetch = (
+            (sec_fetch_dest and sec_fetch_dest not in ("document", "iframe"))
+            or (sec_fetch_mode and sec_fetch_mode != "navigate")
+        )
+        known_pages = (
+            "/", "/chat", "/home", "/login", "/hecos/config/ui", "/hecos/logs",
+            "/workspace", "/search", "/drive", "/drive/", "/flows", "/flows/",
+            "/editor", "/coder", "/builder", "/dashboard", "/docs",
+        )
         is_page_nav = (
-            method in ("GET", "HEAD")
+            not xhr
             and not is_asset_or_api
             and (
-                path in ("/", "/chat", "/home", "/login", "/hecos/config/ui", "/hecos/logs", "/workspace", "/search")
-                or "text/html" in accept
+                (is_browser_document and method in ("GET", "HEAD", "POST"))
+                or (
+                    not is_non_doc_fetch
+                    and method in ("GET", "HEAD")
+                    and (
+                        path in known_pages
+                        or path.startswith(("/drive/", "/flows/", "/editor/"))
+                        or "text/html" in accept
+                        or (not accept or accept.strip() == "*/*")
+                    )
+                )
             )
         )
+
+        # Also handle browser form POST /login even if a browser omits Sec-Fetch-* headers
+        if not is_page_nav and not xhr and not is_asset_or_api and not is_non_doc_fetch and method == "POST" and "text/html" in accept:
+            is_page_nav = True
 
         if is_page_nav:
             body = _BOOT_HTML.encode("utf-8")

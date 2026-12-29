@@ -173,7 +173,7 @@
                                 Downscale) for full detail, or cap pixels if you prefer lower latency and VRAM usage.',
                                 'AI Vision Max Resolution') }}</label>
                             <select id="vision-max-res" class="config-input">
-                                <option value="0" selected>🔥 Native / Maximum (No Downscale — Best Detail)</option>
+                                <option value="0" selected>Native / Maximum (No Downscale — Best Detail)</option>
                                 <option value="2048">2048 px (Ultra HD)</option>
                                 <option value="1536">1536 px (Very High Detail)</option>
                                 <option value="1024">1024 px (Full Detail Cap)</option>
@@ -250,12 +250,12 @@
                             'Inspector Mode & Privacy Boundary') }}</label>
                         <select id="vision-bridge-mode" class="config-input"
                             onchange="window._applyVisionModeVisibility(this.value)">
-                            <option value="active_model">🎯 Use Active Chat Model (Default)</option>
-                            <option value="local_ollama">🖥️ Local Offline Only (Ollama — No Cloud)</option>
-                            <option value="cloud">☁️ Cloud Inspector (Gemini / OpenAI)</option>
-                            <option value="auto" selected>⚡ Auto (Local first; Cloud fallback only if enabled below)
+                            <option value="active_model">Use Active Chat Model (Default)</option>
+                            <option value="local_ollama">Local Offline Only (Ollama — No Cloud)</option>
+                            <option value="cloud">Cloud Inspector (Gemini / OpenAI)</option>
+                            <option value="auto" selected>Auto (Local first; Cloud fallback only if enabled below)
                             </option>
-                            <option value="disabled">❌ Disabled (Only models with native vision weights can see)
+                            <option value="disabled">Disabled (Only models with native vision weights can see)
                             </option>
                         </select>
                         <div class="field-help" style="font-size:11px; color:var(--muted); margin-top:4px;">
