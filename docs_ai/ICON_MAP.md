@@ -15,6 +15,10 @@ Single source of truth for semantic icons across **Hecos Web UI** (FontAwesome 6
 | **Image Generation / SwarmUI** | `fas fa-image` / `fas fa-images` | `🖼` | SwarmUI & image gallery |
 | **Flows / Logic Branching** | `fas fa-diagram-project` / `fas fa-code-branch` | `🔀` | Flows canvas & `Logic & Blocks` |
 | **External Notifications** | `fas fa-paper-plane` | `✉` | Companion `notifications_ext` (Mail/Telegram/WhatsApp) |
+| **Proactive Companion / Messages** | `hecos-brand-glyph` | `◉` | Official Hecos Companion glyph (Hub, topbar pill, chat bubbles, toolbar toggle) |
+| **Direct Commands (HDCS)** | `fas fa-terminal` | `⌨` | Slash commands, palette, tester (do **not** use `fa-bolt` / `⚡`) |
+| **Recent Commands / History** | `fas fa-clock-rotate-left` | `↺` | HDCS recent history |
+| **Reminders / Calendar Alarms** | `fas fa-bell` | `🔔` | Time-based reminders (distinct from Proactive Companion) |
 | **Contacts / Address Book** | `fas fa-address-book` | `📒` | HPM Contacts bridge |
 | **Templates** | `fas fa-file-alt` | `📄` | HPM Templates library |
 | **Settings / Config** | `fas fa-sliders` / `fas fa-cog` | `⚙` | Settings & tuning panels |

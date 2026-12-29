@@ -1665,13 +1665,17 @@
         "slash_commands": []
     },
     "SYS_NET": {
-        "description": "Advanced network tools: public IP check, local IPv4/DNS/gateway info, proxy status, ping, traceroute, LAN ARP scan, and internet speed test.",
+        "description": "Advanced network tools: public IP check, local IPv4/DNS/gateway info, proxy status, ping, traceroute, LAN ARP scan with device names/trust management, and internet speed test.",
         "commands": {
             "get_public_ip": "Get current public outbound IPv4/IPv6 address.",
             "get_network_info": "Get local network adapter IPv4, Subnet, Gateway, and DNS servers.",
             "get_proxy_status": "Check Hecos proxy configuration status and live outgoing IP.",
             "ping_test": "Ping a target domain or IP address.",
             "scan_local_network": "Run an ARP scan to list active devices on the local LAN.",
+            "list_lan_known_devices": "List LAN devices tracked by ARP guard with names, IP, MAC, and trusted status.",
+            "trust_lan_device": "Mark a LAN device as trusted by name, IP, or MAC (persisted in companion.yaml).",
+            "untrust_lan_device": "Remove a LAN device from the trusted allowlist by name, IP, or MAC.",
+            "rename_lan_device": "Assign or clear a friendly alias for a LAN device.",
             "traceroute": "Trace network hops and latency to a host.",
             "check_internet_speed": "Run an internet download/upload speed test.",
             "set_dns_servers": "Set primary and secondary IPv4 DNS servers (requires Admin).",
@@ -1679,7 +1683,7 @@
         },
         "status": "ONLINE (DORMANT)",
         "example": "",
-        "routing_instructions": "When the user asks for their public IP, local IP/DNS/gateway, proxy status, ping, LAN devices, or internet speed, invoke SYS_NET tools or emit the direct command (/ip, /net_info, /proxy_status, /ping <host>, /lan_scan, /speedtest) on its own line.",
+        "routing_instructions": "When the user asks for their public IP, local IP/DNS/gateway, proxy status, ping, LAN devices, trusting/untrusting/renaming a LAN device (e.g. 'trust TV Lab', 'fai in modo che TV Lab venga riconosciuto come trusted', 'rinomina 192.168.1.6 TV Lab'), or internet speed, invoke SYS_NET tools or emit the direct command (/ip, /net_info, /proxy_status, /ping <host>, /lan_scan, /lan_devices, /lan_trust <name|ip|mac>, /lan_untrust <name|ip|mac>, /lan_rename <target> <name>, /speedtest) on its own line.",
         "is_class_based": true,
         "is_lazy": true,
         "icon": "🌐",
@@ -1796,7 +1800,7 @@
                 "description": "Measure current internet download/upload speed.",
                 "usage": "/speedtest",
                 "example": "/speedtest",
-                "icon": "🚀",
+                "icon": "fas fa-gauge-high",
                 "category": "PLUGINS",
                 "plugin_tag": "SYS_NET",
                 "method": "slash_speedtest",
@@ -1805,6 +1809,87 @@
                 },
                 "requires_auth": "any",
                 "requires_args": false,
+                "output_target": "chat"
+            },
+            {
+                "id": "lan_devices",
+                "aliases": [
+                    "/lan_devices",
+                    "/dispositivi_lan"
+                ],
+                "description": "List detected LAN devices with name, IP, MAC, and trusted status.",
+                "usage": "/lan_devices",
+                "example": "/lan_devices",
+                "icon": "fas fa-network-wired",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_lan_devices",
+                "args_schema": {
+                    "raw_args": "str?"
+                },
+                "requires_auth": "any",
+                "requires_args": false,
+                "output_target": "chat"
+            },
+            {
+                "id": "lan_trust",
+                "aliases": [
+                    "/lan_trust",
+                    "/trust_device",
+                    "/lan_allow"
+                ],
+                "description": "Mark a LAN device as trusted (allowlisted) by name, IP, or MAC. Optional alias with 'as <name>'.",
+                "usage": "/lan_trust <name|ip|mac> [as <alias>]",
+                "example": "/lan_trust TV Lab",
+                "icon": "fas fa-shield-halved",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_lan_trust",
+                "args_schema": {
+                    "raw_args": "str"
+                },
+                "requires_auth": "any",
+                "requires_args": true,
+                "output_target": "chat"
+            },
+            {
+                "id": "lan_untrust",
+                "aliases": [
+                    "/lan_untrust",
+                    "/untrust_device"
+                ],
+                "description": "Remove a LAN device from the trusted allowlist by name, IP, or MAC.",
+                "usage": "/lan_untrust <name|ip|mac>",
+                "example": "/lan_untrust TV Lab",
+                "icon": "fas fa-shield",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_lan_untrust",
+                "args_schema": {
+                    "raw_args": "str"
+                },
+                "requires_auth": "any",
+                "requires_args": true,
+                "output_target": "chat"
+            },
+            {
+                "id": "lan_rename",
+                "aliases": [
+                    "/lan_rename",
+                    "/rename_device"
+                ],
+                "description": "Assign a friendly alias to a LAN device (e.g. /lan_rename 192.168.1.6 TV Lab).",
+                "usage": "/lan_rename <ip|mac|old_name> <new_name>",
+                "example": "/lan_rename 192.168.1.6 TV Lab",
+                "icon": "fas fa-tag",
+                "category": "PLUGINS",
+                "plugin_tag": "SYS_NET",
+                "method": "slash_lan_rename",
+                "args_schema": {
+                    "raw_args": "str"
+                },
+                "requires_auth": "any",
+                "requires_args": true,
                 "output_target": "chat"
             }
         ]

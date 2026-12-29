@@ -102,7 +102,7 @@
       <div class="hdcs-test-row">
         <input type="text" id="hdcs-test-input" class="config-input" style="flex:1; min-width:200px; font-family:'JetBrains Mono',monospace; font-size:12.5px;" placeholder="/help" onkeydown="if(event.key==='Enter') HDCS_Panel.runTestCommand()">
         <button type="button" class="btn btn-primary btn-sm" id="hdcs-test-run-btn" onclick="HDCS_Panel.runTestCommand()">
-          <i class="fas fa-bolt"></i> Run
+          <i class="fas fa-play"></i> Run
         </button>
       </div>
       <div id="hdcs-test-output" class="hdcs-test-output" style="display:none;"></div>
@@ -122,6 +122,16 @@
       </button>
     </div>
 
+    <div id="hdcs-recent-bar" style="display:none; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:rgba(245,158,11,0.06);">
+      <span style="font-size:11px; font-weight:700; color:#f59e0b; text-transform:uppercase; letter-spacing:.04em; display:inline-flex; align-items:center; gap:5px;">
+        <i class="fas fa-clock-rotate-left"></i> Recent
+      </span>
+      <div id="hdcs-recent-list" style="display:flex; gap:6px; flex-wrap:wrap; flex:1;"></div>
+      <button type="button" class="hdcs-mini-btn" onclick="HDCS_Panel.clearRecents()" title="Clear recent commands">
+        <i class="fas fa-trash"></i> Clear
+      </button>
+    </div>
+
     <div id="hdcs-cat-bar" class="hdcs-cat-bar"></div>
     <div id="hdcs-cmd-list" class="hdcs-cmd-list">
       <div class="hdcs-empty"><i class="fas fa-spinner fa-spin"></i> Loading commands...</div>
@@ -134,4 +144,4 @@
   </div>
 </div>
 
-<script src="/static/js/hdcs_panel.js?v=20261219_hdcs1"></script>
+<script src="/static/js/hdcs_panel.js?v=20261229_hdcs3"></script>

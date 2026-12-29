@@ -126,13 +126,217 @@
         });
     }
 
-    // Sanitize icon: if it's a FontAwesome CSS class string (e.g. "fa-list-check"),
-    // return a fallback emoji to avoid rendering raw text in the palette.
-    function _safeIcon(icon, fallback) {
-        fallback = fallback || '⚡';
-        if (!icon) return fallback;
-        if (icon.startsWith('fa-') || icon.startsWith('fas ') || icon.startsWith('far ') || icon.startsWith('<i ')) return fallback;
-        return icon;
+    const _EMOJI_TO_FA = {
+        '⚡': 'fas fa-terminal',
+        '🔌': 'fas fa-plug',
+        '🌐': 'fas fa-globe',
+        '📹': 'fas fa-video',
+        '📋': 'fas fa-file-lines',
+        '📊': 'fas fa-chart-column',
+        '🗑️': 'fas fa-trash',
+        '🗑': 'fas fa-trash',
+        '🔍': 'fas fa-magnifying-glass',
+        '🔎': 'fas fa-magnifying-glass',
+        '🔄': 'fas fa-rotate',
+        '📦': 'fas fa-box-open',
+        '⚙️': 'fas fa-gear',
+        '⚙': 'fas fa-gear',
+        '🔊': 'fas fa-volume-up',
+        '📄': 'fas fa-file-alt',
+        '📁': 'fas fa-folder',
+        '🎭': 'fas fa-masks-theater',
+        '🔧': 'fas fa-wrench',
+        '🧠': 'fas fa-brain',
+        '🧹': 'fas fa-broom',
+        '🖱️': 'fas fa-computer-mouse',
+        '🖱': 'fas fa-computer-mouse',
+        '⌨️': 'fas fa-keyboard',
+        '⌨': 'fas fa-keyboard',
+        '📸': 'fas fa-camera',
+        '📷': 'fas fa-camera',
+        '➕': 'fas fa-plus',
+        '🧅': 'fas fa-shield-halved',
+        '🎬': 'fas fa-clapperboard',
+        '📡': 'fas fa-satellite-dish',
+        '📅': 'fas fa-calendar',
+        '⏹️': 'fas fa-stop',
+        '⏹': 'fas fa-stop',
+        '🔏': 'fas fa-lock',
+        '🖥️': 'fas fa-desktop',
+        '🖥': 'fas fa-desktop',
+        '🧩': 'fas fa-puzzle-piece',
+        '🗣️': 'fas fa-comment-dots',
+        '🗣': 'fas fa-comment-dots',
+        '🔇': 'fas fa-volume-xmark',
+        '🌙': 'fas fa-moon',
+        '💾': 'fas fa-floppy-disk',
+        '✏️': 'fas fa-pen',
+        '✏': 'fas fa-pen',
+        '🎚️': 'fas fa-sliders',
+        '🎛️': 'fas fa-sliders',
+        '💻': 'fas fa-laptop-code',
+        '⬅️': 'fas fa-arrow-left',
+        '↕️': 'fas fa-arrows-up-down',
+        '❌': 'fas fa-xmark',
+        '🧭': 'fas fa-compass',
+        '🖼️': 'fas fa-image',
+        '🖼': 'fas fa-image',
+        '🕵️': 'fas fa-user-secret',
+        '🛰️': 'fas fa-satellite',
+        '📺': 'fas fa-tv',
+        '📻': 'fas fa-radio',
+        '🪟': 'fas fa-window-maximize',
+        '📖': 'fas fa-book-open',
+        '🎧': 'fas fa-headphones',
+        '📑': 'fas fa-layer-group',
+        '📝': 'fas fa-note-sticky',
+        '✅': 'fas fa-circle-check',
+        '💥': 'fas fa-burst',
+        '🕒': 'fas fa-clock-rotate-left',
+        '🛡': 'fas fa-shield-halved',
+        '🛡️': 'fas fa-shield-halved',
+        '🚀': 'fas fa-rocket',
+        '🖧': 'fas fa-network-wired',
+        '⏱': 'fas fa-clock',
+        '⏱️': 'fas fa-clock',
+        '🤖': 'fas fa-robot',
+        '💡': 'fas fa-lightbulb',
+        '🔗': 'fas fa-link',
+        '🔒': 'fas fa-lock',
+        '🔓': 'fas fa-lock-open',
+        '💬': 'fas fa-comments',
+        '✉': 'fas fa-envelope',
+        '✉️': 'fas fa-envelope',
+        '📧': 'fas fa-envelope',
+        '📞': 'fas fa-phone',
+        '❓': 'fas fa-circle-question',
+        'ℹ️': 'fas fa-circle-info',
+        'ℹ': 'fas fa-circle-info',
+        '⚠': 'fas fa-triangle-exclamation',
+        '⚠️': 'fas fa-triangle-exclamation',
+        '🏠': 'fas fa-house',
+        '⭐': 'fas fa-star',
+        '🎯': 'fas fa-bullseye',
+        '🔬': 'fas fa-microscope',
+        '🧰': 'fas fa-toolbox',
+    };
+
+    const _SAFE_FA_TAG_RE = /^<i\s+class="((?:fa[srbl]|fa)\s+fa-[a-z0-9-]+(?:\s+fa-[a-z0-9-]+)*)"\s*(?:aria-hidden="true")?><\/i>$/i;
+    const _SAFE_FA_CLS_RE = /^(?:(fa[srbl])\s+)?(fa-[a-z0-9-]+)$/i;
+
+    // Render any command icon as a canonical FontAwesome 6 <i> element.
+    // Never falls back to fa-bolt (reserved for Global Presets per ICON_MAP.md).
+    const _FA_COLORS = {
+        'fa-terminal': '#00f3ff',
+        'fa-plug': '#94a3b8',
+        'fa-globe': '#38bdf8',
+        'fa-network-wired': '#38bdf8',
+        'fa-satellite-dish': '#38bdf8',
+        'fa-satellite': '#38bdf8',
+        'fa-compass': '#38bdf8',
+        'fa-magnifying-glass': '#38bdf8',
+        'fa-computer-mouse': '#38bdf8',
+        'fa-laptop-code': '#38bdf8',
+        'fa-desktop': '#38bdf8',
+        'fa-link': '#38bdf8',
+        'fa-comments': '#38bdf8',
+        'fa-circle-info': '#38bdf8',
+        'fa-video': '#f472b6',
+        'fa-camera': '#f472b6',
+        'fa-image': '#f472b6',
+        'fa-clapperboard': '#f472b6',
+        'fa-magic': '#c084fc',
+        'fa-masks-theater': '#c084fc',
+        'fa-brain': '#a78bfa',
+        'fa-robot': '#a78bfa',
+        'fa-puzzle-piece': '#a78bfa',
+        'fa-envelope': '#a78bfa',
+        'fa-user-secret': '#a78bfa',
+        'fa-layer-group': '#a78bfa',
+        'fa-microscope': '#a78bfa',
+        'fa-calendar': '#fbbf24',
+        'fa-calendar-alt': '#fbbf24',
+        'fa-clock': '#fbbf24',
+        'fa-clock-rotate-left': '#fbbf24',
+        'fa-box-open': '#fbbf24',
+        'fa-folder': '#fbbf24',
+        'fa-tag': '#fbbf24',
+        'fa-note-sticky': '#fbbf24',
+        'fa-lock': '#fbbf24',
+        'fa-pen': '#fbbf24',
+        'fa-lightbulb': '#fbbf24',
+        'fa-star': '#fbbf24',
+        'fa-triangle-exclamation': '#fbbf24',
+        'fa-volume-up': '#34d399',
+        'fa-headphones': '#34d399',
+        'fa-shield-halved': '#34d399',
+        'fa-shield': '#34d399',
+        'fa-circle-check': '#34d399',
+        'fa-chart-column': '#34d399',
+        'fa-phone': '#34d399',
+        'fa-plus': '#34d399',
+        'fa-comment-dots': '#34d399',
+        'fa-lock-open': '#34d399',
+        'fa-trash': '#f87171',
+        'fa-stop': '#f87171',
+        'fa-xmark': '#f87171',
+        'fa-ban': '#f87171',
+        'fa-volume-xmark': '#f87171',
+        'fa-bullseye': '#f87171',
+        'fa-gauge-high': '#fb923c',
+        'fa-rocket': '#fb923c',
+        'fa-broom': '#fb923c',
+        'fa-radio': '#fb923c',
+        'fa-burst': '#fb923c',
+        'fa-toolbox': '#fb923c',
+        'fa-book-reader': '#60a5fa',
+        'fa-book-open': '#60a5fa',
+        'fa-rotate': '#60a5fa',
+        'fa-floppy-disk': '#60a5fa',
+        'fa-window-maximize': '#60a5fa',
+        'fa-tv': '#60a5fa',
+        'fa-house': '#60a5fa',
+        'fa-moon': '#818cf8',
+        'fa-file-lines': '#cbd5e1',
+        'fa-file-alt': '#cbd5e1',
+        'fa-gear': '#94a3b8',
+        'fa-wrench': '#94a3b8',
+        'fa-sliders': '#94a3b8',
+        'fa-keyboard': '#94a3b8',
+    };
+
+    function _colorForFa(clsStr) {
+        const m = String(clsStr || '').match(/\b(fa-[a-z0-9-]+)\b/i);
+        if (!m) return '#94a3b8';
+        return _FA_COLORS[m[1].toLowerCase()] || '#94a3b8';
+    }
+
+    function _renderIconHtml(icon, fallbackCls) {
+        const fb = fallbackCls || 'fas fa-terminal';
+        const wrap = (cls) => `<i class="${_escHtml(cls)}" style="color:${_colorForFa(cls)};" aria-hidden="true"></i>`;
+        const raw = String(icon || '').trim();
+        if (!raw) return wrap(fb);
+        if (raw.includes('ðŸ')) return wrap('fas fa-image');
+        const tagM = raw.match(_SAFE_FA_TAG_RE);
+        if (tagM) {
+            const cls = tagM[1].replace(/\bfa-bolt\b/g, 'fa-terminal');
+            return wrap(cls);
+        }
+        const clsM = raw.match(_SAFE_FA_CLS_RE);
+        if (clsM) {
+            const style = clsM[1] || 'fas';
+            const name = clsM[2].toLowerCase() === 'fa-bolt' ? 'fa-terminal' : clsM[2];
+            return wrap(`${style} ${name}`);
+        }
+        if (_EMOJI_TO_FA[raw]) {
+            return wrap(_EMOJI_TO_FA[raw]);
+        }
+        // Strip variation selector fallback check
+        const stripped = raw.replace(/\uFE0F/g, '');
+        if (_EMOJI_TO_FA[stripped]) {
+            return wrap(_EMOJI_TO_FA[stripped]);
+        }
+        return wrap(fb);
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -344,8 +548,8 @@
 
         panel.innerHTML = '';
         const header = document.createElement('div');
-        header.style.cssText = 'padding:6px 14px;font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid rgba(255,255,255,0.06);position:sticky;top:0;background:rgba(16,16,22,0.98);';
-        header.textContent = '⚡ Hecos Direct Commands  —  ↑↓ details  ·  Tab complete  ·  Enter run';
+        header.style.cssText = 'padding:6px 14px;font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid rgba(255,255,255,0.06);position:sticky;top:0;background:rgba(16,16,22,0.98);display:flex;align-items:center;gap:6px;';
+        header.innerHTML = '<i class="fas fa-terminal" style="color:#00f3ff;" aria-hidden="true"></i><span>Hecos Direct Commands &mdash; ↑↓ details · Tab complete · Enter run</span>';
         panel.appendChild(header);
 
         commands.forEach((cmd, i) => {
@@ -367,7 +571,7 @@
                 transition:all 0.1s;
             `;
             item.innerHTML = `
-                <span style="font-size:15px;width:22px;text-align:center;flex-shrink:0;">${isRecent ? '🕒' : _safeIcon(cmd.icon, '⚡')}</span>
+                <span style="font-size:13px;width:22px;text-align:center;flex-shrink:0;color:${isRecent ? '#f59e0b' : '#38bdf8'};">${isRecent ? '<i class="fas fa-clock-rotate-left" aria-hidden="true"></i>' : _renderIconHtml(cmd.icon)}</span>
                 <span style="font-family:'JetBrains Mono',monospace;color:${isRecent ? '#fcd34d' : '#00f3ff'};min-width:115px;font-size:13px;flex-shrink:0;">${_escHtml(cmd.aliases[0])}</span>
                 <span style="color:#94a3b8;flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_escHtml(cmd.description)}</span>
                 <span style="color:${isRecent ? '#f59e0b' : '#475569'};font-size:9.5px;text-transform:uppercase;letter-spacing:0.5px;flex-shrink:0;">${isRecent ? 'RECENT' : _escHtml(cmd.category)}</span>
@@ -528,7 +732,7 @@
                 printedRecentHeader = true;
                 const rh = document.createElement('div');
                 rh.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:6px 18px 4px;font-size:10px;color:#f59e0b;text-transform:uppercase;letter-spacing:1px;';
-                rh.innerHTML = '<span>🕒 Recent Commands (click to run)</span><button type="button" id="hdcs-clear-history" style="background:none;border:none;color:#666;font-size:10px;cursor:pointer;padding:2px 6px;border-radius:4px;">Clear</button>';
+                rh.innerHTML = '<span style="display:inline-flex;align-items:center;gap:6px;"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Recent Commands (click to run)</span><button type="button" id="hdcs-clear-history" style="background:none;border:none;color:#666;font-size:10px;cursor:pointer;padding:2px 6px;border-radius:4px;">Clear</button>';
                 const clrBtn = rh.querySelector('#hdcs-clear-history');
                 clrBtn.addEventListener('mousedown', (ev) => {
                     ev.preventDefault();
@@ -558,7 +762,7 @@
             const catColor = isRecent ? '#f59e0b' : (cmd.category === 'CORE' ? '#00f3ff' : cmd.category === 'FLOWS' ? '#bb86fc' : '#aaa');
             const badgeText = isRecent ? `${_formatRelTime(cmd._ts)}${cmd._count > 1 ? ' · ×' + cmd._count : ''}` : _escHtml(cmd.category);
             div.innerHTML = `
-                <span style="font-size:16px;width:24px;text-align:center">${isRecent ? '🕒' : _safeIcon(cmd.icon, '⚡')}</span>
+                <span style="font-size:14px;width:24px;text-align:center;color:${isRecent ? '#f59e0b' : '#38bdf8'};">${isRecent ? '<i class="fas fa-clock-rotate-left" aria-hidden="true"></i>' : _renderIconHtml(cmd.icon)}</span>
                 <div style="flex:1;min-width:0;">
                     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;gap:8px;">
                         <span style="font-family:'JetBrains Mono',monospace;color:${isRecent ? '#fcd34d' : '#00f3ff'};font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_escHtml(cmd.aliases[0])}</span>
@@ -654,7 +858,7 @@
                     window.addBubble('ai', data.output || '');
                     if (window.chatArea) window.chatArea.scrollTop = window.chatArea.scrollHeight;
                 } else {
-                    alert(`⚡ Command Executed: ${finalInput}\n\n${data.output || 'Success'}`);
+                    alert(`Command Executed: ${finalInput}\n\n${data.output || 'Success'}`);
                 }
             } else {
                 console.warn('[HDCS] Command error:', data.error);
@@ -744,6 +948,7 @@
         getHistory: _loadHistory,
         clearHistory: _clearHistory,
         recordHistory: _recordHistory,
+        renderIcon: _renderIconHtml,
     };
 
     // Run init when DOM is ready

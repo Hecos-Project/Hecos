@@ -166,16 +166,19 @@ def register_audio_controls_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
             else:
                 logger.error("[WebUI] Failed to save TTS toggle.")
             if not new_val:
+                stopped_via_manager = False
                 try:
                     from hecos.core.audio.tts_manager import TTSManager
                     TTSManager.stop()
+                    stopped_via_manager = True
                 except Exception:
                     pass
-                try:
-                    from hecos.core.proactive.voice_dispatcher import ProactiveVoiceDispatcher
-                    ProactiveVoiceDispatcher.stop_active_playback()
-                except Exception:
-                    pass
+                if not stopped_via_manager:
+                    try:
+                        from hecos.core.proactive.voice_dispatcher import ProactiveVoiceDispatcher
+                        ProactiveVoiceDispatcher.stop_active_playback()
+                    except Exception:
+                        pass
             try:
                 from hecos.core.processing import processore
                 processore.configure(cfg_mgr.config)

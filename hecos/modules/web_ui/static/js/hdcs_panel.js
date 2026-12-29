@@ -143,6 +143,43 @@
         });
     }
 
+    function _renderIcon(icon) {
+        if (window.HecosCmd && typeof window.HecosCmd.renderIcon === 'function') {
+            return window.HecosCmd.renderIcon(icon);
+        }
+        const raw = String(icon || '').trim();
+        if (/^<i\s+class="((?:fa[srbl]|fa)\s+fa-[a-z0-9-]+(?:\s+fa-[a-z0-9-]+)*)"\s*(?:aria-hidden="true")?><\/i>$/i.test(raw)) {
+            return raw.replace(/\bfa-bolt\b/g, 'fa-terminal');
+        }
+        return '<i class="fas fa-terminal" aria-hidden="true"></i>';
+    }
+
+    function _renderRecents() {
+        const wrap = document.getElementById('hdcs-recent-bar');
+        const listEl = document.getElementById('hdcs-recent-list');
+        if (!wrap || !listEl) return;
+        let recents = [];
+        try {
+            if (window.HecosCmd && typeof window.HecosCmd.getHistory === 'function') {
+                recents = window.HecosCmd.getHistory();
+            } else {
+                const raw = JSON.parse(localStorage.getItem('hecos_hdcs_recent_commands') || '[]');
+                recents = Array.isArray(raw) ? raw : [];
+            }
+        } catch (_) {}
+        if (!recents.length) {
+            wrap.style.display = 'none';
+            return;
+        }
+        wrap.style.display = 'flex';
+        listEl.innerHTML = recents.slice(0, 8).map(it => {
+            const cmd = String((it && it.cmd) || '').trim();
+            if (!cmd) return '';
+            const cnt = (it && it.count > 1) ? ` <span style="opacity:.6;">×${it.count}</span>` : '';
+            return `<button type="button" class="hdcs-cat-btn" style="font-family:'JetBrains Mono',monospace;font-size:11px;" data-recent-cmd="${_esc(cmd)}" onclick="HDCS_Panel.openTester(this.dataset.recentCmd)" title="Load into quick tester">${_esc(cmd)}${cnt}</button>`;
+        }).join('');
+    }
+
     function _renderCommands() {
         const list = document.getElementById('hdcs-cmd-list');
         const cnt = document.getElementById('hdcs-filtered-count');
@@ -181,7 +218,7 @@
             return `
             <div class="hdcs-cmd-row${c.disabled ? ' is-disabled' : ''}" data-cmd-id="${_esc(c.id)}">
                 <div class="hdcs-cmd-main">
-                    <span class="hdcs-cmd-icon">${_esc(c.icon || '⚡')}</span>
+                    <span class="hdcs-cmd-icon">${_renderIcon(c.icon)}</span>
                     <div class="hdcs-cmd-info">
                         <div class="hdcs-cmd-head">
                             <span class="hdcs-cmd-primary">${_esc(primary)}</span>
@@ -253,6 +290,7 @@
             _renderDatalist();
             _renderAliases();
             _renderCategories();
+            _renderRecents();
             _renderCommands();
         } catch (err) {
             console.error('[HDCS_Panel] Failed to load:', err);
@@ -299,6 +337,7 @@
             state.category = cat || 'ALL';
             state.visibleLimit = PAGE_STEP;
             _renderCategories();
+            _renderRecents();
             _renderCommands();
         },
         onToggleDisabledOnly: (checked) => {
@@ -399,6 +438,10 @@
                 out.style.borderColor = 'var(--border)';
             }
             try {
+                if (window.HecosCmd && typeof window.HecosCmd.recordHistory === 'function') {
+                    window.HecosCmd.recordHistory(raw);
+                    _renderRecents();
+                }
                 const res = await fetch('/api/commands/run', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -417,6 +460,16 @@
             } finally {
                 if (btn) btn.disabled = false;
             }
+        },
+        clearRecents: () => {
+            try {
+                if (window.HecosCmd && typeof window.HecosCmd.clearHistory === 'function') {
+                    window.HecosCmd.clearHistory();
+                } else {
+                    localStorage.removeItem('hecos_hdcs_recent_commands');
+                }
+            } catch (_) {}
+            _renderRecents();
         },
         openShortcuts: () => {
             if (typeof window.showTab === 'function') window.showTab('shortcuts');

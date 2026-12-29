@@ -98,8 +98,11 @@ function _renderSessionItemHtml(s, activeId) {
         ? Number(s.chat_message_count)
         : msgCount;
     const proCount    = Number(s.proactive_message_count || 0);
+    const proBadge    = proCount > 0
+        ? `<span title="${proCount} proactive message(s)" style="display:inline-flex;align-items:center;gap:2px;"><i class="hecos-brand-glyph" aria-hidden="true" style="width:0.92em;height:0.92em;vertical-align:-0.08em;"></i>${proCount}</span>`
+        : '';
     const metaCounts  = proCount > 0
-        ? (chatCount > 0 ? `${chatCount} msg · ⚡${proCount}` : `⚡${proCount}`)
+        ? (chatCount > 0 ? `${chatCount} msg · ${proBadge}` : proBadge)
         : `${chatCount} msg`;
     const timeStr     = s.updated_at ? s.updated_at.slice(11, 16) : '';
     const title       = escapeHistoryHtml(s.title || window.I18N?.webui_chat_untitled || 'Untitled chat');

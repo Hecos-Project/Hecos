@@ -30,7 +30,8 @@ _EXTRA_TEMPLATES: Dict[str, Dict[str, str]] = {
         "net.connectivity.restored": "Hey {user}, le réseau est de retour ! Nous étions hors ligne pendant {downtime_human}.",
         "net.ip.changed": "Avis réseau {user} : votre adresse IP publique est passée à {new_public_ip}.",
         "net.vpn_or_proxy.dropped": "Alerte réseau {user} : le proxy ou tunnel VPN ({proxy_url}) ne répond plus.",
-        "net.lan.unknown_device": "Alerte sécurité {user} : {device_name} a rejoint votre réseau local (IP {ip}, MAC {mac}).",
+        "net.lan.unknown_device": "Alerte sécurité {user} : {device_name} a rejoint votre réseau local mais n'est pas encore autorisé (IP {ip}, MAC {mac}).",
+        "net.lan.known_device_joined": "{user}, {device_name} est de retour sur votre réseau local (IP {ip}).",
         "sys.storage.disk_low": "Alerte système {user} : espace disque faible sur {drive} ({free_gb} Go restants).",
         "sys.gpu.vram_critical": "Attention {user} : la VRAM du GPU a atteint {vram_percent}%.",
         "sys.power.on_battery": "Avis d'alimentation {user} : passage sur batterie ({battery_percent}%).",
@@ -54,7 +55,8 @@ _EXTRA_TEMPLATES: Dict[str, Dict[str, str]] = {
         "net.connectivity.restored": "Hey {user}, das Netzwerk ist wieder online! Wir waren {downtime_human} offline.",
         "net.ip.changed": "Netzwerkhinweis {user}: Deine öffentliche IP-Adresse hat sich auf {new_public_ip} geändert.",
         "net.vpn_or_proxy.dropped": "Netzwerkalarm {user}: Der konfigurierte Proxy oder VPN-Tunnel ({proxy_url}) antwortet nicht mehr.",
-        "net.lan.unknown_device": "Sicherheitsalarm {user}: {device_name} hat sich mit deinem lokalen Netzwerk verbunden (IP {ip}, MAC {mac}).",
+        "net.lan.unknown_device": "Sicherheitsalarm {user}: {device_name} hat sich mit deinem lokalen Netzwerk verbunden und ist noch nicht autorisiert (IP {ip}, MAC {mac}).",
+        "net.lan.known_device_joined": "{user}, {device_name} ist wieder in deinem lokalen Netzwerk (IP {ip}).",
         "sys.storage.disk_low": "Systemalarm {user}: Wenig Speicherplatz auf Laufwerk {drive} ({free_gb} GB frei).",
         "sys.gpu.vram_critical": "Achtung {user}: GPU-VRAM-Auslastung liegt bei {vram_percent}%.",
         "sys.power.on_battery": "Stromhinweis {user}: Wechsel auf Akkubetrieb ({battery_percent}%).",
@@ -135,7 +137,7 @@ def render_localized_template(
 
     lang_code = str(lang or "en").lower()[:2]
     device_name = str(payload.get("device_name") or "").strip()
-    if event_type == "net.lan.unknown_device" and not device_name:
+    if event_type in ("net.lan.unknown_device", "net.lan.known_device_joined") and not device_name:
         if payload.get("is_random_mac"):
             device_name = {
                 "it": "un dispositivo con MAC privato/casuale",
@@ -143,13 +145,20 @@ def render_localized_template(
                 "fr": "un appareil avec adresse MAC privée/aléatoire",
                 "de": "ein Gerät mit privater/zufälliger MAC",
             }.get(lang_code, "a device with a private/random MAC")
+        elif event_type == "net.lan.known_device_joined":
+            device_name = {
+                "it": "un dispositivo autorizzato",
+                "es": "un dispositivo autorizado",
+                "fr": "un appareil autorisé",
+                "de": "ein autorisiertes Gerät",
+            }.get(lang_code, "a trusted device")
         else:
             device_name = {
-                "it": "un dispositivo sconosciuto",
-                "es": "un dispositivo desconocido",
-                "fr": "un appareil inconnu",
-                "de": "ein unbekanntes Gerät",
-            }.get(lang_code, "an unknown device")
+                "it": "un dispositivo non autorizzato",
+                "es": "un dispositivo no autorizado",
+                "fr": "un appareil non autorisé",
+                "de": "ein nicht autorisiertes Gerät",
+            }.get(lang_code, "an untrusted device")
     elif not device_name:
         device_name = "USB"
 
@@ -189,7 +198,7 @@ def render_localized_template(
         }
     )
     fmt_vars.update({k: v for k, v in payload.items() if v is not None})
-    if event_type == "net.lan.unknown_device":
+    if event_type in ("net.lan.unknown_device", "net.lan.known_device_joined"):
         fmt_vars["device_name"] = device_name
 
     try:

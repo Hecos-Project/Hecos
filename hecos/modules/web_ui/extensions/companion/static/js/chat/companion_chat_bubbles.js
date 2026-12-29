@@ -5,7 +5,7 @@
 (function () {
     'use strict';
     const NS = (window.HecosCompanionChat = window.HecosCompanionChat || {});
-    const CSS_VERSION = '20261215_opt3';
+    const CSS_VERSION = '20261229_lan2';
 
     const EVENT_LABELS = {
         'companion.system.startup': 'Startup Check-in',
@@ -28,7 +28,8 @@
         'net.connectivity.restored': 'Network Restored',
         'net.ip.changed': 'Public IP Changed',
         'net.vpn_or_proxy.dropped': 'VPN / Proxy Alert',
-        'net.lan.unknown_device': 'Unknown LAN Device',
+        'net.lan.unknown_device': 'Untrusted LAN Device',
+        'net.lan.known_device_joined': 'Trusted LAN Device',
         'sys.storage.disk_low': 'Low Disk Space',
         'sys.gpu.vram_critical': 'GPU VRAM Alert',
         'sys.power.on_battery': 'Battery Power',

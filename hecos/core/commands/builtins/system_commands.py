@@ -39,26 +39,238 @@ _log = logging.getLogger("HecosSystemCommands")
 
 # ── Core Handlers ─────────────────────────────────────────────────────────────
 
-def _cmd_help(raw_args_str="", config=None, config_manager=None, **kwargs) -> str:
-    """Return a formatted list of all available commands."""
-    from hecos.core.commands.registry import get_registry
-    registry = get_registry(config=config)
-    cmds = sorted(registry.get_all(), key=lambda c: (c["category"], c["id"]))
+_HELP_EMOJI_TO_FA = {
+    "⚡": ("fas fa-terminal", "#00f3ff"),
+    "🔌": ("fas fa-plug", "#94a3b8"),
+    "🌐": ("fas fa-globe", "#38bdf8"),
+    "📹": ("fas fa-video", "#f472b6"),
+    "📋": ("fas fa-file-lines", "#cbd5e1"),
+    "📊": ("fas fa-chart-column", "#34d399"),
+    "🗑️": ("fas fa-trash", "#f87171"),
+    "🗑": ("fas fa-trash", "#f87171"),
+    "🔍": ("fas fa-magnifying-glass", "#38bdf8"),
+    "🔎": ("fas fa-magnifying-glass", "#38bdf8"),
+    "🔄": ("fas fa-rotate", "#60a5fa"),
+    "📦": ("fas fa-box-open", "#fbbf24"),
+    "⚙️": ("fas fa-gear", "#94a3b8"),
+    "⚙": ("fas fa-gear", "#94a3b8"),
+    "🔊": ("fas fa-volume-up", "#34d399"),
+    "📄": ("fas fa-file-alt", "#cbd5e1"),
+    "📁": ("fas fa-folder", "#fbbf24"),
+    "🎭": ("fas fa-masks-theater", "#c084fc"),
+    "🔧": ("fas fa-wrench", "#94a3b8"),
+    "🧠": ("fas fa-brain", "#a78bfa"),
+    "🧹": ("fas fa-broom", "#fb923c"),
+    "🖱️": ("fas fa-computer-mouse", "#38bdf8"),
+    "🖱": ("fas fa-computer-mouse", "#38bdf8"),
+    "⌨️": ("fas fa-keyboard", "#94a3b8"),
+    "⌨": ("fas fa-keyboard", "#94a3b8"),
+    "📸": ("fas fa-camera", "#f472b6"),
+    "📷": ("fas fa-camera", "#f472b6"),
+    "➕": ("fas fa-plus", "#34d399"),
+    "🧅": ("fas fa-shield-halved", "#a78bfa"),
+    "🎬": ("fas fa-clapperboard", "#f472b6"),
+    "📡": ("fas fa-satellite-dish", "#38bdf8"),
+    "📅": ("fas fa-calendar", "#fbbf24"),
+    "⏹️": ("fas fa-stop", "#f87171"),
+    "⏹": ("fas fa-stop", "#f87171"),
+    "🔏": ("fas fa-lock", "#fbbf24"),
+    "🖥️": ("fas fa-desktop", "#38bdf8"),
+    "🖥": ("fas fa-desktop", "#38bdf8"),
+    "🧩": ("fas fa-puzzle-piece", "#a78bfa"),
+    "🗣️": ("fas fa-comment-dots", "#34d399"),
+    "🗣": ("fas fa-comment-dots", "#34d399"),
+    "🔇": ("fas fa-volume-xmark", "#f87171"),
+    "🌙": ("fas fa-moon", "#818cf8"),
+    "💾": ("fas fa-floppy-disk", "#60a5fa"),
+    "✏️": ("fas fa-pen", "#fbbf24"),
+    "✏": ("fas fa-pen", "#fbbf24"),
+    "🎚️": ("fas fa-sliders", "#94a3b8"),
+    "🎛️": ("fas fa-sliders", "#94a3b8"),
+    "💻": ("fas fa-laptop-code", "#38bdf8"),
+    "⬅️": ("fas fa-arrow-left", "#94a3b8"),
+    "↕️": ("fas fa-arrows-up-down", "#94a3b8"),
+    "❌": ("fas fa-xmark", "#f87171"),
+    "🧭": ("fas fa-compass", "#38bdf8"),
+    "🖼️": ("fas fa-image", "#f472b6"),
+    "🖼": ("fas fa-image", "#f472b6"),
+    "🕵️": ("fas fa-user-secret", "#a78bfa"),
+    "🛰️": ("fas fa-satellite", "#38bdf8"),
+    "📺": ("fas fa-tv", "#60a5fa"),
+    "📻": ("fas fa-radio", "#fb923c"),
+    "🪟": ("fas fa-window-maximize", "#60a5fa"),
+    "📖": ("fas fa-book-open", "#60a5fa"),
+    "🎧": ("fas fa-headphones", "#34d399"),
+    "📑": ("fas fa-layer-group", "#a78bfa"),
+    "📝": ("fas fa-note-sticky", "#fbbf24"),
+    "✅": ("fas fa-circle-check", "#34d399"),
+    "💥": ("fas fa-burst", "#fb923c"),
+    "🛡️": ("fas fa-shield-halved", "#34d399"),
+    "🛡": ("fas fa-shield-halved", "#34d399"),
+    "🚀": ("fas fa-rocket", "#fb923c"),
+    "🖧": ("fas fa-network-wired", "#38bdf8"),
+    "⏱️": ("fas fa-clock", "#fbbf24"),
+    "⏱": ("fas fa-clock", "#fbbf24"),
+    "🤖": ("fas fa-robot", "#a78bfa"),
+    "💡": ("fas fa-lightbulb", "#fbbf24"),
+    "🔗": ("fas fa-link", "#38bdf8"),
+    "🔒": ("fas fa-lock", "#fbbf24"),
+    "🔓": ("fas fa-lock-open", "#34d399"),
+    "💬": ("fas fa-comments", "#38bdf8"),
+    "✉️": ("fas fa-envelope", "#a78bfa"),
+    "✉": ("fas fa-envelope", "#a78bfa"),
+    "📧": ("fas fa-envelope", "#a78bfa"),
+    "📞": ("fas fa-phone", "#34d399"),
+    "❓": ("fas fa-circle-question", "#94a3b8"),
+    "ℹ️": ("fas fa-circle-info", "#38bdf8"),
+    "ℹ": ("fas fa-circle-info", "#38bdf8"),
+    "⚠️": ("fas fa-triangle-exclamation", "#fbbf24"),
+    "⚠": ("fas fa-triangle-exclamation", "#fbbf24"),
+    "🏠": ("fas fa-house", "#60a5fa"),
+    "⭐": ("fas fa-star", "#fbbf24"),
+    "🎯": ("fas fa-bullseye", "#f87171"),
+    "🔬": ("fas fa-microscope", "#a78bfa"),
+    "🧰": ("fas fa-toolbox", "#fb923c"),
+}
 
-    lines = ["## ⚡ Hecos Direct Commands\n"]
+_HELP_FA_COLORS = {
+    "fa-terminal": "#00f3ff",
+    "fa-plug": "#94a3b8",
+    "fa-globe": "#38bdf8",
+    "fa-network-wired": "#38bdf8",
+    "fa-satellite-dish": "#38bdf8",
+    "fa-satellite": "#38bdf8",
+    "fa-compass": "#38bdf8",
+    "fa-magnifying-glass": "#38bdf8",
+    "fa-video": "#f472b6",
+    "fa-camera": "#f472b6",
+    "fa-image": "#f472b6",
+    "fa-clapperboard": "#f472b6",
+    "fa-magic": "#c084fc",
+    "fa-masks-theater": "#c084fc",
+    "fa-brain": "#a78bfa",
+    "fa-robot": "#a78bfa",
+    "fa-puzzle-piece": "#a78bfa",
+    "fa-envelope": "#a78bfa",
+    "fa-calendar": "#fbbf24",
+    "fa-calendar-alt": "#fbbf24",
+    "fa-clock": "#fbbf24",
+    "fa-clock-rotate-left": "#fbbf24",
+    "fa-box-open": "#fbbf24",
+    "fa-folder": "#fbbf24",
+    "fa-tag": "#fbbf24",
+    "fa-note-sticky": "#fbbf24",
+    "fa-lock": "#fbbf24",
+    "fa-volume-up": "#34d399",
+    "fa-headphones": "#34d399",
+    "fa-shield-halved": "#34d399",
+    "fa-shield": "#34d399",
+    "fa-circle-check": "#34d399",
+    "fa-chart-column": "#34d399",
+    "fa-phone": "#34d399",
+    "fa-trash": "#f87171",
+    "fa-stop": "#f87171",
+    "fa-xmark": "#f87171",
+    "fa-ban": "#f87171",
+    "fa-volume-xmark": "#f87171",
+    "fa-gauge-high": "#fb923c",
+    "fa-rocket": "#fb923c",
+    "fa-broom": "#fb923c",
+    "fa-book-reader": "#60a5fa",
+    "fa-book-open": "#60a5fa",
+    "fa-rotate": "#60a5fa",
+    "fa-floppy-disk": "#60a5fa",
+    "fa-window-maximize": "#60a5fa",
+}
+
+
+def _format_help_icon(raw_icon: str, plain: bool = False) -> str:
+    """Render a command icon as colored FontAwesome 6 (Web UI) or clean marker (CLI)."""
+    import re as _re
+    if plain:
+        return "•"
+    raw = str(raw_icon or "").strip()
+    if not raw:
+        return '<i class="fas fa-terminal" style="color:#00f3ff;width:16px;text-align:center;" aria-hidden="true"></i>'
+    if "ðŸ" in raw:
+        return '<i class="fas fa-image" style="color:#f472b6;width:16px;text-align:center;" aria-hidden="true"></i>'
+    if raw in _HELP_EMOJI_TO_FA:
+        cls, col = _HELP_EMOJI_TO_FA[raw]
+        return f'<i class="{cls}" style="color:{col};width:16px;text-align:center;" aria-hidden="true"></i>'
+    stripped = raw.replace("\ufe0f", "")
+    if stripped in _HELP_EMOJI_TO_FA:
+        cls, col = _HELP_EMOJI_TO_FA[stripped]
+        return f'<i class="{cls}" style="color:{col};width:16px;text-align:center;" aria-hidden="true"></i>'
+    m = _re.search(r"((?:fa[srbl]|fa)\s+)?(fa-[a-z0-9-]+)", raw, _re.I)
+    if m:
+        style = (m.group(1) or "fas ").strip()
+        name = m.group(2).lower()
+        if name == "fa-bolt":
+            name = "fa-terminal"
+        col = _HELP_FA_COLORS.get(name, "#94a3b8")
+        return f'<i class="{style} {name}" style="color:{col};width:16px;text-align:center;" aria-hidden="true"></i>'
+    return '<i class="fas fa-terminal" style="color:#00f3ff;width:16px;text-align:center;" aria-hidden="true"></i>'
+
+
+def _cmd_help(raw_args_str="", config=None, config_manager=None, **kwargs) -> str:
+    """Return a formatted list of all available commands (with counts and optional filter)."""
+    from collections import Counter
+    from hecos.core.commands.registry import get_registry
+
+    registry = get_registry(config=config)
+    all_cmds = sorted(registry.get_all(), key=lambda c: (c["category"], c["id"]))
+    query = str(raw_args_str or "").strip().lower().lstrip("/")
+    is_cli = str(kwargs.get("context") or "").lower() in ("cli", "terminal", "console")
+
+    if query:
+        cmds = [
+            c for c in all_cmds
+            if query in " ".join([
+                str(c.get("id") or ""),
+                str(c.get("category") or ""),
+                str(c.get("plugin_tag") or ""),
+                str(c.get("description") or ""),
+                " ".join(c.get("aliases") or []),
+            ]).lower()
+        ]
+    else:
+        cmds = all_cmds
+
+    total_aliases = sum(len(c.get("aliases") or []) for c in cmds)
+    cat_counts = Counter(c["category"] for c in cmds)
+    plugin_tags = {c["plugin_tag"] for c in cmds if c.get("plugin_tag")}
+    title_icon = "" if is_cli else '<i class="fas fa-terminal" style="color:#00f3ff;"></i> '
+
+    if query:
+        lines = [
+            f"## {title_icon}Hecos Direct Commands — Filter: `{query}`",
+            f"**{len(cmds)}** matching (of **{len(all_cmds)}** total) · **{total_aliases}** aliases · **{len(cat_counts)}** categories",
+            "",
+        ]
+    else:
+        lines = [
+            f"## {title_icon}Hecos Direct Commands",
+            f"**{len(all_cmds)}** commands · **{total_aliases}** aliases · **{len(cat_counts)}** categories · **{len(plugin_tags)}** modules",
+            "",
+        ]
+
+    if not cmds:
+        lines.append(f"No direct commands match `{query}`.")
+        return "\n".join(lines)
+
     current_cat = None
     for cmd in cmds:
         cat = cmd["category"]
         if cat != current_cat:
             current_cat = cat
-            lines.append(f"\n### {cat}")
-        icon = cmd.get("icon", "•")
+            lines.append(f"\n### {cat} ({cat_counts[cat]})")
+        icon = _format_help_icon(cmd.get("icon", ""), plain=is_cli)
         alias = cmd["aliases"][0]
         desc = cmd["description"]
         lines.append(f"- {icon} `{alias}` — {desc}")
 
     lines.append("\n---")
-    lines.append("*Digita `/` nella chat e usa la palette per cercare e autocomplete.*")
+    lines.append("*Type `/` in chat or press `Ctrl+Space` for the Command Palette (search, autocomplete, recents). Filter with `/help <category|keyword>`.*")
     return "\n".join(lines)
 
 

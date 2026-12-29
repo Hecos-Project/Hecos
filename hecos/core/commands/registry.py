@@ -159,7 +159,7 @@ class CommandRegistry:
         cmd.setdefault("description", "")
         cmd.setdefault("usage", f"/{cmd_id}")
         cmd.setdefault("example", "")
-        cmd.setdefault("icon", "⚡")
+        cmd.setdefault("icon", "fas fa-terminal")
         cmd.setdefault("category", "CORE")
         cmd.setdefault("plugin_tag", None)
         cmd.setdefault("method", None)

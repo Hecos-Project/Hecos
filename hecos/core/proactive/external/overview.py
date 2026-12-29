@@ -20,9 +20,9 @@ def _format_markdown(data: Dict[str, Any]) -> str:
     lines: List[str] = ["### 📡 Hecos Messaging Overview", ""]
 
     # Senders
-    lines.append("**Mittenti (Senders)**")
-    lines.append("| Canale | Nome / Account | Dettaglio | Stato |")
-    lines.append("|--------|----------------|-----------|-------|")
+    lines.append("**Senders**")
+    lines.append("| Channel | Account / Bot | Address / Chat ID | Status |")
+    lines.append("|---------|---------------|-------------------|--------|")
     for m in data["mail_accounts"]:
         flags = []
         if m.get("is_default_external"):
@@ -31,7 +31,7 @@ def _format_markdown(data: Dict[str, Any]) -> str:
             flags.append("Mail Active")
         lines.append(f"| Mail | `{m['name']}` | `{m.get('email') or '-'}` | {', '.join(flags) or 'Ready'} |")
     if not data["mail_accounts"]:
-        lines.append("| Mail | *(nessuno)* | - | Non configurato |")
+        lines.append("| Mail | *(none)* | - | Not configured |")
 
     for b in data["telegram_bots"]:
         flags = ["Enabled" if b.get("enabled") else "Disabled"]
@@ -41,7 +41,7 @@ def _format_markdown(data: Dict[str, Any]) -> str:
             flags.append("External Default")
         lines.append(f"| Telegram | `{b['name']}` | `{b.get('default_chat_id') or '-'}` | {', '.join(flags)} |")
     if not data["telegram_bots"]:
-        lines.append("| Telegram | *(nessun bot)* | - | Non configurato |")
+        lines.append("| Telegram | *(no bots)* | - | Not configured |")
 
     wa = data["whatsapp"]
     wa_state = "Enabled" if wa.get("enabled") else "Disabled"
@@ -49,9 +49,9 @@ def _format_markdown(data: Dict[str, Any]) -> str:
 
     # Destinations
     lines.append("")
-    lines.append("**Destinatari External (`notifications_ext`)**")
-    lines.append("| Alias | Destinazione | Risolto | Default | Mittente Override |")
-    lines.append("|-------|--------------|---------|---------|-------------------|")
+    lines.append("**External Destinations (`notifications_ext`)**")
+    lines.append("| Alias | Destination | Resolved | Default | Sender Override |")
+    lines.append("|-------|-------------|----------|---------|-----------------|")
     for d in data["destinations"]:
         ov_parts = []
         ov = d.get("sender_override") or {}
@@ -59,22 +59,22 @@ def _format_markdown(data: Dict[str, Any]) -> str:
             ov_parts.append(f"TG: `{ov['telegram_bot']}`")
         if ov.get("mail_accounts"):
             ov_parts.append("Mail: " + ", ".join(f"`{a}`" for a in ov["mail_accounts"]))
-        res_txt = ", ".join(f"`{u}`" for u in (d.get("resolved_uris") or [])) or "*(irrisolto)*"
+        res_txt = ", ".join(f"`{u}`" for u in (d.get("resolved_uris") or [])) or "*(unresolved)*"
         def_txt = "✅" if d.get("is_default") else "—"
         lines.append(
             f"| `{d['alias']}` | {d.get('label') or d['uri']} | {res_txt} | {def_txt} | {' · '.join(ov_parts) or 'Default'} |"
         )
     if not data["destinations"]:
-        lines.append("| *(nessuno)* | — | — | — | — |")
+        lines.append("| *(none)* | — | — | — | — |")
 
     cs = data["contacts_summary"]
     ts = data["templates_summary"]
     tpl_def = f"`{ts['default_template_name']}`" if ts.get("default_template_name") else "None (plain)"
     lines.append("")
     lines.append(
-        f"**Rubrica:** {cs['reachable']}/{cs['total']} raggiungibili "
-        f"(Email: {cs['with_email']}, TG: {cs['with_telegram']}, WA: {cs['with_whatsapp']}, Tel: {cs['with_phone']})  \n"
-        f"**Templates:** {ts['total']} notifiche · Default External: {tpl_def}  \n"
+        f"**Contacts:** {cs['reachable']}/{cs['total']} reachable "
+        f"(Email: {cs['with_email']}, TG: {cs['with_telegram']}, WA: {cs['with_whatsapp']}, Phone: {cs['with_phone']})  \n"
+        f"**Templates:** {ts['total']} notification(s) · Default External: {tpl_def}  \n"
         f"**External Router:** {'ON' if data['external_enabled'] else 'OFF'} · "
         f"AFK-only: {'ON' if data['only_when_afk'] else 'OFF'} · "
         f"Critical bypass: {'ON' if data['allow_critical_even_when_present'] else 'OFF'}"

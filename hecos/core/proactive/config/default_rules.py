@@ -35,6 +35,7 @@ from hecos.core.proactive.events_catalog import (
     EVT_HPM_UPDATES,
     EVT_NET_IP_CHANGED,
     EVT_NET_LAN_UNKNOWN,
+    EVT_NET_LAN_KNOWN_JOINED,
     EVT_NET_LOST,
     EVT_NET_PROXY_DROPPED,
     EVT_NET_RESTORED,
@@ -116,6 +117,13 @@ def build_default_rules() -> Dict[str, "RuleConfig"]:
             severity="critical",
             cooldown_sec=120,
             channels=["voice_tts", "webui_toast", "webui_chat", "os_tray"],
+            fallback_template="",
+        ),
+        EVT_NET_LAN_KNOWN_JOINED: RuleConfig(
+            enabled=False,
+            severity="info",
+            cooldown_sec=120,
+            channels=["webui_toast", "webui_chat"],
             fallback_template="",
         ),
         EVT_SYS_DISK_LOW: RuleConfig(

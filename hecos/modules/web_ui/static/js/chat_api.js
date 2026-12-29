@@ -375,6 +375,9 @@ window.sendMessage = async function(opts = {}) {
   if (window.showStopVoiceBtn) window.showStopVoiceBtn(false);
   if (window.hideWelcome) window.hideWelcome();
   if (text && typeof window.saveInputHistory === 'function') window.saveInputHistory(text);
+  if (text && text.startsWith('/') && window.HecosCmd && typeof window.HecosCmd.recordHistory === 'function') {
+    window.HecosCmd.recordHistory(text);
+  }
   if (window.userInput) { window.userInput.value = ''; window.autoResize(window.userInput); }
   if (typeof window.updateSendBtnState === 'function') window.updateSendBtnState();
   

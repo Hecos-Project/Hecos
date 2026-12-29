@@ -458,6 +458,7 @@ def test_multilanguage_spoken_resolver_and_creative_live_anti_repetition():
         autonomy_profile="hecos",
         effective_channels=["webui_toast"],
         effective_style_mode="template_fast",
+        effective_precision_mode="conversational",
         effective_address_user_as="Tony",
         fallback_template="",
     )

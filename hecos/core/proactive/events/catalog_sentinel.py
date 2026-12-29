@@ -12,6 +12,7 @@ EVT_NET_RESTORED = "net.connectivity.restored"
 EVT_NET_IP_CHANGED = "net.ip.changed"
 EVT_NET_PROXY_DROPPED = "net.vpn_or_proxy.dropped"
 EVT_NET_LAN_UNKNOWN = "net.lan.unknown_device"
+EVT_NET_LAN_KNOWN_JOINED = "net.lan.known_device_joined"
 
 EVT_SYS_DISK_LOW = "sys.storage.disk_low"
 EVT_SYS_VRAM_CRITICAL = "sys.gpu.vram_critical"
@@ -113,15 +114,36 @@ SENTINEL_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
         "trigger_config": {},
         "context_action": "none",
         "action_params": {},
-        "label_en": "Unknown LAN Device Detected (ARP)",
-        "label_it": "Nuovo Dispositivo Sconosciuto sulla LAN (ARP)",
-        "label_es": "Nuevo Dispositivo Desconocido en la LAN (ARP)",
-        "description": "Alerts immediately when an untrusted MAC address appears on the local network, leading with the device name when known (alias, UPnP/SSDP, DNS, or NetBIOS).",
+        "label_en": "Untrusted LAN Device Detected (ARP)",
+        "label_it": "Dispositivo LAN Non Autorizzato (ARP)",
+        "label_es": "Dispositivo LAN No Autorizado (ARP)",
+        "description": "Alerts immediately when an untrusted MAC address appears on the local network, leading with the device name when known (alias, UPnP/SSDP, DNS, or NetBIOS). Click Trust or use /lan_trust to allowlist it.",
         "payload_fields": ["device_name", "ip", "mac", "hostname", "alias", "manufacturer", "name_source", "is_random_mac"],
         "templates": {
-            "it": "Avviso sicurezza {user}: {device_name} si è collegato alla rete locale (IP {ip}, MAC {mac}).",
-            "en": "Security alert {user}: {device_name} joined your local network (IP {ip}, MAC {mac}).",
-            "es": "Aviso de seguridad {user}: {device_name} se unió a tu red local (IP {ip}, MAC {mac}).",
+            "it": "Avviso sicurezza {user}: {device_name} si è collegato alla rete locale ma non è ancora autorizzato (IP {ip}, MAC {mac}).",
+            "en": "Security alert {user}: {device_name} joined your local network and is not trusted yet (IP {ip}, MAC {mac}).",
+            "es": "Aviso de seguridad {user}: {device_name} se unió a tu red local y aún no está autorizado (IP {ip}, MAC {mac}).",
+        },
+    },
+    EVT_NET_LAN_KNOWN_JOINED: {
+        "id": EVT_NET_LAN_KNOWN_JOINED,
+        "category": "network",
+        "severity": "info",
+        "offline_safe": True,
+        "is_builtin": True,
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "label_en": "Trusted LAN Device Joined",
+        "label_it": "Dispositivo LAN Autorizzato Connesso",
+        "label_es": "Dispositivo LAN Autorizado Conectado",
+        "description": "Optional friendly info alert when a trusted (allowlisted) device returns to the local network after being offline.",
+        "payload_fields": ["device_name", "ip", "mac", "hostname", "alias", "manufacturer", "name_source", "is_random_mac"],
+        "templates": {
+            "it": "{user}, {device_name} è tornato sulla rete locale (IP {ip}).",
+            "en": "{user}, {device_name} is back on your local network (IP {ip}).",
+            "es": "{user}, {device_name} volvió a conectarse a tu red local (IP {ip}).",
         },
     },
 

@@ -213,7 +213,7 @@ PAYLOAD_COMMANDS: List[Dict[str, Any]] = [
         "description": "Instantly disable function calling tool schemas (save ~25k tokens)",
         "usage": "/notools",
         "example": "/notools",
-        "icon": "⚡",
+        "icon": "fas fa-ban",
         "category": "PAYLOAD",
         "requires_auth": "any",
         "requires_args": False,
