@@ -39,8 +39,9 @@
             (_cachedCompanionPresets || []).forEach((cp) => {
                 const opt = document.createElement('option');
                 opt.value = cp.id;
-                const tag = cp.is_builtin ? '' : ' [Custom]';
-                opt.textContent = `${cp.name}${tag} (${cp.rules_active}/${cp.rules_total} rules)`;
+                const tag = cp.is_builtin ? 'Built-in' : 'Custom';
+                opt.textContent = cp.name;
+                opt.title = `${cp.name} [${tag} · ${cp.rules_active}/${cp.rules_total} rules]${cp.description ? '\n' + cp.description : ''}`;
                 rulesPresetSel.appendChild(opt);
             });
             if (curVal) rulesPresetSel.value = curVal;

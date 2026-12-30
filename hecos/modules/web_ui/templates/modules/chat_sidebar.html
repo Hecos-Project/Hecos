@@ -93,79 +93,111 @@
     </button>
   </div>
 
-  <!-- ── Audio Controls ── -->
+  <!-- ── Quick Controls (Audio, Vision & Companion Mode — Docked / Floating / Pop-out) ── -->
 
   <div class="sidebar-card {{ 'collapsed' if zconfig.widgets.sidebar_audio_collapsed }}" id="audio-card">
-    <div class="sidebar-card-title clickable" onclick="toggleAudioCollapse()" style="cursor:pointer; display:flex; justify-content:space-between; align-items:center;">
-      <span><i class="fas fa-volume-up"></i> AUDIO &amp; VISION</span>
-      <i class="fas fa-chevron-down audio-chevron"></i>
+    <div class="sidebar-card-title clickable" onclick="toggleAudioCollapse()" style="cursor:pointer; display:flex; align-items:center; gap:6px;">
+      <span><i class="fas fa-sliders"></i> QUICK CONTROLS</span>
+      <span class="qc-title-actions">
+        <button type="button" class="qc-head-icon-btn desktop-only" id="qc-float-btn" onclick="window.qcToggleFloating && window.qcToggleFloating(event)" title="Detach as floating draggable remote inside Chat">
+          <i class="fas fa-up-down-left-right"></i>
+        </button>
+        <button type="button" class="qc-head-icon-btn desktop-only" id="qc-popout-btn" onclick="window.qcOpenPopout && window.qcOpenPopout(event)" title="Pop out to standalone window (for another monitor)">
+          <i class="fas fa-up-right-from-square"></i>
+        </button>
+        <i class="fas fa-chevron-down audio-chevron" style="margin-left:2px;"></i>
+      </span>
     </div>
-    <div class="audio-toggle-row">
-      <button class="audio-toggle-btn" id="mic-btn" onclick="toggleMic()" title="Toggle Microphone">
-        <i class="fas fa-microphone"></i> <span id="mic-label">MIC</span>
-      </button>
-      <button class="audio-toggle-btn" id="tts-btn" onclick="toggleTTS()" title="Toggle Voice Output">
-        <i class="fas fa-volume-up"></i> <span id="tts-label">TTS</span>
-      </button>
-      <button class="audio-toggle-btn" id="ptt-btn" onclick="togglePTT()" title="Toggle Push-To-Talk">
-        <i class="fas fa-keyboard"></i> <span id="ptt-label">PTT</span>
-      </button>
+
+    <div id="qc-docked-placeholder">
+      <span><i class="fas fa-up-down-left-right" style="margin-right:4px; color:var(--accent);"></i> Floating remote active</span>
+      <button type="button" onclick="window.qcSetFloating && window.qcSetFloating(false)">Dock</button>
     </div>
-    <div class="audio-toggle-row" id="vision-toggle-row" style="margin-bottom:8px;">
-      <button class="audio-toggle-btn off" id="vision-btn" onclick="toggleLiveVision && toggleLiveVision()" title="Toggle Continuous Live Vision [Alt+V]">
-        <i class="fas fa-eye-slash" id="vision-icon"></i> <span id="vision-label">OFF</span>
-      </button>
-      <button class="audio-toggle-btn off" id="vision-profile-btn" onclick="cycleVisionProfile && cycleVisionProfile()" title="Live Vision Reactivity (Quiet / Balanced / Live)">
-        <i class="fas fa-gauge-high" style="color:#38bdf8;"></i> <span id="vision-profile-label">BAL</span>
-      </button>
-      <button class="audio-toggle-btn off" id="vision-instant-btn" onclick="window.handleVisionSnapPress ? window.handleVisionSnapPress() : (window.triggerInstantVisionRead && window.triggerInstantVisionRead())" title="Instant Optical Read — 1× Snap · 2× Watch Mode (Follow Whole Scene) [F2]">
-        <i class="fas fa-crosshairs" id="vision-instant-icon"></i> <span id="vision-instant-label">SNAP</span>
-      </button>
-    </div>
-    
-    <div style="margin-bottom: 12px; margin-top: 4px; border-top: 1px solid var(--border); padding-top: 6px;">
-        <div onclick="const adv = document.getElementById('advanced-audio-panel'); const icon = document.getElementById('adv-audio-icon'); if (adv.style.display==='none') { adv.style.display='block'; icon.style.transform='rotate(0deg)'; } else { adv.style.display='none'; icon.style.transform='rotate(-90deg)'; }" style="font-size: 10px; font-weight: 700; color: var(--muted); margin-bottom: 4px; letter-spacing: 0.5px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 4px 0;">
-            <span>ADVANCED</span>
-            <i id="adv-audio-icon" class="fas fa-chevron-down" style="font-size: 9px; transition: transform 0.2s; transform: rotate(-90deg);"></i>
+
+    <div id="qc-dock-host">
+      <div id="qc-controls-inner">
+        <div class="audio-toggle-row">
+          <button class="audio-toggle-btn" id="mic-btn" onclick="toggleMic()" title="Toggle Microphone [F4]">
+            <i class="fas fa-microphone"></i> <span id="mic-label">MIC</span>
+          </button>
+          <button class="audio-toggle-btn" id="tts-btn" onclick="toggleTTS()" title="Toggle Voice Output [F6]">
+            <i class="fas fa-volume-up"></i> <span id="tts-label">TTS</span>
+          </button>
+          <button class="audio-toggle-btn" id="ptt-btn" onclick="togglePTT()" title="Toggle Push-To-Talk [F8]">
+            <i class="fas fa-keyboard"></i> <span id="ptt-label">PTT</span>
+          </button>
         </div>
+        <div class="audio-toggle-row" id="vision-toggle-row">
+          <button class="audio-toggle-btn off" id="vision-btn" onclick="toggleLiveVision && toggleLiveVision()" title="Toggle Continuous Live Vision [Alt+V]">
+            <i class="fas fa-eye-slash" id="vision-icon"></i> <span id="vision-label">OFF</span>
+          </button>
+          <button class="audio-toggle-btn off" id="vision-profile-btn" onclick="cycleVisionProfile && cycleVisionProfile()" title="Live Vision Reactivity (Quiet / Balanced / Live)">
+            <i class="fas fa-gauge-high" style="color:#38bdf8;"></i> <span id="vision-profile-label">BAL</span>
+          </button>
+          <button class="audio-toggle-btn off" id="vision-instant-btn" onclick="window.handleVisionSnapPress ? window.handleVisionSnapPress() : (window.triggerInstantVisionRead && window.triggerInstantVisionRead())" title="Instant Optical Read — 1× Snap · 2× Watch Mode (Follow Whole Scene) [F2]">
+            <i class="fas fa-crosshairs" id="vision-instant-icon"></i> <span id="vision-instant-label">SNAP</span>
+          </button>
+        </div>
+        <div class="audio-toggle-row" id="qc-mode-row" style="margin-bottom:8px;">
+          <button type="button" class="audio-toggle-btn off" id="qc-night-btn" onclick="window.qcToggleNightMode && window.qcToggleNightMode(event)" oncontextmenu="window.qcToggleNightMode && window.qcToggleNightMode(event)" title="Toggle Night Mode (Right-click: Reset Auto)">
+            <i class="fas fa-moon" id="qc-night-icon"></i> <span id="qc-night-label">NIGHT</span>
+          </button>
+          <button type="button" class="audio-toggle-btn off" id="qc-dnd-btn" onclick="window.qcToggleDnd && window.qcToggleDnd()" title="Pause / Resume Proactive Companion (DND)">
+            <i class="fas fa-bell" id="qc-dnd-icon"></i> <span id="qc-dnd-label">LIVE</span>
+          </button>
+          <button type="button" class="audio-toggle-btn off" id="qc-ext-btn" onclick="window.qcToggleExternal && window.qcToggleExternal()" title="Toggle External Notifications (Mail / Telegram / WhatsApp)">
+            <i class="fas fa-paper-plane"></i> <span id="qc-ext-label">EXT</span>
+          </button>
+        </div>
+        <button type="button" id="qc-panic-btn" class="qc-panic-btn" onclick="window.qcTogglePanic && window.qcTogglePanic()" title="PANIC STOP: immediately cut ALL audio (TTS + alarms + SFX), kill all active Flows, and freeze automations until resumed">
+          <i class="fas fa-hand" id="qc-panic-icon"></i> <span id="qc-panic-label">PANIC STOP · FREEZE ALL</span>
+        </button>
         
-        <div id="advanced-audio-panel" style="display: none; padding-top: 4px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
-                <span style="font-size: 11px; color: var(--text); display:flex; align-items:center; gap:4px;"><i class="fas fa-volume-down" style="width:14px; color:var(--muted);"></i> Vol:</span>
-                <div style="display:flex; align-items:center; gap: 8px;">
-                    <input type="range" id="global-volume-slider" min="0" max="100" value="100" style="width: 75px; accent-color: var(--accent); cursor: pointer;" oninput="updateGlobalVolume(this.value); document.getElementById('vol-pct').textContent = this.value + '%';">
-                    <span id="vol-pct" style="font-size:10px; font-family:var(--font-mono); color:var(--accent); width: 28px; text-align:right;">100%</span>
-                </div>
+        <div id="qc-advanced-wrap" style="margin-bottom: 10px; margin-top: 4px; border-top: 1px solid var(--border); padding-top: 6px;">
+            <div onclick="const adv = document.getElementById('advanced-audio-panel'); const icon = document.getElementById('adv-audio-icon'); if (adv.style.display==='none') { adv.style.display='block'; icon.style.transform='rotate(0deg)'; } else { adv.style.display='none'; icon.style.transform='rotate(-90deg)'; }" style="font-size: 10px; font-weight: 700; color: var(--muted); margin-bottom: 4px; letter-spacing: 0.5px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 4px 0;">
+                <span>ADVANCED</span>
+                <i id="adv-audio-icon" class="fas fa-chevron-down" style="font-size: 9px; transition: transform 0.2s; transform: rotate(-90deg);"></i>
             </div>
-
-            <div style="display: flex; align-items: center; justify-content: space-between;">
-                <span style="font-size: 11px; color: var(--text); display:flex; align-items:center; gap:4px;"><i class="fas fa-microphone-alt" style="width:14px; color:var(--muted);"></i> Mic:</span>
-                <div style="display:flex; align-items:center; gap: 8px;">
-                    <div style="width: 75px; height: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; position: relative;">
-                        <div id="mic-vu-meter" style="width: 0%; height: 100%; background: linear-gradient(90deg, var(--accent) 0%, #00ffcc 100%); transition: width 0.05s linear;"></div>
+            
+            <div id="advanced-audio-panel" style="display: none; padding-top: 4px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+                    <span style="font-size: 11px; color: var(--text); display:flex; align-items:center; gap:4px;"><i class="fas fa-volume-down" style="width:14px; color:var(--muted);"></i> Vol:</span>
+                    <div style="display:flex; align-items:center; gap: 8px;">
+                        <input type="range" id="global-volume-slider" min="0" max="100" value="100" style="width: 75px; accent-color: var(--accent); cursor: pointer;" oninput="updateGlobalVolume(this.value); document.getElementById('vol-pct').textContent = this.value + '%';">
+                        <span id="vol-pct" style="font-size:10px; font-family:var(--font-mono); color:var(--accent); width: 28px; text-align:right;">100%</span>
                     </div>
-                    <span id="mic-pct" style="font-size:10px; font-family:var(--font-mono); color:var(--accent); width: 28px; text-align:right; opacity:0.8;">0%</span>
                 </div>
-            </div>
 
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px;">
-                <span style="font-size: 11px; color: var(--text); display:flex; align-items:center; gap:4px;"><i class="fas fa-volume-up" style="width:14px; color:var(--muted);"></i> Out:</span>
-                <div style="display:flex; align-items:center; gap: 8px;">
-                    <div style="width: 75px; height: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; position: relative;">
-                        <div id="out-vu-meter" style="width: 0%; height: 100%; background: linear-gradient(90deg, #ff00cc 0%, #3333ff 100%); transition: width 0.05s linear;"></div>
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                    <span style="font-size: 11px; color: var(--text); display:flex; align-items:center; gap:4px;"><i class="fas fa-microphone-alt" style="width:14px; color:var(--muted);"></i> Mic:</span>
+                    <div style="display:flex; align-items:center; gap: 8px;">
+                        <div style="width: 75px; height: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; position: relative;">
+                            <div id="mic-vu-meter" style="width: 0%; height: 100%; background: linear-gradient(90deg, var(--accent) 0%, #00ffcc 100%); transition: width 0.05s linear;"></div>
+                        </div>
+                        <span id="mic-pct" style="font-size:10px; font-family:var(--font-mono); color:var(--accent); width: 28px; text-align:right; opacity:0.8;">0%</span>
                     </div>
-                    <span id="out-pct" style="font-size:10px; font-family:var(--font-mono); color:var(--accent); width: 28px; text-align:right; opacity:0.8;">0%</span>
+                </div>
+
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px;">
+                    <span style="font-size: 11px; color: var(--text); display:flex; align-items:center; gap:4px;"><i class="fas fa-volume-up" style="width:14px; color:var(--muted);"></i> Out:</span>
+                    <div style="display:flex; align-items:center; gap: 8px;">
+                        <div style="width: 75px; height: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; position: relative;">
+                            <div id="out-vu-meter" style="width: 0%; height: 100%; background: linear-gradient(90deg, #ff00cc 0%, #3333ff 100%); transition: width 0.05s linear;"></div>
+                        </div>
+                        <span id="out-pct" style="font-size:10px; font-family:var(--font-mono); color:var(--accent); width: 28px; text-align:right; opacity:0.8;">0%</span>
+                    </div>
                 </div>
             </div>
         </div>
+        <button id="sidebar-stop-voice-btn" onclick="stopVoice()" title="Stop Voice Output" style="
+            display:none; margin:0 0 8px; width:100%; padding:6px 10px;
+            background:rgba(var(--red-rgb),.15); border:1px solid rgba(var(--red-rgb),.4);
+            border-radius:8px; color:var(--red); font-size:12px; cursor:pointer;
+            transition:opacity .2s;">
+          <i class="fas fa-stop" style="margin-right:6px;"></i> Stop Voice
+        </button>
+      </div>
     </div>
-      <button id="sidebar-stop-voice-btn" onclick="stopVoice()" title="Stop Voice Output" style="
-        display:none; margin:0 0 8px; width:100%; padding:6px 10px;
-        background:rgba(var(--red-rgb),.15); border:1px solid rgba(var(--red-rgb),.4);
-        border-radius:8px; color:var(--red); font-size:12px; cursor:pointer;
-        transition:opacity .2s;">
-      <i class="fas fa-stop" style="margin-right:6px;"></i> Stop Voice
-    </button>
   </div>
   <!-- Control Room Expand Button -->
   {% if zconfig.get('plugins', {}).get('WEB_UI', {}).get('control_room_panel', True) %}

@@ -130,6 +130,19 @@
                 }
             }
 
+            if (!header.querySelector('.hecos-ev-quicklinks') && typeof window.hecosBuildEventQuickLinks === 'function') {
+                const ql = window.hecosBuildEventQuickLinks({
+                    eventType: (meta && meta.event_type) || '',
+                    flowId: (meta && meta.flow_id) || '',
+                    source: (meta && meta.source) || '',
+                });
+                if (ql) {
+                    const timeEl = header.querySelector('.msg-time');
+                    if (timeEl) header.insertBefore(ql, timeEl);
+                    else header.appendChild(ql);
+                }
+            }
+
             if (meta && meta.quiet_hours_muted && !header.querySelector('.cmp-quiet-badge')) {
                 const qBadge = document.createElement('span');
                 qBadge.className = 'cmp-quiet-badge';
@@ -311,6 +324,8 @@
         _decorateProactiveBubble(createdMsg, {
             event_id: eventId,
             event_type: d.event_type || '',
+            source: d.source || modelInfo.source || '',
+            flow_id: d.flow_id || modelInfo.flow_id || '',
             severity: d.severity || 'info',
             audio_url: d.audio_url || '',
             quiet_hours_muted: Boolean(d.quiet_hours_muted),
@@ -335,13 +350,13 @@
     NS.decorateRestoredProactiveBubbles = function () {
         const chatArea = document.getElementById('chat-area');
         if (!chatArea) return;
-        const msgs = chatArea.querySelectorAll('.msg.ai[data-model-info]:not(.cmp-proactive-msg)');
+        const msgs = chatArea.querySelectorAll('.msg.ai[data-model-info]:not(.cmp-proactive-msg):not(.flow-auto-msg)');
         if (!msgs.length) return;
         NS.ensureCssLoaded();
         msgs.forEach((msgEl) => {
             try {
                 const mi = JSON.parse(msgEl.dataset.modelInfo || '{}');
-                if (mi && mi.proactive) {
+                if (mi && mi.proactive && !mi.automation) {
                     msgEl.classList.add('is-proactive');
                     _decorateProactiveBubble(msgEl, mi, { autoplayAudio: false, isLive: false });
                 }

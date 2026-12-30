@@ -287,10 +287,55 @@
     gap: 8px;
 }
 
-.cmp-epacks-summary {
-    font-size: 0.76rem;
-    color: var(--muted);
+.cmp-epacks-left {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.cmp-epacks-group {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.cmp-epacks-breakdown {
+    font-size: 0.74rem;
+    color: var(--muted, #94a3b8);
     font-variant-numeric: tabular-nums;
+}
+
+.cmp-scope-stat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.69rem;
+    font-weight: 600;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+    user-select: none;
+    cursor: default;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.cmp-scope-stat-pill.is-companion {
+    background: rgba(168, 85, 247, 0.14);
+    border-color: rgba(192, 132, 252, 0.42);
+    color: #d8b4fe;
+}
+
+.cmp-scope-stat-pill.is-companion i {
+    color: #c084fc;
+}
+
+.cmp-scope-stat-pill.is-pure {
+    background: rgba(148, 163, 184, 0.08);
+    border-color: rgba(148, 163, 184, 0.25);
+    color: var(--muted, #94a3b8);
 }
 
 .cmp-epacks-actions {

@@ -74,6 +74,25 @@
     font-size: 1.02rem;
     font-weight: 700;
     color: var(--text, #eef2ff);
+    white-space: nowrap;
+}
+
+.cmp-stat-val.is-split {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.cmp-stat-subwin {
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: var(--muted, #94a3b8);
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
 }
 
 .cmp-stat-val.is-ok { color: #2ecc71; }

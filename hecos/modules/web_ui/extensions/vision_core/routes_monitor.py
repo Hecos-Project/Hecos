@@ -335,6 +335,7 @@ def init_vision_monitor_routes(app) -> None:
                 "cooldown_sec": max(0.5, min(60.0, float(body.get("cooldown_sec", 3.5) or 3.5))),
                 "watch_faces": bool(body.get("watch_faces", True)),
                 "watch_objects": bool(body.get("watch_objects", True)),
+                "watch_motion": bool(body.get("watch_motion", True)),
             }
 
             svc = _vc_main.get_vision_core()

@@ -405,10 +405,12 @@ package.json
 scripts/*Wiki*.ps1
 scripts/*wiki*.py
 
-# GGUF & Local Downloaded Models (Whisper, HuggingFace, GGUF)
+# GGUF & Local Downloaded Models (Whisper, HuggingFace, GGUF, ONNX)
 *.gguf
 *.safetensors
+*.onnx
 *.incomplete
+hecos/data/models/onnx_registry_state.json
 /models/
 hecos/models/gguf/*
 hecos/models/whisper/*

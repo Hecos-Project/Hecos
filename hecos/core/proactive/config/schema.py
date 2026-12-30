@@ -82,6 +82,25 @@ class WatchdogNetConfig(BaseModel):
     device_names: Dict[str, str] = Field(default_factory=dict)  # mac (normalized) -> friendly alias (e.g. "TV Lab")
 
 
+class ExternalAntiSpamConfig(BaseModel):
+    """
+    Configurable Outbound Anti-Spam, Rate-Limit, Deduplication & Circuit-Breaker
+    guard for External Notifications (`MAIL`, `MESSENGER`). Prevents runaway loops
+    from exhausting SMTP / Gmail daily quotas or flooding recipients.
+    """
+    model_config = ConfigDict(extra="ignore")
+
+    enabled: bool = True
+    min_severity_for_external: RuleSeverity = "info"  # info (All) | important | critical
+    max_per_hour: int = Field(default=20, ge=0, le=1000)  # 0 = unlimited (per channel)
+    max_per_day: int = Field(default=80, ge=0, le=5000)   # 0 = unlimited (per channel)
+    min_interval_per_event_sec: int = Field(default=300, ge=0, le=86400)  # per (channel, event_type, target)
+    dedup_window_sec: int = Field(default=600, ge=0, le=86400)            # suppress identical content
+    circuit_breaker_threshold: int = Field(default=3, ge=0, le=50)        # consecutive errors (quota errors trip immediately)
+    circuit_breaker_cooldown_min: int = Field(default=60, ge=1, le=1440)  # auto-pause minutes when tripped
+    allow_critical_bypass_hourly: bool = True  # critical bypasses hourly + per-event cooldown (still respects daily & breaker)
+
+
 class ExternalNotificationsConfig(BaseModel):
     """
     External delivery channel configuration (`notifications_ext`) absorbed from
@@ -102,6 +121,20 @@ class ExternalNotificationsConfig(BaseModel):
     destination_senders: Dict[str, Dict[str, Any]] = Field(default_factory=dict)  # alias -> {mail_accounts, telegram_bot}
     default_template_id: str = ""
     event_templates: Dict[str, Any] = Field(default_factory=dict)
+    anti_spam: ExternalAntiSpamConfig = Field(default_factory=ExternalAntiSpamConfig)
+
+
+class SoundCuesConfig(BaseModel):
+    """Hierarchical output sound cues (`sound_cue` channel) backed by `hecos/assets/sounds/`."""
+    model_config = ConfigDict(extra="ignore")
+
+    enabled: bool = True
+    volume: float = Field(default=0.85, ge=0.0, le=1.0)
+    max_duration_sec: float = Field(default=5.0, ge=0.0, le=300.0)  # 0 = play full file; default 5s cap
+    default_sound: str = "Default_System_Alert.mp3"
+    respect_quiet_hours: bool = True
+    severity_sounds: Dict[str, str] = Field(default_factory=dict)   # info|important|critical -> filename|"none"
+    category_sounds: Dict[str, str] = Field(default_factory=dict)   # category -> filename|"none"
 
 
 class RuleConfig(BaseModel):
@@ -127,6 +160,7 @@ class RuleConfig(BaseModel):
     suppress_if_empty: Optional[bool] = None  # None = inherit event definition
     execution_params: Dict[str, Any] = Field(default_factory=dict)
     params: Dict[str, Any] = Field(default_factory=dict)  # Per-event thresholds & options
+    sound_file: str = ""  # Optional per-event sound filename for `sound_cue` channel (""=inherit, "none"=mute)
     fallback_template: str = ""
 
     @model_validator(mode="before")
@@ -169,6 +203,7 @@ class CompanionConfig(BaseModel):
     context_guards: ContextGuardsConfig = Field(default_factory=ContextGuardsConfig)
     network_watchdog: WatchdogNetConfig = Field(default_factory=WatchdogNetConfig)
     external_notifications: ExternalNotificationsConfig = Field(default_factory=ExternalNotificationsConfig)
+    sound_cues: SoundCuesConfig = Field(default_factory=SoundCuesConfig)
     useful_contacts: List[UsefulContactEntry] = Field(default_factory=list)
     custom_events: Dict[str, ProactiveEventDefinition] = Field(default_factory=dict)
     rules: Dict[str, RuleConfig] = Field(default_factory=build_default_rules)

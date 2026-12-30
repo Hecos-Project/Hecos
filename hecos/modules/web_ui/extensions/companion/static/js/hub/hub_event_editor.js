@@ -200,6 +200,9 @@
             tplVal = tpls.it || tpls.en || tpls.es || '';
         }
         setVal('cmp-ev-template', tplVal);
+        if (NS.SoundCues && typeof NS.SoundCues.populateEventEditorSelect === 'function') {
+            NS.SoundCues.populateEventEditorSelect((srcRule && srcRule.sound_file) || '');
+        }
 
         window.companionSyncEditorDynamicFields();
         const srcHelper = NS.EventEditorSources;
@@ -231,6 +234,7 @@
     };
 
     window.companionCloseEventEditor = function () {
+        if (typeof window.companionStopSound === 'function') window.companionStopSound(true);
         const bg = document.getElementById('cmp-event-editor-modal');
         if (bg) bg.classList.remove('show');
         if (NS.EventEditorUI) NS.EventEditorUI.showModalError('');

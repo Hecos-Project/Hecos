@@ -1,0 +1,196 @@
+/* hecos/modules/web_ui/static/css/quick_controls.css
+ * Quick Controls (Audio, Vision & Companion Mode) — docked in chat sidebar,
+ * detachable as a draggable floating remote inside chat, or popped out to any monitor.
+ */
+
+.qc-title-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+}
+
+.qc-head-icon-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--muted, #94a3b8);
+    width: 22px;
+    height: 20px;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    cursor: pointer;
+    padding: 0;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.qc-head-icon-btn:hover {
+    color: var(--accent, #22d3ee);
+    border-color: rgba(34, 211, 238, 0.35);
+    background: rgba(34, 211, 238, 0.1);
+}
+
+/* Mode row button active accents (rectangular buttons, matching .audio-toggle-btn) */
+#qc-night-btn.qc-is-night {
+    color: #c7d2fe !important;
+    border-color: rgba(129, 140, 248, 0.6) !important;
+    background: rgba(99, 102, 241, 0.22) !important;
+    box-shadow: 0 0 10px rgba(99, 102, 241, 0.22);
+}
+
+#qc-dnd-btn.qc-is-dnd {
+    color: #fde68a !important;
+    border-color: rgba(245, 158, 11, 0.6) !important;
+    background: rgba(245, 158, 11, 0.2) !important;
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.18);
+}
+
+#qc-ext-btn.qc-is-on {
+    color: #7dd3fc !important;
+    border-color: rgba(56, 189, 248, 0.52) !important;
+    background: rgba(56, 189, 248, 0.15) !important;
+}
+
+#qc-ext-btn.qc-is-off {
+    color: var(--muted, #94a3b8) !important;
+    opacity: 0.7;
+}
+
+/* Compact docked placeholder shown in sidebar while floating remote is detached */
+#qc-docked-placeholder {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    margin-top: 4px;
+    border-radius: 7px;
+    border: 1px dashed rgba(56, 189, 248, 0.35);
+    background: rgba(15, 23, 42, 0.45);
+    font-size: 11px;
+    color: var(--muted, #94a3b8);
+}
+
+#qc-docked-placeholder button {
+    background: rgba(34, 211, 238, 0.14);
+    border: 1px solid rgba(34, 211, 238, 0.45);
+    color: var(--accent, #22d3ee);
+    border-radius: 5px;
+    padding: 3px 8px;
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#qc-docked-placeholder button:hover {
+    background: rgba(34, 211, 238, 0.24);
+}
+
+/* Draggable Floating Remote Shell inside Chat */
+#qc-floating-shell {
+    position: fixed;
+    z-index: 9850;
+    width: 268px;
+    background: rgba(11, 18, 32, 0.94);
+    border: 1px solid rgba(34, 211, 238, 0.42);
+    border-radius: 12px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 18px rgba(34, 211, 238, 0.12);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    overflow: hidden;
+    display: none;
+    user-select: none;
+}
+
+#qc-floating-shell.is-open {
+    display: block;
+}
+
+.qc-float-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    background: rgba(15, 23, 42, 0.92);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    cursor: grab;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--accent, #22d3ee);
+}
+
+.qc-float-head:active {
+    cursor: grabbing;
+}
+
+#qc-floating-body {
+    padding: 10px;
+}
+
+#qc-floating-body .audio-toggle-row {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 6px;
+}
+
+#qc-floating-body .audio-toggle-btn {
+    flex: 1;
+}
+
+/* Collapsed sidebar hides the mode row too */
+#audio-card.collapsed #qc-mode-row,
+#audio-card.collapsed #qc-panic-btn,
+#audio-card.collapsed #qc-advanced-wrap,
+#audio-card.collapsed #qc-docked-placeholder {
+    display: none !important;
+}
+
+/* Emergency Panic Stop / Automation Freeze rectangular button */
+.qc-panic-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 0 0 6px;
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: 1px solid rgba(244, 63, 94, 0.48);
+    background: rgba(244, 63, 94, 0.14);
+    color: #fda4af;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.qc-panic-btn:hover {
+    background: rgba(244, 63, 94, 0.26);
+    border-color: #f43f5e;
+    color: #fff;
+}
+
+.qc-panic-btn.is-frozen {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: #f59e0b;
+    color: #fde68a;
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.28);
+    animation: qcFrozenPulse 1.6s infinite;
+}
+
+.qc-panic-btn.is-frozen:hover {
+    background: rgba(52, 211, 153, 0.22);
+    border-color: #34d399;
+    color: #d1fae5;
+    animation: none;
+}
+
+@keyframes qcFrozenPulse {
+    0%, 100% { box-shadow: 0 0 8px rgba(245, 158, 11, 0.22); }
+    50% { box-shadow: 0 0 16px rgba(245, 158, 11, 0.52); }
+}

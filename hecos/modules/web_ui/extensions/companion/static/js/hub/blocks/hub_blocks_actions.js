@@ -104,8 +104,8 @@
         </select>`;
     }
 
-    const ALL_CH = ['voice_tts', 'webui_toast', 'webui_chat', 'presenter_feed', 'os_tray', 'notifications_ext'];
-    const CH_LABELS = { voice_tts: 'Voice', webui_toast: 'Toast', webui_chat: 'Chat', presenter_feed: 'Presenter', os_tray: 'Tray', notifications_ext: 'External' };
+    const ALL_CH = ['voice_tts', 'webui_toast', 'webui_chat', 'presenter_feed', 'os_tray', 'sound_cue', 'notifications_ext'];
+    const CH_LABELS = { voice_tts: 'Voice', webui_toast: 'Toast', webui_chat: 'Chat', presenter_feed: 'Presenter', os_tray: 'Tray', sound_cue: 'Sound', notifications_ext: 'External' };
 
     function renderLeafFieldsHtml(b, pathKey) {
         const kp = esc(pathKey);

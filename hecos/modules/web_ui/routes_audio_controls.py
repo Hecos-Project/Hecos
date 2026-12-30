@@ -6,7 +6,8 @@ Endpoints for speaking states, microphone listening toggle, TTS toggle, PTT, pla
 import os
 import glob
 import threading
-from flask import request, jsonify
+from flask import request, jsonify, render_template
+from flask_login import login_required
 
 
 def register_audio_controls_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
@@ -227,17 +228,17 @@ def register_audio_controls_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
 
     @app.route("/api/audio/stop", methods=["POST"])
     def audio_stop():
-        """Stop any active TTS playback."""
+        """Stop any active TTS, SFX, alarm, or sound preview playback."""
         try:
-            from hecos.core.audio.tts_manager import TTSManager
-            TTSManager.stop()
+            from hecos.core.system.panic_control import silence_all_audio
+            res = silence_all_audio()
             sm = _sm()
             if sm:
                 sm.system_speaking = False
                 sm.speaking_session_id = None
                 sm.speaking_persona = ""
                 sm.speaking_source = ""
-            return jsonify({"ok": True})
+            return jsonify({"ok": True, "stopped_audio": res.get("stopped_audio", [])})
         except Exception as e:
             return jsonify({"ok": False, "error": str(e)}), 500
 
@@ -272,4 +273,41 @@ def register_audio_controls_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
         except Exception as e:
             logger.error(f"[WebUI] audio_history_clear error: {e}")
             return jsonify({"ok": False, "error": str(e)}), 500
+
+    @app.route("/api/system/panic_status", methods=["GET"])
+    @login_required
+    def api_system_panic_status():
+        try:
+            from hecos.core.system.panic_control import get_panic_status
+            return jsonify(get_panic_status())
+        except Exception as e:
+            return jsonify({"ok": False, "error": str(e)}), 500
+
+    @app.route("/api/system/panic_stop", methods=["POST"])
+    @login_required
+    def api_system_panic_stop():
+        try:
+            from hecos.core.system.panic_control import trigger_panic_stop
+            return jsonify(trigger_panic_stop())
+        except Exception as e:
+            return jsonify({"ok": False, "error": str(e)}), 500
+
+    @app.route("/api/system/panic_resume", methods=["POST"])
+    @login_required
+    def api_system_panic_resume():
+        try:
+            from hecos.core.system.panic_control import resume_from_panic
+            return jsonify(resume_from_panic())
+        except Exception as e:
+            return jsonify({"ok": False, "error": str(e)}), 500
+
+    @app.route("/quick_controls", methods=["GET"])
+    @login_required
+    def quick_controls_popout_page():
+        """Standalone detachable Quick Controls remote for secondary monitors."""
+        try:
+            from hecos import __version__ as _ver
+        except Exception:
+            _ver = "0.59"
+        return render_template("quick_controls_popout.html", version=_ver)
 

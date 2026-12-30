@@ -14,6 +14,7 @@
         { id: 'webui_chat', label: 'Chat', icon: 'fa-comment-dots', desc: 'Post the alert message into the active chat conversation.' },
         { id: 'presenter_feed', label: 'Presenter', icon: 'fa-chalkboard-user', desc: 'Mirror the alert to the Presenter live activity feed.' },
         { id: 'os_tray', label: 'OS Tray', icon: 'fa-desktop', desc: 'Send a native desktop tray notification (when Hecos Tray is running).' },
+        { id: 'sound_cue', label: 'Sound', icon: 'fa-music', desc: 'Play a configurable alert sound from hecos/assets/sounds/ (Event -> Category -> Severity -> Global Default).' },
         { id: 'notifications_ext', label: 'External', icon: 'fa-paper-plane', desc: 'External delivery via Mail, Telegram, WhatsApp, or Address Book Contacts (with optional Templates and AFK-only filter). Configure targets in Guards & ICE -> External Notifications.' },
     ];
 
@@ -161,6 +162,13 @@
 
         const catEl = document.querySelector(`.cmp-cat-group[data-cat-id="${CSS.escape(key)}"]`);
         applyCategoryDOMToggle(catEl, nextOpen);
+        if (NS.RulesPagination && typeof NS.RulesPagination.setActiveKeyboardTarget === 'function') {
+            if (nextOpen && NS.RulesPagination.isPaginated(key)) {
+                NS.RulesPagination.setActiveKeyboardTarget(key);
+            } else if (!nextOpen) {
+                NS.RulesPagination.setActiveKeyboardTarget(NS.RulesPagination.isCategoriesPaginated() ? NS.RulesPagination.CATS_KEY : null);
+            }
+        }
     };
 
     window.companionToggleAllCategories = function (expand) {

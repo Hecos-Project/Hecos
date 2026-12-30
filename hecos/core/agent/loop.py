@@ -69,6 +69,7 @@ class AgentExecutor:
         sender_tab_id: Optional[str] = None,
         cancel_event=None,
         turn_id: Optional[str] = None,
+        persist_history: bool = True,
     ):
         self.config = config
         self.config_manager = config_manager
@@ -80,6 +81,7 @@ class AgentExecutor:
         self.trace_callback = trace_callback
         self.cancel_event = cancel_event
         self.turn_id = turn_id
+        self.persist_history = bool(persist_history)
         self.last_trace_summary: Optional[dict] = None
 
         self.agent_config = get_agent_config()
@@ -126,6 +128,8 @@ class AgentExecutor:
         think_block: Optional[str] = None,
         user_text: Optional[str] = None,
     ) -> None:
+        if not self.persist_history:
+            return
         sync_fn = (
             sync_assistant_history
             if sync_assistant_history is not _ORIG_SYNC_ASSISTANT_HISTORY

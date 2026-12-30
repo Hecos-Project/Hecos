@@ -9,8 +9,83 @@ from typing import Any, Dict
 EVT_AUDIO_AMBIENT_REACTION = "audio.ambient.reaction"
 EVT_AUDIO_AMBIENT_ALERT = "audio.ambient.alert"
 EVT_AUDIO_TRANSCRIPT_HEARD = "audio.transcript.heard"
+EVT_AUDIO_SOUND_DETECTED = "audio.sound.detected"
+EVT_AUDIO_REC_STARTED = "audio.recording.started"
+EVT_AUDIO_REC_STOPPED = "audio.recording.stopped"
 
 AUDIO_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
+    EVT_AUDIO_SOUND_DETECTED: {
+        "id": EVT_AUDIO_SOUND_DETECTED,
+        "category": "audio",
+        "severity": "info",
+        "offline_safe": True,
+        "is_builtin": True,
+        "default_enabled": False,
+        "default_cooldown_sec": 10,
+        "default_channels": ["webui_toast", "os_tray"],
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "payload_fields": ["source_id", "source_label", "acoustic_kind", "rms", "threshold", "duration_sec", "vad_prob"],
+        "label_en": "Raw Sound Detected Above Threshold (Mic)",
+        "label_it": "Suono Rilevato Sopra Soglia (Mic)",
+        "label_es": "Sonido Detectado Sobre Umbral (Mic)",
+        "description": "Zero-VRAM pre-STT trigger emitted whenever an allowed acoustic kind (loud_impulse, soft_sigh, speech) exceeds the user-configured RMS threshold and cooldown.",
+        "templates": {
+            "it": "Suono rilevato ({acoustic_kind}, RMS {rms} ≥ {threshold}) su {source_label}.",
+            "en": "Sound detected ({acoustic_kind}, RMS {rms} >= {threshold}) on {source_label}.",
+            "es": "Sonido detectado ({acoustic_kind}, RMS {rms} >= {threshold}) en {source_label}.",
+        },
+    },
+    EVT_AUDIO_REC_STARTED: {
+        "id": EVT_AUDIO_REC_STARTED,
+        "category": "audio",
+        "severity": "info",
+        "offline_safe": True,
+        "is_builtin": True,
+        "default_enabled": False,
+        "default_cooldown_sec": 5,
+        "default_channels": ["webui_toast"],
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "payload_fields": ["path", "filename", "label", "trigger", "duration_sec"],
+        "label_en": "Audio Clip Recording Started",
+        "label_it": "Registrazione Audio Avviata",
+        "label_es": "Grabación de Audio Iniciada",
+        "description": "Emitted when standalone audio clip recording (`AUDIO__record_clip`) starts.",
+        "templates": {
+            "it": "Registrazione audio avviata: {filename} ({duration_sec}s).",
+            "en": "Audio recording started: {filename} ({duration_sec}s).",
+            "es": "Grabación de audio iniciada: {filename} ({duration_sec}s).",
+        },
+    },
+    EVT_AUDIO_REC_STOPPED: {
+        "id": EVT_AUDIO_REC_STOPPED,
+        "category": "audio",
+        "severity": "info",
+        "offline_safe": True,
+        "is_builtin": True,
+        "default_enabled": False,
+        "default_cooldown_sec": 5,
+        "default_channels": ["webui_toast", "webui_chat"],
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "payload_fields": ["path", "filename", "label", "trigger", "duration_sec", "size_bytes", "error"],
+        "label_en": "Audio Clip Recording Stopped",
+        "label_it": "Registrazione Audio Completata",
+        "label_es": "Grabación de Audio Finalizada",
+        "description": "Emitted when standalone audio clip recording finishes saving a WAV file.",
+        "templates": {
+            "it": "Registrazione audio salvata: {filename} ({duration_sec}s).",
+            "en": "Audio recording saved: {filename} ({duration_sec}s).",
+            "es": "Grabación de audio guardada: {filename} ({duration_sec}s).",
+        },
+    },
     EVT_AUDIO_TRANSCRIPT_HEARD: {
         "id": EVT_AUDIO_TRANSCRIPT_HEARD,
         "category": "audio",

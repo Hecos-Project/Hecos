@@ -319,6 +319,118 @@ def init_runtime_routes(app) -> None:
             logger.error(f"[Ext:Companion] GET external/overview error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
 
+    @app.route("/api/ext/companion/external/antispam/status", methods=["GET"])
+    @login_required
+    def api_companion_external_antispam_status():
+        try:
+            from hecos.core.proactive.external.rate_guard import get_external_rate_guard
+            cfg = load_companion_config()
+            anti_cfg = getattr(getattr(cfg, "external_notifications", None), "anti_spam", None)
+            return jsonify({"ok": True, **get_external_rate_guard().get_status(anti_cfg)})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] GET external/antispam/status error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/external/antispam/reset", methods=["POST"])
+    @login_required
+    def api_companion_external_antispam_reset():
+        try:
+            from hecos.core.proactive.external.rate_guard import get_external_rate_guard
+            data = request.get_json(silent=True) or {}
+            ch = str(data.get("channel") or "").strip() or None
+            guard = get_external_rate_guard()
+            guard.reset(channel=ch)
+            cfg = load_companion_config()
+            anti_cfg = getattr(getattr(cfg, "external_notifications", None), "anti_spam", None)
+            return jsonify({"ok": True, **guard.get_status(anti_cfg)})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST external/antispam/reset error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/quick_state", methods=["GET"])
+    @login_required
+    def api_companion_quick_state():
+        try:
+            cfg = load_companion_config()
+            eng = get_proactive_engine()
+            st = eng.get_status()
+            return jsonify({
+                "ok": True,
+                "enabled": bool(st.get("enabled", cfg.enabled)),
+                "session_paused": bool(st.get("session_paused", cfg.session_paused)),
+                "quiet_hours_enabled": bool(st.get("quiet_hours_enabled", True)),
+                "quiet_hours_active": bool(st.get("quiet_hours_active", False)),
+                "quiet_hours_override": st.get("quiet_hours_override"),
+                "quiet_hours_window": st.get("quiet_hours_window") or "",
+                "external_enabled": bool(getattr(getattr(cfg, "external_notifications", None), "enabled", True)),
+                "sound_cues_enabled": bool(getattr(getattr(cfg, "sound_cues", None), "enabled", True)),
+            })
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] GET quick_state error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/night_mode", methods=["POST"])
+    @login_required
+    def api_companion_night_mode():
+        try:
+            data = request.get_json(silent=True) or {}
+            action = str(data.get("action") or "toggle").strip().lower()
+            dur_raw = data.get("duration_minutes")
+            dur = int(dur_raw) if dur_raw is not None and str(dur_raw).strip() != "" else None
+            eng = get_proactive_engine()
+            if action == "toggle":
+                curr = eng.get_status()
+                currently_active = bool(curr.get("quiet_hours_enabled", True) and curr.get("quiet_hours_active", False))
+                status = eng.set_night_mode_temporary(not currently_active, duration_minutes=dur)
+            elif action == "on":
+                status = eng.set_night_mode_temporary(True, duration_minutes=dur)
+            elif action == "off":
+                status = eng.set_night_mode_temporary(False, duration_minutes=dur)
+            elif action in ("reset", "auto"):
+                status = eng.set_night_mode_temporary(None)
+            else:
+                return jsonify({"ok": False, "error": f"Unknown night_mode action: {action}"}), 400
+            return jsonify({"ok": True, "action": action, "status": status})
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST night_mode error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/companion/quick_toggle", methods=["POST"])
+    @login_required
+    def api_companion_quick_toggle():
+        try:
+            from hecos.core.proactive import CompanionConfig, save_companion_config
+            data = request.get_json(silent=True) or {}
+            cfg = load_companion_config()
+            raw = cfg.model_dump(mode="json")
+            changed = False
+            if "external_enabled" in data:
+                ext_d = dict(raw.get("external_notifications") or {})
+                ext_d["enabled"] = bool(data["external_enabled"])
+                raw["external_notifications"] = ext_d
+                changed = True
+            if "sound_cues_enabled" in data:
+                snd_d = dict(raw.get("sound_cues") or {})
+                snd_d["enabled"] = bool(data["sound_cues_enabled"])
+                raw["sound_cues"] = snd_d
+                changed = True
+            if changed:
+                validated = CompanionConfig.model_validate(raw)
+                if not save_companion_config(validated):
+                    return jsonify({"ok": False, "error": "Failed saving companion.yaml"}), 500
+                cfg = validated
+            eng = get_proactive_engine()
+            eng._broadcast_status(cfg)
+            return jsonify({
+                "ok": True,
+                "external_enabled": bool(cfg.external_notifications.enabled),
+                "sound_cues_enabled": bool(cfg.sound_cues.enabled),
+                "status": eng.get_status(),
+            })
+        except Exception as exc:
+            logger.error(f"[Ext:Companion] POST quick_toggle error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
     @app.route("/api/ext/companion/external/test", methods=["POST"])
     @login_required
     def api_companion_external_test():

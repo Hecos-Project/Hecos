@@ -86,6 +86,12 @@ def _load_perception_cfg(audio_cfg: Optional[Dict[str, Any]] = None) -> Dict[str
         "silero_vad_threshold": 0.45,
         "filter_whisper_hallucinations": True,
         "debug_log_enabled": True,
+        "sound_event_enabled": False,
+        "sound_event_rms_threshold": 0.020,
+        "sound_event_cooldown_sec": 10.0,
+        "sound_event_kinds": "loud_impulse,soft_sigh,speech",
+        "audio_clip_default_duration_sec": 15,
+        "audio_clip_output_dir": "",
     }
     defaults.update(raw)
     return defaults
@@ -104,6 +110,7 @@ class AudioPerceptionService:
         self._backend_error: str = ""
         self._backend_error_ts: float = 0.0
         self._last_offline_notify_ts: float = 0.0
+        self._last_sound_event_ts: Dict[str, float] = {}
 
     def record_tts_text(self, text: str) -> None:
         """Record spoken TTS text into the RAM ring buffer for semantic self-echo filtering."""
@@ -228,7 +235,65 @@ class AudioPerceptionService:
             if decision in self._stats:
                 self._stats[decision] += 1
 
-    def evaluate_raw_audio(self, audio_data: Any, *, audio_cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def _maybe_emit_sound_event(
+        self,
+        ac: Dict[str, Any],
+        cfg: Dict[str, Any],
+        *,
+        source_id: str = "local:default",
+        source_label: str = "Local Mic",
+    ) -> bool:
+        """Emit configurable `audio.sound.detected` directly on Event Bus (pre-STT, zero VRAM)."""
+        if not cfg.get("sound_event_enabled", False):
+            return False
+        kind = str(ac.get("kind") or "silence").strip().lower()
+        if kind == "silence":
+            return False
+        raw_kinds = str(cfg.get("sound_event_kinds") or "").strip()
+        if raw_kinds:
+            allowed = {k.strip().lower() for k in raw_kinds.split(",") if k.strip()}
+            if allowed and kind not in allowed:
+                return False
+        rms = float(ac.get("rms") or 0.0)
+        threshold = max(0.002, min(0.500, float(cfg.get("sound_event_rms_threshold") or 0.020)))
+        if rms < threshold:
+            return False
+        cooldown = max(0.5, min(300.0, float(cfg.get("sound_event_cooldown_sec") or 10.0)))
+        now = time.monotonic()
+        with self._lock:
+            prev_ts = self._last_sound_event_ts.get(source_id)
+            if prev_ts is not None and (now - prev_ts) < cooldown:
+                return False
+            self._last_sound_event_ts[source_id] = now
+        try:
+            event_bus.emit(
+                "audio.sound.detected",
+                {
+                    "source_id": str(source_id or "local:default"),
+                    "source_label": str(source_label or source_id or "Local Mic"),
+                    "acoustic_kind": kind,
+                    "rms": round(rms, 4),
+                    "threshold": round(threshold, 4),
+                    "duration_sec": float(ac.get("duration_sec") or 0.0),
+                    "vad_prob": ac.get("vad_prob"),
+                },
+                source="AUDIO_DSP",
+                severity="info",
+                offline_safe=True,
+            )
+            return True
+        except Exception as exc:
+            logger.debug(f"[AUDIO:PERCEPTION] sound event emit error: {exc}")
+            return False
+
+    def evaluate_raw_audio(
+        self,
+        audio_data: Any,
+        *,
+        audio_cfg: Optional[Dict[str, Any]] = None,
+        source_id: str = "local:default",
+        source_label: str = "Local Mic",
+    ) -> Dict[str, Any]:
         """Stage 1 pre-STT gate: decides whether raw mic audio deserves Whisper/Google transcription."""
         cfg = _load_perception_cfg(audio_cfg)
         if not cfg.get("enabled", True):
@@ -244,6 +309,8 @@ class AudioPerceptionService:
             silero_auto_download=bool(cfg.get("silero_vad_auto_download", True)),
             silero_threshold=float(cfg.get("silero_vad_threshold", 0.45) or 0.45),
         )
+        if not _is_incognito_active():
+            self._maybe_emit_sound_event(ac, cfg, source_id=source_id, source_label=source_label)
         if not ac["should_transcribe"]:
             dec = "context_only" if ac["kind"] == "ambient_steady" else "ignore"
             self._record_event(

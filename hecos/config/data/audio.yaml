@@ -50,6 +50,12 @@ ambient_perception:
   silero_vad_threshold: 0.45
   filter_whisper_hallucinations: true
   debug_log_enabled: true
+  sound_event_enabled: false
+  sound_event_rms_threshold: 0.02
+  sound_event_cooldown_sec: 10.0
+  sound_event_kinds: loud_impulse,soft_sigh,speech
+  audio_clip_default_duration_sec: 15
+  audio_clip_output_dir: ''
 audio_sources:
   active_local_device: default
   web_satellite_enabled: true

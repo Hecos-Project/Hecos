@@ -1,6 +1,9 @@
-# Ignora tutto tranne i file audio utili
+# Default-deny all HPM Sound Packs (sounds_pack, sounds_pack_2) & custom user audio.
+# Whitelist ONLY the minimal Core UI/System fallback sounds.
 *
 !.gitignore
-!*.wav
-!*.mp3
-!*.ogg
+!Default_System_Alert.mp3
+!beep-6.mp3
+!error-08-206492.mp3
+!live-chat-353605.mp3
+!success.mp3

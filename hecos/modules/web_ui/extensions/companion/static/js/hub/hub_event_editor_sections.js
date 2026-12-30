@@ -47,6 +47,7 @@
             { id: 'webui_chat', label: 'Chat', icon: 'fa-comment-dots', desc: 'Post the alert into the active chat.' },
             { id: 'presenter_feed', label: 'Presenter', icon: 'fa-chalkboard-user', desc: 'Mirror to the Presenter live feed.' },
             { id: 'os_tray', label: 'OS Tray', icon: 'fa-desktop', desc: 'Send a desktop tray notification.' },
+            { id: 'sound_cue', label: 'Sound', icon: 'fa-music', desc: 'Play a configurable alert sound (Event -> Category -> Severity -> Default).' },
             { id: 'notifications_ext', label: 'External', icon: 'fa-paper-plane', desc: 'Send via Mail, Telegram, WhatsApp, or Address Book Contacts (configured in the External tab).' },
         ];
         return channels.map((ch) =>
@@ -336,6 +337,33 @@
                             <span class="slider"></span>
                         </label>
                     </div>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:rgba(0,0,0,0.16);">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span style="font-size:11.5px; font-weight:600; color:var(--muted); white-space:nowrap;">
+                            <i class="fas fa-music" style="color:var(--accent); margin-right:4px;"></i> Alert Sound
+                        </span>
+                        <select id="cmp-ev-sound-file" style="flex:1; min-width:190px;" onchange="window.companionStopSound(true); window.HecosCompanionHub?.SoundPlayer?.syncFromSelect?.()">
+                            <option value="">Inherit (Category → Severity → Global Default)</option>
+                            <option value="none">Mute (none)</option>
+                        </select>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="window.companionTestSelectedSound()" title="Preview the selected (or inherited) sound">
+                            <i class="fas fa-play"></i> Test
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="window.companionStopSound(false)" title="Stop the currently playing preview sound">
+                            <i class="fas fa-stop"></i> Stop
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="window.companionTriggerSoundUpload('cmp-ev-sound-file')" title="Upload a custom .wav, .mp3, or .ogg file into hecos/assets/sounds/">
+                            <i class="fas fa-upload"></i> Upload
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="window.companionOpenSoundDefaults()" title="Configure Global Default, Volume, Severity &amp; Category sounds">
+                            <i class="fas fa-sliders"></i> Defaults
+                        </button>
+                        <button type="button" id="cmp-ev-sound-adv-btn" class="btn btn-secondary btn-sm" onclick="window.companionToggleSoundPlayer()" title="Open Advanced Sound Audition Player (Prev / Next / Auto-Next / Loop / Pause)">
+                            <i class="fas fa-compact-disc"></i> Advanced
+                        </button>
+                    </div>
+                    <div id="cmp-ev-sound-player" class="cmp-sound-player" style="display:none;"></div>
                 </div>
             </div>
 

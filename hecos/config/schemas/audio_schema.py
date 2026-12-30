@@ -103,6 +103,14 @@ class AmbientPerceptionConfig(BaseModel):
     silero_vad_threshold: float = 0.45   # Speech probability threshold (0.2..0.85)
     filter_whisper_hallucinations: bool = True
     debug_log_enabled: bool = True       # Emit clear [AUDIO:PERCEPTION] decision logs for transparency
+    # Configurable raw sound event trigger (zero-VRAM DSP -> Event Bus `audio.sound.detected`)
+    sound_event_enabled: bool = False    # Opt-in: emit `audio.sound.detected` when RMS >= threshold
+    sound_event_rms_threshold: float = 0.020  # Normalized RMS energy threshold (0.002..0.500)
+    sound_event_cooldown_sec: float = 10.0    # Minimum seconds between consecutive events per source
+    sound_event_kinds: str = "loud_impulse,soft_sigh,speech"  # CSV acoustic kinds (empty = all non-silence)
+    # Configurable standalone audio-only clip recorder (`AUDIO__record_clip`)
+    audio_clip_default_duration_sec: int = 15 # Default recording duration in seconds (2..600)
+    audio_clip_output_dir: str = ""      # Empty = hecos/media/recordings/audio/
 
 
 class AudioSourcesConfig(BaseModel):

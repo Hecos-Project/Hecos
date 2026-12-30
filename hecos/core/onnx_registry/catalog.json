@@ -1,0 +1,197 @@
+{
+  "schema_version": "1.0",
+  "official_registries": [
+    {
+      "id": "opencv_zoo",
+      "name": "OpenCV Model Zoo",
+      "url": "https://github.com/opencv/opencv_zoo",
+      "description": "Official lightweight ONNX models for faces, hands, pose, tracking, and OCR."
+    },
+    {
+      "id": "onnx_zoo",
+      "name": "ONNX Model Zoo",
+      "url": "https://github.com/onnx/models",
+      "description": "Cross-framework reference collection of validated ONNX models."
+    },
+    {
+      "id": "hf_onnx",
+      "name": "Hugging Face (ONNX)",
+      "url": "https://huggingface.co/models?library=onnx",
+      "description": "Largest public hub of community and official ONNX-exported models."
+    },
+    {
+      "id": "audioset_yamnet",
+      "name": "Google AudioSet / YAMNet",
+      "url": "https://github.com/tensorflow/models/tree/master/research/audioset/yamnet",
+      "description": "521 environmental sound classes (barking, glass break, siren, doorbell, cough, crying)."
+    }
+  ],
+  "models": [
+    {
+      "id": "silero_vad",
+      "name": "Silero VAD",
+      "category": "audio",
+      "task": "Voice Activity Detection",
+      "filename": "silero_vad.onnx",
+      "local_rel_path": "hecos/data/models/audio/silero_vad.onnx",
+      "approx_mb": 2.1,
+      "license": "MIT",
+      "integration_status": "active",
+      "used_by": "Audio Perception Core (vad_manager.py)",
+      "classes_info": "Human speech probability vs noise / impulse / silence.",
+      "official_url": "https://github.com/snakers4/silero-vad",
+      "download_urls": [
+        "https://github.com/snakers4/silero-vad/raw/master/src/silero_vad/data/silero_vad.onnx",
+        "https://raw.githubusercontent.com/snakers4/silero-vad/master/src/silero_vad/data/silero_vad.onnx"
+      ],
+      "description": "Pre-STT speech probability gate running on CPU with zero VRAM."
+    },
+    {
+      "id": "yunet_face_det",
+      "name": "YuNet Face Detector",
+      "category": "vision",
+      "task": "Face Detection",
+      "filename": "face_detection_yunet_2023mar.onnx",
+      "local_rel_path": "hecos/data/models/vision/face_detection_yunet_2023mar.onnx",
+      "approx_mb": 0.22,
+      "license": "MIT",
+      "integration_status": "active",
+      "used_by": "Vision Core (model_manager.py)",
+      "classes_info": "Face bounding boxes + 5 facial landmarks.",
+      "official_url": "https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet",
+      "download_urls": [
+        "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
+        "https://raw.githubusercontent.com/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
+      ],
+      "description": "Ultra-fast local face detector used for optical reticles, presence, and Tripwire."
+    },
+    {
+      "id": "sface_face_rec",
+      "name": "SFace Identity Embeddings",
+      "category": "vision",
+      "task": "Face Recognition",
+      "filename": "face_recognition_sface_2021dec.onnx",
+      "local_rel_path": "hecos/data/models/vision/face_recognition_sface_2021dec.onnx",
+      "approx_mb": 36.9,
+      "license": "Apache-2.0",
+      "integration_status": "active",
+      "used_by": "Vision Core (model_manager.py)",
+      "classes_info": "128-D face embedding vectors (local FaceVault, no raw photos stored).",
+      "official_url": "https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface",
+      "download_urls": [
+        "https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx",
+        "https://raw.githubusercontent.com/opencv/opencv_zoo/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx"
+      ],
+      "description": "Matches detected faces against registered local user profiles offline."
+    },
+    {
+      "id": "yolov8n_det",
+      "name": "YOLOv8n Object Detector",
+      "category": "vision",
+      "task": "Object Detection",
+      "filename": "yolov8n.onnx",
+      "local_rel_path": "hecos/data/models/vision/yolov8n.onnx",
+      "approx_mb": 12.24,
+      "license": "AGPL-3.0",
+      "integration_status": "active",
+      "used_by": "Vision Core HUD & Tripwire (model_manager.py)",
+      "classes_info": "80 COCO classes (person, cat, dog, cup, bottle, phone, laptop, chair, car, etc.).",
+      "official_url": "https://huggingface.co/Kalray/yolov8",
+      "download_urls": [
+        "https://huggingface.co/Kalray/yolov8/resolve/main/yolov8n.onnx"
+      ],
+      "description": "Real-time CPU multi-object detector powering reticles, vision.object.detected, and Tripwire."
+    },
+    {
+      "id": "yamnet_audio",
+      "name": "YAMNet Audio Classifier",
+      "category": "audio",
+      "task": "Environmental Sound Classification",
+      "filename": "yamnet.onnx",
+      "local_rel_path": "hecos/data/models/audio/yamnet.onnx",
+      "approx_mb": 15.38,
+      "license": "Apache-2.0",
+      "integration_status": "staged",
+      "used_by": "Audio Perception (ready to download; classifier hook planned)",
+      "classes_info": "521 AudioSet classes (dog bark, glass break, siren, doorbell, cough, crying, footsteps, etc.).",
+      "official_url": "https://github.com/tensorflow/models/tree/master/research/audioset/yamnet",
+      "download_urls": [
+        "https://huggingface.co/jafet21/yamnetonnx/resolve/main/yamnet.onnx",
+        "https://huggingface.co/zeropointnine/yamnet-onnx/resolve/main/yamnet.onnx"
+      ],
+      "description": "Offline acoustic event classifier for non-human sounds beyond speech/impulse."
+    },
+    {
+      "id": "palm_hand_det",
+      "name": "MediaPipe Palm Detector",
+      "category": "vision",
+      "task": "Hand Detection",
+      "filename": "palm_detection_mediapipe_2023feb.onnx",
+      "local_rel_path": "hecos/data/models/vision/palm_detection_mediapipe_2023feb.onnx",
+      "approx_mb": 3.72,
+      "license": "Apache-2.0",
+      "integration_status": "staged",
+      "used_by": "Vision Core (ready to download; hand-specific Tripwire hook planned)",
+      "classes_info": "Human palms and hands (independent from full-body YOLO person box).",
+      "official_url": "https://github.com/opencv/opencv_zoo/tree/main/models/palm_detection_mediapipe",
+      "download_urls": [
+        "https://github.com/opencv/opencv_zoo/raw/main/models/palm_detection_mediapipe/palm_detection_mediapipe_2023feb.onnx"
+      ],
+      "description": "Detects hands entering the frame for gesture triggers and precision Tripwire zones."
+    },
+    {
+      "id": "handpose_mediapipe",
+      "name": "MediaPipe Handpose 21-kp",
+      "category": "vision",
+      "task": "Hand Keypoints",
+      "filename": "handpose_estimation_mediapipe_2023feb.onnx",
+      "local_rel_path": "hecos/data/models/vision/handpose_estimation_mediapipe_2023feb.onnx",
+      "approx_mb": 3.91,
+      "license": "Apache-2.0",
+      "integration_status": "staged",
+      "used_by": "Vision Core (ready to download; gesture hook planned)",
+      "classes_info": "21 3D hand landmarks for custom gesture recognition.",
+      "official_url": "https://github.com/opencv/opencv_zoo/tree/main/models/handpose_estimation_mediapipe",
+      "download_urls": [
+        "https://github.com/opencv/opencv_zoo/raw/main/models/handpose_estimation_mediapipe/handpose_estimation_mediapipe_2023feb.onnx"
+      ],
+      "description": "Tracks finger joints after palm detection for touchless control flows."
+    },
+    {
+      "id": "yolov8n_pose",
+      "name": "YOLOv8n Human Pose",
+      "category": "safety",
+      "task": "Pose & Fall Detection",
+      "filename": "yolov8n-pose.onnx",
+      "local_rel_path": "hecos/data/models/vision/yolov8n-pose.onnx",
+      "approx_mb": 12.86,
+      "license": "AGPL-3.0",
+      "integration_status": "staged",
+      "used_by": "Senior Care & Safety (ready to download; pose hook planned)",
+      "classes_info": "17 human body skeleton keypoints for posture and fall detection.",
+      "official_url": "https://huggingface.co/Xenova/yolov8n-pose",
+      "download_urls": [
+        "https://huggingface.co/Xenova/yolov8n-pose/resolve/main/onnx/model.onnx"
+      ],
+      "description": "Skeleton tracking suited for ergonomic posture checks and senior fall alerts."
+    },
+    {
+      "id": "opencv_vittrack",
+      "name": "ViTTrack Object Tracker",
+      "category": "vision",
+      "task": "Single-Object Tracking",
+      "filename": "object_tracking_vittrack_2023sep.onnx",
+      "local_rel_path": "hecos/data/models/vision/object_tracking_vittrack_2023sep.onnx",
+      "approx_mb": 0.68,
+      "license": "Apache-2.0",
+      "integration_status": "staged",
+      "used_by": "Vision Core (ready to download; target lock hook planned)",
+      "classes_info": "Class-agnostic visual target lock tracker.",
+      "official_url": "https://github.com/opencv/opencv_zoo/tree/main/models/object_tracking_vittrack",
+      "download_urls": [
+        "https://github.com/opencv/opencv_zoo/raw/main/models/object_tracking_vittrack/object_tracking_vittrack_2023sep.onnx"
+      ],
+      "description": "Ultra-lightweight tracker to follow any selected object smoothly across frames."
+    }
+  ]
+}

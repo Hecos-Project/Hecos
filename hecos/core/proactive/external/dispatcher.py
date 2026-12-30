@@ -16,6 +16,7 @@ from hecos.core.proactive.external.contacts_resolver import (
     parse_contact_spec,
     resolve_contact_uri,
 )
+from hecos.core.proactive.external.rate_guard import get_external_rate_guard
 from hecos.core.proactive.external.template_renderer import apply_template
 
 
@@ -131,6 +132,13 @@ def dispatch_external_notification(
             logger.info(f"[PROACTIVE:EXT] Skipped external alert for '{event_type}' (user present at PC).")
             return {"ok": True, "sent": 0, "failed": 0, "skipped_reason": "user_present_afk_only", "targets": []}
 
+    anti_spam_cfg = getattr(ext, "anti_spam", None)
+    guard = get_external_rate_guard()
+    if not force_send and not guard.severity_passes(severity, anti_spam_cfg):
+        min_s = getattr(anti_spam_cfg, "min_severity_for_external", "info")
+        logger.info(f"[PROACTIVE:EXT:GUARD] Skipped '{event_type}' (severity='{severity}' < min_severity_for_external='{min_s}').")
+        return {"ok": True, "sent": 0, "failed": 0, "skipped_reason": f"below_min_severity:{min_s}", "targets": []}
+
     ev_tpl_cfg = (ext.event_templates or {}).get(event_type)
     if isinstance(ev_tpl_cfg, str):
         ev_tpl_cfg = {"template_id": ev_tpl_cfg}
@@ -212,6 +220,8 @@ def dispatch_external_notification(
     tools_fn = plugin_tools_getter or get_plugin_tools
     sent = 0
     failed = 0
+    suppressed = 0
+    last_block_reason = ""
     report_targets: List[Dict[str, Any]] = []
 
     for alias, uri in unique_uris:
@@ -250,6 +260,22 @@ def dispatch_external_notification(
                 mail_subject, mail_body, is_html = apply_template(
                     tpl_id, subject, message, tpl_vars, target_channel="email"
                 )
+                if not force_send:
+                    allowed, block_reason = guard.check_allowed(
+                        channel="MAIL",
+                        event_type=event_type,
+                        target=addr,
+                        severity=severity,
+                        subject=mail_subject,
+                        body=mail_body,
+                        anti_spam_cfg=anti_spam_cfg,
+                    )
+                    if not allowed:
+                        suppressed += 1
+                        last_block_reason = block_reason
+                        logger.info(f"[PROACTIVE:EXT:GUARD] Suppressed MAIL '{event_type}' -> '{addr}' ({block_reason}).")
+                        report_targets.append({"uri": uri, "alias": alias, "ok": False, "suppressed": True, "error": block_reason})
+                        continue
                 for acc_id in eff_mail_accounts:
                     ts_send = time.monotonic()
                     res = tools.send_email(
@@ -261,6 +287,10 @@ def dispatch_external_notification(
                     ok_flag = res if isinstance(res, bool) else (bool(res_str) and not res_str.startswith(("⚠️", "❌", "ERROR", "Error")))
                     sent += 1 if ok_flag else 0
                     failed += 0 if ok_flag else 1
+                    if ok_flag:
+                        guard.record_success(channel="MAIL", event_type=event_type, target=addr, subject=mail_subject, body=mail_body)
+                    elif not force_send:
+                        guard.record_failure(channel="MAIL", error_text=res_str, anti_spam_cfg=anti_spam_cfg)
                     logger.debug(
                         "PROACTIVE:EXT",
                         f"MAIL alias='{alias}' to='{addr}' account='{acc_id or 'default'}'({eff_mail_src}) "
@@ -277,6 +307,22 @@ def dispatch_external_notification(
                 _subj, msg_body, _is_html = apply_template(
                     tpl_id, subject, message, tpl_vars, target_channel=plat_low
                 )
+                if not force_send:
+                    allowed, block_reason = guard.check_allowed(
+                        channel="MESSENGER",
+                        event_type=event_type,
+                        target=f"{plat_low}:{recipient.strip()}",
+                        severity=severity,
+                        subject=_subj,
+                        body=msg_body,
+                        anti_spam_cfg=anti_spam_cfg,
+                    )
+                    if not allowed:
+                        suppressed += 1
+                        last_block_reason = block_reason
+                        logger.info(f"[PROACTIVE:EXT:GUARD] Suppressed MESSENGER({plat_low}) '{event_type}' -> '{recipient.strip()}' ({block_reason}).")
+                        report_targets.append({"uri": uri, "alias": alias, "ok": False, "suppressed": True, "error": block_reason})
+                        continue
                 send_kwargs: Dict[str, Any] = {
                     "to": recipient.strip(),
                     "text": msg_body,
@@ -292,6 +338,10 @@ def dispatch_external_notification(
                 ok_flag = bool(res_str) and not res_str.startswith(("❌", "⚠️", "ERROR", "Error"))
                 sent += 1 if ok_flag else 0
                 failed += 0 if ok_flag else 1
+                if ok_flag:
+                    guard.record_success(channel="MESSENGER", event_type=event_type, target=f"{plat_low}:{recipient.strip()}", subject=_subj, body=msg_body)
+                elif not force_send:
+                    guard.record_failure(channel="MESSENGER", error_text=res_str, anti_spam_cfg=anti_spam_cfg)
                 sender_lbl = eff_tg_bot if (plat_low == "telegram" and eff_tg_bot) else "default"
                 logger.debug(
                     "PROACTIVE:EXT",
@@ -311,12 +361,15 @@ def dispatch_external_notification(
                 logger.debug("PROACTIVE:EXT", f"Unsupported plugin '{plugin_tag}' for '{uri}'.")
         except Exception as exc:
             failed += 1
+            if not force_send:
+                guard.record_failure(channel=plugin_tag, error_text=str(exc), anti_spam_cfg=anti_spam_cfg)
             report_targets.append({"uri": uri, "ok": False, "error": str(exc)[:180]})
             logger.warning(f"[PROACTIVE:EXT] Dispatch failed for '{uri}': {exc}")
 
     total_ms = (time.monotonic() - t0) * 1000.0
     logger.debug(
         "PROACTIVE:EXT",
-        f"Dispatch done: event='{event_type}', sent={sent}, failed={failed}, total_elapsed={total_ms:.0f}ms.",
+        f"Dispatch done: event='{event_type}', sent={sent}, failed={failed}, suppressed={suppressed}, total_elapsed={total_ms:.0f}ms.",
     )
-    return {"ok": sent > 0 or failed == 0, "sent": sent, "failed": failed, "skipped_reason": "", "targets": report_targets}
+    skip_reason = last_block_reason if (sent == 0 and failed == 0 and suppressed > 0) else ""
+    return {"ok": sent > 0 or failed == 0, "sent": sent, "failed": failed, "suppressed": suppressed, "skipped_reason": skip_reason, "targets": report_targets}

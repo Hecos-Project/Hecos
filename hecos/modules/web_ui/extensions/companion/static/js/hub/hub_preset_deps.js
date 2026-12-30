@@ -102,28 +102,90 @@
         banner.innerHTML = '';
     };
 
-    NS.renderInstalledEventPacks = function (packs) {
+    NS.renderInstalledEventPacks = function (packs, flowsSummary) {
         const row = document.getElementById('cmp-installed-epacks-row');
         if (!row) return;
         const arr = Array.isArray(packs) ? packs : [];
-        if (!arr.length) {
+        const summ = (flowsSummary && typeof flowsSummary === 'object') ? flowsSummary : null;
+        const packsCount = summ ? Number(summ.packs_count ?? arr.length) : arr.length;
+        const studioTotal = summ ? Number(summ.studio_flows_total || 0) : 0;
+        const studioPure = summ ? Number(summ.studio_pure_flows || 0) : 0;
+
+        // Compute exact Core / Pack / Custom breakdown matching the rules matrix
+        const cfg = NS.getConfig && NS.getConfig();
+        const rules = (cfg && cfg.rules) || {};
+        const catalog = (NS.getCatalog && NS.getCatalog()) || {};
+        const ruleTopics = Object.keys(rules);
+
+        let cmpRulesTotal = summ && summ.companion_rules_total !== undefined
+            ? Number(summ.companion_rules_total)
+            : ruleTopics.length;
+        let cmpRulesEnabled = summ && summ.companion_rules_enabled !== undefined
+            ? Number(summ.companion_rules_enabled)
+            : ruleTopics.filter((t) => rules[t] && rules[t].enabled).length;
+
+        let coreCount = 0;
+        let packCount = 0;
+        let customCount = 0;
+        if (summ && summ.companion_core_count !== undefined) {
+            coreCount = Number(summ.companion_core_count || 0);
+            packCount = Number(summ.companion_pack_count || 0);
+            customCount = Number(summ.companion_custom_count || 0);
+        } else if (ruleTopics.length > 0) {
+            ruleTopics.forEach((t) => {
+                const meta = catalog[t] || {};
+                if (meta.source_pack_id) packCount += 1;
+                else if (meta.is_builtin === false) customCount += 1;
+                else coreCount += 1;
+            });
+        } else {
+            packCount = arr.reduce((acc, p) => acc + Number(p.companion_flows_count ?? p.events_count ?? p.flows_count ?? 0), 0);
+        }
+
+        if (!packsCount && !studioTotal && !cmpRulesTotal) {
             row.style.display = 'none';
             row.innerHTML = '';
             return;
         }
-        const totalFlows = arr.reduce((acc, p) => acc + Number(p.flows_count || p.events_count || 0), 0);
+
+        const breakdownParts = [];
+        if (coreCount > 0) breakdownParts.push(`${coreCount} Core`);
+        if (packCount > 0) {
+            breakdownParts.push(packsCount > 0
+                ? `${packCount} from ${packsCount} Pack${packsCount === 1 ? '' : 's'}`
+                : `${packCount} Pack`);
+        }
+        if (customCount > 0) breakdownParts.push(`${customCount} Custom`);
+        const breakdownHtml = breakdownParts.length
+            ? `<span class="cmp-epacks-breakdown">(${breakdownParts.join(' &middot; ')})</span>`
+            : '';
+
+        const cmpGroupHtml = cmpRulesTotal > 0
+            ? `<span class="cmp-epacks-group">
+                   <span class="cmp-scope-stat-pill is-companion" id="cmp-scope-stat-companion"
+                         title="${cmpRulesTotal} total rules in Proactive Companion (${cmpRulesEnabled} armed / ${Math.max(0, cmpRulesTotal - cmpRulesEnabled)} disabled)">
+                       <i class="fas fa-brain"></i> <strong>${cmpRulesTotal}</strong> Companion
+                   </span>
+                   ${breakdownHtml}
+               </span>`
+            : '';
+
+        const pureGroupHtml = studioTotal > 0
+            ? `<span class="cmp-epacks-group">
+                   <span class="cmp-scope-stat-pill is-pure" id="cmp-scope-stat-pure"
+                         title="${studioPure} Pure / Stealth flows running only in Hecos Flows (${studioTotal} total flows)">
+                       <i class="fas fa-diagram-project"></i> <strong>${studioPure}</strong> Pure Flows
+                   </span>
+               </span>`
+            : '';
+
         row.style.display = 'flex';
         row.innerHTML = `
-            <span class="cmp-epacks-summary">
-                <i class="fas fa-diagram-project" style="color:var(--accent);margin-right:4px;"></i>
-                <strong>${arr.length}</strong> flow pack${arr.length === 1 ? '' : 's'} &middot; <strong>${totalFlows}</strong> flows
-            </span>
+            <div class="cmp-epacks-left">
+                ${cmpGroupHtml}
+                ${pureGroupHtml}
+            </div>
             <div class="cmp-epacks-actions">
-                <button type="button" class="btn btn-sm btn-secondary cmp-epacks-link-btn"
-                        onclick="if(typeof showTab==='function'){showTab('flows');}else if(typeof showPanel==='function'){showPanel('flows');}"
-                        title="Open Saved Flows list in Automation → Flows">
-                    <i class="fas fa-list-check"></i> Saved Flows
-                </button>
                 <a href="/flows" target="_blank" class="btn btn-sm btn-secondary cmp-epacks-link-btn"
                    title="Open visual node editor (/flows)">
                     <i class="fas fa-external-link-alt"></i> Visual Editor

@@ -171,8 +171,8 @@
         } else if (typeof NS.updatePresetDirtyState === 'function') {
             NS.updatePresetDirtyState();
         }
-        if (Array.isArray(data.installed_event_packs) && typeof NS.renderInstalledEventPacks === 'function') {
-            NS.renderInstalledEventPacks(data.installed_event_packs);
+        if ((Array.isArray(data.installed_event_packs) || data.flows_summary) && typeof NS.renderInstalledEventPacks === 'function') {
+            NS.renderInstalledEventPacks(data.installed_event_packs || [], data.flows_summary || null);
         }
     };
 
@@ -250,10 +250,48 @@
             if (res.ok && data.ok) {
                 if (_cmpConfig) _cmpConfig.session_paused = data.session_paused;
                 if (typeof NS.renderTelemetry === 'function') NS.renderTelemetry(data.status);
+                try {
+                    if (typeof BroadcastChannel !== 'undefined') {
+                        new BroadcastChannel('hecos_quick_controls').postMessage({ kind: 'quick_state', payload: { session_paused: Boolean(data.session_paused) } });
+                    }
+                } catch (_) {}
                 NS.showStatus(data.session_paused ? 'Session DND Paused' : '✓ Session Resumed', false);
             }
         } catch (err) {
             NS.showStatus('Pause toggle failed: ' + err, true);
+        }
+    };
+
+    window.companionToggleNightMode = async function (ev) {
+        const isReset = Boolean(ev && (ev.type === 'contextmenu' || ev.shiftKey));
+        if (ev && ev.type === 'contextmenu') ev.preventDefault();
+        try {
+            const res = await fetch('/api/ext/companion/night_mode', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: isReset ? 'reset' : 'toggle' }),
+            });
+            const data = await res.json();
+            if (res.ok && data.ok && data.status) {
+                if (typeof NS.renderTelemetry === 'function') NS.renderTelemetry(data.status);
+                try {
+                    if (typeof BroadcastChannel !== 'undefined') {
+                        new BroadcastChannel('hecos_quick_controls').postMessage({
+                            kind: 'quick_state',
+                            payload: {
+                                quiet_hours_enabled: Boolean(data.status.quiet_hours_enabled),
+                                quiet_hours_active: Boolean(data.status.quiet_hours_active),
+                                quiet_hours_override: data.status.quiet_hours_override,
+                                quiet_hours_window: data.status.quiet_hours_window || '',
+                            },
+                        });
+                    }
+                } catch (_) {}
+                if (isReset) NS.showStatus('✓ Night Mode reset to Auto schedule.', false);
+                else NS.showStatus(data.status.quiet_hours_active ? 'Night Mode ON (temporary override).' : '✓ Night Mode OFF (voice active).', false);
+            }
+        } catch (err) {
+            NS.showStatus('Night Mode toggle failed: ' + err, true);
         }
     };
 
@@ -318,6 +356,47 @@
 
     let _loadPanelInFlight = null;
     let _lastLoadedAt = 0;
+    let _deepLinkConsumed = false;
+
+    function _resolveDeepLinkTopic(rawKey) {
+        const key = String(rawKey || '').trim();
+        if (!key) return '';
+        const cat = _cmpCatalog || {};
+        if (cat[key]) return key;
+        if (cat[`custom.${key}`]) return `custom.${key}`;
+        for (const [topic, meta] of Object.entries(cat)) {
+            const tc = (meta && meta.trigger_config) || {};
+            const ep = (meta && meta.execution_params) || {};
+            if (tc.linked_flow_id === key || ep.flow_id === key) return topic;
+        }
+        return '';
+    }
+
+    function _consumePendingDeepLinkEdit() {
+        if (_deepLinkConsumed) return;
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            const rawTarget = (params.get('edit_event') || '').trim();
+            if (!rawTarget) return;
+            _deepLinkConsumed = true;
+            const resolved = _resolveDeepLinkTopic(rawTarget);
+            if (typeof window.companionSwitchTab === 'function') {
+                window.companionSwitchTab('events');
+            }
+            // Strip query param so subsequent refreshes don't re-open the modal
+            try {
+                params.delete('edit_event');
+                const qs = params.toString();
+                const cleanUrl = `${window.location.pathname}${qs ? '?' + qs : ''}${window.location.hash || ''}`;
+                window.history.replaceState({}, '', cleanUrl);
+            } catch (_) {}
+            if (resolved && typeof window.companionOpenEventEditor === 'function') {
+                setTimeout(() => window.companionOpenEventEditor(resolved), 90);
+            } else if (typeof NS.showStatus === 'function') {
+                NS.showStatus(`Event '${rawTarget}' not found in Companion rules catalog.`, true);
+            }
+        } catch (_) {}
+    }
 
     window.companionLoadPanel = async function (force = false) {
         if (!force && _loadPanelInFlight) return _loadPanelInFlight;
@@ -331,6 +410,7 @@
                     NS.applyFullServerPayload(data);
                     _lastLoadedAt = Date.now();
                     if (typeof window.companionRefreshJournal === 'function') window.companionRefreshJournal();
+                    _consumePendingDeepLinkEdit();
                 }
             } catch (err) {
                 NS.showStatus('Failed loading Companion config: ' + err, true);

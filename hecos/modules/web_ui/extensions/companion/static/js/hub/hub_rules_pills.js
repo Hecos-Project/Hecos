@@ -20,19 +20,89 @@
         return (NS.escHtml || ((v) => String(v)))(x);
     }
 
-    function formatTriggerMetaPill(meta) {
+    function isAutoLoopMeta(meta) {
+        if (!meta || typeof meta !== 'object') return false;
+        const tType = meta.trigger_type || 'bus_event';
+        const tc = meta.trigger_config || {};
+        if (tType === 'daily_time' && tc.time) return true;
+        if (tType === 'interval' && tc.every_minutes) return true;
+        if (tType === 'inactivity' && tc.inactivity_minutes) return true;
+        if (tType === 'metric_watch' && tc.metric) return true;
+        if (tType === 'bus_event' && tc.source_topic) return true;
+        return false;
+    }
+
+    function buildCategorySummaryHtml(topics, rules, catalog) {
+        const list = Array.isArray(topics) ? topics : [];
+        let loopTotal = 0;
+        let loopArmed = 0;
+        let packCount = 0;
+        let customCount = 0;
+        let manualCount = 0;
+
+        list.forEach((topic) => {
+            const r = (rules && rules[topic]) || {};
+            const meta = (catalog && catalog[topic]) || {};
+            const enabled = Boolean(r.enabled);
+            if (isAutoLoopMeta(meta)) {
+                loopTotal += 1;
+                if (enabled) loopArmed += 1;
+            } else if (meta.trigger_type === 'manual') {
+                manualCount += 1;
+            }
+            const sourcePackId = meta && meta.source_pack_id ? String(meta.source_pack_id) : '';
+            if (sourcePackId) {
+                packCount += 1;
+            } else if (meta && meta.is_builtin === false) {
+                customCount += 1;
+            }
+        });
+
+        const parts = [];
+        if (loopTotal > 0) {
+            const isArmed = loopArmed > 0;
+            const txt = loopArmed === loopTotal ? `${loopTotal}` : `${loopArmed}/${loopTotal}`;
+            const tip = `Auto-Loop rules in this category: ${loopArmed} armed of ${loopTotal} total (schedule / interval / watch / bus trigger)`;
+            parts.push(
+                `<span class="cmp-cat-mini-pill is-loop ${isArmed ? 'is-armed' : 'is-off'}" title="${esc(tip)}"><i class="fas fa-arrows-spin"></i><span>${txt}</span></span>`
+            );
+        }
+        if (packCount > 0) {
+            const tip = `${packCount} rule${packCount === 1 ? '' : 's'} provided by installed Flow Packs`;
+            parts.push(
+                `<span class="cmp-cat-mini-pill is-pack" title="${esc(tip)}"><i class="fas fa-cubes"></i><span>${packCount}</span></span>`
+            );
+        }
+        if (customCount > 0) {
+            const tip = `${customCount} custom / user Flow rule${customCount === 1 ? '' : 's'}`;
+            parts.push(
+                `<span class="cmp-cat-mini-pill is-custom" title="${esc(tip)}"><i class="fas fa-wand-magic-sparkles"></i><span>${customCount}</span></span>`
+            );
+        }
+        if (manualCount > 0) {
+            const tip = `${manualCount} manual / on-demand trigger${manualCount === 1 ? '' : 's'}`;
+            parts.push(
+                `<span class="cmp-cat-mini-pill is-manual" title="${esc(tip)}"><i class="fas fa-hand-pointer"></i><span>${manualCount}</span></span>`
+            );
+        }
+        return parts.join('');
+    }
+
+    function formatTriggerMetaPill(meta, ruleEnabled) {
         if (!meta) return '';
         const tType = meta.trigger_type || 'bus_event';
         const tc = meta.trigger_config || {};
+        const stateCls = ruleEnabled ? 'is-armed' : 'is-off';
+        const stateNote = ruleEnabled ? 'Armed (active)' : 'Disarmed (Off)';
         if (tType === 'daily_time' && tc.time) {
             const daysTxt = Array.isArray(tc.days) && tc.days.length && tc.days.length < 7 ? ` · ${tc.days.join(',')}` : '';
-            return `<span class="cmp-meta-pill" title="Daily scheduled time"><i class="fas fa-clock"></i> ${esc(tc.time + daysTxt)}</span>`;
+            return `<span class="cmp-meta-pill is-loop ${stateCls}" title="Auto-Loop (Daily Schedule): runs automatically at ${esc(tc.time + daysTxt)} — ${stateNote}"><i class="fas fa-arrows-spin"></i> ${esc(tc.time + daysTxt)}</span>`;
         }
         if (tType === 'interval' && tc.every_minutes) {
-            return `<span class="cmp-meta-pill" title="Recurring interval"><i class="fas fa-repeat"></i> Every ${Number(tc.every_minutes)}m</span>`;
+            return `<span class="cmp-meta-pill is-loop ${stateCls}" title="Auto-Loop (Recurring Interval): repeats every ${Number(tc.every_minutes)}m automatically — ${stateNote}"><i class="fas fa-arrows-spin"></i> Every ${Number(tc.every_minutes)}m</span>`;
         }
         if (tType === 'inactivity' && tc.inactivity_minutes) {
-            return `<span class="cmp-meta-pill" title="Daytime inactivity watch"><i class="fas fa-hourglass-half"></i> Idle ${Number(tc.inactivity_minutes)}m</span>`;
+            return `<span class="cmp-meta-pill is-loop ${stateCls}" title="Auto-Watch (Daytime Inactivity): triggers automatically after ${Number(tc.inactivity_minutes)}m idle — ${stateNote}"><i class="fas fa-arrows-spin"></i> Idle ${Number(tc.inactivity_minutes)}m</span>`;
         }
         if (tType === 'metric_watch' && tc.metric) {
             const tgt = tc.target ? ` ${tc.target}` : '';
@@ -41,13 +111,13 @@
             const cond = (tc.metric === 'process_state' || tc.metric === 'http_health')
                 ? `${tc.target || tc.metric} ${opTxt}`
                 : `${tc.metric}${tgt} ${opTxt} ${tc.threshold ?? ''}`;
-            return `<span class="cmp-meta-pill is-action" title="Custom no-code metric sensor"><i class="fas fa-gauge-high"></i> ${esc(cond)}</span>`;
+            return `<span class="cmp-meta-pill is-loop ${stateCls}" title="Auto-Watch (Metric Loop): monitors ${esc(cond)} and re-triggers automatically — ${stateNote}"><i class="fas fa-arrows-spin"></i> ${esc(cond)}</span>`;
         }
         if (tType === 'bus_event' && tc.source_topic) {
-            return `<span class="cmp-meta-pill" title="Listening to Event Bus topic"><i class="fas fa-plug"></i> ${esc(tc.source_topic)}</span>`;
+            return `<span class="cmp-meta-pill is-loop ${stateCls}" title="Auto-Loop (Event Bus): triggers automatically on '${esc(tc.source_topic)}' — ${stateNote}"><i class="fas fa-arrows-spin"></i> ${esc(tc.source_topic)}</span>`;
         }
         if (tType === 'manual') {
-            return `<span class="cmp-meta-pill" title="Manual / On-demand trigger"><i class="fas fa-hand-pointer"></i> Manual</span>`;
+            return `<span class="cmp-meta-pill" title="Manual / On-demand trigger — runs only when invoked"><i class="fas fa-hand-pointer"></i> Manual</span>`;
         }
         return '';
     }
@@ -134,7 +204,7 @@
             packBadge,
             customBadge,
             flowBadge,
-            formatTriggerMetaPill(meta),
+            formatTriggerMetaPill(meta, Boolean(rule && rule.enabled)),
             formatThresholdMetaPill(topic, rule),
             formatCondExecPills(rule, meta),
             formatWatchdogWarningPill(topic, Boolean(rule && rule.enabled)),
@@ -158,7 +228,8 @@
     }
 
     NS.RulesPills = {
-        STYLE_LABELS, styleLabel, formatTriggerMetaPill, formatThresholdMetaPill,
+        STYLE_LABELS, styleLabel, isAutoLoopMeta, buildCategorySummaryHtml,
+        formatTriggerMetaPill, formatThresholdMetaPill,
         formatCondExecPills, formatWatchdogWarningPill, buildRuleBadgesHtml, buildChannelPillsHtml,
     };
 })();

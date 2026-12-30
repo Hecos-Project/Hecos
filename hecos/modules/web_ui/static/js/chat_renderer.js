@@ -73,13 +73,28 @@ function addBubble(role, text, id, opts) {
   const wrapper = document.createElement('div');
   wrapper.className = 'msg-content-wrapper';
 
+  // Detect Flows automation metadata (new structured model_info OR legacy "[Flow] " prompt prefix)
+  let _earlyParsedMI = null;
+  if (opts && opts.model_info) {
+      try {
+          _earlyParsedMI = typeof opts.model_info === 'string' ? JSON.parse(opts.model_info) : opts.model_info;
+      } catch (_) {}
+  }
+  const _earlySrc = String((_earlyParsedMI && _earlyParsedMI.source) || '').toUpperCase();
+  const _isLegacyFlowPrompt = Boolean(isUser && typeof text === 'string' && text.startsWith('[Flow] '));
+  const _isFlowAuto = Boolean(
+      (_earlyParsedMI && (_earlyParsedMI.automation === true || _earlySrc.startsWith('FLOW_'))) ||
+      _isLegacyFlowPrompt
+  );
+  const _displayText = _isLegacyFlowPrompt ? text.slice(7) : text;
+
   const header = document.createElement('div');
   header.className = 'msg-header';
 
   const nameEl = document.createElement('span');
   nameEl.className = 'msg-name';
   if (isUser) {
-    nameEl.textContent = window.HecosUserName || 'User';
+    nameEl.textContent = _isFlowAuto ? 'Flow Automation' : (window.HecosUserName || 'User');
   } else {
     // Use the persona_name frozen at write time (historical restore), else fall back to current
     const rawName = (opts && opts.persona_name) ? opts.persona_name : (window.HecosPersonaName || 'Hecos');
@@ -94,16 +109,37 @@ function addBubble(role, text, id, opts) {
     ? window.HecosDateTime.formatTime(ts)
     : ts.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
   msg.dataset.timestamp = String(rawTs);
-  if (text) msg.dataset.rawContent = String(text);
+  if (_displayText) msg.dataset.rawContent = String(_displayText);
 
   header.appendChild(nameEl);
+  if (_isFlowAuto) {
+      msg.classList.add('is-proactive', 'flow-auto-msg', isUser ? 'flow-auto-prompt' : 'flow-auto-reply');
+      const flowName = String((_earlyParsedMI && (_earlyParsedMI.flow_name || _earlyParsedMI.flow_id)) || '').trim();
+      const flowRole = String((_earlyParsedMI && _earlyParsedMI.flow_role) || (isUser ? 'prompt' : 'reply')).toLowerCase();
+      const badge = document.createElement('span');
+      badge.className = `flow-chat-badge${isUser ? ' is-prompt' : ''}`;
+      const prefix = isUser ? 'Flow Prompt' : (flowRole === 'message' ? 'Flow' : 'Flow Reply');
+      const badgeText = flowName ? `${prefix} · ${flowName}` : prefix;
+      badge.title = flowName ? `Automated by Hecos Flows: ${flowName}` : 'Automated by Hecos Flows';
+      badge.innerHTML = `<i class="fas fa-diagram-project" aria-hidden="true"></i> <span></span>`;
+      badge.querySelector('span').textContent = badgeText;
+      header.appendChild(badge);
+      if (typeof window.hecosBuildEventQuickLinks === 'function') {
+          const ql = window.hecosBuildEventQuickLinks({
+              eventType: (_earlyParsedMI && _earlyParsedMI.event_type) || '',
+              flowId: (_earlyParsedMI && _earlyParsedMI.flow_id) || '',
+              source: (_earlyParsedMI && _earlyParsedMI.source) || '',
+          });
+          if (ql) header.appendChild(ql);
+      }
+  }
   header.appendChild(timeEl);
   wrapper.appendChild(header);
 
   const bubble = document.createElement('div');
   bubble.className = 'msg-bubble';
-  if(text) {
-      bubble.innerHTML = renderMarkdown(text);
+  if(_displayText) {
+      bubble.innerHTML = renderMarkdown(_displayText);
       if (bubble.querySelector('.chat-pdf-preview, .chat-html-preview')) {
           bubble.classList.add('has-pdf');
           msg.classList.add('has-pdf');
@@ -113,7 +149,7 @@ function addBubble(role, text, id, opts) {
       }
   }
   if (!isUser && typeof window.syncBubbleVisualState === 'function') {
-      window.syncBubbleVisualState(bubble, text, opts);
+      window.syncBubbleVisualState(bubble, _displayText, opts);
   }
   
   wrapper.appendChild(bubble);
@@ -122,19 +158,23 @@ function addBubble(role, text, id, opts) {
 
   if (opts && opts.model_info) {
       msg.dataset.modelInfo = typeof opts.model_info === 'string' ? opts.model_info : JSON.stringify(opts.model_info);
-      let parsedModelInfo = null;
-      try {
-          parsedModelInfo = typeof opts.model_info === 'string' ? JSON.parse(opts.model_info) : opts.model_info;
-      } catch (e) {}
+      let parsedModelInfo = _earlyParsedMI;
+      if (!parsedModelInfo) {
+          try {
+              parsedModelInfo = typeof opts.model_info === 'string' ? JSON.parse(opts.model_info) : opts.model_info;
+          } catch (e) {}
+      }
 
       window.attachModelInfoTooltip(bubble, opts.model_info);
 
-      // Tag proactive/vision bubbles so the toolbar filter can hide/show them instantly
+      // Tag proactive/vision/flow bubbles so the toolbar filter can hide/show them instantly
       if (parsedModelInfo) {
           const src = String(parsedModelInfo.source || '').toUpperCase();
           if (
               parsedModelInfo.proactive === true ||
+              parsedModelInfo.automation === true ||
               src.startsWith('PROACTIVE_') ||
+              src.startsWith('FLOW_') ||
               src.startsWith('VISION_LIVE') ||
               src.startsWith('VISION_CORE') ||
               src.startsWith('HECOS_BOOT')
@@ -175,6 +215,75 @@ function addBubble(role, text, id, opts) {
   }
   return { msg, bubble };
 }
+
+window.hecosBuildEventQuickLinks = function (opts) {
+  const rawEv = String((opts && opts.eventType) || '').trim();
+  const rawSrc = String((opts && opts.source) || '').trim();
+  let flowId = String((opts && opts.flowId) || '').trim();
+  if (!flowId && /^FLOW:/i.test(rawSrc)) {
+    flowId = rawSrc.slice(5).trim();
+  }
+  const cmpTarget = rawEv || flowId;
+  if (!cmpTarget && !flowId) return null;
+
+  const wrap = document.createElement('span');
+  wrap.className = 'hecos-ev-quicklinks';
+
+  if (cmpTarget) {
+    const cmpBtn = document.createElement('button');
+    cmpBtn.type = 'button';
+    cmpBtn.className = 'hecos-ev-qbtn is-cmp';
+    cmpBtn.title = `Configure '${cmpTarget}' in Proactive Companion`;
+    cmpBtn.innerHTML = '<i class="fas fa-sliders" aria-hidden="true"></i>';
+    cmpBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const url = `/hecos/config/ui?edit_event=${encodeURIComponent(cmpTarget)}#companion`;
+      window.open(url, '_blank');
+    });
+    wrap.appendChild(cmpBtn);
+  }
+
+  const flowBtn = document.createElement('button');
+  flowBtn.type = 'button';
+  flowBtn.className = 'hecos-ev-qbtn is-flow';
+  flowBtn.title = flowId
+    ? `Open flow '${flowId}' in Hecos Flows Studio`
+    : `Sync & open '${rawEv}' in Hecos Flows Studio`;
+  flowBtn.innerHTML = '<i class="fas fa-diagram-project" aria-hidden="true"></i>';
+  flowBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (flowId) {
+      window.open(`/flows?open=${encodeURIComponent(flowId)}`, '_blank');
+      return;
+    }
+    if (!rawEv) return;
+    flowBtn.disabled = true;
+    const popup = window.open('about:blank', '_blank');
+    try {
+      const res = await fetch(`/api/ext/companion/events/${encodeURIComponent(rawEv)}/open-in-flows`, { method: 'POST' });
+      const data = await res.json();
+      if (res.ok && data.ok && data.url) {
+        if (popup) popup.location.href = data.url;
+        else window.open(data.url, '_blank');
+      } else {
+        if (popup) popup.close();
+        if (typeof window.showToast === 'function') {
+          window.showToast('Open in Flows error: ' + ((data && data.error) || 'Flows unavailable'), 'error');
+        }
+      }
+    } catch (err) {
+      if (popup) popup.close();
+      if (typeof window.showToast === 'function') {
+        window.showToast('Open in Flows failed: ' + err, 'error');
+      }
+    } finally {
+      flowBtn.disabled = false;
+    }
+  });
+  wrap.appendChild(flowBtn);
+
+  return wrap;
+};
 
 window.openAvatarFull = function(src, type = 'image', isUser = false) {
   if (window.HecosGallery) {

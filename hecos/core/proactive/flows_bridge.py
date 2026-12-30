@@ -459,11 +459,70 @@ def sync_event_to_flows(
     return saved_id
 
 
+def unsync_flow_from_companion(flow_id: str, topic: str = "") -> bool:
+    """
+    Detach a custom/user Flow from Proactive Companion (making it a pure/stealth Flow).
+    Never deletes built-in Core Companion events from BUILTIN_EVENT_CATALOG.
+    """
+    fid = str(flow_id or "").strip()
+    explicit_topic = str(topic or "").strip()
+    if not fid and not explicit_topic:
+        return False
+    try:
+        from hecos.core.proactive import (
+            get_proactive_engine,
+            load_companion_config,
+            save_companion_config,
+        )
+        from hecos.core.proactive.events.builtin_catalog import BUILTIN_EVENT_CATALOG
+
+        cfg = load_companion_config()
+        to_remove = set()
+        if explicit_topic and explicit_topic not in BUILTIN_EVENT_CATALOG:
+            if explicit_topic in cfg.custom_events or explicit_topic in cfg.rules:
+                to_remove.add(explicit_topic)
+
+        if fid:
+            cand_default = f"custom.{fid}"
+            if cand_default not in BUILTIN_EVENT_CATALOG and (cand_default in cfg.custom_events or cand_default in cfg.rules):
+                to_remove.add(cand_default)
+            for ev_topic, ev_def in list(cfg.custom_events.items()):
+                if ev_topic in BUILTIN_EVENT_CATALOG:
+                    continue
+                tc = getattr(ev_def, "trigger_config", None) or {}
+                if str(tc.get("linked_flow_id") or "").strip() == fid:
+                    to_remove.add(ev_topic)
+
+        if not to_remove:
+            return False
+
+        for t in to_remove:
+            cfg.custom_events.pop(t, None)
+            cfg.rules.pop(t, None)
+
+        save_companion_config(cfg)
+        get_proactive_engine().sync_sensors_with_config(cfg)
+        logger.info(f"[PROACTIVE:FLOWS_BRIDGE] Detached Flow '{fid}' from Proactive Companion (removed={sorted(to_remove)}).")
+        return True
+    except Exception as exc:
+        logger.warning(f"[PROACTIVE:FLOWS_BRIDGE] unsync_flow_from_companion skipped: {exc}")
+        return False
+
+
 def sync_flow_to_companion(flow_dict: Dict[str, Any]) -> Optional[str]:
     """Reflect a Flows save back into Proactive Companion when linked or event-driven."""
     if not isinstance(flow_dict, dict):
         return None
-    comp = flow_dict.get("companion") or {}
+    raw_comp = flow_dict.get("companion")
+    fid = str(flow_dict.get("id") or "").strip()
+
+    # Explicit opt-out (`companion: false` or `companion: { enabled: false }`) -> stealth/pure Flow
+    if raw_comp is False or (isinstance(raw_comp, dict) and raw_comp.get("enabled") is False):
+        old_topic = str(raw_comp.get("topic") or "").strip() if isinstance(raw_comp, dict) else ""
+        unsync_flow_from_companion(fid, old_topic)
+        return None
+
+    comp = raw_comp if isinstance(raw_comp, dict) else {}
     trig_type = str((flow_dict.get("trigger") or {}).get("type") or "manual").lower()
     if not comp and trig_type not in ("event", "metric_watch"):
         return None

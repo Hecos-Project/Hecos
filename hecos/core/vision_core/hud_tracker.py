@@ -15,6 +15,37 @@ from hecos.core.vision_core.monitor import get_vision_monitor
 
 _OBJ_EMIT_COOLDOWN_SEC = 20.0
 _last_obj_emit: dict[tuple[str, str], float] = {}
+_last_motion_emit: dict[str, float] = {}
+
+
+def _emit_motion_event(camera_id: str, motion_score: float, regions: list[dict], *, threshold: float, cooldown_sec: float) -> None:
+    """Emit throttled `vision.motion.detected` event for classic CPU motion (zero hardcoded thresholds)."""
+    if not regions or motion_score < threshold:
+        return
+    cam_key = str(camera_id or "default")
+    now = _time.monotonic()
+    prev_ts = _last_motion_emit.get(cam_key)
+    if prev_ts is not None and (now - prev_ts) < max(0.5, float(cooldown_sec)):
+        return
+    _last_motion_emit[cam_key] = now
+    max_area = max((float(r.get("area_pct") or 0.0) for r in regions if isinstance(r, dict)), default=0.0)
+    try:
+        _event_bus.emit(
+            "vision.motion.detected",
+            {
+                "camera_id": cam_key,
+                "motion_score": round(float(motion_score), 4),
+                "threshold": round(float(threshold), 4),
+                "region_count": len(regions),
+                "max_area_pct": round(max_area, 1),
+                "summary": f"Motion {motion_score:.3f} >= {threshold:.3f} ({len(regions)} area(s), max {max_area:.0f}%)",
+            },
+            source="VISION_MOTION",
+            severity="info",
+            offline_safe=True,
+        )
+    except Exception:
+        pass
 
 
 def _emit_detected_objects(camera_id: str, objs: list[dict]) -> None:
@@ -70,7 +101,9 @@ def run_hud_tracker_loop(service: Any) -> None:
         compute_motion_regions,
     )
     from hecos.core.vision_core.scene.object_detector import get_object_detector
+    from hecos.core.vision_core.scene.occlusion_detector import get_occlusion_detector
 
+    last_obj_scan_ts = 0.0
     while not service._hud_stop_ev.is_set():
         interval = 1.2
         try:
@@ -78,24 +111,35 @@ def run_hud_tracker_loop(service: Any) -> None:
             hud = getattr(cfg, "optical_hud", None)
             tripwires = list(getattr(getattr(cfg, "camera_hub", None), "tripwires", []) or [])
             has_tw_obj = any(bool(getattr(tw, "enabled", True) and getattr(tw, "watch_objects", True)) for tw in tripwires)
+            has_tw_motion = any(bool(getattr(tw, "enabled", True) and getattr(tw, "watch_motion", True)) for tw in tripwires)
             hud_active = bool(hud and hud.enabled)
-            if not cfg.enabled or not cfg.optical_privacy.shutter_open or (not hud_active and not has_tw_obj):
+            occ_enabled = bool(getattr(hud, "occlusion_detection_enabled", True))
+            motion_ev_enabled = bool(getattr(hud, "motion_event_enabled", True))
+            motion_ev_threshold = float(getattr(hud, "motion_event_threshold", 0.020) or 0.020)
+            motion_ev_cooldown = float(getattr(hud, "motion_event_cooldown_sec", 10.0) or 10.0)
+            tw_poll_sec = max(0.10, float(getattr(hud, "tripwire_poll_interval_sec", 0.30) or 0.30))
+            if not cfg.enabled or not cfg.optical_privacy.shutter_open or (not hud_active and not has_tw_obj and not has_tw_motion and not occ_enabled and not motion_ev_enabled):
                 break
             if cfg.optical_privacy.pause_in_incognito and is_incognito():
                 service._hud_prev_gray = None
+                get_occlusion_detector().reset()
                 service._hud_stop_ev.wait(1.5)
                 continue
             yolo_ready = is_object_model_ready("yolov8n")
-            do_obj = bool(yolo_ready and ((hud_active and hud.show_object_reticles) or has_tw_obj))
-            do_motion = bool(hud_active and hud.show_motion_regions and not service._live_watcher.is_running())
-            if not do_obj and not do_motion:
+            do_obj_cfg = bool(yolo_ready and ((hud_active and hud.show_object_reticles) or has_tw_obj))
+            do_motion = bool(has_tw_motion or motion_ev_enabled or (hud_active and hud.show_motion_regions and not service._live_watcher.is_running()))
+            if not do_obj_cfg and not do_motion and not occ_enabled:
                 break
-            interval = max(0.25, float(getattr(hud, "object_det_interval_sec", 1.2) or 1.2))
+            obj_interval = max(0.25, float(getattr(hud, "object_det_interval_sec", 1.2) or 1.2))
+            interval = min(obj_interval, tw_poll_sec) if (has_tw_motion or occ_enabled) else obj_interval
+            now_mono = _time.monotonic()
+            run_obj_now = bool(do_obj_cfg and (now_mono - last_obj_scan_ts) >= (obj_interval - 0.04))
             frame = service.capture_frame(explicit_user_action=False)
             if frame is not None:
                 try:
                     ignored = list(getattr(getattr(cfg, "camera_hub", None), "ignored_zones", []) or [])
-                    if do_obj:
+                    if run_obj_now:
+                        last_obj_scan_ts = now_mono
                         detect_bgr, applied_mask_ids = apply_ignored_zones_mask(
                             frame.bgr,
                             ignored,
@@ -148,6 +192,7 @@ def run_hud_tracker_loop(service: Any) -> None:
                                 source="VISION_TRIPWIRE",
                             )
                     if do_motion:
+                        had_prev = service._hud_prev_gray is not None
                         m_score, next_gray = compute_frame_motion_score(
                             service._hud_prev_gray,
                             frame.bgr,
@@ -159,17 +204,63 @@ def run_hud_tracker_loop(service: Any) -> None:
                             next_gray,
                             ignored_zones=ignored,
                             camera_id=frame.source_id,
-                        )
+                        ) if had_prev else []
                         service._hud_prev_gray = next_gray
                         get_vision_monitor().record_motion_tick(
                             camera_id=frame.source_id,
                             camera_name=frame.source_id,
-                            motion_score=m_score,
-                            threshold=0.024,
-                            hit=False,
+                            motion_score=m_score if had_prev else 0.0,
+                            threshold=motion_ev_threshold,
+                            hit=bool(had_prev and regions and m_score >= motion_ev_threshold),
                             reason="hud_motion_scan",
                             motion_regions=regions,
                         )
+                        if had_prev and regions:
+                            if motion_ev_enabled:
+                                _emit_motion_event(
+                                    frame.source_id,
+                                    m_score,
+                                    regions,
+                                    threshold=motion_ev_threshold,
+                                    cooldown_sec=motion_ev_cooldown,
+                                )
+                            if has_tw_motion:
+                                motion_targets = [
+                                    {
+                                        "key": f"motion_{idx}",
+                                        "label": f"MOTION ({float(r.get('area_pct') or 0.0):.0f}%)",
+                                        "norm_bbox": r.get("norm_bbox"),
+                                    }
+                                    for idx, r in enumerate(regions)
+                                    if isinstance(r, dict) and r.get("norm_bbox")
+                                ]
+                                get_tripwire_evaluator().evaluate_targets(
+                                    tripwires,
+                                    motion_targets,
+                                    camera_id=frame.source_id,
+                                    kind="motion",
+                                    source="VISION_TRIPWIRE",
+                                )
+                    if occ_enabled:
+                        occ = get_occlusion_detector().evaluate(
+                            frame.source_id,
+                            frame.bgr,
+                            max_mean_luma=float(getattr(hud, "occlusion_max_mean_luma", 28.0)),
+                            max_std_luma=float(getattr(hud, "occlusion_max_std_luma", 12.0)),
+                            min_hold_sec=float(getattr(hud, "occlusion_min_hold_sec", 1.5)),
+                            cooldown_sec=float(getattr(hud, "occlusion_cooldown_sec", 30.0)),
+                        )
+                        if occ:
+                            try:
+                                _event_bus.emit(
+                                    "vision.camera.occluded",
+                                    occ,
+                                    source="VISION_TAMPER",
+                                    severity="warning",
+                                    offline_safe=True,
+                                )
+                            except Exception:
+                                pass
                 finally:
                     frame.wipe()
         except Exception as exc:

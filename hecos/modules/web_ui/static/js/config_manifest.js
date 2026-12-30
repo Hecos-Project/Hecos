@@ -33,6 +33,7 @@ window.HUB_CANONICAL_PKG_CAT = {
     'awareness':          'INTELLIGENCE',
     'companion':          'INTELLIGENCE',
     'vision':             'INTELLIGENCE',
+    'onnx_models':        'INTELLIGENCE',
     'payload':            'INTELLIGENCE',
 
     // MULTIMEDIA
@@ -144,6 +145,7 @@ window.CONFIG_HUB = {
         { id: 'awareness',    label: 'hub_mod_awareness',      descKey: 'hub_desc_awareness',    icon: '<i class="fas fa-compass"></i>',          cat: 'INTELLIGENCE', pluginTag: 'AWARENESS', isCore: true },
         { id: 'companion',    label: 'hub_mod_companion',      descKey: 'hub_desc_companion',    icon: '<i class="hecos-brand-glyph" aria-hidden="true"></i>', cat: 'INTELLIGENCE', pluginTag: 'COMPANION', isCore: true },
         { id: 'vision',       label: 'hub_mod_vision',         descKey: 'hub_desc_vision',       icon: '<i class="fas fa-eye"></i>',              cat: 'INTELLIGENCE', isCore: true },
+        { id: 'onnx_models',  label: 'Local ONNX Models',      descKey: 'Unified catalog, disk status & update checker for CPU ONNX sensors (Vision, Audio, Safety).', icon: '<i class="fas fa-layer-group"></i>', cat: 'INTELLIGENCE', pluginTag: 'ONNX_MODELS', isCore: true },
         { id: 'payload',      label: 'hub_mod_payload',        descKey: 'hub_desc_payload',      icon: '<i class="fas fa-sliders"></i>',          cat: 'INTELLIGENCE', isCore: true },
 
         // 2. MULTIMEDIA
@@ -239,7 +241,7 @@ window.CONFIG_HUB.tagMap = {
  * Used by renderConfigHub() to show tabs even before a panel has been fetched.
  */
 window.LAZY_PANEL_IDS = new Set([
-    'backend', 'keymanager', 'agent', 'ia', 'filters', 'vision', 'awareness', 'companion',
+    'backend', 'keymanager', 'agent', 'ia', 'filters', 'vision', 'onnx_models', 'awareness', 'companion',
     'memory', 'voice', 'document_reader', 'action-plans', 'chat_ui',
     'executor', 'automation', 'hdcs',
     'browser', 'netsearch', 'system', 'web_server', 'users', 'payload', 'plugins',

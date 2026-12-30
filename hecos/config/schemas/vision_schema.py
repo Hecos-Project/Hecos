@@ -107,6 +107,7 @@ class VisionTripwireConfig(BaseModel):
     cooldown_sec: float = Field(default=3.5, ge=0.5, le=60.0)
     watch_faces: bool = Field(default=True)
     watch_objects: bool = Field(default=True)
+    watch_motion: bool = Field(default=True)
 
 
 class VisionIgnoredZoneConfig(BaseModel):
@@ -596,6 +597,42 @@ class VisionOpticalHudConfig(BaseModel):
     object_det_interval_sec: float = Field(
         default=1.2, ge=0.2, le=10.0,
         description="Minimum interval in seconds between CPU multi-object detection passes",
+    )
+    motion_event_enabled: bool = Field(
+        default=True,
+        description="Emit `vision.motion.detected` on the Event Bus when classic CPU motion exceeds threshold",
+    )
+    motion_event_threshold: float = Field(
+        default=0.020, ge=0.002, le=0.500,
+        description="Normalized frame-diff motion threshold (0.002-0.500) to trigger `vision.motion.detected`",
+    )
+    motion_event_cooldown_sec: float = Field(
+        default=10.0, ge=0.5, le=300.0,
+        description="Minimum seconds between consecutive `vision.motion.detected` events per camera",
+    )
+    tripwire_poll_interval_sec: float = Field(
+        default=0.30, ge=0.10, le=5.0,
+        description="Fast CPU polling interval (seconds) when a motion-enabled Laser Tripwire or occlusion check is armed",
+    )
+    occlusion_detection_enabled: bool = Field(
+        default=True,
+        description="Detect covered/blacked-out camera lens (e.g. cloth or hand) and emit `vision.camera.occluded`",
+    )
+    occlusion_max_mean_luma: float = Field(
+        default=28.0, ge=0.0, le=255.0,
+        description="Mean grayscale luminance (0-255) below which a darkened frame is treated as covered",
+    )
+    occlusion_max_std_luma: float = Field(
+        default=12.0, ge=0.0, le=100.0,
+        description="Grayscale standard deviation (0-100) below which a flat frame is treated as occluded",
+    )
+    occlusion_min_hold_sec: float = Field(
+        default=1.5, ge=0.2, le=30.0,
+        description="Seconds the lens must stay covered before firing `vision.camera.occluded`",
+    )
+    occlusion_cooldown_sec: float = Field(
+        default=30.0, ge=1.0, le=600.0,
+        description="Minimum seconds between consecutive `vision.camera.occluded` events per camera",
     )
     object_det_classes: List[str] = Field(
         default_factory=list,

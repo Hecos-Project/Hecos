@@ -133,4 +133,42 @@
       <div style="font-size:10px; color:var(--muted); margin-top:3px;">Duplicates dropped are logged transparently in Live Journal as <code>cross_source_duplicate</code>.</div>
     </div>
   </div>
+
+  <!-- Configurable Raw Sound Event Trigger (`audio.sound.detected`) & Standalone WAV Clip Recorder -->
+  <div style="margin-top:12px; padding-top:10px; border-top:1px dashed var(--border);">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+      <div style="font-size:12px; font-weight:600;">
+        <i class="fas fa-wave-square" style="color:var(--accent); margin-right:5px;"></i>
+        Proactive Sound Trigger (<code>audio.sound.detected</code>) &amp; Audio Clip Recorder
+      </div>
+      <label style="display:inline-flex; align-items:center; gap:6px; font-size:11px; cursor:pointer; margin:0;" title="Emit audio.sound.detected on the Event Bus whenever sound energy exceeds the RMS threshold below (pre-STT, zero VRAM).">
+        <input type="checkbox" id="ap-sound-event-enabled" onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
+        Enable <code>audio.sound.detected</code>
+      </label>
+    </div>
+    <div class="grid-3">
+      <div class="field">
+        <label>RMS Threshold (0.002–0.500) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Normalized microphone energy required to fire audio.sound.detected. Lower values catch breaths/soft noises; higher values catch only loud sounds/bangs."></i></label>
+        <input type="number" id="ap-sound-rms" min="0.002" max="0.500" step="0.002" value="0.020" onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
+      </div>
+      <div class="field">
+        <label>Cooldown (sec) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Minimum seconds between consecutive audio.sound.detected events from the same microphone."></i></label>
+        <input type="number" id="ap-sound-cooldown" min="0.5" max="300" step="0.5" value="10" onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
+      </div>
+      <div class="field">
+        <label>Acoustic Kinds (CSV) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Allowed acoustic classes: loud_impulse, soft_sigh, speech, ambient_steady. Leave empty to allow all non-silence sounds."></i></label>
+        <input type="text" id="ap-sound-kinds" value="loud_impulse,soft_sigh,speech" placeholder="loud_impulse,soft_sigh,speech" onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
+      </div>
+    </div>
+    <div class="grid-2" style="margin-top:8px;">
+      <div class="field" style="margin-bottom:0;">
+        <label>Audio Clip Default Duration (sec) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Default length when AUDIO__record_clip is triggered by Flows or Proactive Companion without an explicit duration (2–600s)."></i></label>
+        <input type="number" id="ap-clip-duration" min="2" max="600" step="1" value="15" onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
+      </div>
+      <div class="field" style="margin-bottom:0;">
+        <label>Audio Clip Output Folder (optional) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Leave empty to save WAV clips under hecos/media/recordings/audio/."></i></label>
+        <input type="text" id="ap-clip-dir" value="" placeholder="Default: hecos/media/recordings/audio/" onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
+      </div>
+    </div>
+  </div>
 </div>

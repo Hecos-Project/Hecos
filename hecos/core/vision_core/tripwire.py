@@ -45,7 +45,11 @@ def build_tripwire_status(cfg: Any, *, yolo_ready: bool = False, faces_ready: bo
 
     want_obj = any(bool(_tw_get(tw, "watch_objects", True)) for tw in enabled_tws)
     want_face = any(bool(_tw_get(tw, "watch_faces", True)) for tw in enabled_tws)
+    want_motion = any(bool(_tw_get(tw, "watch_motion", True)) for tw in enabled_tws)
 
+    motion_active = bool(
+        vision_enabled and shutter_open and not incog_paused and want_motion
+    )
     yolo_active = bool(
         vision_enabled and shutter_open and not incog_paused and want_obj and yolo_ready
     )
@@ -59,7 +63,7 @@ def build_tripwire_status(cfg: Any, *, yolo_ready: bool = False, faces_ready: bo
         and getattr(face_cfg, "presence_tracking_enabled", False)
         and faces_ready
     )
-    server_active = bool(enabled_tws and (yolo_active or faces_active))
+    server_active = bool(enabled_tws and (motion_active or yolo_active or faces_active))
 
     if not enabled_tws:
         reason = "disarmed"
@@ -81,6 +85,7 @@ def build_tripwire_status(cfg: Any, *, yolo_ready: bool = False, faces_ready: bo
         "shutter_open": shutter_open,
         "vision_enabled": vision_enabled,
         "incognito_paused": incog_paused,
+        "motion_active": motion_active,
         "yolo_active": yolo_active,
         "faces_active": faces_active,
         "reason": reason,
@@ -106,6 +111,28 @@ def _segments_intersect(
         return False, 0
 
     return True, (1 if d2 >= 0.0 else -1)
+
+
+def _segment_intersects_rect(
+    x1: float, y1: float, x2: float, y2: float,
+    rx: float, ry: float, rw: float, rh: float,
+) -> bool:
+    """Return True if segment (x1,y1)->(x2,y2) overlaps normalized rect [rx, ry, rw, rh]."""
+    x_min, x_max = rx, rx + max(0.0, rw)
+    y_min, y_max = ry, ry + max(0.0, rh)
+    if (x_min <= x1 <= x_max and y_min <= y1 <= y_max) or (x_min <= x2 <= x_max and y_min <= y2 <= y_max):
+        return True
+    edges = (
+        (x_min, y_min, x_max, y_min),
+        (x_max, y_min, x_max, y_max),
+        (x_max, y_max, x_min, y_max),
+        (x_min, y_max, x_min, y_min),
+    )
+    for ex1, ey1, ex2, ey2 in edges:
+        hit, _ = _segments_intersect(x1, y1, x2, y2, ex1, ey1, ex2, ey2)
+        if hit:
+            return True
+    return False
 
 
 class TripwireEvaluator:
@@ -143,7 +170,7 @@ class TripwireEvaluator:
             return []
 
         now = time.monotonic() if now_ts is None else float(now_ts)
-        watch_flag = "watch_faces" if kind == "face" else "watch_objects"
+        watch_flag = "watch_faces" if kind == "face" else ("watch_motion" if kind == "motion" else "watch_objects")
         breaches: List[Dict[str, Any]] = []
 
         with self._lock:
@@ -169,25 +196,30 @@ class TripwireEvaluator:
                     nb = tgt.get("norm_bbox")
                     if not nb or len(nb) < 4:
                         continue
-                    cx = float(nb[0]) + float(nb[2]) * 0.5
-                    cy = float(nb[1]) + float(nb[3]) * 0.5
-                    t_key = (tw_id, str(tgt.get("key") or f"{kind}_{tgt.get('label', 'obj')}"))
+                    rx, ry, rw, rh = float(nb[0]), float(nb[1]), float(nb[2]), float(nb[3])
+                    cx = rx + rw * 0.5
+                    cy = ry + rh * 0.5
 
-                    prev = self._prev_pos.get(t_key)
-                    self._prev_pos[t_key] = (cx, cy)
-                    if prev is None:
-                        continue
-
-                    crossed, side = _segments_intersect(prev[0], prev[1], cx, cy, x1, y1, x2, y2)
-                    if not crossed:
-                        continue
+                    if kind == "motion":
+                        if not _segment_intersects_rect(x1, y1, x2, y2, rx, ry, rw, rh):
+                            continue
+                        direction = "motion"
+                    else:
+                        t_key = (tw_id, str(tgt.get("key") or f"{kind}_{tgt.get('label', 'obj')}"))
+                        prev = self._prev_pos.get(t_key)
+                        self._prev_pos[t_key] = (cx, cy)
+                        if prev is None:
+                            continue
+                        crossed, side = _segments_intersect(prev[0], prev[1], cx, cy, x1, y1, x2, y2)
+                        if not crossed:
+                            continue
+                        direction = "crossed (+)" if side > 0 else "crossed (-)"
 
                     last_ts = self._last_fire_ts.get(tw_id)
                     if last_ts is not None and (now - last_ts) < cooldown:
                         continue
                     self._last_fire_ts[tw_id] = now
 
-                    direction = "crossed (+)" if side > 0 else "crossed (-)"
                     t_label = str(tgt.get("label") or "Target")
                     breach = {
                         "tripwire_id": tw_id,

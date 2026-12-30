@@ -65,22 +65,41 @@
         if (quietEl) {
             const qEnabled = status.quiet_hours_enabled !== false;
             const qActive = Boolean(status.quiet_hours_active);
-            const qWin = status.quiet_hours_window ? ` (${status.quiet_hours_window})` : '';
+            const qWinRaw = String(status.quiet_hours_window || '').trim();
+            const qWinParen = qWinRaw ? ` (${qWinRaw})` : '';
+            const qWinHtml = qWinRaw ? `<span class="cmp-stat-subwin">${NS.escHtml(qWinRaw)}</span>` : '';
             const qOv = status.quiet_hours_override;
             if (!qEnabled) {
-                quietEl.innerHTML = qOv === 'off' ? '<i class="fas fa-bell"></i> TEMP OFF' : '<i class="fas fa-bell"></i> OFF';
-                quietEl.className = 'cmp-stat-val';
+                quietEl.innerHTML = `<span><i class="fas fa-bell"></i> ${qOv === 'off' ? 'TEMP OFF' : 'OFF'}</span>${qWinHtml}`;
+                quietEl.className = 'cmp-stat-val is-split';
             } else if (qActive) {
-                quietEl.innerHTML = `<i class="fas fa-moon"></i> ${qOv === 'on' ? 'MANUAL NIGHT' : 'NIGHT'}${qWin}`;
-                quietEl.className = 'cmp-stat-val is-night';
+                const lbl = qOv === 'on' ? 'MANUAL' : 'NIGHT';
+                quietEl.innerHTML = `<span><i class="fas fa-moon"></i> ${lbl}</span>${qWinHtml}`;
+                quietEl.className = 'cmp-stat-val is-night is-split';
             } else {
-                quietEl.innerHTML = `<i class="fas fa-sun"></i> DAYTIME`;
-                quietEl.className = 'cmp-stat-val is-ok';
+                quietEl.innerHTML = `<span><i class="fas fa-sun"></i> DAYTIME</span>${qWinHtml}`;
+                quietEl.className = 'cmp-stat-val is-ok is-split';
             }
-            if (quietTile) quietTile.classList.toggle('is-night-active', Boolean(qEnabled && qActive));
+            if (quietTile) {
+                quietTile.classList.toggle('is-night-active', Boolean(qEnabled && qActive));
+                quietTile.title = qActive && qEnabled
+                    ? `Night Mode / Quiet Hours active${qWinParen}${qOv === 'on' ? ' (Manual override)' : ''}`
+                    : `Night Mode / Quiet Hours${qWinParen}: ${qEnabled ? 'Daytime (inactive)' : 'Disabled'}`;
+            }
             if (quietBadge) {
                 quietBadge.style.display = (qEnabled && qActive) ? 'inline-flex' : 'none';
-                quietBadge.title = `Night Mode / Quiet Hours is active right now${qWin}: non-critical proactive messages are delivered as text without spoken TTS.`;
+                quietBadge.title = `Night Mode / Quiet Hours is active right now${qWinParen}: non-critical proactive messages are delivered as text without spoken TTS.`;
+            }
+            const nightBtn = document.getElementById('cmp-night-btn');
+            const nightIcon = document.getElementById('cmp-night-icon');
+            const nightLbl = document.getElementById('cmp-night-label');
+            if (nightBtn && nightLbl) {
+                const isNightNow = Boolean(qEnabled && qActive);
+                if (nightIcon) nightIcon.className = isNightNow ? 'fas fa-sun' : 'fas fa-moon';
+                nightLbl.textContent = isNightNow ? 'Disable Night' : 'Night Mode';
+                nightBtn.title = isNightNow
+                    ? `Night Mode ACTIVE${qWinParen} — Click to turn OFF temporarily · Right-click to reset Auto`
+                    : `Night Mode INACTIVE${qWinParen} — Click to turn ON temporarily · Right-click to reset Auto`;
             }
         }
         if (delEl) delEl.textContent = String((status.stats && status.stats.delivered) ?? 0);

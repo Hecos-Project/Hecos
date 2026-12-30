@@ -7,16 +7,16 @@
 {%- endmacro -%}
 <!-- HECOS PROACTIVE COMPANION & SYSTEM SENTINEL — CENTRAL HUB PANEL (Isolated Extension) -->
 <div id="tab-companion" class="panel">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_layout.css?v=20261215_opt4">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_presets.css?v=20261229_fp2">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_layout.css?v=20261230_qt1">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_presets.css?v=20261230_sum2">
   <link rel="stylesheet" href="/ext/companion/static/css/companion_forms.css?v=20261229_lan1">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_rules.css?v=20261226_lt2">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_rules.css?v=20261230_pag3">
   <link rel="stylesheet" href="/static/css/components/hecos_live_radar.css?v=20261226_lr12">
   <link rel="stylesheet" href="/static/css/components/hecos_live_radar_visual.css?v=20261226_lr7">
   <link rel="stylesheet" href="/ext/companion/static/css/companion_journal.css?v=20261215_opt4">
   <link rel="stylesheet" href="/ext/companion/static/css/companion_external.css?v=20261229_sub1">
   <link rel="stylesheet" href="/ext/companion/static/css/companion_blocks.css?v=20261228_blk1">
-  <link rel="stylesheet" href="/ext/companion/static/css/companion_chat_modals.css?v=20261215_opt4">
+  <link rel="stylesheet" href="/ext/companion/static/css/companion_chat_modals.css?v=20261230_sp2">
 
   <div class="cmp-wrap">
 
@@ -44,8 +44,11 @@
           <button type="button" class="btn btn-secondary" onclick="if (typeof showPanel==='function') { showPanel('packages'); setTimeout(() => window.hpmSwitchTab && window.hpmSwitchTab('builtin'), 120); }" title="Enable or disable Proactive Companion from Module Manager -> Core System (Built-in)">
             <i class="fas fa-microchip"></i> Built-in Switch
           </button>
+          <button type="button" class="btn btn-secondary" id="cmp-night-btn" onclick="window.companionToggleNightMode && window.companionToggleNightMode(event)" oncontextmenu="window.companionToggleNightMode && window.companionToggleNightMode(event)" title="Temporarily toggle Night Mode / Quiet Hours ON or OFF for this session (Right-click or Shift+Click to reset to Auto schedule).">
+            <i class="fas fa-moon" id="cmp-night-icon"></i> <span id="cmp-night-label">Night Mode</span>
+          </button>
           <button type="button" class="btn btn-secondary" id="cmp-pause-btn" onclick="window.companionTogglePause()" title="Temporarily silence all proactive voice &amp; chat alerts for this session without altering saved rules.">
-            <i class="fas fa-moon"></i> <span id="cmp-pause-label">{{ tr_cmp('cmp_pause_dnd', 'Pause Session (DND)') }}</span>
+            <i class="fas fa-bell-slash"></i> <span id="cmp-pause-label">{{ tr_cmp('cmp_pause_dnd', 'Pause Session (DND)') }}</span>
           </button>
           <button type="button" class="btn btn-primary" onclick="window.companionRunQuickTest('net.connectivity.restored', false)" title="Trigger an immediate sample event (Connectivity Restored) to verify voice, chat delivery, and style.">
             <i class="fas fa-play"></i> {{ tr_cmp('cmp_test_btn', 'Test') }}
@@ -192,29 +195,33 @@
 
 </div>
 <script src="/ext/companion/static/js/hub/hub_utils.js?v=20261215_opt4"></script>
-<script src="/ext/companion/static/js/hub/hub_rules_bulk.js?v=20261228_ext2"></script>
-<script src="/ext/companion/static/js/hub/hub_rules_pills.js?v=20261228_ext2"></script>
-<script src="/ext/companion/static/js/hub/hub_rules.js?v=20261228_ext2"></script>
-<script src="/ext/companion/static/js/hub/hub_preset_deps.js?v=20261229_fp2"></script>
+<script src="/ext/companion/static/js/hub/hub_rules_bulk.js?v=20261230_pag2"></script>
+<script src="/ext/companion/static/js/hub/hub_rules_pills.js?v=20261230_sum1"></script>
+<script src="/ext/companion/static/js/hub/hub_rules_pagination.js?v=20261230_pag3"></script>
+<script src="/ext/companion/static/js/hub/hub_rules.js?v=20261230_pag2"></script>
+<script src="/ext/companion/static/js/hub/hub_preset_deps.js?v=20261230_sum3"></script>
 <script src="/ext/companion/static/js/hub/hub_preset_bridge.js?v=20261228_ext4"></script>
 <script src="/ext/companion/static/js/hub/hub_preset_io.js?v=20261215_opt4"></script>
-<script src="/ext/companion/static/js/hub/hub_presets.js?v=20261228_diff4"></script>
+<script src="/ext/companion/static/js/hub/hub_presets.js?v=20261230_cln1"></script>
 <script src="/ext/companion/static/js/hub/blocks/hub_blocks_expr.js?v=20261228_blk1"></script>
-<script src="/ext/companion/static/js/hub/blocks/hub_blocks_actions.js?v=20261228_blk1"></script>
+<script src="/ext/companion/static/js/hub/blocks/hub_blocks_actions.js?v=20261229_snd1"></script>
 <script src="/ext/companion/static/js/hub/blocks/hub_blocks_editor.js?v=20261228_blk1"></script>
-<script src="/ext/companion/static/js/hub/hub_event_editor_sections.js?v=20261229_hwp1"></script>
+<script src="/ext/companion/static/js/hub/hub_event_editor_sections.js?v=20261230_sp1"></script>
 <script src="/ext/companion/static/js/hub/hub_event_editor_ui.js?v=20261225_flows1"></script>
 <script src="/ext/companion/static/js/hub/hub_event_editor_sources.js?v=20261225_dyn1"></script>
 <script src="/ext/companion/static/js/hub/hub_event_editor_targets.js?v=20261225_dyn1"></script>
-<script src="/ext/companion/static/js/hub/hub_event_editor_payload.js?v=20261228_blk1"></script>
-<script src="/ext/companion/static/js/hub/hub_event_editor.js?v=20261228_blk1"></script>
+<script src="/ext/companion/static/js/hub/hub_event_editor_payload.js?v=20261229_snd1"></script>
+<script src="/ext/companion/static/js/hub/hub_sound_cues.js?v=20261230_sp2"></script>
+<script src="/ext/companion/static/js/hub/hub_sound_player.js?v=20261230_sp2"></script>
+<script src="/ext/companion/static/js/hub/hub_event_editor.js?v=20261229_snd3"></script>
 <script src="/ext/companion/static/js/hub/hub_journal.js?v=20261229_audit1"></script>
-<script src="/ext/companion/static/js/hub/hub_telemetry_lan.js?v=20261229_lan1"></script>
+<script src="/ext/companion/static/js/hub/hub_telemetry_lan.js?v=20261230_qc1"></script>
 <script src="/static/js/components/hecos_live_radar_sfx.js?v=20261226_lr8"></script>
 <script src="/static/js/components/hecos_live_radar_visual.js?v=20261226_lr9"></script>
 <script src="/static/js/components/hecos_live_radar.js?v=20261226_lr11"></script>
-<script src="/ext/companion/static/js/hub/hub_live_radar.js?v=20261226_lt1"></script>
+<script src="/ext/companion/static/js/hub/hub_live_radar.js?v=20261230_loop1"></script>
 <script src="/ext/companion/static/js/hub/hub_external_helpers.js?v=20261228_snd1"></script>
 <script src="/ext/companion/static/js/hub/hub_external_destinations.js?v=20261228_snd1"></script>
-<script src="/ext/companion/static/js/hub/hub_external.js?v=20261229_sub2"></script>
-<script src="/ext/companion/static/js/hub/hub_core.js?v=20261229_lan1"></script>
+<script src="/ext/companion/static/js/hub/hub_external_antispam.js?v=20261230_as2"></script>
+<script src="/ext/companion/static/js/hub/hub_external.js?v=20261230_as2"></script>
+<script src="/ext/companion/static/js/hub/hub_core.js?v=20261230_sum1"></script>

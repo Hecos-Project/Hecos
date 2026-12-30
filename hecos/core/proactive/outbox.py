@@ -234,6 +234,40 @@ class ProactiveOutbox:
             except Exception as exc:
                 logger.debug(f"[PROACTIVE:OUTBOX] Presenter mirror skipped: {exc}")
 
+        # 3b. Dedicated Sound Cue channel (`sound_cue`: Event -> Category -> Severity -> Default)
+        if "sound_cue" in channels and not dry_run:
+            try:
+                from hecos.core.proactive.config.store import load_companion_config
+                from hecos.core.proactive.sound_cues import play_sound_file_async, resolve_sound_for_event
+                cmp_cfg = load_companion_config()
+                sound_cfg = getattr(cmp_cfg, "sound_cues", None)
+                rule_obj = (getattr(cmp_cfg, "rules", None) or {}).get(decision.event_type)
+                ev_sound = str(getattr(rule_obj, "sound_file", "") or "") if rule_obj is not None else ""
+                ev_cat = str(event.get("category") or sse_payload.get("category") or (decision.event_type.split(".", 1)[0] if "." in decision.event_type else ""))
+                ev_sev = str(getattr(decision, "severity", "") or "info")
+                # Respect Quiet Hours for non-critical alerts when configured
+                qh_block = bool(
+                    sound_cfg
+                    and getattr(sound_cfg, "respect_quiet_hours", True)
+                    and getattr(decision, "voice_muted_by_quiet_hours", False)
+                    and ev_sev != "critical"
+                )
+                if not qh_block and not is_incognito():
+                    chosen_sound = resolve_sound_for_event(
+                        event_sound_file=ev_sound,
+                        category=ev_cat,
+                        severity=ev_sev,
+                        sound_cfg=sound_cfg,
+                    )
+                    if chosen_sound and play_sound_file_async(
+                        chosen_sound,
+                        volume=float(getattr(sound_cfg, "volume", 0.85)),
+                        max_duration_sec=float(getattr(sound_cfg, "max_duration_sec", 5.0)),
+                    ):
+                        delivered_channels.append("sound_cue")
+            except Exception as exc:
+                logger.debug(f"[PROACTIVE:OUTBOX] sound_cue playback error: {exc}")
+
         # 4. OS Tray hooks (ready for Phase 2 Hecos-Tray)
         if "os_tray" in channels and not dry_run:
             with self._lock:

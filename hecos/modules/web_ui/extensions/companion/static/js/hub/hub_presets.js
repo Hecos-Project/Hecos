@@ -31,6 +31,7 @@
                 suppress_if_empty: r.suppress_if_empty ?? null,
                 execution_params: r.execution_params || {},
                 params: r.params || {},
+                sound_file: String(r.sound_file || ''),
                 fallback_template: String(r.fallback_template || ''),
             };
         });
@@ -198,9 +199,9 @@
 
         sel.innerHTML = '';
         const customGroup = document.createElement('optgroup');
-        customGroup.label = '👤 My Custom Presets';
+        customGroup.label = 'My Custom Presets';
         const builtinGroup = document.createElement('optgroup');
-        builtinGroup.label = '⚡ Built-in Companion Presets';
+        builtinGroup.label = 'Built-in Companion Presets';
 
         let customCount = 0;
         let builtinCount = 0;
@@ -208,18 +209,17 @@
             const opt = document.createElement('option');
             opt.value = p.id;
             const isDef = Boolean(p.is_default || p.id === _defaultPresetId);
-            const starTag = isDef ? ' ⭐ [Default]' : '';
+            const defTag = isDef ? ' (Default)' : '';
             const reqPacks = (p.required_flow_packs && p.required_flow_packs.length) ? p.required_flow_packs : (p.required_event_packs || []);
             const packNote = reqPacks.length
                 ? ` · Req: ${reqPacks.join('+')}`
                 : '';
             const chNote = p.channels_label ? ` · ${p.channels_label}` : '';
             const modTag = p.is_modified ? ' · Modified' : '';
-            const fullLabel = `${p.name} [${p.rules_active}/${p.rules_total} rules${chNote}${packNote}${modTag}]${starTag}`;
-            // Non-breaking spaces widen the native OS <select> popup slightly so trailing "[Default]" never kisses the right border
-            opt.textContent = `${fullLabel}\u00A0\u00A0\u00A0\u00A0`;
+            const fullDetails = `${p.name} [${p.rules_active}/${p.rules_total} rules${chNote}${packNote}${modTag}]${defTag}`;
+            opt.textContent = p.name;
             const extraDiff = p.diff_summary ? `\n${p.diff_summary}` : '';
-            opt.title = (p.description ? `${fullLabel}\n${p.description}` : fullLabel) + extraDiff;
+            opt.title = (p.description ? `${fullDetails}\n${p.description}` : fullDetails) + extraDiff;
             if (p.is_builtin) {
                 builtinCount++;
                 builtinGroup.appendChild(opt);

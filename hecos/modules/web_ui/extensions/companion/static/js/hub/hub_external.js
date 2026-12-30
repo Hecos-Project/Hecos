@@ -21,6 +21,17 @@
         destination_senders: {},
         default_template_id: '',
         event_templates: {},
+        anti_spam: {
+            enabled: true,
+            min_severity_for_external: 'info',
+            max_per_hour: 20,
+            max_per_day: 80,
+            min_interval_per_event_sec: 300,
+            dedup_window_sec: 600,
+            circuit_breaker_threshold: 3,
+            circuit_breaker_cooldown_min: 60,
+            allow_critical_bypass_hourly: true,
+        },
     };
     let _extOpts = {
         mail_installed: false,
@@ -44,6 +55,7 @@
             default_mail_accounts: [...(_extState.default_mail_accounts || [])],
             destination_senders: { ...(_extState.destination_senders || {}) },
             event_templates: { ...(_extState.event_templates || {}) },
+            anti_spam: NS.ExternalAntiSpam ? NS.ExternalAntiSpam.normalize(_extState.anti_spam) : { ...(_extState.anti_spam || {}) },
         };
     };
 
@@ -60,12 +72,14 @@
                 destination_senders: { ...(extCfg.destination_senders || {}) },
                 default_template_id: String(extCfg.default_template_id || ''),
                 event_templates: { ...(extCfg.event_templates || {}) },
+                anti_spam: NS.ExternalAntiSpam ? NS.ExternalAntiSpam.normalize(extCfg.anti_spam) : { ...(extCfg.anti_spam || {}) },
             };
         }
         renderExternalUi();
         if (!_optsLoaded && !_optsLoading) {
             NS.refreshExternalOptions();
         }
+        if (NS.ExternalAntiSpam) NS.ExternalAntiSpam.refreshStatus();
     };
 
     NS.refreshExternalOptions = async function () {
@@ -277,6 +291,7 @@
         if (enCb) enCb.checked = Boolean(_extState.enabled);
         if (afkCb) afkCb.checked = Boolean(_extState.only_when_afk);
         if (critCb) critCb.checked = Boolean(_extState.allow_critical_even_when_present);
+        if (NS.ExternalAntiSpam) NS.ExternalAntiSpam.renderToDom(_extState.anti_spam);
 
         _renderCapabilityBadges();
         if (NS.ExternalDestinations) {
@@ -309,8 +324,12 @@
         if (critCb) _extState.allow_critical_even_when_present = Boolean(critCb.checked);
         if (tSel) _extState.default_template_id = String(tSel.value || '');
         if (tgSel) _extState.default_telegram_bot = String(tgSel.value || '');
+        if (NS.ExternalAntiSpam) _extState.anti_spam = NS.ExternalAntiSpam.readFromDom(_extState.anti_spam);
         if (typeof window.companionSaveConfig === 'function') window.companionSaveConfig();
-        setTimeout(() => { if (NS.refreshExternalOverview) NS.refreshExternalOverview(); }, 350);
+        setTimeout(() => {
+            if (NS.refreshExternalOverview) NS.refreshExternalOverview();
+            if (NS.ExternalAntiSpam) NS.ExternalAntiSpam.refreshStatus();
+        }, 350);
     }
 
     NS.ExternalState = {
@@ -321,7 +340,7 @@
     };
 
     window.companionSwitchExtSubtab = function (pane) {
-        const valid = new Set(['overview', 'destinations', 'rules', 'test']);
+        const valid = new Set(['overview', 'destinations', 'rules', 'antispam', 'test']);
         const target = valid.has(pane) ? pane : 'overview';
         document.querySelectorAll('.cmp-ext-subtab-btn[data-ext-tab]').forEach((btn) => {
             const on = btn.dataset.extTab === target;
@@ -334,6 +353,8 @@
         try { sessionStorage.setItem('cmp_ext_subtab', target); } catch (_) {}
         if (target === 'overview' && NS.refreshExternalOverview) {
             NS.refreshExternalOverview();
+        } else if (target === 'antispam' && NS.ExternalAntiSpam) {
+            NS.ExternalAntiSpam.refreshStatus();
         }
     };
 

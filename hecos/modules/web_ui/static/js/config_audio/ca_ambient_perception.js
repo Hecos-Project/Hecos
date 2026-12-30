@@ -362,6 +362,12 @@
         _setVal('ap-stt-corrections', ap.stt_corrections ?? '');
         _setVal('ap-cross-dedup-sec', ap.cross_source_dedup_sec ?? 2.5);
         _setVal('ap-context-win', ap.context_window_sec ?? 45);
+        _setChk('ap-sound-event-enabled', Boolean(ap.sound_event_enabled));
+        _setVal('ap-sound-rms', ap.sound_event_rms_threshold ?? 0.020);
+        _setVal('ap-sound-cooldown', ap.sound_event_cooldown_sec ?? 10);
+        _setVal('ap-sound-kinds', ap.sound_event_kinds ?? 'loud_impulse,soft_sigh,speech');
+        _setVal('ap-clip-duration', ap.audio_clip_default_duration_sec ?? 15);
+        _setVal('ap-clip-dir', ap.audio_clip_output_dir ?? '');
         _setVal('ap-merge-win', ap.merge_window_sec ?? 1.8);
         _setVal('ap-min-words', ap.min_words_smart ?? 3);
         _currentRetention = ap.journal_retention || '1_day';
@@ -392,6 +398,12 @@
             silero_vad_threshold: Math.max(0.2, Math.min(0.85, parseFloat(_getVal('ap-vad-threshold', f.silero_vad_threshold ?? 0.45)) || 0.45)),
             filter_whisper_hallucinations: f.filter_whisper_hallucinations !== false,
             debug_log_enabled: _getChk('ap-debug-log', f.debug_log_enabled !== false),
+            sound_event_enabled: _getChk('ap-sound-event-enabled', Boolean(f.sound_event_enabled)),
+            sound_event_rms_threshold: Math.max(0.002, Math.min(0.500, parseFloat(_getVal('ap-sound-rms', f.sound_event_rms_threshold ?? 0.020)) || 0.020)),
+            sound_event_cooldown_sec: Math.max(0.5, Math.min(300, parseFloat(_getVal('ap-sound-cooldown', f.sound_event_cooldown_sec ?? 10)) || 10)),
+            sound_event_kinds: String(_getVal('ap-sound-kinds', f.sound_event_kinds ?? 'loud_impulse,soft_sigh,speech') ?? '').trim(),
+            audio_clip_default_duration_sec: Math.max(2, Math.min(600, parseInt(_getVal('ap-clip-duration', f.audio_clip_default_duration_sec ?? 15), 10) || 15)),
+            audio_clip_output_dir: String(_getVal('ap-clip-dir', f.audio_clip_output_dir ?? '') ?? '').trim(),
         };
     }
 

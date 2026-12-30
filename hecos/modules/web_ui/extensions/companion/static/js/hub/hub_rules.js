@@ -70,7 +70,77 @@
             </button>`;
     }
 
-    function renderGlobalToolbar(rules) {
+    const _ST_FILTER_KEY = 'hecos_cmp_rules_status_filter';
+    const _SRC_FILTER_KEY = 'hecos_cmp_rules_source_filter';
+    const _CAT_FILTER_KEY = 'hecos_cmp_rules_cat_filter';
+    let _statusFilter = (() => { try { const v = localStorage.getItem(_ST_FILTER_KEY); return (v === 'active' || v === 'disabled') ? v : 'all'; } catch (_) { return 'all'; } })();
+    let _sourceFilter = (() => { try { return localStorage.getItem(_SRC_FILTER_KEY) || ''; } catch (_) { return ''; } })();
+    let _catFilter = (() => { try { return localStorage.getItem(_CAT_FILTER_KEY) || ''; } catch (_) { return ''; } })();
+
+    function _saveFilters() {
+        try {
+            localStorage.setItem(_ST_FILTER_KEY, _statusFilter);
+            localStorage.setItem(_SRC_FILTER_KEY, _sourceFilter);
+            localStorage.setItem(_CAT_FILTER_KEY, _catFilter);
+        } catch (_) {}
+    }
+
+    function _renderStatusFilterRow(stats, groups) {
+        const esc = NS.escHtml;
+        const activeCnt = Number(stats?.enabledCount || 0);
+        const totalCnt = Number(stats?.total || 0);
+        const disabledCnt = Math.max(0, totalCnt - activeCnt);
+        const q = (NS.getRulesFilter ? NS.getRulesFilter() : '') || '';
+        const grpList = Array.isArray(groups) ? groups : [];
+        if (_catFilter && grpList.length && !grpList.some((g) => g.id === _catFilter)) {
+            _catFilter = '';
+            _saveFilters();
+        }
+        const hasAny = Boolean(q.trim() || _statusFilter !== 'all' || _sourceFilter || _catFilter);
+        const catOptions = grpList.map((grp) => {
+            const catTitle = (NS.pickLocalizedLabel ? NS.pickLocalizedLabel(grp.meta, grp.id) : (grp.meta.label_en || grp.id));
+            return `<option value="${esc(grp.id)}" ${_catFilter === grp.id ? 'selected' : ''}>${esc(catTitle)} (${grp.topics.length})</option>`;
+        }).join('');
+        const defPageSize = (NS.RulesPagination && typeof NS.RulesPagination.getDefaultPageSize === 'function')
+            ? NS.RulesPagination.getDefaultPageSize()
+            : 5;
+        const pageSizeOpts = [5, 10, 15, 20, 25].map((sz) =>
+            `<option value="${sz}" ${defPageSize === sz ? 'selected' : ''}>${sz}</option>`
+        ).join('');
+        return `
+            <div class="cmp-bulk-row cmp-bulk-filters-row" style="gap:8px; flex-wrap:wrap; align-items:center;">
+                <span class="cmp-bulk-lbl"><i class="fas fa-filter"></i> Filter:</span>
+                <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;" id="cmp-rules-status-chips">
+                    <button type="button" class="type-filter-chip ${_statusFilter === 'all' ? 'active' : ''}" data-cmp-st="all" onclick="window.companionSetRulesStatusFilter('all')">All (<span id="cmp-st-cnt-all">${totalCnt}</span>)</button>
+                    <button type="button" class="type-filter-chip ${_statusFilter === 'active' ? 'active' : ''}" data-cmp-st="active" onclick="window.companionSetRulesStatusFilter('active')"><i class="fas fa-circle" style="font-size:6px;color:#22c55e;"></i> Active (<span id="cmp-st-cnt-active">${activeCnt}</span>)</button>
+                    <button type="button" class="type-filter-chip ${_statusFilter === 'disabled' ? 'active' : ''}" data-cmp-st="disabled" onclick="window.companionSetRulesStatusFilter('disabled')"><i class="fas fa-circle" style="font-size:6px;color:#64748b;"></i> Disabled (<span id="cmp-st-cnt-disabled">${disabledCnt}</span>)</button>
+                </div>
+                <select id="cmp-rules-cat-filter" class="cmp-btn-mini" style="padding:4px 8px;" title="Filter rules by category" onchange="window.companionSetRulesCategoryFilter(this.value)">
+                    <option value="" ${_catFilter === '' ? 'selected' : ''}>All Categories</option>
+                    ${catOptions}
+                </select>
+                <select id="cmp-rules-source-filter" class="cmp-btn-mini" style="padding:4px 8px;" title="Filter rules by source / origin" onchange="window.companionSetRulesSourceFilter(this.value)">
+                    <option value="" ${_sourceFilter === '' ? 'selected' : ''}>All Sources</option>
+                    <option value="core" ${_sourceFilter === 'core' ? 'selected' : ''}>Core Built-in</option>
+                    <option value="pack" ${_sourceFilter === 'pack' ? 'selected' : ''}>Flow Packs</option>
+                    <option value="custom" ${_sourceFilter === 'custom' ? 'selected' : ''}>Custom / Flows</option>
+                </select>
+                <div class="cmp-default-page-size-wrap" title="Default items per page for both category tabs and events inside categories">
+                    <i class="fas fa-layer-group" style="font-size:11px;color:var(--accent);"></i>
+                    <span class="cmp-dps-lbl">Per page:</span>
+                    <select id="cmp-default-page-size-select" class="cmp-dps-select" onchange="window.cmpSetDefaultPageSize && window.cmpSetDefaultPageSize(this.value)">
+                        ${pageSizeOpts}
+                    </select>
+                </div>
+                <span id="cmp-cats-pag-host" class="cmp-cats-pag-host"></span>
+                <button type="button" id="cmp-rules-reset-filters" class="btn btn-sm btn-secondary" style="margin-left:auto; padding:3px 9px; font-size:11px; display:${hasAny ? 'inline-flex' : 'none'};" onclick="window.companionResetRulesFilters()">
+                    <i class="fas fa-rotate-left"></i> Reset Filters
+                </button>
+            </div>
+        `;
+    }
+
+    function renderGlobalToolbar(rules, groups) {
         const toolbar = document.getElementById('cmp-rules-toolbar');
         if (!toolbar) return;
         const esc = NS.escHtml;
@@ -129,6 +199,7 @@
                     ${renderBulkChannelPills(stats, null)}
                 </div>
             </div>
+            ${_renderStatusFilterRow(stats, groups)}
         `;
     }
 
@@ -143,6 +214,7 @@
         const rStyle = r.style_mode || '';
         const sourcePackId = meta && meta.source_pack_id ? String(meta.source_pack_id) : '';
         const isCustom = meta && meta.is_builtin === false && !sourcePackId;
+        const sourceKind = sourcePackId ? 'pack' : (isCustom ? 'custom' : 'core');
         const badgesHtml = pills ? pills.buildRuleBadgesHtml(topic, r, meta) : '';
         const chHtml = pills ? pills.buildChannelPillsHtml(topic, r.channels) : '';
         const delBtnHtml = isCustom
@@ -157,7 +229,7 @@
             : '';
 
         return `
-        <div class="cmp-rule-item" data-topic="${esc(topic)}" data-search="${esc(searchBlob)}">
+        <div class="cmp-rule-item" data-topic="${esc(topic)}" data-search="${esc(searchBlob)}" data-source="${sourceKind}" data-enabled="${r.enabled ? 'true' : 'false'}">
             <div class="cmp-rule-top">
                 <div class="cmp-rule-meta">
                     <label class="switch" style="transform:scale(0.85);">
@@ -221,15 +293,14 @@
         if (!container) return;
         const esc = NS.escHtml;
         const topics = Object.keys(rules || {});
+        const groups = topics.length ? NS.groupRulesByCategory(rules, catalog, categoriesCatalog) : [];
         updateTotalHeaderBadge(rules);
-        renderGlobalToolbar(rules);
+        renderGlobalToolbar(rules, groups);
 
         if (!topics.length) {
             container.innerHTML = '<div style="color:var(--muted);font-size:0.84rem;">No rules configured.</div>';
             return;
         }
-
-        const groups = NS.groupRulesByCategory(rules, catalog, categoriesCatalog);
 
         container.innerHTML = groups.map((grp) => {
             const isOpen = NS.isCategoryOpen(grp.id);
@@ -241,6 +312,12 @@
 
             const globalStyle = getGlobalStyle();
             const catStyle = getCategoryStyle(grp.id);
+            const catSummaryHtml = (NS.RulesPills && typeof NS.RulesPills.buildCategorySummaryHtml === 'function')
+                ? NS.RulesPills.buildCategorySummaryHtml(grp.topics, rules, catalog)
+                : '';
+            const pagHtml = (NS.RulesPagination && typeof NS.RulesPagination.renderControlsHtml === 'function')
+                ? NS.RulesPagination.renderControlsHtml(grp.id, grp.topics.length)
+                : '';
             const itemsHtml = grp.topics.map((topic) =>
                 renderRuleItem(topic, rules[topic] || {}, (catalog && catalog[topic]) || {}, grp.id)
             ).join('');
@@ -261,6 +338,8 @@
                     <span class="cmp-cat-badge ${stats.enabledCount === 0 ? 'is-zero' : ''}" data-cat-count="${esc(grp.id)}">
                         ${stats.enabledCount} / ${stats.total}
                     </span>
+                    <span class="cmp-cat-summary" data-cat-summary="${esc(grp.id)}">${catSummaryHtml}</span>
+                    <span class="cmp-cat-pag-host" data-cat-pag="${esc(grp.id)}" onclick="event.stopPropagation()">${pagHtml}</span>
                     <span class="cmp-cat-live-ticker" data-cat-ticker="${esc(grp.id)}" aria-live="polite"></span>
                     <div class="cat-line"></div>
                     <div class="cmp-cat-actions" onclick="event.stopPropagation()" title="Enable or disable all triggers in ${esc(catTitle)}">
@@ -306,7 +385,7 @@
         });
 
         const activeQuery = NS.getRulesFilter ? NS.getRulesFilter() : '';
-        if (activeQuery) NS.applyRulesFilterDOM(activeQuery);
+        NS.applyRulesFilterDOM(activeQuery);
     };
 
     NS.syncRulesUI = function () {
@@ -343,6 +422,10 @@
             if (badge) {
                 badge.textContent = `${stats.enabledCount} / ${stats.total}`;
                 badge.classList.toggle('is-zero', stats.enabledCount === 0);
+            }
+            const summaryHost = document.querySelector(`.cmp-cat-summary[data-cat-summary="${CSS.escape(grp.id)}"]`);
+            if (summaryHost && NS.RulesPills && typeof NS.RulesPills.buildCategorySummaryHtml === 'function') {
+                summaryHost.innerHTML = NS.RulesPills.buildCategorySummaryHtml(grp.topics, rules, catalog);
             }
             const cb = document.querySelector(`.cmp-cat-master-cb[data-cat-switch="${CSS.escape(grp.id)}"]`);
             if (cb) {
@@ -381,6 +464,11 @@
             if (!card) return;
             const cb = card.querySelector('.cmp-rule-enable-cb');
             if (cb) cb.checked = Boolean(r.enabled);
+            card.setAttribute('data-enabled', r.enabled ? 'true' : 'false');
+            card.querySelectorAll('.cmp-meta-pill.is-loop').forEach((lp) => {
+                lp.classList.toggle('is-armed', Boolean(r.enabled));
+                lp.classList.toggle('is-off', !r.enabled);
+            });
             const rSel = card.querySelector('.cmp-rule-style-select');
             if (rSel) {
                 const effCat = rSel.getAttribute('data-rule-style-cat') || 'other';
@@ -396,23 +484,53 @@
                 el.setAttribute('aria-pressed', isOn ? 'true' : 'false');
             });
         });
+        const qCur = (NS.getRulesFilter ? NS.getRulesFilter() : '') || '';
+        NS.applyRulesFilterDOM(qCur);
     };
 
     NS.applyRulesFilterDOM = function (query) {
-        const q = String(query || '').trim().toLowerCase();
+        const q = String(query !== undefined ? query : (NS.getRulesFilter ? NS.getRulesFilter() : '')).trim().toLowerCase();
+        const hasAnyFilter = Boolean(q || _statusFilter !== 'all' || _sourceFilter || _catFilter);
         const catEls = document.querySelectorAll('.cmp-cat-group[data-cat-id]');
+        const visibleCatEls = [];
+        let baseTotal = 0, baseActive = 0, baseDisabled = 0;
+
         catEls.forEach((catEl) => {
             const catId = catEl.getAttribute('data-cat-id') || '';
+            const matchCat = !_catFilter || catId === _catFilter;
             const items = catEl.querySelectorAll('.cmp-rule-item');
-            let visibleCount = 0;
+            const matchedItems = [];
             items.forEach((item) => {
                 const blob = item.getAttribute('data-search') || '';
-                const matched = !q || blob.includes(q);
-                item.style.display = matched ? '' : 'none';
-                if (matched) visibleCount += 1;
+                const src = item.getAttribute('data-source') || 'core';
+                const isEn = item.getAttribute('data-enabled') === 'true';
+                const matchText = !q || blob.includes(q);
+                const matchSrc = !_sourceFilter || src === _sourceFilter;
+                if (matchCat && matchText && matchSrc) {
+                    baseTotal += 1;
+                    if (isEn) baseActive += 1; else baseDisabled += 1;
+                }
+                const matchSt = _statusFilter === 'all' || (_statusFilter === 'active' ? isEn : !isEn);
+                const matched = matchCat && matchText && matchSrc && matchSt;
+                if (matched) {
+                    matchedItems.push(item);
+                } else {
+                    item.style.display = 'none';
+                }
             });
-            catEl.style.display = (!q || visibleCount > 0) ? '' : 'none';
-            const isOpen = q ? (visibleCount > 0) : NS.isCategoryOpen(catId);
+
+            const visibleCount = matchedItems.length;
+            const catVisible = (!hasAnyFilter || visibleCount > 0);
+            catEl.style.display = catVisible ? '' : 'none';
+            if (catVisible) visibleCatEls.push(catEl);
+
+            if (NS.RulesPagination && typeof NS.RulesPagination.applyCategoryPaginationDOM === 'function') {
+                NS.RulesPagination.applyCategoryPaginationDOM(catEl, matchedItems);
+            } else {
+                matchedItems.forEach((item) => { item.style.display = ''; });
+            }
+
+            const isOpen = hasAnyFilter ? (visibleCount > 0) : NS.isCategoryOpen(catId);
             catEl.classList.toggle('is-collapsed', !isOpen);
             const btn = catEl.querySelector('.cmp-cat-toggle-btn');
             if (btn) {
@@ -421,6 +539,56 @@
                 if (icon) icon.className = isOpen ? 'fas fa-minus-circle' : 'fas fa-plus-circle';
             }
         });
+
+        if (NS.RulesPagination && typeof NS.RulesPagination.applyCategoriesListPaginationDOM === 'function') {
+            NS.RulesPagination.applyCategoriesListPaginationDOM(visibleCatEls);
+        }
+
+        const cAll = document.getElementById('cmp-st-cnt-all');
+        const cAct = document.getElementById('cmp-st-cnt-active');
+        const cDis = document.getElementById('cmp-st-cnt-disabled');
+        if (cAll) cAll.textContent = String(baseTotal);
+        if (cAct) cAct.textContent = String(baseActive);
+        if (cDis) cDis.textContent = String(baseDisabled);
+
+        document.querySelectorAll('#cmp-rules-status-chips [data-cmp-st]').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-cmp-st') === _statusFilter);
+        });
+        const catSel = document.getElementById('cmp-rules-cat-filter');
+        if (catSel) catSel.value = _catFilter;
+        const srcSel = document.getElementById('cmp-rules-source-filter');
+        if (srcSel) srcSel.value = _sourceFilter;
+        const resetBtn = document.getElementById('cmp-rules-reset-filters');
+        if (resetBtn) resetBtn.style.display = hasAnyFilter ? 'inline-flex' : 'none';
+    };
+
+    window.companionSetRulesStatusFilter = function (st) {
+        _statusFilter = (st === 'active' || st === 'disabled') ? st : 'all';
+        _saveFilters();
+        NS.applyRulesFilterDOM();
+    };
+
+    window.companionSetRulesCategoryFilter = function (catId) {
+        _catFilter = String(catId || '');
+        _saveFilters();
+        NS.applyRulesFilterDOM();
+    };
+
+    window.companionSetRulesSourceFilter = function (src) {
+        _sourceFilter = String(src || '');
+        _saveFilters();
+        NS.applyRulesFilterDOM();
+    };
+
+    window.companionResetRulesFilters = function () {
+        _statusFilter = 'all';
+        _sourceFilter = '';
+        _catFilter = '';
+        _saveFilters();
+        if (typeof window.companionClearRulesFilter === 'function') {
+            window.companionClearRulesFilter();
+        }
+        NS.applyRulesFilterDOM('');
     };
 
     function _broadcastCmpRulesChanged() {

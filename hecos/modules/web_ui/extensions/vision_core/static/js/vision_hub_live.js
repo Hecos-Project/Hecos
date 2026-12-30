@@ -432,6 +432,62 @@
                             <input type="text" id="vc-hud-obj-classes" class="config-input" placeholder="All 80 (or: person, cup, cell phone, cat)" onchange="window.vcSaveConfig()">
                         </div>
                     </div>
+
+                    <div class="vc-grid-2" style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border);">
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                Motion Event Bus Trigger (<code>vision.motion.detected</code>)
+                                ${tip('Zero-VRAM CPU motion trigger exposed to Proactive Companion and Flows using the threshold & cooldown below.', 'Motion Event Trigger')}
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-hud-motion-ev-enabled" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="toggle-row">
+                            <div class="toggle-info">
+                                Anti-Tamper Lens Occlusion (<code>vision.camera.occluded</code>)
+                                ${tip('Detects if a cloth, hand, or tape covers the camera lens (low brightness/contrast sustained longer than hold time).', 'Lens Occlusion')}
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="vc-hud-occ-enabled" onchange="window.vcSaveConfig()">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="vc-grid-3" style="margin-top:8px;">
+                        <div class="field">
+                            <label for="vc-hud-motion-ev-thr">Motion Threshold ${tip('Normalized frame-diff threshold (0.002-0.500; default: 0.020).', 'Motion Threshold')}</label>
+                            <input type="number" id="vc-hud-motion-ev-thr" min="0.002" max="0.500" step="0.002" value="0.020" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-hud-motion-ev-cd">Motion Cooldown (sec) ${tip('Seconds between consecutive vision.motion.detected events (0.5-300s).', 'Motion Cooldown')}</label>
+                            <input type="number" id="vc-hud-motion-ev-cd" min="0.5" max="300" step="0.5" value="10" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-hud-tw-poll">Tripwire / Tamper Poll (sec) ${tip('Fast CPU scan interval (0.10-5.0s) when motion tripwire or occlusion guard is active.', 'Fast CPU Poll')}</label>
+                            <input type="number" id="vc-hud-tw-poll" min="0.10" max="5.0" step="0.05" value="0.30" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                    </div>
+
+                    <div class="vc-grid-3" style="margin-top:8px;">
+                        <div class="field">
+                            <label for="vc-hud-occ-luma">Occlusion Max Luma ${tip('Mean grayscale luminance (0-255) below which a darkened frame counts as covered.', 'Occlusion Max Luma')}</label>
+                            <input type="number" id="vc-hud-occ-luma" min="0" max="255" step="1" value="28" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-hud-occ-std">Occlusion Max Contrast (Std) ${tip('Grayscale standard deviation (0-100) below which a flat/uniform frame counts as blocked.', 'Occlusion Max Std')}</label>
+                            <input type="number" id="vc-hud-occ-std" min="0" max="100" step="1" value="12" class="config-input" onchange="window.vcSaveConfig()">
+                        </div>
+                        <div class="field">
+                            <label for="vc-hud-occ-hold">Hold (s) / Cooldown (s) ${tip('Minimum seconds covered before firing (left) and cooldown between alerts (right).', 'Occlusion Timing')}</label>
+                            <div style="display:flex; gap:6px;">
+                                <input type="number" id="vc-hud-occ-hold" min="0.2" max="30" step="0.1" value="1.5" class="config-input" title="Hold time (sec)" onchange="window.vcSaveConfig()">
+                                <input type="number" id="vc-hud-occ-cd" min="1" max="600" step="1" value="30" class="config-input" title="Cooldown (sec)" onchange="window.vcSaveConfig()">
+                            </div>
+                        </div>
+                    </div>
                 </details>
 
                 <!-- Live Scene Readout -->

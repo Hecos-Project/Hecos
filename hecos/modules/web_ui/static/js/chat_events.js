@@ -323,7 +323,11 @@ window.initEvents = function() {
       if (role !== 'user' && window.AgentUI) window.AgentUI.finalize();
       
       if (window.addBubble) {
-          window.addBubble(role === 'user' ? 'user' : 'ai', rawText, null, { persona_name: ev.persona_name });
+          window.addBubble(role === 'user' ? 'user' : 'ai', rawText, null, {
+              persona_name: ev.persona_name,
+              model_info: ev.model_info,
+              timestamp: ev.timestamp,
+          });
       }
       if (window.chatHistory) {
           window.chatHistory.push({role: role, content: rawText});

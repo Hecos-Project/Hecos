@@ -133,6 +133,7 @@ class VisionCoreService(_VisionFaceIdentityMixin):
         hud_cfg = getattr(cfg, "optical_hud", None)
         tripwires = list(getattr(getattr(cfg, "camera_hub", None), "tripwires", None) or [])
         has_tw_obj = any(bool(getattr(tw, "enabled", True) and getattr(tw, "watch_objects", True)) for tw in tripwires)
+        has_tw_motion = any(bool(getattr(tw, "enabled", True) and getattr(tw, "watch_motion", True)) for tw in tripwires)
         need_obj = bool(
             cfg.enabled
             and cfg.optical_privacy.shutter_open
@@ -142,10 +143,12 @@ class VisionCoreService(_VisionFaceIdentityMixin):
         need_standalone_motion = bool(
             cfg.enabled
             and cfg.optical_privacy.shutter_open
-            and hud_cfg
-            and hud_cfg.enabled
-            and hud_cfg.show_motion_regions
-            and not should_run_live
+            and (
+                has_tw_motion
+                or bool(getattr(hud_cfg, "occlusion_detection_enabled", True))
+                or bool(getattr(hud_cfg, "motion_event_enabled", True))
+                or (hud_cfg and hud_cfg.enabled and hud_cfg.show_motion_regions and not should_run_live)
+            )
         )
         if need_obj or need_standalone_motion:
             self._start_hud_tracker()

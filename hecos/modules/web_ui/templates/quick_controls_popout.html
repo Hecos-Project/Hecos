@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HECOS Quick Controls</title>
+<link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css?v={{ version }}">
+<style>
+  :root {
+    --bg: #080d18;
+    --bg2: #0f172a;
+    --bg3: #162238;
+    --border: rgba(148, 163, 184, 0.2);
+    --accent: #22d3ee;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --green: #34d399;
+    --amber: #f59e0b;
+    --indigo: #818cf8;
+    --red: #f43f5e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at top right, #111e38 0%, var(--bg) 60%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    user-select: none;
+  }
+  .qc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid var(--border);
+  }
+  .qc-brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+  }
+  .qc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .qc-sec-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 2px 2px 5px;
+  }
+  .qc-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+  .qc-btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 11px 6px 9px;
+    border-radius: 8px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .qc-btn i { font-size: 15px; }
+  .qc-btn:hover { border-color: rgba(34, 211, 238, 0.55); color: var(--text); background: var(--bg3); }
+  .qc-btn.is-on {
+    color: var(--accent);
+    border-color: rgba(34, 211, 238, 0.55);
+    background: rgba(34, 211, 238, 0.14);
+    box-shadow: 0 0 12px rgba(34, 211, 238, 0.14);
+  }
+  .qc-btn.is-night {
+    color: #c7d2fe;
+    border-color: rgba(129, 140, 248, 0.65);
+    background: rgba(99, 102, 241, 0.22);
+    box-shadow: 0 0 12px rgba(99, 102, 241, 0.2);
+  }
+  .qc-btn.is-warn {
+    color: #fde68a;
+    border-color: rgba(245, 158, 11, 0.6);
+    background: rgba(245, 158, 11, 0.2);
+  }
+  .qc-btn.is-danger {
+    color: #fda4af;
+    border-color: rgba(244, 63, 94, 0.48);
+    background: rgba(244, 63, 94, 0.14);
+  }
+  .qc-btn.is-danger:hover { background: rgba(244, 63, 94, 0.24); border-color: var(--red); }
+  .qc-kbd {
+    position: absolute;
+    top: 4px;
+    right: 5px;
+    font-size: 8.5px;
+    font-family: ui-monospace, Consolas, monospace;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--muted);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+  .qc-foot {
+    margin-top: auto;
+    font-size: 10.5px;
+    color: var(--muted);
+    text-align: center;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+  <div class="qc-top">
+    <div class="qc-brand"><span class="qc-dot"></span> HECOS QUICK CONTROLS</div>
+    <button type="button" class="qc-btn" style="padding:3px 8px; flex-direction:row; font-size:10px;" onclick="refreshAll()" title="Sync live state">
+      <i class="fas fa-sync" style="font-size:10px;"></i>
+    </button>
+  </div>
+
+  <div>
+    <div class="qc-sec-lbl">Audio</div>
+    <div class="qc-grid">
+      <button type="button" class="qc-btn" id="r-mic" onclick="toggleAudio('mic')" title="Toggle Microphone"><span class="qc-kbd">F4</span><i class="fas fa-microphone"></i><span>MIC</span></button>
+      <button type="button" class="qc-btn" id="r-tts" onclick="toggleAudio('tts')" title="Toggle Voice Output"><span class="qc-kbd">F6</span><i class="fas fa-volume-up"></i><span>TTS</span></button>
+      <button type="button" class="qc-btn" id="r-ptt" onclick="toggleAudio('ptt')" title="Toggle Push-To-Talk"><span class="qc-kbd">F8</span><i class="fas fa-keyboard"></i><span>PTT</span></button>
+    </div>
+  </div>
+
+  <div>
+    <div class="qc-sec-lbl">Vision</div>
+    <div class="qc-grid">
+      <button type="button" class="qc-btn" id="r-vision" onclick="sendChatCmd('vision')" title="Toggle Live Vision"><span class="qc-kbd">Alt+V</span><i class="fas fa-eye"></i><span id="r-vision-lbl">VISION</span></button>
+      <button type="button" class="qc-btn" id="r-vprof" onclick="sendChatCmd('vision_profile')" title="Cycle Vision Reactivity"><i class="fas fa-gauge-high"></i><span id="r-vprof-lbl">BAL</span></button>
+      <button type="button" class="qc-btn" id="r-snap" onclick="sendChatCmd('vision_snap')" title="Instant Optical Read / Watch Mode"><span class="qc-kbd">F2</span><i class="fas fa-crosshairs"></i><span>SNAP</span></button>
+    </div>
+  </div>
+
+  <div>
+    <div class="qc-sec-lbl">Companion &amp; Alerts</div>
+    <div class="qc-grid">
+      <button type="button" class="qc-btn" id="r-night" onclick="toggleNight(event)" oncontextmenu="toggleNight(event)" title="Toggle Night Mode (Right-click: Reset Auto)"><i id="r-night-ico" class="fas fa-moon"></i><span id="r-night-lbl">NIGHT</span></button>
+      <button type="button" class="qc-btn" id="r-dnd" onclick="toggleDnd()" title="Pause/Resume Companion Session (DND)"><i id="r-dnd-ico" class="fas fa-bell"></i><span id="r-dnd-lbl">LIVE</span></button>
+      <button type="button" class="qc-btn" id="r-ext" onclick="toggleQuick('external_enabled')" title="Toggle External Notifications (Mail/Telegram)"><i class="fas fa-paper-plane"></i><span id="r-ext-lbl">EXT</span></button>
+      <button type="button" class="qc-btn" id="r-sfx" onclick="toggleQuick('sound_cues_enabled')" title="Toggle Proactive Sound Cues (SFX)"><i class="fas fa-music"></i><span id="r-sfx-lbl">SFX</span></button>
+      <button type="button" class="qc-btn is-danger" onclick="stopVoiceRemote()" title="Stop Active TTS Voice Immediately"><i class="fas fa-stop"></i><span>STOP TTS</span></button>
+      <button type="button" class="qc-btn" onclick="window.open('/hecos/config/ui', '_blank')" title="Open Central Hub"><span class="qc-kbd">F7</span><i class="fas fa-cog"></i><span>HUB</span></button>
+    </div>
+    <button type="button" id="r-panic" class="qc-btn is-danger" style="width:100%; flex-direction:row; margin-top:8px; padding:10px;" onclick="togglePanicRemote()" title="PANIC STOP: cut ALL audio, kill all Flows, and freeze automations until resumed">
+      <i id="r-panic-ico" class="fas fa-hand"></i><span id="r-panic-lbl">PANIC STOP · FREEZE ALL</span>
+    </button>
+  </div>
+
+  <div class="qc-foot" id="r-status">Synced with Hecos Core · Right-click NIGHT to reset Auto</div>
+
+<script>
+  const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('hecos_quick_controls') : null;
+  let state = {
+    quiet_hours_enabled: true, quiet_hours_active: false, quiet_hours_override: null, quiet_hours_window: '',
+    session_paused: false, external_enabled: true, sound_cues_enabled: true, automation_frozen: false,
+    micOn: false, ttsOn: false, pttOn: false, visionOn: false, visionProfile: 'BAL'
+  };
+
+  function setStatus(txt) {
+    const el = document.getElementById('r-status');
+    if (el) el.textContent = txt;
+  }
+
+  function render() {
+    document.getElementById('r-mic').classList.toggle('is-on', !!state.micOn);
+    document.getElementById('r-tts').classList.toggle('is-on', !!state.ttsOn);
+    document.getElementById('r-ptt').classList.toggle('is-on', !!state.pttOn);
+    document.getElementById('r-vision').classList.toggle('is-on', !!state.visionOn);
+    document.getElementById('r-vision-lbl').textContent = state.visionOn ? 'VISION ON' : 'VISION';
+    document.getElementById('r-vprof-lbl').textContent = state.visionProfile || 'BAL';
+
+    const isNight = !!(state.quiet_hours_enabled && state.quiet_hours_active);
+    const nBtn = document.getElementById('r-night');
+    nBtn.classList.toggle('is-night', isNight);
+    document.getElementById('r-night-ico').className = isNight ? 'fas fa-moon' : 'fas fa-sun';
+    document.getElementById('r-night-lbl').textContent = isNight ? (state.quiet_hours_override === 'on' ? 'NIGHT*' : 'NIGHT') : 'DAY';
+
+    const dBtn = document.getElementById('r-dnd');
+    dBtn.classList.toggle('is-warn', !!state.session_paused);
+    document.getElementById('r-dnd-ico').className = state.session_paused ? 'fas fa-bell-slash' : 'fas fa-bell';
+    document.getElementById('r-dnd-lbl').textContent = state.session_paused ? 'DND' : 'LIVE';
+
+    document.getElementById('r-ext').classList.toggle('is-on', !!state.external_enabled);
+    document.getElementById('r-ext-lbl').textContent = state.external_enabled ? 'EXT ON' : 'EXT OFF';
+
+    document.getElementById('r-sfx').classList.toggle('is-on', !!state.sound_cues_enabled);
+    document.getElementById('r-sfx-lbl').textContent = state.sound_cues_enabled ? 'SFX ON' : 'SFX OFF';
+
+    const pBtn = document.getElementById('r-panic');
+    const frozen = !!state.automation_frozen;
+    pBtn.classList.toggle('is-warn', frozen);
+    pBtn.classList.toggle('is-danger', !frozen);
+    document.getElementById('r-panic-ico').className = frozen ? 'fas fa-play' : 'fas fa-hand';
+    document.getElementById('r-panic-lbl').textContent = frozen ? 'FROZEN · CLICK TO RESUME' : 'PANIC STOP · FREEZE ALL';
+  }
+
+  async function refreshAll() {
+    try {
+      const [r, pr] = await Promise.all([
+        fetch('/api/ext/companion/quick_state', { cache: 'no-store' }).catch(() => null),
+        fetch('/api/system/panic_status', { cache: 'no-store' }).catch(() => null),
+      ]);
+      if (r && r.ok) { const d = await r.json(); if (d.ok) Object.assign(state, d); }
+      if (pr && pr.ok) { const pd = await pr.json(); if (pd.ok) state.automation_frozen = !!pd.frozen; }
+    } catch (_) {}
+    if (bc) bc.postMessage({ kind: 'request_snapshot' });
+    render();
+  }
+
+  async function togglePanicRemote() {
+    const frozen = !!state.automation_frozen;
+    const res = await fetch(frozen ? '/api/system/panic_resume' : '/api/system/panic_stop', { method: 'POST' });
+    const d = await res.json();
+    if (res.ok && d.ok) {
+      state.automation_frozen = !!d.frozen;
+      if (d.companion_paused !== undefined) state.session_paused = !!d.companion_paused;
+      render();
+      if (bc) bc.postMessage({ kind: 'quick_state', payload: state });
+      setStatus(state.automation_frozen ? 'PANIC: all audio stopped & automations FROZEN.' : 'Automations resumed.');
+    }
+  }
+
+  function sendChatCmd(cmd) {
+    if (bc) bc.postMessage({ kind: 'remote_cmd', payload: cmd });
+    setStatus('Command sent: ' + cmd);
+  }
+
+  async function toggleAudio(kind) {
+    if (bc) bc.postMessage({ kind: 'remote_cmd', payload: kind });
+    else {
+      await fetch('/api/audio/toggle/' + kind, { method: 'POST' });
+    }
+    setTimeout(refreshAll, 250);
+  }
+
+  async function stopVoiceRemote() {
+    try { await fetch('/api/audio/stop', { method: 'POST' }); } catch (_) {}
+    if (bc) bc.postMessage({ kind: 'remote_cmd', payload: 'stop_voice' });
+    setStatus('Voice output stopped.');
+  }
+
+  async function toggleNight(ev) {
+    const isReset = !!(ev && (ev.type === 'contextmenu' || ev.shiftKey));
+    if (ev && ev.type === 'contextmenu') ev.preventDefault();
+    const res = await fetch('/api/ext/companion/night_mode', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: isReset ? 'reset' : 'toggle' })
+    });
+    const d = await res.json();
+    if (res.ok && d.ok && d.status) {
+      state.quiet_hours_enabled = !!d.status.quiet_hours_enabled;
+      state.quiet_hours_active = !!d.status.quiet_hours_active;
+      state.quiet_hours_override = d.status.quiet_hours_override;
+      state.quiet_hours_window = d.status.quiet_hours_window || '';
+      render();
+      if (bc) bc.postMessage({ kind: 'quick_state', payload: state });
+      setStatus(isReset ? 'Night Mode reset to Auto.' : (state.quiet_hours_active ? 'Night Mode ON.' : 'Night Mode OFF.'));
+    }
+  }
+
+  async function toggleDnd() {
+    const res = await fetch('/api/ext/companion/toggle', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_paused: !state.session_paused })
+    });
+    const d = await res.json();
+    if (res.ok && d.ok) {
+      state.session_paused = !!d.session_paused;
+      render();
+      if (bc) bc.postMessage({ kind: 'quick_state', payload: state });
+      setStatus(state.session_paused ? 'Companion paused (DND).' : 'Companion resumed.');
+    }
+  }
+
+  async function toggleQuick(key) {
+    const next = !state[key];
+    const res = await fetch('/api/ext/companion/quick_toggle', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ [key]: next })
+    });
+    const d = await res.json();
+    if (res.ok && d.ok) {
+      state.external_enabled = !!d.external_enabled;
+      state.sound_cues_enabled = !!d.sound_cues_enabled;
+      render();
+      if (bc) bc.postMessage({ kind: 'quick_state', payload: state });
+      setStatus(key === 'external_enabled'
+        ? (state.external_enabled ? 'External notifications ON.' : 'External notifications OFF.')
+        : (state.sound_cues_enabled ? 'Sound Cues (SFX) ON.' : 'Sound Cues (SFX) OFF.'));
+    }
+  }
+
+  if (bc) {
+    bc.onmessage = (ev) => {
+      const m = ev && ev.data;
+      if (!m) return;
+      if (m.kind === 'quick_state' && m.payload) { Object.assign(state, m.payload); render(); }
+      else if (m.kind === 'ui_snapshot' && m.payload) {
+        state.micOn = m.payload.micOn;
+        state.ttsOn = m.payload.ttsOn;
+        state.pttOn = m.payload.pttOn;
+        state.visionOn = m.payload.visionOn;
+        state.visionProfile = m.payload.visionProfile;
+        if (m.payload.quickState) Object.assign(state, m.payload.quickState);
+        render();
+      }
+    };
+  }
+
+  refreshAll();
+  setInterval(refreshAll, 15000);
+</script>
+</body>
+</html>

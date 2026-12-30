@@ -1,4 +1,4 @@
-    <!-- ═══ TAB 4: EXTERNAL NOTIFICATIONS (DEDICATED, 4 SUB-TABS) ══════════ -->
+    <!-- ═══ TAB 4: EXTERNAL NOTIFICATIONS (DEDICATED, 5 SUB-TABS) ══════════ -->
     <div id="cmp-tab-pane-external" class="cmp-tab-pane" data-cmp-pane="external">
 
       <!-- Sub-tab Navigation Bar -->
@@ -15,6 +15,11 @@
           <i class="fas fa-route"></i>
           <span>Routed Rules</span>
           <span class="cmp-tab-badge" id="cmp-ext-rules-count">0</span>
+        </button>
+        <button type="button" class="cmp-ext-subtab-btn" data-ext-tab="antispam" onclick="window.companionSwitchExtSubtab('antispam')" role="tab" aria-selected="false">
+          <i class="fas fa-shield-halved"></i>
+          <span>Anti-Spam</span>
+          <span class="cmp-tab-badge is-zero" id="cmp-ext-as-tab-badge" style="display:none;">0</span>
         </button>
         <button type="button" class="cmp-ext-subtab-btn" data-ext-tab="test" onclick="window.companionSwitchExtSubtab('test')" role="tab" aria-selected="false">
           <i class="fas fa-vial"></i>
@@ -254,7 +259,86 @@
         </div>
       </div>
 
-      <!-- ── SUB-TAB 4: TEST DISPATCH ─────────────────────────────────────── -->
+      <!-- ── SUB-TAB 4: OUTBOUND ANTI-SPAM & FLOOD PROTECTION ─────────────── -->
+      <div class="cmp-ext-subpane" data-ext-pane="antispam">
+        <div class="cmp-card" id="cmp-ext-antispam-card">
+          <div class="cmp-sec-head-row" style="flex-wrap:wrap; gap:8px;">
+            <div class="cmp-sec-title" style="margin-bottom:0;">
+              <i class="fas fa-shield-halved" style="color:#f59e0b;"></i>
+              <span>Outbound Anti-Spam &amp; Flood Protection</span>
+              {{ cmp_tip('Protects your Mail/Gmail daily quota and Telegram/WhatsApp from runaway loops: enforces rolling hourly/daily caps, per-event cooldown, duplicate suppression, and an automatic SMTP/API circuit breaker.') }}
+            </div>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <div id="cmp-ext-as-status-pills" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;"></div>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionRefreshExternalAntiSpam && window.companionRefreshExternalAntiSpam()" title="Refresh live counters">
+                <i class="fas fa-sync"></i>
+              </button>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="window.companionResetExternalAntiSpam && window.companionResetExternalAntiSpam()" title="Reset rolling counters and immediately unblock any tripped circuit breaker">
+                <i class="fas fa-rotate-left"></i> Reset / Unblock
+              </button>
+            </div>
+          </div>
+
+          <div class="cmp-toggle-row" style="margin-top:8px;">
+            <div class="cmp-toggle-text">
+              <span class="cmp-toggle-title">Enable Anti-Spam &amp; Flood Guard</span>
+              <span class="cmp-toggle-sub">Applies rate limits, duplicate filtering, and automatic pause on SMTP quota errors (e.g. Gmail 550). Manual Test sends always bypass this guard.</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="cmp-ext-as-enabled" checked onchange="window.companionExtToggleChanged()">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div id="cmp-ext-as-fields" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px; margin-top:10px;">
+            <div class="cmp-ext-field">
+              <label for="cmp-ext-as-min-sev">Min Severity for External</label>
+              <select id="cmp-ext-as-min-sev" class="config-input" onchange="window.companionExtToggleChanged()">
+                <option value="info">All (Info + Important + Critical)</option>
+                <option value="important">Important &amp; Critical Only</option>
+                <option value="critical">Critical Only</option>
+              </select>
+            </div>
+            <div class="cmp-ext-field">
+              <label for="cmp-ext-as-max-hour">Max / Hour (per channel, 0=∞)</label>
+              <input type="number" id="cmp-ext-as-max-hour" class="config-input" min="0" max="1000" value="20" onchange="window.companionExtToggleChanged()">
+            </div>
+            <div class="cmp-ext-field">
+              <label for="cmp-ext-as-max-day">Max / Day (per channel, 0=∞)</label>
+              <input type="number" id="cmp-ext-as-max-day" class="config-input" min="0" max="5000" value="80" onchange="window.companionExtToggleChanged()">
+            </div>
+            <div class="cmp-ext-field">
+              <label for="cmp-ext-as-ev-cd">Same-Event Cooldown (sec)</label>
+              <input type="number" id="cmp-ext-as-ev-cd" class="config-input" min="0" max="86400" value="300" onchange="window.companionExtToggleChanged()">
+            </div>
+            <div class="cmp-ext-field">
+              <label for="cmp-ext-as-dedup">Duplicate Window (sec)</label>
+              <input type="number" id="cmp-ext-as-dedup" class="config-input" min="0" max="86400" value="600" onchange="window.companionExtToggleChanged()">
+            </div>
+            <div class="cmp-ext-field">
+              <label for="cmp-ext-as-cb-thresh">Circuit Breaker Errors (0=off)</label>
+              <input type="number" id="cmp-ext-as-cb-thresh" class="config-input" min="0" max="50" value="3" onchange="window.companionExtToggleChanged()">
+            </div>
+            <div class="cmp-ext-field">
+              <label for="cmp-ext-as-cb-cd">Breaker Pause (minutes)</label>
+              <input type="number" id="cmp-ext-as-cb-cd" class="config-input" min="1" max="1440" value="60" onchange="window.companionExtToggleChanged()">
+            </div>
+          </div>
+
+          <div class="cmp-toggle-row" style="margin-top:8px;">
+            <div class="cmp-toggle-text">
+              <span class="cmp-toggle-title">Allow Critical Alerts to Bypass Hourly &amp; Cooldown Limits</span>
+              <span class="cmp-toggle-sub">Critical security alerts still respect the hard daily cap and tripped SMTP circuit breaker to prevent account bans.</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="cmp-ext-as-crit-bypass" checked onchange="window.companionExtToggleChanged()">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── SUB-TAB 5: TEST DISPATCH ─────────────────────────────────────── -->
       <div class="cmp-ext-subpane" data-ext-pane="test">
         <div class="cmp-card">
           <div class="cmp-sec-title" style="margin-bottom:10px;">

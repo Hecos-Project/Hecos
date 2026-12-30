@@ -17,8 +17,83 @@ EVT_VISION_LIVE_ALERT = "vision.live.alert"
 EVT_VISION_EPISODE_STARTED = "vision.episode.started"
 EVT_VISION_EPISODE_ENDED = "vision.episode.ended"
 EVT_VISION_OBJECT_DETECTED = "vision.object.detected"
+EVT_VISION_MOTION_DETECTED = "vision.motion.detected"
+EVT_VISION_TRIPWIRE_CROSSED = "vision.tripwire.crossed"
+EVT_VISION_CAMERA_OCCLUDED = "vision.camera.occluded"
 
 VISION_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
+    EVT_VISION_CAMERA_OCCLUDED: {
+        "id": EVT_VISION_CAMERA_OCCLUDED,
+        "category": "vision",
+        "severity": "warning",
+        "offline_safe": True,
+        "is_builtin": True,
+        "default_enabled": False,
+        "default_cooldown_sec": 30,
+        "default_channels": ["os_tray", "webui_chat", "webui_toast"],
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "payload_fields": ["camera_id", "reason", "mean_luma", "std_luma", "held_sec"],
+        "label_en": "Camera Lens Covered / Occluded",
+        "label_it": "Obiettivo Camera Oscurato / Coperto",
+        "label_es": "Lente de Cámara Cubierta / Oscurecida",
+        "description": "Zero-VRAM tamper detector emitted when camera brightness or contrast collapses (e.g. cloth, hand, or tape over lens) longer than the configured hold duration.",
+        "templates": {
+            "it": "Allerta manomissione: camera {camera_id} oscurata o coperta ({reason}, luma={mean_luma}, std={std_luma}).",
+            "en": "Tamper alert: camera {camera_id} appears covered or blocked ({reason}, luma={mean_luma}, std={std_luma}).",
+            "es": "Alerta de manipulación: cámara {camera_id} cubierta o bloqueada ({reason}, luma={mean_luma}, std={std_luma}).",
+        },
+    },
+    EVT_VISION_MOTION_DETECTED: {
+        "id": EVT_VISION_MOTION_DETECTED,
+        "category": "vision",
+        "severity": "info",
+        "offline_safe": True,
+        "is_builtin": True,
+        "default_enabled": False,
+        "default_cooldown_sec": 15,
+        "default_channels": ["webui_toast", "os_tray"],
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "payload_fields": ["camera_id", "motion_score", "region_count", "max_area_pct", "summary"],
+        "label_en": "Motion Detected by Camera (Classic CPU)",
+        "label_it": "Movimento Rilevato in Camera (CPU Classico)",
+        "label_es": "Movimiento Detectado en Cámara (CPU Clásico)",
+        "description": "Emitted by the zero-VRAM OpenCV frame-diff motion detector whenever any unmasked movement occurs (hands, doors, objects, shadows).",
+        "templates": {
+            "it": "Movimento rilevato su {camera_id} (intensità {motion_score}, aree: {region_count}).",
+            "en": "Motion detected on {camera_id} (score {motion_score}, regions: {region_count}).",
+            "es": "Movimiento detectado en {camera_id} (nivel {motion_score}, áreas: {region_count}).",
+        },
+    },
+    EVT_VISION_TRIPWIRE_CROSSED: {
+        "id": EVT_VISION_TRIPWIRE_CROSSED,
+        "category": "vision",
+        "severity": "warning",
+        "offline_safe": True,
+        "is_builtin": True,
+        "default_enabled": False,
+        "default_cooldown_sec": 10,
+        "default_channels": ["webui_toast", "os_tray", "webui_chat"],
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "payload_fields": ["tripwire_id", "tripwire_label", "camera_id", "target", "kind", "direction"],
+        "label_en": "Laser Tripwire Crossed",
+        "label_it": "Laser Tripwire Attraversato",
+        "label_es": "Laser Tripwire Cruzado",
+        "description": "Emitted when motion, a YOLO object, or a face crosses a persisted Webcam Feed Pro virtual Laser Tripwire (works 24/7 even with browser closed).",
+        "templates": {
+            "it": "Tripwire '{tripwire_label}' attraversato su {camera_id} da {target} ({kind}, {direction}).",
+            "en": "Tripwire '{tripwire_label}' crossed on {camera_id} by {target} ({kind}, {direction}).",
+            "es": "Tripwire '{tripwire_label}' cruzado en {camera_id} por {target} ({kind}, {direction}).",
+        },
+    },
     EVT_VISION_OBJECT_DETECTED: {
         "id": EVT_VISION_OBJECT_DETECTED,
         "category": "vision",

@@ -269,6 +269,15 @@
         setVal('vc-hud-obj-conf', hud.object_det_confidence ?? 0.42);
         setVal('vc-hud-obj-interval', hud.object_det_interval_sec ?? 1.2);
         setVal('vc-hud-obj-classes', Array.isArray(hud.object_det_classes) ? hud.object_det_classes.join(', ') : '');
+        setChk('vc-hud-motion-ev-enabled', hud.motion_event_enabled !== false);
+        setVal('vc-hud-motion-ev-thr', hud.motion_event_threshold ?? 0.020);
+        setVal('vc-hud-motion-ev-cd', hud.motion_event_cooldown_sec ?? 10);
+        setVal('vc-hud-tw-poll', hud.tripwire_poll_interval_sec ?? 0.30);
+        setChk('vc-hud-occ-enabled', hud.occlusion_detection_enabled !== false);
+        setVal('vc-hud-occ-luma', hud.occlusion_max_mean_luma ?? 28);
+        setVal('vc-hud-occ-std', hud.occlusion_max_std_luma ?? 12);
+        setVal('vc-hud-occ-hold', hud.occlusion_min_hold_sec ?? 1.5);
+        setVal('vc-hud-occ-cd', hud.occlusion_cooldown_sec ?? 30);
 
         if (typeof VC.applyLiveVisionToUI === 'function') {
             VC.applyLiveVisionToUI(cfg, status);
@@ -378,6 +387,15 @@
                 show_vlm_sync_banner: getChk('vc-hud-sync', true),
                 show_event_log: getChk('vc-hud-log', true),
                 max_log_lines: Math.round(getNum('vc-hud-max-lines', 80, 4, 200)),
+                motion_event_enabled: getChk('vc-hud-motion-ev-enabled', true),
+                motion_event_threshold: getNum('vc-hud-motion-ev-thr', 0.020, 0.002, 0.500),
+                motion_event_cooldown_sec: getNum('vc-hud-motion-ev-cd', 10.0, 0.5, 300.0),
+                tripwire_poll_interval_sec: getNum('vc-hud-tw-poll', 0.30, 0.10, 5.0),
+                occlusion_detection_enabled: getChk('vc-hud-occ-enabled', true),
+                occlusion_max_mean_luma: getNum('vc-hud-occ-luma', 28.0, 0.0, 255.0),
+                occlusion_max_std_luma: getNum('vc-hud-occ-std', 12.0, 0.0, 100.0),
+                occlusion_min_hold_sec: getNum('vc-hud-occ-hold', 1.5, 0.2, 30.0),
+                occlusion_cooldown_sec: getNum('vc-hud-occ-cd', 30.0, 1.0, 600.0),
             },
         };
     }

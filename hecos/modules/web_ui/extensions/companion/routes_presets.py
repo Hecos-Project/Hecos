@@ -51,6 +51,7 @@ def _enrich_preset_summaries(packs, cfg: CompanionConfig):
 
 
 def _full_state_response(cfg: CompanionConfig, extra: dict | None = None):
+    from hecos.modules.web_ui.extensions.companion.flows_summary import compute_flows_summary
     eng = get_proactive_engine()
     _, _, loaded_epacks = load_installed_event_packs()
     packs = list_companion_presets()
@@ -63,6 +64,7 @@ def _full_state_response(cfg: CompanionConfig, extra: dict | None = None):
         "catalog": get_merged_event_catalog(cfg.custom_events),
         "categories": get_category_catalog(),
         "installed_event_packs": loaded_epacks,
+        "flows_summary": compute_flows_summary(cfg, loaded_epacks),
         "companion_presets": _enrich_preset_summaries(packs, cfg),
         "active_preset_diff": active_diff,
         "default_companion_preset": getattr(cfg, "default_companion_preset", "hecos_default") or "hecos_default",

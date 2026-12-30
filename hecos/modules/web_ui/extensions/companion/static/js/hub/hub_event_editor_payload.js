@@ -204,6 +204,7 @@
                         params: NS.EventEditorSources
                             ? NS.EventEditorSources.collectParamsValues()
                             : ((editingMeta && existingRuleParamsFallback(editingTopic)) || {}),
+                        sound_file: getVal('cmp-ev-sound-file'),
                         fallback_template: tplText,
                     },
                 },

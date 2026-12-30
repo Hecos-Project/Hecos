@@ -114,6 +114,7 @@ def init_routes(app, root_dir: str = None):
             cfg = load_companion_config()
             eng = get_proactive_engine()
             from hecos.modules.web_ui.extensions.companion.routes_presets import _enrich_preset_summaries
+            from hecos.modules.web_ui.extensions.companion.flows_summary import compute_flows_summary
             from hecos.core.proactive.presets.diff import compare_config_to_preset
             packs = list_companion_presets()
             active_pack = next((p for p in packs if p.id == cfg.active_companion_preset), None)
@@ -125,6 +126,7 @@ def init_routes(app, root_dir: str = None):
                 "catalog": get_merged_event_catalog(cfg.custom_events),
                 "categories": get_category_catalog(),
                 "installed_event_packs": loaded_epacks,
+                "flows_summary": compute_flows_summary(cfg, loaded_epacks),
                 "presets": _list_available_global_presets(),
                 "companion_presets": _enrich_preset_summaries(packs, cfg),
                 "active_preset_diff": compare_config_to_preset(cfg, active_pack),
@@ -169,6 +171,7 @@ def init_routes(app, root_dir: str = None):
             eng._broadcast_status(validated)
 
             from hecos.modules.web_ui.extensions.companion.routes_presets import _enrich_preset_summaries
+            from hecos.modules.web_ui.extensions.companion.flows_summary import compute_flows_summary
             from hecos.core.proactive.presets.diff import compare_config_to_preset
             packs = list_companion_presets()
             active_pack = next((p for p in packs if p.id == validated.active_companion_preset), None)
@@ -179,6 +182,7 @@ def init_routes(app, root_dir: str = None):
                 "catalog": get_merged_event_catalog(validated.custom_events),
                 "categories": get_category_catalog(),
                 "installed_event_packs": loaded_epacks,
+                "flows_summary": compute_flows_summary(validated, loaded_epacks),
                 "companion_presets": _enrich_preset_summaries(packs, validated),
                 "active_preset_diff": compare_config_to_preset(validated, active_pack),
                 "default_companion_preset": getattr(validated, "default_companion_preset", "hecos_default") or "hecos_default",
@@ -229,9 +233,11 @@ def init_routes(app, root_dir: str = None):
     from hecos.modules.web_ui.extensions.companion.routes_presets import init_preset_routes
     from hecos.modules.web_ui.extensions.companion.routes_events import init_event_routes
     from hecos.modules.web_ui.extensions.companion.routes_tray import init_tray_routes
+    from hecos.modules.web_ui.extensions.companion.routes_sounds import init_sound_routes
     init_runtime_routes(app)
     init_preset_routes(app)
     init_event_routes(app)
     init_tray_routes(app)
+    init_sound_routes(app)
 
     logger.info("[Ext:Companion] Proactive Companion routes and Central Hub panel mounted.")

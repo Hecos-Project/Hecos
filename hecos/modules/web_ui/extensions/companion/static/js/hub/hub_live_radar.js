@@ -108,21 +108,28 @@
 
       if (pill) {
         if (act) {
+          const hitCnt = act.count || 1;
           pill.style.display = 'inline-flex';
           pill.classList.remove('is-error', 'is-cooldown');
           if (inGlow && (st === 'firing' || st === 'running')) {
-            pill.textContent = `LIVE · ${act.count || 1}×`;
+            pill.textContent = `LIVE · ${hitCnt}×`;
+            pill.title = `Firing right now — triggered ${hitCnt} time(s) this session.`;
           } else if (inGlow && st === 'error') {
             pill.classList.add('is-error');
-            pill.textContent = `ERROR · ${act.count || 1}×`;
+            pill.textContent = `ERROR · ${hitCnt}×`;
+            pill.title = `Last trigger failed (${act.reason || 'unknown error'}) — triggered ${hitCnt} time(s) this session.`;
           } else if (cdRem > 0) {
             pill.classList.add('is-cooldown');
-            pill.textContent = `CD ${cdRem}s · ${act.count || 1}×`;
+            pill.textContent = `CD ${cdRem}s · ${hitCnt}×`;
+            pill.title = `Cooldown active (anti-spam): ${cdRem}s remaining before this rule can fire again. Triggered ${hitCnt} time(s) this session.`;
           } else {
-            pill.textContent = `${_formatAgo(act.age_ms || 0)} · ${act.count || 1}×`;
+            const ago = _formatAgo(act.age_ms || 0);
+            pill.textContent = `${ago} · ${hitCnt}×`;
+            pill.title = `Last triggered ${ago} — triggered ${hitCnt} time(s) this session.`;
           }
         } else {
           pill.style.display = 'none';
+          pill.title = '';
         }
       }
     });
@@ -188,6 +195,7 @@
       if (totCd > 0) parts.push(`${totCd} cd`);
       if (totErr > 0) parts.push(`${totErr} err`);
       countsEl.textContent = parts.join(' · ');
+      countsEl.title = `${totEnabled} of ${totRules} rules armed · ${totFiring} firing now · ${totCd} in cooldown (CD = anti-spam wait) · ${totErr} error(s)`;
 
       const recent = Array.isArray(snap.recent) ? snap.recent : [];
       if (recent.length > 0) {
