@@ -59,6 +59,42 @@
             }
         },
 
+        {
+            id: 'sys.panic_stop',
+            label: 'Panic Stop / Freeze All',
+            description: 'Cut ALL audio (TTS, alarms, SFX), kill active Flows & freeze automations (double-press Esc; press again to resume)',
+            icon: 'fas fa-hand',
+            category: 'system',
+            contexts: ['global', 'chat', 'hub', 'home'],
+            handler: async () => {
+                if (typeof window.qcTogglePanic === 'function') {
+                    window.qcTogglePanic();
+                    return;
+                }
+                try {
+                    const sRes = await fetch('/api/system/panic_status', { cache: 'no-store' });
+                    const sData = sRes.ok ? await sRes.json() : {};
+                    const isFrozen = Boolean(sData && sData.frozen);
+                    const url = isFrozen ? '/api/system/panic_resume' : '/api/system/panic_stop';
+                    const res = await fetch(url, { method: 'POST' });
+                    const data = res.ok ? await res.json() : {};
+                    if (!isFrozen && typeof window.companionStopSound === 'function') {
+                        window.companionStopSound(true);
+                    }
+                    if (typeof window.showToast === 'function' && data.ok) {
+                        window.showToast(
+                            data.frozen
+                                ? `PANIC STOP: all audio silenced, ${data.aborted_count || 0} flow(s) killed, automations FROZEN.`
+                                : 'Automation Freeze released — Flows & Companion resumed.',
+                            data.frozen ? 'warning' : 'success'
+                        );
+                    }
+                } catch (err) {
+                    console.warn('[HKS] Panic stop fallback error:', err);
+                }
+            }
+        },
+
 
         {
             id: 'ui.show_cheatsheet',

@@ -273,6 +273,12 @@
         setVal('vc-hud-motion-ev-thr', hud.motion_event_threshold ?? 0.020);
         setVal('vc-hud-motion-ev-cd', hud.motion_event_cooldown_sec ?? 10);
         setVal('vc-hud-tw-poll', hud.tripwire_poll_interval_sec ?? 0.30);
+        setVal('vc-hud-motion-px-diff', hud.motion_pixel_diff ?? 32);
+        setVal('vc-hud-motion-min-area', hud.motion_min_area_pct ?? 2.0);
+        setVal('vc-hud-tw-confirm', hud.tripwire_confirm_frames ?? 2);
+        if (typeof window.vcSyncMotionPresetHighlight === 'function') {
+            window.vcSyncMotionPresetHighlight();
+        }
         setChk('vc-hud-occ-enabled', hud.occlusion_detection_enabled !== false);
         setVal('vc-hud-occ-luma', hud.occlusion_max_mean_luma ?? 28);
         setVal('vc-hud-occ-std', hud.occlusion_max_std_luma ?? 12);
@@ -391,6 +397,9 @@
                 motion_event_threshold: getNum('vc-hud-motion-ev-thr', 0.020, 0.002, 0.500),
                 motion_event_cooldown_sec: getNum('vc-hud-motion-ev-cd', 10.0, 0.5, 300.0),
                 tripwire_poll_interval_sec: getNum('vc-hud-tw-poll', 0.30, 0.10, 5.0),
+                motion_pixel_diff: Math.round(getNum('vc-hud-motion-px-diff', 32, 5, 120)),
+                motion_min_area_pct: getNum('vc-hud-motion-min-area', 2.0, 0.2, 25.0),
+                tripwire_confirm_frames: Math.round(getNum('vc-hud-tw-confirm', 2, 1, 6)),
                 occlusion_detection_enabled: getChk('vc-hud-occ-enabled', true),
                 occlusion_max_mean_luma: getNum('vc-hud-occ-luma', 28.0, 0.0, 255.0),
                 occlusion_max_std_luma: getNum('vc-hud-occ-std', 12.0, 0.0, 100.0),

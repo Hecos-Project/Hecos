@@ -45,7 +45,7 @@ Built on our core pillars:
 * ⚡ **Extreme Speed** — Optimized native architecture and high-performance plugin system for real-time responsiveness.
 * 🧊 **Total Simplicity** — Professional dashboard and a modular design that makes advanced orchestration intuitive.
 
-Now fully migrated to a **Phase II: Ghost Fire stable architecture**, Hecos 0.59.0 brings a dedicated Web Interface (Chat + Config), **Proactive Companion & Live Radar**, **Vision Core & Continuous Live Vision**, a **Multi-Store HPM Ecosystem**, a **Unified 5-Step Graphical Installer** (Core + Tray, zero Python prerequisites), and full internationalization. Powered by **LiteLLM**, it supports Ollama, Llama.cpp, KoboldCpp, and optional cloud providers with real-time streaming and local TTS (Fish Speech, Kokoro, Piper, and XTTS).
+Now fully migrated to a **Phase II: Ghost Fire stable architecture**, Hecos 0.59.0 brings a dedicated Web Interface (**Hecos-Home** + Central Hub Config), **Proactive Companion & Live Radar**, **Vision Core & Continuous Live Vision**, a **Multi-Store HPM Ecosystem**, a **Unified 5-Step Graphical Installer** (Core + Tray, zero Python prerequisites), and full internationalization. Powered by **LiteLLM**, it supports Ollama, Llama.cpp, KoboldCpp, and optional cloud providers with real-time streaming and local TTS (Fish Speech, Kokoro, Piper, and XTTS).
 
 ---
 
@@ -88,7 +88,7 @@ Now fully migrated to a **Phase II: Ghost Fire stable architecture**, Hecos 0.59
 * 🔌 **Universal Tool Hub (MCP Bridge)** — Native support for the **Model Context Protocol**. Connect to thousands of external AI tools with a single click.
 * 🔭 **Deep MCP Discovery** — Advanced explorer with multi-registry search (Smithery, MCPSkills, GitHub) and one-click installation.
 * 🔒 **Professional Hecos PKI (HTTPS)** — Self-signing Root CA for a full "Green Lock" experience on all devices.
-* 🏗️ **Native WebUI Plugin** — High-performance, low-latency interface for desktop and mobile.
+* 🏗️ **Hecos-Home (Native WebUI Plugin)** — High-performance, low-latency main interface and command center for desktop and mobile.
 * 🎛️ **Control Room & Widgets** — A customizable, masonry-style dashboard for real-time widgets and OS telemetry.
 * 🌐 **Browser Automation** — Native plugin for semantic web interaction and scraping.
 * ⌨️ **OS Automation** — Native plugin for programmatic mouse and keyboard control.

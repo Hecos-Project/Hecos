@@ -47,11 +47,21 @@
   <div id="stt-cloud-panel" style="display:none; background:rgba(245, 158, 11, 0.08); border:1px solid rgba(245, 158, 11, 0.35); border-radius:8px; padding:12px 14px; margin:14px 0;">
     <div class="toggle-row" style="margin:0;">
       <div class="toggle-info">
-        <strong style="font-size:13px;"><i class="fas fa-shield-alt" style="color:#f59e0b;"></i> {{ t('webui_conf_voice_stt_cloud_consent_title', default='Allow Cloud Speech Recognition (Google)') }} <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="{{ t('webui_conf_voice_stt_cloud_consent_tt', default='Required opt-in when using Google Web Speech. Sends audio clips over the internet and is automatically disabled in Incognito mode.') }}"></i></strong>
-        <div style="font-size:11px; color:var(--muted); margin-top:3px;">{{ t('webui_conf_voice_stt_cloud_consent_desc', default='Cloud STT sends captured audio to Google servers for transcription. Blocked automatically during Incognito sessions.') }}</div>
+        <strong style="font-size:13px;"><i class="fas fa-shield-alt" style="color:#f59e0b;"></i> {{ t('webui_conf_voice_stt_cloud_consent_title', default='Allow Cloud Speech Recognition (Google)') }} <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="{{ t('webui_conf_voice_stt_cloud_consent_tt', default='Required opt-in when using Google Web Speech. Sends audio clips over the internet and stays blocked in Incognito mode unless unlocked below.') }}"></i></strong>
+        <div style="font-size:11px; color:var(--muted); margin-top:3px;">{{ t('webui_conf_voice_stt_cloud_consent_desc', default='Cloud STT sends captured audio to Google servers for transcription. Stays blocked in Incognito sessions unless explicitly unlocked below.') }}</div>
       </div>
       <label class="switch">
         <input type="checkbox" id="a-stt-allow-cloud" onchange="if(window.refreshSttStatus) window.refreshSttStatus()">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div id="stt-cloud-incognito-row" class="toggle-row" style="margin:10px 0 0 0; padding-top:10px; border-top:1px dashed rgba(245, 158, 11, 0.35);">
+      <div class="toggle-info">
+        <strong style="font-size:12px;"><i class="fas fa-user-secret" style="color:#a78bfa;"></i> {{ t('webui_conf_voice_stt_cloud_incognito_title', default='Allow Cloud STT in Incognito Mode') }} <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="{{ t('webui_conf_voice_stt_cloud_incognito_tt', default='Disabled by default to protect Incognito privacy. Turn on only if you accept sending audio clips to Google servers during Incognito sessions.') }}"></i></strong>
+        <div style="font-size:11px; color:var(--muted); margin-top:2px;">{{ t('webui_conf_voice_stt_cloud_incognito_desc', default='Blocked by default in Incognito for privacy. Enable this switch to unlock Google Web Speech in Incognito chats too.') }}</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="a-stt-allow-cloud-incognito" onchange="if(window.refreshSttStatus) window.refreshSttStatus()">
         <span class="slider"></span>
       </label>
     </div>

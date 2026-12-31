@@ -283,6 +283,8 @@ async function uploadWebAudio(wasLockedMode) {
     
     const formData = new FormData();
     formData.append('audio_file', wavBlob, 'speech.wav');
+    const activeSid = window.chatHistoryState?.activeSessionId || '';
+    if (activeSid) formData.append('session_id', activeSid);
 
     const res = await fetch('/api/audio/transcribe', {
       method: 'POST',
@@ -332,6 +334,9 @@ async function uploadWebAudio(wasLockedMode) {
       console.warn('[WebAudio] Transcription error:', data.error);
       if (data.stt_not_ready) {
         if (window.showToast) window.showToast('⏳ ' + (data.error || 'Modello STT non ancora pronto.'));
+      } else if (data.privacy_blocked) {
+        const icon = data.privacy_reason === 'incognito' ? '🕵️ ' : '🛡️ ';
+        if (window.showToast) window.showToast(icon + (data.error || 'STT Cloud bloccato dalle impostazioni di privacy.'), 'warning');
       } else {
         if (window.showToast) window.showToast('❌ Errore trascrizione: ' + (data.error || 'sconosciuto'));
       }

@@ -1,9 +1,9 @@
 /**
  * Hecos Control Room — Module B Stylesheet
- * Scope: /home standalone page only.
+ * Scope: /control-room standalone page only.
  * Shares .room-widget-card class name with control_room_panel.css
  * for consistency, but this file is completely independent.
- * Loaded ONLY in home.html.
+ * Loaded ONLY in control_room.html.
  */
 
 /* ── Page Layout ───────────────────────────────────────────────────────────── */

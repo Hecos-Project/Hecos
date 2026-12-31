@@ -1,0 +1,271 @@
+/* Local ONNX Models Hub Panel — matches Proactive Companion / Awareness Hub design tokens */
+.onnx-reg-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 4px 2px 24px 2px;
+    max-width: 1120px;
+    margin: 0 auto;
+}
+
+.onnx-card {
+    background: var(--card, rgba(20, 26, 42, 0.78));
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.09));
+    border-radius: 14px;
+    padding: 18px 20px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+}
+
+.onnx-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.onnx-title-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 220px;
+    flex: 1;
+}
+
+.onnx-icon-box {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    background: rgba(0, 210, 190, 0.14);
+    border: 1px solid rgba(0, 210, 190, 0.42);
+    color: var(--accent, #00e5ff);
+    flex-shrink: 0;
+}
+
+.onnx-header-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.onnx-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.onnx-stat-tile {
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.onnx-stat-value {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--text, #f8fafc);
+    line-height: 1.2;
+}
+
+.onnx-stat-label {
+    font-size: 11px;
+    color: var(--muted, #94a3b8);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.onnx-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.onnx-filter-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.onnx-reg-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 8px;
+}
+
+.onnx-reg-link {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.09));
+    background: rgba(0, 0, 0, 0.16);
+    color: var(--text, #f8fafc);
+    text-decoration: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.onnx-reg-link:hover {
+    border-color: var(--accent, #00e5ff);
+    background: rgba(0, 210, 190, 0.08);
+}
+
+.onnx-reg-link-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.onnx-reg-link-desc {
+    font-size: 11px;
+    color: var(--muted, #94a3b8);
+    line-height: 1.4;
+}
+
+.onnx-models-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+    gap: 10px;
+}
+
+.onnx-model-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 13px 15px;
+    border-radius: 10px;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.09));
+    background: rgba(0, 0, 0, 0.18);
+}
+
+.onnx-model-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.onnx-model-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text, #f8fafc);
+}
+
+.onnx-model-task {
+    font-size: 11px;
+    color: var(--muted, #94a3b8);
+    margin-top: 2px;
+}
+
+.onnx-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.onnx-status-pill.is-active {
+    background: rgba(16, 185, 129, 0.2);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.45);
+}
+
+.onnx-status-pill.is-off {
+    background: rgba(245, 158, 11, 0.14);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.32);
+}
+
+.onnx-status-pill.is-staged {
+    background: rgba(99, 102, 241, 0.14);
+    color: #a5b4fc;
+    border: 1px solid rgba(99, 102, 241, 0.32);
+}
+
+.onnx-model-card.is-active-card {
+    border-color: rgba(16, 185, 129, 0.38);
+}
+
+.onnx-runtime-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 11px;
+}
+
+.onnx-status-pill.is-installed {
+    background: rgba(16, 185, 129, 0.16);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.onnx-status-pill.is-update {
+    background: rgba(245, 158, 11, 0.16);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.onnx-status-pill.is-missing {
+    background: rgba(148, 163, 184, 0.14);
+    color: #94a3b8;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.onnx-model-desc {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-soft, #cbd5e1);
+}
+
+.onnx-model-meta {
+    font-size: 11px;
+    color: var(--muted, #94a3b8);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.onnx-model-meta code {
+    font-size: 10.5px;
+}
+
+.onnx-model-actions {
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border, rgba(255, 255, 255, 0.08));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.onnx-action-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}

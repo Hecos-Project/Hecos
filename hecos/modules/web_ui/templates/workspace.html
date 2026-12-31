@@ -6,7 +6,7 @@
   <title>Hecos Workspace Runner</title>
   <link rel="icon" type="image/png" href="/assets/Hecos_Logo_SQR_NBG_LogoOnly.png?v={{ version }}">
   <script src="/static/js/hecos_auth_guard.js?v={{ version }}&t=20261215_auth1"></script>
-  <script src="/static/js/hecos_instance_guard.js?v={{ version }}&t=20261226_ig1"></script>
+  <script src="/static/js/hecos_instance_guard.js?v={{ version }}&t=20261231_home1"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/core/variables.css">
@@ -85,7 +85,7 @@
     <div>Hecos <span>Workspace Runner</span></div>
   </div>
   <nav class="ws-nav">
-    <a href="/chat" title="Return to Hecos Chat"><i class="fas fa-comment-dots"></i> {{ t('webui_nav_chat', 'Chat') }}</a>
+    <a href="/home" title="Return to Hecos-Home"><i class="fas fa-home"></i> {{ t('webui_nav_chat', 'Home') }}</a>
     <a href="/drive/editor?workspace={{ (workspace_dir or 'C:/Hecos/hecos/media/workspace') | urlencode }}" target="_blank" rel="noopener noreferrer" id="ws-nav-monaco-btn" title="Open Workspace root in Monaco IDE (live file &amp; folder explorer)"><i class="fas fa-code"></i> Monaco IDE</a>
     <a href="/drive" title="Open Hecos Drive + Monaco IDE"><i class="fas fa-hdd"></i> Drive</a>
     <a href="/hecos/logs" target="_blank" rel="noopener noreferrer" title="Open live Hecos System Log Viewer"><i class="fas fa-scroll"></i> System Logs</a>

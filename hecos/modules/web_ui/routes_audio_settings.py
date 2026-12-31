@@ -41,7 +41,7 @@ def register_audio_settings_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                     "active_engine", "kokoro", "kokoro_presets", "kokoro_inference_presets",
                     "xtts", "xtts_presets", "xtts_inference_presets", "fish_speech",
                     "fish_speech_presets", "fish_speech_inference_presets", "voice_status",
-                    "listening_status", "stt_engine", "stt_allow_cloud", "stt_language", "stt_whisper", "ambient_perception", "audio_sources", "piper_autostart", "piper_path", "onnx_model", "speed", "noise_scale",
+                    "listening_status", "stt_engine", "stt_allow_cloud", "stt_allow_cloud_in_incognito", "stt_language", "stt_whisper", "ambient_perception", "audio_sources", "piper_autostart", "piper_path", "onnx_model", "speed", "noise_scale",
                     "noise_w", "sentence_silence", "volume", "piper_timeout", "energy_threshold",
                     "silence_timeout", "phrase_limit", "tts_history_max_files", "push_to_talk",
                     "ptt_hotkey", "ptt_sources", "custom_ptt_key",
@@ -55,7 +55,7 @@ def register_audio_settings_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                             eng = str(data[k] or "whisper_local").strip().lower()
                             cfg[k] = eng if eng in ("whisper_local", "google") else "whisper_local"
                             continue
-                        if k == "stt_allow_cloud":
+                        if k in ("stt_allow_cloud", "stt_allow_cloud_in_incognito"):
                             cfg[k] = bool(data[k])
                             continue
                         if k == "stt_whisper" and isinstance(data[k], dict):

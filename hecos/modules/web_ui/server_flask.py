@@ -206,8 +206,8 @@ def create_flask_app(config_manager, root_dir, logger, get_state_manager):
     from .routes_widgets import init_widget_routes
     init_widget_routes(app, config_manager, logger)
 
-    from .routes_home import init_home_routes
-    init_home_routes(app, config_manager, logger)
+    from .routes_control_room import init_control_room_routes
+    init_control_room_routes(app, config_manager, logger)
 
     from .routes_commands import init_commands_routes
     init_commands_routes(app, config_manager, logger, get_state_manager)

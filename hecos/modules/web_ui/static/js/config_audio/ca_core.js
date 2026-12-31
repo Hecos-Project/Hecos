@@ -544,6 +544,7 @@ function buildAudioPayload() {
             : {
                 stt_engine: v.stt_engine || 'whisper_local',
                 stt_allow_cloud: Boolean(v.stt_allow_cloud),
+                stt_allow_cloud_in_incognito: Boolean(v.stt_allow_cloud_in_incognito),
                 stt_language: getV('a-stt-language', v.stt_language || 'auto'),
                 stt_whisper: v.stt_whisper || {},
                 energy_threshold: parseInt(getV('a-threshold', v.energy_threshold)) || 450,

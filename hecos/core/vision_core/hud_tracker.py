@@ -104,6 +104,8 @@ def run_hud_tracker_loop(service: Any) -> None:
     from hecos.core.vision_core.scene.occlusion_detector import get_occlusion_detector
 
     last_obj_scan_ts = 0.0
+    last_motion_frame_sig: tuple[str, int, float] | None = None
+    last_motion_cam_id: str | None = None
     while not service._hud_stop_ev.is_set():
         interval = 1.2
         try:
@@ -118,6 +120,9 @@ def run_hud_tracker_loop(service: Any) -> None:
             motion_ev_threshold = float(getattr(hud, "motion_event_threshold", 0.020) or 0.020)
             motion_ev_cooldown = float(getattr(hud, "motion_event_cooldown_sec", 10.0) or 10.0)
             tw_poll_sec = max(0.10, float(getattr(hud, "tripwire_poll_interval_sec", 0.30) or 0.30))
+            motion_pixel_diff = int(getattr(hud, "motion_pixel_diff", 32) or 32)
+            motion_min_area_pct = float(getattr(hud, "motion_min_area_pct", 2.0) or 2.0)
+            tw_confirm_frames = max(1, int(getattr(hud, "tripwire_confirm_frames", 2) or 2))
             if not cfg.enabled or not cfg.optical_privacy.shutter_open or (not hud_active and not has_tw_obj and not has_tw_motion and not occ_enabled and not motion_ev_enabled):
                 break
             if cfg.optical_privacy.pause_in_incognito and is_incognito():
@@ -192,54 +197,87 @@ def run_hud_tracker_loop(service: Any) -> None:
                                 source="VISION_TRIPWIRE",
                             )
                     if do_motion:
-                        had_prev = service._hud_prev_gray is not None
-                        m_score, next_gray = compute_frame_motion_score(
-                            service._hud_prev_gray,
-                            frame.bgr,
-                            ignored_zones=ignored,
-                            camera_id=frame.source_id,
+                        f_cam = str(frame.source_id or "")
+                        f_seq = int(getattr(frame, "seq", 0) or 0)
+                        f_cat = float(getattr(frame, "captured_at", 0.0) or 0.0)
+                        # Skip duplicate frames (e.g. cached browser relay polled faster than FPS)
+                        # so identical frames never compute 0.0 motion and wipe confirm_frames streaks!
+                        is_dup_frame = bool(
+                            f_seq > 0
+                            and last_motion_frame_sig is not None
+                            and last_motion_frame_sig[0] == f_cam
+                            and last_motion_frame_sig[1] == f_seq
                         )
-                        regions = compute_motion_regions(
-                            service._hud_prev_gray,
-                            next_gray,
-                            ignored_zones=ignored,
-                            camera_id=frame.source_id,
-                        ) if had_prev else []
-                        service._hud_prev_gray = next_gray
-                        get_vision_monitor().record_motion_tick(
-                            camera_id=frame.source_id,
-                            camera_name=frame.source_id,
-                            motion_score=m_score if had_prev else 0.0,
-                            threshold=motion_ev_threshold,
-                            hit=bool(had_prev and regions and m_score >= motion_ev_threshold),
-                            reason="hud_motion_scan",
-                            motion_regions=regions,
-                        )
-                        if had_prev and regions:
-                            if motion_ev_enabled:
-                                _emit_motion_event(
-                                    frame.source_id,
-                                    m_score,
-                                    regions,
-                                    threshold=motion_ev_threshold,
-                                    cooldown_sec=motion_ev_cooldown,
-                                )
-                            if has_tw_motion:
-                                motion_targets = [
-                                    {
-                                        "key": f"motion_{idx}",
-                                        "label": f"MOTION ({float(r.get('area_pct') or 0.0):.0f}%)",
-                                        "norm_bbox": r.get("norm_bbox"),
-                                    }
-                                    for idx, r in enumerate(regions)
-                                    if isinstance(r, dict) and r.get("norm_bbox")
-                                ]
-                                get_tripwire_evaluator().evaluate_targets(
-                                    tripwires,
-                                    motion_targets,
+                        if not is_dup_frame:
+                            if last_motion_cam_id is not None and last_motion_cam_id != f_cam:
+                                service._hud_prev_gray = None
+                            last_motion_cam_id = f_cam
+                            if f_seq > 0:
+                                last_motion_frame_sig = (f_cam, f_seq, f_cat)
+                            had_prev = service._hud_prev_gray is not None
+                            m_score, next_gray = compute_frame_motion_score(
+                                service._hud_prev_gray,
+                                frame.bgr,
+                                ignored_zones=ignored,
+                                camera_id=frame.source_id,
+                            )
+                            regions = compute_motion_regions(
+                                service._hud_prev_gray,
+                                next_gray,
+                                min_area_ratio=max(0.002, motion_min_area_pct / 100.0),
+                                pixel_diff_threshold=motion_pixel_diff,
+                                ignored_zones=ignored,
+                                camera_id=frame.source_id,
+                            ) if had_prev else []
+                            service._hud_prev_gray = next_gray
+                            get_vision_monitor().record_motion_tick(
+                                camera_id=frame.source_id,
+                                camera_name=frame.source_id,
+                                motion_score=m_score if had_prev else 0.0,
+                                threshold=motion_ev_threshold,
+                                hit=bool(had_prev and regions and m_score >= motion_ev_threshold),
+                                reason="hud_motion_scan",
+                                motion_regions=regions,
+                            )
+                            if had_prev and regions:
+                                if motion_ev_enabled:
+                                    _emit_motion_event(
+                                        frame.source_id,
+                                        m_score,
+                                        regions,
+                                        threshold=motion_ev_threshold,
+                                        cooldown_sec=motion_ev_cooldown,
+                                    )
+                                if has_tw_motion:
+                                    if m_score >= motion_ev_threshold:
+                                        motion_targets = [
+                                            {
+                                                "key": f"motion_{idx}",
+                                                "label": f"MOTION ({float(r.get('area_pct') or 0.0):.0f}%)",
+                                                "area_pct": float(r.get("area_pct") or 0.0),
+                                                "norm_bbox": r.get("norm_bbox"),
+                                            }
+                                            for idx, r in enumerate(regions)
+                                            if isinstance(r, dict) and r.get("norm_bbox")
+                                        ]
+                                        get_tripwire_evaluator().evaluate_targets(
+                                            tripwires,
+                                            motion_targets,
+                                            camera_id=frame.source_id,
+                                            kind="motion",
+                                            source="VISION_TRIPWIRE",
+                                            confirm_frames=tw_confirm_frames,
+                                            motion_score=m_score,
+                                        )
+                                    else:
+                                        get_tripwire_evaluator().reset_motion_streaks(
+                                            camera_id=frame.source_id,
+                                            tripwires=tripwires,
+                                        )
+                            elif has_tw_motion:
+                                get_tripwire_evaluator().reset_motion_streaks(
                                     camera_id=frame.source_id,
-                                    kind="motion",
-                                    source="VISION_TRIPWIRE",
+                                    tripwires=tripwires,
                                 )
                     if occ_enabled:
                         occ = get_occlusion_detector().evaluate(

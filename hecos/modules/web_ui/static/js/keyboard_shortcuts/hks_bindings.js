@@ -25,7 +25,7 @@
     const STORAGE_KEY   = 'hecos_hks_bindings';
     const PREFS_KEY     = 'hecos_hks_prefs';
     const VERSION_KEY   = 'hecos_hks_version';
-    const BINDINGS_VER  = '10'; // ← increment this whenever DEFAULTS change
+    const BINDINGS_VER  = '11'; // ← increment this whenever DEFAULTS change
 
     // ── Default bindings ──────────────────────────────────────────────────────
     // Inspired by Linux terminal function key conventions.
@@ -40,6 +40,7 @@
         'chat.toggle_thinking':'f7',
         'ui.toggle_ptt':     'f8',
         'sys.reboot':        'f9',
+        'sys.panic_stop':    'double+escape',
         
         'nav.chat':          'f10',
         'nav.home':          'ctrl+shift+home',
@@ -336,10 +337,13 @@
          */
         formatCombo(combo) {
             if (!combo) return '—';
+            if (combo === 'double+escape') return 'Esc×2';
             return combo.split('+').map(part => {
-                if (part === 'ctrl')  return 'Ctrl';
-                if (part === 'alt')   return 'Alt';
-                if (part === 'shift') return 'Shift';
+                if (part === 'ctrl')   return 'Ctrl';
+                if (part === 'alt')    return 'Alt';
+                if (part === 'shift')  return 'Shift';
+                if (part === 'escape') return 'Esc';
+                if (part === 'double') return '2×';
                 if (part.startsWith('f') && !isNaN(part.slice(1))) return part.toUpperCase();
                 return part.toUpperCase().length === 1 ? part.toUpperCase() : part;
             }).join('+');

@@ -90,8 +90,8 @@
             if (panicIcon) panicIcon.className = frozen ? 'fas fa-play' : 'fas fa-hand';
             if (panicLbl) panicLbl.textContent = frozen ? 'FROZEN · CLICK TO RESUME' : 'PANIC STOP · FREEZE ALL';
             panicBtn.title = frozen
-                ? 'Automations & Flows are FROZEN — Click to unfreeze and resume'
-                : 'PANIC STOP: cut ALL audio (TTS + alarms + SFX), kill all Flows, and freeze automations until resumed';
+                ? 'Automations & Flows are FROZEN — Click or press Esc×2 to unfreeze and resume'
+                : 'PANIC STOP: cut ALL audio (TTS + alarms + SFX), kill all Flows, and freeze automations until resumed  [Esc×2]';
         }
     }
 

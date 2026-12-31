@@ -74,7 +74,8 @@ def compute_motion_regions(
     cur_gray: Any,
     *,
     max_boxes: int = 6,
-    min_area_ratio: float = 0.008,
+    min_area_ratio: float = 0.020,
+    pixel_diff_threshold: int = 32,
     ignored_zones: Any = None,
     camera_id: str = "",
 ) -> List[Dict[str, Any]]:
@@ -91,7 +92,8 @@ def compute_motion_regions(
         if gw <= 0 or gh <= 0:
             return []
         diff_u8 = np.clip(np.abs(cur_gray.astype(np.int16) - prev_gray.astype(np.int16)), 0, 255).astype(np.uint8)
-        _, mask = cv2.threshold(diff_u8, 18, 255, cv2.THRESH_BINARY)
+        px_thr = max(5, min(120, int(pixel_diff_threshold)))
+        _, mask = cv2.threshold(diff_u8, px_thr, 255, cv2.THRESH_BINARY)
         kernel = np.ones((3, 3), np.uint8)
         mask = cv2.dilate(mask, kernel, iterations=2)
         contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)

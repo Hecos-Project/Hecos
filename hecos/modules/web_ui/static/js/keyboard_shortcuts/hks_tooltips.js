@@ -64,6 +64,7 @@
         _setTitle('vision-btn',            'Toggle Continuous Live Vision',      'vision.toggle_live');
         _setTitle('vision-instant-btn',    'Instant Optical Read (Capture & inspect camera frame)', 'vision.instant_read');
         _setTitle('sidebar-stop-voice-btn','Stop Voice Output',                  'ui.close_modal');
+        _setTitle('qc-panic-btn',          'PANIC STOP: cut ALL audio (TTS + alarms + SFX), kill all active Flows & freeze automations until resumed', 'sys.panic_stop');
 
         // Sidebar navigation (mobile only)
         _setTitle('sidebar-hub-link',      'Open Central Hub',                   'nav.hub');
@@ -87,7 +88,7 @@
         }
 
         // -- CENTRAL HUB (config_panel & core_header) -------------------------
-        _setTitle('hdr-nav-chat',      'Open Chat',             'nav.chat');
+        _setTitle('hdr-nav-chat',      'Open Hecos-Home',       'nav.chat');
         _setTitle('hdr-nav-room',      'Open Control Room',     'nav.home');
         _setTitle('hdr-nav-drive',     'Open Drive',            'nav.drive');
         _setTitle('hdr-nav-flows',     'Open Flows',            'nav.flows');

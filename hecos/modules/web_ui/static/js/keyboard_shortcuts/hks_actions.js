@@ -23,13 +23,13 @@
 
         {
             id: 'nav.chat',
-            label: 'Open Chat',
-            icon: 'fas fa-comment-dots',
+            label: 'Open Hecos-Home',
+            icon: 'fas fa-home',
             category: 'navigation',
-            description: 'Navigate to the Chat interface',
+            description: 'Navigate to Hecos-Home (main window)',
             contexts: ['global', 'hub', 'home'],
             handler: function() {
-                window.open('/chat', '_blank', 'noopener');
+                window.open('/home', '_blank', 'noopener');
             }
         },
 
@@ -41,7 +41,7 @@
             description: 'Navigate to the Control Room dashboard',
             contexts: ['global', 'chat', 'hub'],
             handler: function() {
-                window.open('/', '_blank', 'noopener');
+                window.open('/control-room', '_blank', 'noopener');
             }
         },
 

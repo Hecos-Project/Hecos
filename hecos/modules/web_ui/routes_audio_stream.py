@@ -94,6 +94,7 @@ def init_audio_stream_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
             stt_lang = "en-US"
             stt_engine = "whisper_local"
             req_lang = str(request.form.get("language") or request.form.get("lang") or "").strip()
+            req_session_id = str(request.form.get("session_id") or "").strip()
             try:
                 from hecos.core.audio.stt import SttNotReadyError, transcribe_wav_file
                 text, stt_lang, stt_engine = transcribe_wav_file(
@@ -101,13 +102,15 @@ def init_audio_stream_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
                     requested_lang=req_lang or None,
                     audio_cfg=audio_cfg_ov,
                     system_cfg=sys_cfg,
+                    session_id=req_session_id or None,
                 )
             except SttNotReadyError as nre:
                 logger.info(f"[WebUI] Transcription deferred (SttNotReadyError): {nre}")
                 return jsonify({"ok": False, "stt_not_ready": True, **nre.to_dict(), "error": str(nre)}), 409
             except PermissionError as pe:
-                logger.warning(f"[WebUI] STT cloud privacy block: {pe}")
-                return jsonify({"ok": False, "error": str(pe), "privacy_blocked": True}), 403
+                reason = str(getattr(pe, "reason", "privacy") or "privacy")
+                logger.warning(f"[WebUI] STT cloud privacy block (reason={reason}): {pe}")
+                return jsonify({"ok": False, "error": str(pe), "privacy_blocked": True, "privacy_reason": reason}), 403
             except Exception as e:
                 logger.error(f"[WebUI] WebRTC transcription error (engine={stt_engine}, lang={stt_lang}): {e}")
                 return jsonify({"ok": False, "error": str(e)}), 500

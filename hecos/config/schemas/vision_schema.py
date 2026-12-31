@@ -614,6 +614,18 @@ class VisionOpticalHudConfig(BaseModel):
         default=0.30, ge=0.10, le=5.0,
         description="Fast CPU polling interval (seconds) when a motion-enabled Laser Tripwire or occlusion check is armed",
     )
+    motion_pixel_diff: int = Field(
+        default=32, ge=5, le=120,
+        description="Minimum per-pixel brightness change (5-120) to count as motion; raise to suppress dark-surface/ISO noise",
+    )
+    motion_min_area_pct: float = Field(
+        default=2.0, ge=0.2, le=25.0,
+        description="Minimum motion contour area (% of frame, 0.2-25.0) to trigger motion boxes or tripwires",
+    )
+    tripwire_confirm_frames: int = Field(
+        default=2, ge=1, le=6,
+        description="Consecutive motion hits required before a motion tripwire fires (1 = instant, 2+ = ignores single-frame flashes)",
+    )
     occlusion_detection_enabled: bool = Field(
         default=True,
         description="Detect covered/blacked-out camera lens (e.g. cloth or hand) and emit `vision.camera.occluded`",

@@ -32,7 +32,7 @@
             // Show F-keys and key global shortcuts in quick reference grid
             const quickActions = actions.filter(a => {
                 const combo = bindings[a.id];
-                return combo && (combo.startsWith('f') || combo === '?' || combo === 'ctrl+,' || a.id === 'ui.chat_search');
+                return combo && (combo.startsWith('f') || combo === '?' || combo === 'ctrl+,' || a.id === 'ui.chat_search' || a.id === 'sys.panic_stop');
             });
 
             if (quickActions.length === 0) {

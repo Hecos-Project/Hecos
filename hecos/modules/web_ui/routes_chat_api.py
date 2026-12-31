@@ -3,8 +3,9 @@ routes_chat_api.py
 ────────────────────────────────────────────────────────────────────────────
 Hecos WebUI — Core Chat API Routes
 Registers:
-  GET  /                     → redirect to /chat
-  GET  /chat                 → Chat UI (chat.html)
+  GET  /                     → redirect to /home
+  GET  /home                 → Hecos-Home (chat.html)
+  GET  /chat                 → legacy alias for Hecos-Home (chat.html)
   POST /api/chat             → start inference session, return session_id
   GET  /api/stream/<sid>     → SSE stream of tokens
   GET  /api/history          → session message history
@@ -35,8 +36,9 @@ def init_chat_api_routes(app, cfg_mgr, logger):
 
     @app.route("/")
     def root_redirect():
-        return redirect("/chat")
+        return redirect("/home")
 
+    @app.route("/home")
     @app.route("/chat")
     def chat_ui():
         from flask_login import current_user

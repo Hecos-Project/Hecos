@@ -156,7 +156,7 @@ class HecosWebUIServer:
         self.boot_gate.promote(app)
         self.logger.info(
             f"[WebUI] 🚀 Server live (debug={debug_on}) → "
-            f"{self._scheme}://{self._lan_ip}:{self.port}/chat  |  "
+            f"{self._scheme}://{self._lan_ip}:{self.port}/home  |  "
             f"{self._scheme}://{self._lan_ip}:{self.port}/hecos/config/ui"
         )
 

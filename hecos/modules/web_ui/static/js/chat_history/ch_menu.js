@@ -145,12 +145,6 @@
                     _tr('webui_chat_archive_restore', 'Restore'),
                     'restore'
                 ));
-                rows.push(_buildMenuItemHtml(
-                    'fas fa-trash-can',
-                    _tr('webui_chat_delete_forever', 'Delete permanently'),
-                    'delete',
-                    true
-                ));
             } else {
                 rows.push(_buildMenuItemHtml(
                     'fas fa-box-archive',
@@ -158,6 +152,12 @@
                     'archive'
                 ));
             }
+            rows.push(_buildMenuItemHtml(
+                'fas fa-trash-can',
+                _tr('webui_chat_delete_forever', 'Delete permanently'),
+                'delete',
+                true
+            ));
         } else {
             rows.push(_buildMenuItemHtml(
                 'fas fa-trash-can',

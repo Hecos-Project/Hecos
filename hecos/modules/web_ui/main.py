@@ -36,15 +36,16 @@ if _PROJ_ROOT not in sys.path:
 
 class WebUIPlugin:
     """
-    Hecos Native Web UI Plugin.
+    Hecos-Home (Native Web UI Plugin).
     Starts the embedded Flask server that serves:
-      - http://127.0.0.1:7070/chat         → Chat interface
-      - http://127.0.0.1:7070/hecos/config/ui → Config Panel
+      - http://127.0.0.1:7070/home            → Hecos-Home (main window, /chat alias kept)
+      - http://127.0.0.1:7070/control-room    → Control Room standalone (/room alias)
+      - http://127.0.0.1:7070/hecos/config/ui → Config Panel (Central Hub)
     """
 
     def __init__(self):
         self.tag   = "WEB_UI"
-        self.desc  = "Native Web Interface — Chat + Config Panel on localhost:7070"
+        self.desc  = "Hecos-Home (Native Web Interface) — Main Window + Central Hub on localhost:7070"
         
         self.config_schema = {
             "port": {

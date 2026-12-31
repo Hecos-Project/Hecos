@@ -627,6 +627,7 @@ fish_speech_inference_presets:
 listening_status: true
 stt_engine: google
 stt_allow_cloud: true
+stt_allow_cloud_in_incognito: false
 stt_language: tts
 stt_whisper:
   autostart: true

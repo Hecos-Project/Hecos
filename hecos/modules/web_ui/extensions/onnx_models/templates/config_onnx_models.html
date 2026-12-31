@@ -1,0 +1,91 @@
+<!-- HECOS LOCAL ONNX MODELS & SENSORS — CENTRAL HUB PANEL (Isolated Extension) -->
+<div id="tab-onnx_models" class="panel">
+  <link rel="stylesheet" href="/ext/onnx_models/static/css/onnx_models.css?v=3">
+
+  <div class="onnx-reg-wrap">
+
+    <!-- ═══ HEADER, ACTIONS & LIVE TELEMETRY ══════════════════════════════ -->
+    <div class="onnx-card">
+      <div class="onnx-header-row">
+        <div class="onnx-title-group">
+          <div class="onnx-icon-box">
+            <i class="fas fa-layer-group"></i>
+          </div>
+          <div>
+            <h2 style="margin: 0; font-size: 1.2em; font-weight: 700;">Local ONNX Models &amp; Sensors</h2>
+            <div style="font-size: 0.84em; color: var(--muted); margin-top: 3px;">
+              Unified catalog of zero-VRAM CPU models (Vision, Audio, Safety), SHA-256 disk status, upstream ETag update checks &amp; official registries.
+            </div>
+          </div>
+        </div>
+
+        <div class="onnx-header-controls">
+          <button type="button" class="btn btn-sm" onclick="window.loadOnnxModels()">
+            <i class="fas fa-sync-alt"></i> Refresh
+          </button>
+          <button type="button" class="btn btn-sm btn-primary" id="onnx-check-updates-btn" onclick="window.checkOnnxUpdates()">
+            <i class="fas fa-cloud-arrow-down"></i> Check Updates
+          </button>
+        </div>
+      </div>
+
+      <div class="onnx-summary-grid">
+        <div class="onnx-stat-tile">
+          <span class="onnx-stat-value" id="onnx-sum-active">—</span>
+          <span class="onnx-stat-label">Active Now</span>
+        </div>
+        <div class="onnx-stat-tile">
+          <span class="onnx-stat-value" id="onnx-sum-installed">—</span>
+          <span class="onnx-stat-label">Installed</span>
+        </div>
+        <div class="onnx-stat-tile">
+          <span class="onnx-stat-value" id="onnx-sum-available">—</span>
+          <span class="onnx-stat-label">Available</span>
+        </div>
+        <div class="onnx-stat-tile">
+          <span class="onnx-stat-value" id="onnx-sum-updates">—</span>
+          <span class="onnx-stat-label">Updates</span>
+        </div>
+        <div class="onnx-stat-tile">
+          <span class="onnx-stat-value" id="onnx-sum-disk">—</span>
+          <span class="onnx-stat-label">Disk Used</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ CATALOG & CATEGORY FILTERS ════════════════════════════════════ -->
+    <div class="onnx-card">
+      <div class="onnx-toolbar">
+        <div class="onnx-filter-row" id="onnx-filter-row">
+          <button type="button" class="type-filter-chip active" onclick="window.setOnnxCategoryFilter('all', this)">All</button>
+          <button type="button" class="type-filter-chip" onclick="window.setOnnxCategoryFilter('vision', this)"><i class="fas fa-eye"></i> Vision</button>
+          <button type="button" class="type-filter-chip" onclick="window.setOnnxCategoryFilter('audio', this)"><i class="fas fa-wave-square"></i> Audio</button>
+          <button type="button" class="type-filter-chip" onclick="window.setOnnxCategoryFilter('safety', this)"><i class="fas fa-shield-alt"></i> Safety</button>
+        </div>
+        <div class="onnx-action-group">
+          <button type="button" class="btn btn-sm" id="onnx-enable-all-btn" onclick="window.onnxToggleAll(true)" title="Enable all integrated ONNX models (audio.yaml &amp; vision.yaml)">
+            <i class="fas fa-check-double"></i> Enable All Integrated
+          </button>
+          <button type="button" class="btn btn-sm" id="onnx-disable-all-btn" onclick="window.onnxToggleAll(false)" title="Turn OFF all integrated ONNX models (keeps files on disk)">
+            <i class="fas fa-ban"></i> Disable All
+          </button>
+        </div>
+      </div>
+
+      <div class="onnx-models-grid" id="onnx-models-grid" style="margin-top: 12px;">
+        <div style="color: var(--muted); font-size: 12px;">Loading ONNX catalog…</div>
+      </div>
+    </div>
+
+    <!-- ═══ OFFICIAL REGISTRIES ═══════════════════════════════════════════ -->
+    <div class="onnx-card">
+      <div style="font-size: 0.92em; font-weight: 700; margin-bottom: 10px; color: var(--text);">
+        <i class="fas fa-globe" style="color: var(--accent); margin-right: 6px;"></i> Official ONNX Model Registries
+      </div>
+      <div class="onnx-reg-links" id="onnx-official-registries"></div>
+    </div>
+
+  </div>
+
+  <script src="/ext/onnx_models/static/js/onnx_models.js?v=4"></script>
+</div>

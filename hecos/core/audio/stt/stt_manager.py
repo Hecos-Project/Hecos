@@ -26,6 +26,14 @@ _stt_boot_started = False
 _stt_bootstrap_state: Dict[str, Any] = {"state": "idle", "message": "", "error": "", "model_size": ""}
 
 
+class SttPrivacyBlockedError(PermissionError):
+    """Raised when Cloud STT is blocked by consent or Incognito privacy settings."""
+
+    def __init__(self, message: str, *, reason: str = "consent_disabled"):
+        super().__init__(message)
+        self.reason = reason
+
+
 class SttNotReadyError(RuntimeError):
     """Raised when local STT model is still downloading or not yet cached/ready."""
 
@@ -91,6 +99,7 @@ def transcribe_audio_data(
     audio_cfg: Optional[Dict[str, Any]] = None,
     system_cfg: Optional[Dict[str, Any]] = None,
     recognizer: Any = None,
+    session_id: Optional[str] = None,
 ) -> Tuple[str, str, str]:
     """
     Transcribe in-memory SpeechRecognition AudioData via active STT engine.
@@ -110,16 +119,24 @@ def transcribe_audio_data(
 
     if engine == "google":
         cloud_allowed = bool(ac.get("stt_allow_cloud", False))
+        allow_cloud_in_incognito = bool(ac.get("stt_allow_cloud_in_incognito", False))
+        if not cloud_allowed:
+            logger.warning("VOICE", "[STT] Blocked Google Cloud STT (privacy consent disabled).")
+            raise SttPrivacyBlockedError(
+                "Cloud STT (Google Web Speech) is blocked by privacy settings: enable 'Allow Cloud Speech Recognition (Google)' in Voice settings or switch to Whisper Local.",
+                reason="consent_disabled",
+            )
+        incognito_active = False
         try:
             from hecos.core.privacy import privacy_manager
-            if privacy_manager.is_incognito():
-                cloud_allowed = False
+            incognito_active = bool(privacy_manager.is_session_incognito(session_id))
         except Exception:
             pass
-        if not cloud_allowed:
-            logger.warning("VOICE", "[STT] Blocked Google Cloud STT (privacy consent disabled or Incognito active).")
-            raise PermissionError(
-                "Cloud STT (Google Web Speech) is blocked by privacy settings: enable 'Allow Cloud STT' in Voice settings or use Whisper Local."
+        if incognito_active and not allow_cloud_in_incognito:
+            logger.warning("VOICE", "[STT] Blocked Google Cloud STT (Incognito active and override disabled).")
+            raise SttPrivacyBlockedError(
+                "Cloud STT (Google Web Speech) is blocked in Incognito mode for privacy: enable 'Allow Cloud STT in Incognito' in Voice settings or switch to Whisper Local.",
+                reason="incognito",
             )
 
         import speech_recognition as sr
@@ -169,6 +186,7 @@ def transcribe_wav_file(
     requested_lang: Optional[str] = None,
     audio_cfg: Optional[Dict[str, Any]] = None,
     system_cfg: Optional[Dict[str, Any]] = None,
+    session_id: Optional[str] = None,
 ) -> Tuple[str, str, str]:
     """Record AudioData from a WAV file path and transcribe via active STT engine."""
     import speech_recognition as sr
@@ -181,6 +199,7 @@ def transcribe_wav_file(
         requested_lang=requested_lang,
         audio_cfg=audio_cfg,
         system_cfg=system_cfg,
+        session_id=session_id,
     )
 
 
@@ -212,13 +231,24 @@ def get_stt_status(audio_cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]
     is_ready = True if active_engine == "google" else (
         not is_downloading and (bool(whisper_info.get("loaded")) or bool(whisper_info.get("model_cached")))
     )
+    incognito_active = False
+    try:
+        from hecos.core.privacy import privacy_manager
+        incognito_active = bool(privacy_manager.is_incognito())
+    except Exception:
+        pass
+    cloud_allowed = bool(ac.get("stt_allow_cloud", False))
+    cloud_allowed_in_incognito = bool(ac.get("stt_allow_cloud_in_incognito", False))
     return {
         "ok": True,
         "ready": is_ready,
         "downloading": is_downloading,
         "active_engine": active_engine,
         "autostart": bool(wcfg.get("autostart", True)),
-        "cloud_allowed": bool(ac.get("stt_allow_cloud", False)),
+        "cloud_allowed": cloud_allowed,
+        "cloud_allowed_in_incognito": cloud_allowed_in_incognito,
+        "incognito_active": incognito_active,
+        "cloud_effective_allowed": cloud_allowed and (not incognito_active or cloud_allowed_in_incognito),
         "google_available": True,
         "whisper_local_available": whisper_info["faster_whisper_installed"] or whisper_info["transformers_installed"],
         "whisper": whisper_info,

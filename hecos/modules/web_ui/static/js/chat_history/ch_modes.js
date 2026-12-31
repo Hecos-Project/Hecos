@@ -47,15 +47,15 @@ window.updateModeUI = function () {
     if (picker) picker.classList.toggle('locked', hasMessages);
     if (notice) notice.style.display = hasMessages ? 'block' : 'none';
 
-    // 3. Topbar mode chip
+    // 3. Topbar privacy status pill (display-only, lives in topbar status-pills group)
     const chip = document.getElementById('topbar-mode-chip');
     if (chip) {
         if (mode === 'normal') {
             chip.style.display = 'none';
         } else {
             chip.style.display = '';
-            chip.innerHTML     = '🕵️ Incognito';
-            chip.className     = 'topbar-chip mode-chip-incognito';
+            chip.innerHTML     = '<i class="fas fa-user-secret" aria-hidden="true"></i> <span>Incognito</span>';
+            chip.className     = 'tool-mode-chip mode-chip-incognito';
             chip.title         = window.I18N?.webui_chat_mode_incognito_tip
                 || 'Incognito: RAM-only session, zero disk writes, anonymous identity';
         }

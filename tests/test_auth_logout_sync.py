@@ -80,7 +80,7 @@ def test_auth_guard_wired_in_chat_hub_and_login_templates():
 
     for rel in [
         "templates/chat.html",
-        "templates/home.html",
+        "templates/control_room.html",
         "templates/login.html",
         "templates/workspace.html",
         "templates/search.html",

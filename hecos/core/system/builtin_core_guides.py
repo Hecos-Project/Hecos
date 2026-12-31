@@ -690,6 +690,7 @@ Controls the visual workspace, conversation sidebar, and multi-page Control Room
                 "Alt+Left / Alt+Right — Central Hub history Back / Forward",
                 "Alt+Up / Alt+Down — Previous / Next module in Central Hub",
                 "Ctrl+F — Search modules in Central Hub / Package Library",
+                "Esc×2 (Double Esc) — Panic Stop / Freeze All (cut audio, kill Flows & freeze automations)",
             ],
             "voice_examples": [],
             "tips": [
@@ -704,6 +705,7 @@ Central manager and cheat-sheet for all Hecos WebUI keyboard bindings.
 
 - `Alt + Left` / `Alt + Right`: Navigate Central Hub history.
 - `Alt + Up` / `Alt + Down`: Step to previous/next module panel.
+- `Esc × 2` (**Double Esc**): Panic Stop / Freeze All — cut all audio, kill active Flows, and freeze automations (press again to resume).
 - `Esc`: Stop active TTS speech or close modals.
 - `Ctrl + Shift` (hold): Global Push-to-Talk voice input.
 """,

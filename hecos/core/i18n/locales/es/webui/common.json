@@ -13,7 +13,7 @@
     "menu_refresh": "F5: Refrescar",
     "menu_exit": "ESC: Salir",
     "side_guide": "Guía",
-    "webui_nav_chat": "Chat",
+    "webui_nav_chat": "Home",
     "menu_nav_help": "↑/↓: navegar | ←/→/Introducir: cambiar valor | Esc: guardar y salir",
     "label_active_model": "Modelo activo (solo lectura; use F2 para cambiar)",
     "label_f2_model_hint": "Valor predeterminado global (F2)",

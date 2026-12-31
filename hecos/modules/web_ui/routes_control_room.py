@@ -1,6 +1,6 @@
 """
 Module B — Control Room Standalone
-Flask route for /home — the full-screen widget dashboard.
+Flask routes for /control-room (and /room alias) — the full-screen widget dashboard.
 Registered in server.py after all other routes.
 """
 import logging
@@ -8,11 +8,16 @@ import logging
 _log = logging.getLogger("HecosHomeRoute")
 
 
-def init_home_routes(app, cfg_mgr, logger_ref=None):
-    """Registers the /home standalone dashboard route."""
+def init_control_room_routes(app, cfg_mgr, logger_ref=None):
+    """Registers the /control-room standalone dashboard route (and /room redirect)."""
     _log_ref = logger_ref or _log
 
-    @app.route("/home")
+    @app.route("/room")
+    def room_redirect():
+        from flask import redirect
+        return redirect("/control-room")
+
+    @app.route("/control-room")
     def home_page():
         from flask import render_template, make_response
         from flask_login import current_user
@@ -30,7 +35,7 @@ def init_home_routes(app, cfg_mgr, logger_ref=None):
             widgets = get_sidebar_widgets(config=cfg)
 
             resp = make_response(render_template(
-                "home.html",
+                "control_room.html",
                 current_user=current_user,
                 zconfig=cfg,
                 translations=translations,
@@ -41,5 +46,5 @@ def init_home_routes(app, cfg_mgr, logger_ref=None):
             return resp
 
         except Exception as exc:
-            _log_ref.error(f"[Home] Error rendering /home: {exc}")
+            _log_ref.error(f"[ControlRoom] Error rendering /control-room: {exc}")
             return f"<h1>Control Room</h1><p>Error: {exc}</p>", 500

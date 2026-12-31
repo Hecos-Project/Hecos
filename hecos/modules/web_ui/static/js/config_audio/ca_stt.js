@@ -47,6 +47,7 @@
 
         _setVal('a-stt-engine', engine);
         _setCheck('a-stt-allow-cloud', cfg.stt_allow_cloud ?? false);
+        _setCheck('a-stt-allow-cloud-incognito', cfg.stt_allow_cloud_in_incognito ?? false);
         _setVal('a-stt-language', cfg.stt_language || 'auto');
         _setVal('a-threshold', cfg.energy_threshold ?? 450);
         _setVal('a-timeout', cfg.silence_timeout ?? 5);
@@ -70,6 +71,7 @@
         return {
             stt_engine: _getVal('a-stt-engine', v.stt_engine || 'whisper_local'),
             stt_allow_cloud: _getCheck('a-stt-allow-cloud', v.stt_allow_cloud ?? false),
+            stt_allow_cloud_in_incognito: _getCheck('a-stt-allow-cloud-incognito', v.stt_allow_cloud_in_incognito ?? false),
             stt_language: _getVal('a-stt-language', v.stt_language || 'auto'),
             energy_threshold: parseInt(_getVal('a-threshold', v.energy_threshold), 10) || 450,
             silence_timeout: parseInt(_getVal('a-timeout', v.silence_timeout), 10) || 5,
@@ -90,17 +92,28 @@
         const hwInfo = document.getElementById('stt-whisper-hw-info');
         const eng = _getVal('a-stt-engine', data?.active_engine || 'whisper_local');
         const cloudAllowed = _getCheck('a-stt-allow-cloud', data?.cloud_allowed ?? false);
+        const cloudInIncognito = _getCheck('a-stt-allow-cloud-incognito', data?.cloud_allowed_in_incognito ?? false);
+        const incognitoRow = document.getElementById('stt-cloud-incognito-row');
+        const incognitoInput = document.getElementById('a-stt-allow-cloud-incognito');
+        if (incognitoInput) incognitoInput.disabled = !cloudAllowed;
+        if (incognitoRow) incognitoRow.style.opacity = cloudAllowed ? '1' : '0.5';
         const w = data?.whisper || {};
         const bs = data?.bootstrap || {};
 
         if (pill) {
             if (eng === 'google') {
-                if (cloudAllowed) {
-                    pill.className = 'badge-pill badge-accent';
-                    pill.textContent = 'Google Cloud · Consent Enabled';
-                } else {
+                if (!cloudAllowed) {
                     pill.className = 'badge-pill badge-err';
                     pill.textContent = 'Google Cloud · Locked (Privacy)';
+                } else if (data?.incognito_active && !cloudInIncognito) {
+                    pill.className = 'badge-pill badge-err';
+                    pill.textContent = 'Google Cloud · Blocked (Incognito)';
+                } else if (cloudInIncognito) {
+                    pill.className = 'badge-pill badge-accent';
+                    pill.textContent = 'Google Cloud · Consent Enabled (Incl. Incognito)';
+                } else {
+                    pill.className = 'badge-pill badge-accent';
+                    pill.textContent = 'Google Cloud · Consent Enabled';
                 }
             } else if (bs.state === 'running') {
                 pill.className = 'badge-pill badge-accent';

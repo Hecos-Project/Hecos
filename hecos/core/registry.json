@@ -953,7 +953,7 @@
         ]
     },
     "WEB_UI": {
-        "description": "Native Web Interface — Chat + Config Panel on localhost:7070",
+        "description": "Hecos-Home (Native Web Interface) — Main Window + Central Hub on localhost:7070",
         "commands": {
             "get_panel_url": "Returns the URL of the chat interface.",
             "open_browser": "Opens the Hecos web interface in the default browser if not already open."
@@ -1672,7 +1672,7 @@
         "commands": {
             "status": "Returns the current status of the Remote Triggers module and PTT bus."
         },
-        "status": "[REMOTE_TRIGGERS] PTT idle. Last source: keyboard_hotkey.",
+        "status": "[REMOTE_TRIGGERS] PTT idle. Last source: .",
         "example": "",
         "routing_instructions": "",
         "is_class_based": true,

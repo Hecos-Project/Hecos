@@ -1,0 +1,10 @@
+{
+    "extension_id": "onnx_models",
+    "parent_plugin": "WEB_UI",
+    "display_name": "Local ONNX Models",
+    "version": "1.0.0",
+    "description": "Unified catalog, disk status, SHA-256 verification, upstream ETag update checker, and 1-click downloader for local CPU ONNX models.",
+    "sidebar_widget": false,
+    "eager_load": true,
+    "config_schema": {}
+}

@@ -559,7 +559,7 @@ class BootGateWSGI:
             or (sec_fetch_mode and sec_fetch_mode != "navigate")
         )
         known_pages = (
-            "/", "/chat", "/home", "/login", "/hecos/config/ui", "/hecos/logs",
+            "/", "/home", "/chat", "/control-room", "/room", "/login", "/hecos/config/ui", "/hecos/logs",
             "/workspace", "/search", "/drive", "/drive/", "/flows", "/flows/",
             "/editor", "/coder", "/builder", "/dashboard", "/docs",
         )

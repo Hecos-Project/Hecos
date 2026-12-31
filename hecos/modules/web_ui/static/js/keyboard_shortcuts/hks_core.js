@@ -28,6 +28,8 @@
     let _handlers = {};      // actionId → { handler, opts }
     let _enabled  = true;
     let _listeners = {};     // event name → [callbacks]
+    let _lastEscTs = 0;      // timestamp of previous Escape press (Double-Esc detection)
+    const DOUBLE_ESC_MS = 420;
 
     // Tags that indicate user is typing — shortcuts should mostly be suppressed
     const INPUT_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
@@ -91,13 +93,38 @@
         // Never steal browser-reserved combos
         if (BROWSER_RESERVED.has(combo)) return;
 
+        // Get bindings (from hks_bindings.js — loaded separately)
+        const bindings = window.HKS_BINDINGS ? window.HKS_BINDINGS.getAll() : {};
+
+        // ── Double-Esc detection (global Panic Stop / Freeze All) ────────────
+        if (combo === 'escape' && !e.repeat) {
+            const now = Date.now();
+            if (_lastEscTs && (now - _lastEscTs) <= DOUBLE_ESC_MS) {
+                _lastEscTs = 0;
+                const dblActionId = Object.keys(bindings).find(id => bindings[id] === 'double+escape');
+                const dblEntry = dblActionId ? _handlers[dblActionId] : null;
+                if (dblEntry) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    try {
+                        dblEntry.handler(e, dblActionId, 'double+escape');
+                        _emit('action', { actionId: dblActionId, combo: 'double+escape', context: _context });
+                    } catch (err) {
+                        console.error('[HKS] Double-Esc handler error:', dblActionId, err);
+                    }
+                    return;
+                }
+            } else {
+                _lastEscTs = now;
+            }
+        } else if (combo !== 'escape') {
+            _lastEscTs = 0;
+        }
+
         const inInput = _isInputFocused();
 
         // If user is in an input, only allow ALWAYS_CAPTURE keys
         if (inInput && !ALWAYS_CAPTURE.has(e.key) && !e.ctrlKey && !e.altKey) return;
-
-        // Get bindings (from hks_bindings.js — loaded separately)
-        const bindings = window.HKS_BINDINGS ? window.HKS_BINDINGS.getAll() : {};
 
         // Find which action matches this combo
         let matchedActionId = null;

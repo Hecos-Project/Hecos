@@ -261,6 +261,7 @@ hecos/modules/web_ui/extensions/*
 !hecos/modules/web_ui/extensions/dcc/
 !hecos/modules/web_ui/extensions/emoticons/
 !hecos/modules/web_ui/extensions/hbs_common/
+!hecos/modules/web_ui/extensions/onnx_models/
 !hecos/modules/web_ui/extensions/presenter/
 !hecos/modules/web_ui/extensions/vision_core/
 

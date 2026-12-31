@@ -54,9 +54,9 @@
 
   function detectPageType() {
     const p = (window.location.pathname || '/').toLowerCase();
-    if (p.startsWith('/chat')) return 'chat';
+    if (p.startsWith('/home') || p.startsWith('/chat')) return 'home';
+    if (p.startsWith('/control-room') || p.startsWith('/room')) return 'control_room';
     if (p.startsWith('/hecos/config')) return 'hub';
-    if (p.startsWith('/home')) return 'home';
     if (p.startsWith('/drive')) return 'drive';
     if (p.startsWith('/search')) return 'search';
     if (p.startsWith('/flows')) return 'flows';

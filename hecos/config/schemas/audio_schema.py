@@ -190,6 +190,7 @@ class AudioConfig(BaseModel):
     ambient_perception: AmbientPerceptionConfig = AmbientPerceptionConfig()
     stt_engine: str = "whisper_local"  # Local-first default: 'whisper_local' (offline) or 'google' (cloud opt-in)
     stt_allow_cloud: bool = False      # Explicit user consent required before sending audio to Google Cloud STT
+    stt_allow_cloud_in_incognito: bool = False  # Default OFF: keep Cloud STT blocked in Incognito unless user unlocks it
     stt_language: str = "auto"         # 'auto' (System Language), 'tts' (Follow TTS Voice), or BCP-47 locale
     stt_whisper: SttWhisperConfig = SttWhisperConfig()
     energy_threshold: int = 450

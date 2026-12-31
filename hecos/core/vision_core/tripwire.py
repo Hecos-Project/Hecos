@@ -142,17 +142,63 @@ class TripwireEvaluator:
         self._lock = threading.RLock()
         self._prev_pos: Dict[Tuple[str, str], Tuple[float, float]] = {}
         self._last_fire_ts: Dict[str, float] = {}
+        self._hit_streak: Dict[str, int] = {}
 
     def reset(self, tripwire_id: Optional[str] = None) -> None:
         with self._lock:
             if not tripwire_id:
                 self._prev_pos.clear()
                 self._last_fire_ts.clear()
+                self._hit_streak.clear()
                 return
             tid = str(tripwire_id)
             for k in [k for k in self._prev_pos if k[0] == tid]:
                 self._prev_pos.pop(k, None)
             self._last_fire_ts.pop(tid, None)
+            self._hit_streak.pop(tid, None)
+
+    def reset_motion_streaks(self, camera_id: str = "", tripwires: Any = None) -> None:
+        """Clear consecutive motion hit counters when a frame drops below motion threshold."""
+        with self._lock:
+            if not tripwires:
+                self._hit_streak.clear()
+                return
+            for tw in tripwires:
+                tw_cam = str(_tw_get(tw, "camera_id", "") or "").strip()
+                if camera_ids_compatible(tw_cam, camera_id):
+                    tw_id = str(_tw_get(tw, "id", "") or "tw")
+                    self._hit_streak.pop(tw_id, None)
+
+    def get_cooldown_snapshot(self, tripwires: Any) -> Dict[str, Any]:
+        """Return live sensor cooldown countdown metadata (Unix epoch `cooldown_until`)."""
+        now_m = time.monotonic()
+        now_w = time.time()
+        max_cd_sec = 0.0
+        best_rem = 0.0
+        per_tw: Dict[str, Dict[str, float]] = {}
+        with self._lock:
+            for tw in (tripwires or []):
+                if not bool(_tw_get(tw, "enabled", True)):
+                    continue
+                tw_id = str(_tw_get(tw, "id", "") or "tw")
+                cd = max(0.5, float(_tw_get(tw, "cooldown_sec", 3.5) or 3.5))
+                if cd > max_cd_sec:
+                    max_cd_sec = cd
+                last_m = self._last_fire_ts.get(tw_id)
+                rem = max(0.0, cd - (now_m - last_m)) if last_m is not None else 0.0
+                if rem > best_rem:
+                    best_rem = rem
+                per_tw[tw_id] = {
+                    "cooldown_sec": round(cd, 2),
+                    "remaining_sec": round(rem, 2),
+                    "cooldown_until": round(now_w + rem, 3) if rem > 0.0 else 0.0,
+                }
+        return {
+            "cooldown_sec": round(max_cd_sec, 2),
+            "cooldown_remaining_sec": round(best_rem, 2),
+            "cooldown_until": round(now_w + best_rem, 3) if best_rem > 0.0 else 0.0,
+            "by_id": per_tw,
+        }
 
     def evaluate_targets(
         self,
@@ -163,6 +209,8 @@ class TripwireEvaluator:
         kind: str = "object",
         source: str = "VISION_TRIPWIRE",
         emit_event: bool = True,
+        confirm_frames: int = 2,
+        motion_score: Optional[float] = None,
         now_ts: Optional[float] = None,
     ) -> List[Dict[str, Any]]:
         """Evaluate target bboxes against enabled tripwires; returns list of breach dicts."""
@@ -189,9 +237,11 @@ class TripwireEvaluator:
                 tw_id = str(_tw_get(tw, "id", "") or "tw")
                 tw_label = str(_tw_get(tw, "label", "") or "Tripwire")
                 cooldown = max(0.5, float(_tw_get(tw, "cooldown_sec", 3.5) or 3.5))
+                req_hits = max(1, int(confirm_frames)) if kind == "motion" else 1
                 x1, y1 = p1
                 x2, y2 = p2
 
+                motion_hit_tgt = None
                 for tgt in targets:
                     nb = tgt.get("norm_bbox")
                     if not nb or len(nb) < 4:
@@ -203,7 +253,8 @@ class TripwireEvaluator:
                     if kind == "motion":
                         if not _segment_intersects_rect(x1, y1, x2, y2, rx, ry, rw, rh):
                             continue
-                        direction = "motion"
+                        motion_hit_tgt = tgt
+                        break
                     else:
                         t_key = (tw_id, str(tgt.get("key") or f"{kind}_{tgt.get('label', 'obj')}"))
                         prev = self._prev_pos.get(t_key)
@@ -215,20 +266,46 @@ class TripwireEvaluator:
                             continue
                         direction = "crossed (+)" if side > 0 else "crossed (-)"
 
+                        last_ts = self._last_fire_ts.get(tw_id)
+                        if last_ts is not None and (now - last_ts) < cooldown:
+                            continue
+                        self._last_fire_ts[tw_id] = now
+
+                        t_label = str(tgt.get("label") or "Target")
+                        breaches.append({
+                            "tripwire_id": tw_id,
+                            "tripwire_label": tw_label,
+                            "camera_id": str(camera_id or tw_cam or "default"),
+                            "target": t_label,
+                            "kind": kind,
+                            "direction": direction,
+                        })
+
+                if kind == "motion":
+                    if motion_hit_tgt is None:
+                        self._hit_streak.pop(tw_id, None)
+                        continue
+                    streak = int(self._hit_streak.get(tw_id, 0)) + 1
+                    self._hit_streak[tw_id] = streak
+                    if streak < req_hits:
+                        continue
                     last_ts = self._last_fire_ts.get(tw_id)
                     if last_ts is not None and (now - last_ts) < cooldown:
                         continue
                     self._last_fire_ts[tw_id] = now
-
-                    t_label = str(tgt.get("label") or "Target")
-                    breach = {
+                    self._hit_streak[tw_id] = 0
+                    breach: Dict[str, Any] = {
                         "tripwire_id": tw_id,
                         "tripwire_label": tw_label,
                         "camera_id": str(camera_id or tw_cam or "default"),
-                        "target": t_label,
-                        "kind": kind,
-                        "direction": direction,
+                        "target": str(motion_hit_tgt.get("label") or "MOTION"),
+                        "kind": "motion",
+                        "direction": "motion",
                     }
+                    if motion_hit_tgt.get("area_pct") is not None:
+                        breach["area_pct"] = float(motion_hit_tgt["area_pct"])
+                    if motion_score is not None:
+                        breach["motion_score"] = round(float(motion_score), 5)
                     breaches.append(breach)
 
         if emit_event:
@@ -245,16 +322,21 @@ class TripwireEvaluator:
                     logger.debug(f"[VISION:TRIPWIRE] monitor notify error: {exc}")
                 try:
                     from hecos.core.events import emit
+                    ev_payload: Dict[str, Any] = {
+                        "tripwire_id": b["tripwire_id"],
+                        "tripwire_label": b["tripwire_label"],
+                        "camera_id": b["camera_id"],
+                        "target": b["target"],
+                        "kind": b["kind"],
+                        "direction": b["direction"],
+                    }
+                    if "area_pct" in b:
+                        ev_payload["area_pct"] = b["area_pct"]
+                    if "motion_score" in b:
+                        ev_payload["motion_score"] = b["motion_score"]
                     emit(
                         "vision.tripwire.crossed",
-                        {
-                            "tripwire_id": b["tripwire_id"],
-                            "tripwire_label": b["tripwire_label"],
-                            "camera_id": b["camera_id"],
-                            "target": b["target"],
-                            "kind": b["kind"],
-                            "direction": b["direction"],
-                        },
+                        ev_payload,
                         source=source,
                         severity="warning",
                         offline_safe=True,
@@ -270,3 +352,53 @@ _EVALUATOR_SINGLETON = TripwireEvaluator()
 
 def get_tripwire_evaluator() -> TripwireEvaluator:
     return _EVALUATOR_SINGLETON
+
+
+def build_tripwire_cooldown_status(tripwires: Any) -> Dict[str, Any]:
+    """Combine sensor tripwire cooldown and linked Proactive Companion rule cooldowns."""
+    info = _EVALUATOR_SINGLETON.get_cooldown_snapshot(tripwires)
+    now_m = time.monotonic()
+    now_w = time.time()
+    rule_cd_sec = 0.0
+    rule_rem = 0.0
+    rule_label = ""
+    try:
+        from hecos.core.proactive.config.store import load_companion_config
+        from hecos.core.proactive.engine import get_proactive_engine
+
+        cfg = load_companion_config()
+        policy = getattr(get_proactive_engine(), "policy", None)
+        p_lock = getattr(policy, "_lock", None)
+        if p_lock is not None:
+            with p_lock:
+                last_map = dict(getattr(policy, "_last_rule_ts", {}) or {})
+        else:
+            last_map = dict(getattr(policy, "_last_rule_ts", {}) or {})
+
+        candidates = ["vision.tripwire.crossed"]
+        for cid, cdef in (getattr(cfg, "custom_events", None) or {}).items():
+            src = str((getattr(cdef, "trigger_config", None) or {}).get("source_topic") or "").strip()
+            if src == "vision.tripwire.crossed":
+                candidates.append(str(cid))
+
+        for eid in candidates:
+            r = (getattr(cfg, "rules", None) or {}).get(eid)
+            if r is None or not bool(getattr(r, "enabled", True)):
+                continue
+            cd = max(0.0, float(getattr(r, "cooldown_sec", 0) or 0))
+            last_m = last_map.get(eid)
+            # policy._last_rule_ts uses time.monotonic() — compare with now_m!
+            rem = max(0.0, cd - (now_m - float(last_m))) if (last_m is not None and cd > 0) else 0.0
+            if rem > rule_rem or (rule_rem == 0.0 and cd > rule_cd_sec):
+                rule_rem = rem
+                rule_cd_sec = cd
+                rule_label = eid.replace("custom.", "")
+    except Exception:
+        pass
+
+    info["server_now"] = round(now_w, 3)
+    info["rule_cooldown_sec"] = round(rule_cd_sec, 1)
+    info["rule_cooldown_remaining_sec"] = round(rule_rem, 1)
+    info["rule_cooldown_until"] = round(now_w + rule_rem, 3) if rule_rem > 0.0 else 0.0
+    info["rule_cooldown_label"] = rule_label
+    return info

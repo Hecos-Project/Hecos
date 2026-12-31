@@ -454,3 +454,110 @@
 .vc-model-banner.is-highlight {
     box-shadow: 0 0 0 2px var(--accent);
 }
+
+/* ── NVR Video Recording Card & Form Grid Normalization ── */
+#tab-vision .vc-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 10px 12px;
+}
+
+#tab-vision .vc-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+#tab-vision .vc-field > label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted, #94a3b8);
+    letter-spacing: 0.2px;
+    line-height: 1.3;
+    margin: 0;
+}
+
+#tab-vision .vc-field .config-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text, #eef2ff);
+    background: var(--bg3, rgba(255, 255, 255, 0.04));
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    border-radius: 8px;
+    outline: none;
+    color-scheme: dark;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#tab-vision .vc-field .config-input:focus {
+    border-color: var(--accent, #6c8cff);
+    box-shadow: 0 0 0 2px rgba(var(--accent-rgb, 108, 140, 255), 0.18);
+}
+
+#vc-recording-card .card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#vc-recording-card .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 12px;
+    border-radius: 9px;
+    background: var(--bg3, rgba(255, 255, 255, 0.03));
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.09));
+}
+
+#vc-recording-card .toggle-info {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text, #e2e8f0);
+    line-height: 1.35;
+}
+
+#vc-recording-card .vc-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    background: rgba(148, 163, 184, 0.12);
+    color: var(--muted, #cbd5e1);
+    white-space: nowrap;
+}
+
+#vc-recording-card .vc-badge-info {
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.14);
+    border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.35);
+    color: #93c5fd;
+}
+
+#vc-recording-card .vc-badge-warn {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(245, 158, 11, 0.38);
+    color: #fcd34d;
+}
+
+#vc-recording-card .vc-badge-ok {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.38);
+    color: #6ee7b7;
+}
+
+#vc-recording-card #vc-rec-clips-list strong {
+    font-size: 12px;
+    color: var(--text, #e2e8f0);
+}

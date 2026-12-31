@@ -47,7 +47,7 @@ Basado en nuestros pilares fundamentales:
 * ⚡ **Velocidad Extrema** — Arquitectura nativa optimizada y sistema de complementos de alto rendimiento para una respuesta instantánea.
 * 🧊 **Simplicidad Total** — Tablero profesional y diseño modular que hace intuitiva la orquestación de IA avanzada.
 
-Ahora completamente migrado a una **arquitectura estable Fase II: Ghost Fire**, Hecos 0.59.0 ofrece una Interfaz Web dedicada (Chat + Configuración), **Proactive Companion & Live Radar**, **Vision Core & Continuous Live Vision**, un **ecosistema HPM multi-store**, un **Instalador Gráfico Unificado de 5 pasos** (Core + Tray, sin Python previo) e internacionalización completa. Desarrollado por **LiteLLM**, soporta Ollama, Llama.cpp, KoboldCpp y proveedores en la nube opcionales con streaming en tiempo real y TTS local (Fish Speech, Kokoro, Piper y XTTS).
+Ahora completamente migrado a una **arquitectura estable Fase II: Ghost Fire**, Hecos 0.59.0 ofrece una Interfaz Web dedicada (**Hecos-Home** + Central Hub Config), **Proactive Companion & Live Radar**, **Vision Core & Continuous Live Vision**, un **ecosistema HPM multi-store**, un **Instalador Gráfico Unificado de 5 pasos** (Core + Tray, sin Python previo) e internacionalización completa. Desarrollado por **LiteLLM**, soporta Ollama, Llama.cpp, KoboldCpp y proveedores en la nube opcionales con streaming en tiempo real y TTS local (Fish Speech, Kokoro, Piper y XTTS).
 
 ---
 
@@ -90,7 +90,7 @@ Ahora completamente migrado a una **arquitectura estable Fase II: Ghost Fire**, 
 * 🔌 **Universal Tool Hub (MCP Bridge)** — Soporte nativo para el **Model Context Protocol**. Conéctate a miles de herramientas de IA externas con un solo clic.
 * 🔭 **Deep MCP Discovery** — Explorador avanzado con búsqueda multi-registro (Smithery, MCPSkills, GitHub) e instalación inmediata.
 * 🔒 **Hecos PKI Profesional (HTTPS)** — Certificación Root CA autoafirmada (self-signed) integrada para habilitar una experiencia de "Green Lock" (candado verde) segura en todos los dispositivos de la LAN.
-* 🏗️ **Plugin WebUI Nativo** — Interfaz de alto rendimiento optimizada y de baja latencia para escritorio y dispositivos móviles.
+* 🏗️ **Hecos-Home (Plugin WebUI Nativo)** — Interfaz principal y centro operativo de alto rendimiento optimizado y de baja latencia para escritorio y dispositivos móviles.
 * 🎛️ **Control Room & Widgets** — Un tablero personalizable estilo masonry para widgets en tiempo real y telemetría del SO.
 * 🌐 **Automatización del Navegador** — Plugin nativo para la interacción semántica web y el scraping.
 * ⌨️ **Automatización del SO** — Plugin nativo para el control programático del ratón y el teclado.

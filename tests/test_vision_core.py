@@ -1722,7 +1722,7 @@ def test_nvr_recording_engine_retention_privacy_and_rest_routes(tmp_path):
 
 
 def test_control_room_multicam_instances_and_toolbar_layout():
-    """Verify generic manifest-driven multi-instance widget tiles, auto slot IDs/renaming, and home.html toolbar layout."""
+    """Verify generic manifest-driven multi-instance widget tiles, auto slot IDs/renaming, and control_room.html toolbar layout."""
     import json
     from pathlib import Path
     from hecos.config.schemas.widgets_schema import WidgetPersistence
@@ -1782,8 +1782,8 @@ def test_control_room_multicam_instances_and_toolbar_layout():
     wp = WidgetPersistence(display_name="Camera Ufficio", cam_number=3)
     assert wp.display_name == "Camera Ufficio" and wp.cam_number == 3
 
-    # Verify home.html places Auto-Fit & Edit inside #room-pages-bar rather than #home-header
-    home_src = Path(os.path.join(_REPO_ROOT, "hecos", "modules", "web_ui", "templates", "home.html")).read_text(encoding="utf-8")
+    # Verify control_room.html places Auto-Fit & Edit inside #room-pages-bar rather than #home-header
+    home_src = Path(os.path.join(_REPO_ROOT, "hecos", "modules", "web_ui", "templates", "control_room.html")).read_text(encoding="utf-8")
     header_part = home_src.split("</header>", 1)[0]
     pages_bar_part = home_src.split('<div id="room-pages-bar"', 1)[1].split("<!-- Widget Grid", 1)[0]
     assert 'id="home-autofit-btn"' not in header_part
