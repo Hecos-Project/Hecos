@@ -1,8 +1,8 @@
 /* config_core_panel_nav.css — Standalone Sidebar Panel History & Magazine Navigator */
 
-/* Align ALL Hub panels (core + HPM packages) exactly with the sticky sidebar rail top (76px) */
+/* Align ALL Hub panels (core + HPM packages) exactly with the sticky sidebar rail top */
 #panel-container .panel {
-  scroll-margin-top: 76px;
+  scroll-margin-top: var(--hub-sticky-top, 76px);
 }
 
 /* Hybrid Focus Mode (active when flipping pages via HubPanelNav):

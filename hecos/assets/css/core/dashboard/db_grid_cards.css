@@ -349,6 +349,34 @@
     content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: var(--accent);
 }
 
+/* Subtle single-accent emphasis for the primary shell card (Hecos-Home) */
+.module-card.is-primary-card {
+  border-color: rgba(var(--accent-rgb), 0.42);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.085) 0%, var(--bg2) 68%);
+}
+.module-card.is-primary-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0.78;
+}
+.module-card.is-primary-card .m-icon {
+  color: var(--accent);
+  filter: drop-shadow(0 0 10px rgba(var(--accent-rgb), 0.4));
+}
+.module-card.is-primary-card .m-cat {
+  background: rgba(var(--accent-rgb), 0.16);
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+.tab.is-primary-card {
+  border-color: rgba(var(--accent-rgb), 0.42);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+
 /* Wall / Grid View Layouts */
 .config-wall {
   display: flex;

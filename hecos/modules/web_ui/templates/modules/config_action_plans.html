@@ -3,18 +3,19 @@
 <link rel="stylesheet" href="/static/css/action_plans_hub.css?v={{ version }}&t=20261216_ap1">
 <div id="tab-action-plans" class="panel">
 
-  <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-      <div>
-        <div class="card-title"><i class="fas fa-list-check" style="color:var(--accent);"></i> {{ _ap_tr('ap_hub_title', 'Action Plans & Execution Recovery (Core)') }}</div>
-        <p style="font-size:12px; color:var(--muted); margin:4px 0 0;">
-          {{ _ap_tr('ap_hub_desc', 'Shared core module across Agent, Coder, Plugins, Apps, and Flows: manages multi-step planning, interactive approval, and automatic resume after crash, timeout, or interruption.') }}
-        </p>
+  <div class="card hh-hero-card" style="margin-bottom:14px;">
+    <div class="hh-hero-row">
+      <div class="hh-hero-left">
+        <div class="hh-icon-box"><i class="fas fa-route" aria-hidden="true"></i></div>
+        <div>
+          <div class="hh-hero-title">{{ _ap_tr('ap_hub_title', 'Action Plans & Execution Recovery (Core)') }} <span class="hh-pill">CORE</span></div>
+          <div class="hh-hero-sub">{{ _ap_tr('ap_hub_desc', 'Shared core module across Agent, Coder, Plugins, Apps, and Flows: manages multi-step planning, interactive approval, and automatic resume after crash, timeout, or interruption.') }}</div>
+        </div>
       </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button type="button" class="btn btn-sm btn-outline" id="ap-open-folder-btn" title="media/action_plans"><i class="fas fa-folder-open"></i> {{ _ap_tr('ap_btn_open_folder', 'Plans Folder') }}</button>
-        <button type="button" class="btn btn-sm btn-outline" id="ap-refresh-btn"><i class="fas fa-sync-alt"></i> {{ _ap_tr('ap_btn_refresh', 'Refresh') }}</button>
-        <button type="button" class="btn btn-sm btn-outline" id="ap-purge-btn"><i class="fas fa-broom"></i> {{ _ap_tr('ap_btn_purge', 'Purge Expired') }}</button>
+      <div class="hh-hero-actions">
+        <button type="button" class="btn btn-sm btn-secondary" id="ap-open-folder-btn" title="media/action_plans"><i class="fas fa-folder-open"></i> {{ _ap_tr('ap_btn_open_folder', 'Plans Folder') }}</button>
+        <button type="button" class="btn btn-sm btn-secondary" id="ap-refresh-btn"><i class="fas fa-sync-alt"></i> {{ _ap_tr('ap_btn_refresh', 'Refresh') }}</button>
+        <button type="button" class="btn btn-sm btn-secondary" id="ap-purge-btn"><i class="fas fa-broom"></i> {{ _ap_tr('ap_btn_purge', 'Purge Expired') }}</button>
       </div>
     </div>
   </div>

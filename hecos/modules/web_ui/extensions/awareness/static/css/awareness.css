@@ -35,43 +35,18 @@
 .aw-icon-box {
     width: 44px;
     height: 44px;
-    border-radius: 12px;
-    background: linear-gradient(135deg, var(--accent, #66fcf1), #3b82f6);
+    border-radius: 10px;
+    background: rgba(var(--accent-rgb, 34, 211, 238), 0.1);
+    border: 1px solid rgba(var(--accent-rgb, 34, 211, 238), 0.28);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #0b0c10;
+    color: var(--accent);
     font-size: 19px;
     flex-shrink: 0;
 }
 
-.aw-stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 12px;
-    margin-top: 14px;
-}
-
-.aw-stat-tile {
-    background: var(--bg0, #121218);
-    border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
-    border-radius: 10px;
-    padding: 12px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.aw-stat-val {
-    font-size: 1.45em;
-    font-weight: 700;
-    color: var(--accent, #66fcf1);
-}
-
-.aw-stat-lbl {
-    font-size: 0.78em;
-    color: var(--muted, #9ca3af);
-}
+/* KPI stat grid/tile/val/lbl centralized in /static/css/hub_panel_shell.css. */
 
 .aw-form-grid {
     display: grid;
@@ -221,9 +196,6 @@
 @media (max-width: 768px) {
     .aw-card {
         padding: 14px;
-    }
-    .aw-stats-grid {
-        grid-template-columns: repeat(2, 1fr);
     }
     .aw-form-grid {
         grid-template-columns: 1fr;

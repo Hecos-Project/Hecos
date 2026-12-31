@@ -149,6 +149,11 @@ class PluginWebUI(BaseModel):
     dcc_new_highlight_hours: int = 72
     chatui_show_msg_save_btn: bool = True
     chatui_show_topbar_export_btn: bool = True
+    chatui_show_topbar_server_pill: bool = True
+    chatui_show_topbar_backend_pill: bool = True
+    chatui_show_topbar_tools_pill: bool = True
+    chatui_show_topbar_companion_pill: bool = True
+    chatui_show_topbar_vision_pill: bool = True
     chatui_export_default_format: str = "md"
     chatui_export_quick_save: bool = False
     chatui_export_include_meta: bool = True

@@ -214,6 +214,9 @@
             <div class="qc-float-head" id="qc-float-drag-handle" title="Drag anywhere">
                 <span><i class="fas fa-sliders" style="margin-right:5px;"></i>QUICK CONTROLS</span>
                 <div class="qc-title-actions">
+                    <button type="button" class="qc-head-icon-btn" id="qc-sfx-float-btn" onclick="window.qcToggleSfx && window.qcToggleSfx(event)" title="Quick Controls audio feedback: ON — Click to mute" aria-pressed="true">
+                        <i class="fas fa-volume-high"></i>
+                    </button>
                     <button type="button" class="qc-head-icon-btn" onclick="window.qcOpenPopout()" title="Pop out to a separate window (for another monitor)">
                         <i class="fas fa-up-right-from-square"></i>
                     </button>
@@ -281,6 +284,7 @@
             shell.classList.add('is-open');
             if (placeholder) placeholder.style.display = 'flex';
             try { localStorage.setItem(FLOAT_KEY, '1'); } catch (_) {}
+            if (window.HecosQcSfx && typeof window.HecosQcSfx.syncMuteButtons === 'function') window.HecosQcSfx.syncMuteButtons();
         } else {
             dockHost.appendChild(inner);
             shell.classList.remove('is-open');

@@ -26,7 +26,7 @@
     "hub_mod_shortcuts": "Keyboard Shortcuts",
     "hub_mod_hpm_settings": "Module Manager",
     "hub_mod_presenter": "Presenter",
-    "hub_mod_chat_ui": "Chat Interface",
+    "hub_mod_chat_ui": "Hecos-Home",
     "hub_mod_backend": "AI Backend",
     "hub_mod_llm": "LLM Keys",
     "hub_mod_keymanager": "Key Manager",
@@ -101,5 +101,5 @@
     "hub_desc_privacy": "Configure privacy modes (Normal & Incognito), history retention, and data cleanup.",
     "hub_desc_hpm_settings": "Configure Module Manager repositories, Store sources, restart policies, and package diagnostics.",
     "hub_desc_presenter": "Configure the live Presenter engine for real-time voice commentary, announcements, and Playbook guidance.",
-    "hub_desc_chat_ui": "Customize the Chat workspace layout, message display, sidebar behavior, and visual preferences."
+    "hub_desc_chat_ui": "Configure Hecos-Home layout, sidebar behavior, welcome screen, chat display, export defaults, and visual preferences."
 }

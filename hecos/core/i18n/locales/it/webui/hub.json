@@ -27,7 +27,7 @@
     "hub_mod_shortcuts": "Scorciatoie da Tastiera",
     "hub_mod_hpm_settings": "Gestore Moduli",
     "hub_mod_presenter": "Presenter",
-    "hub_mod_chat_ui": "Interfaccia Chat",
+    "hub_mod_chat_ui": "Hecos-Home",
     "hub_mod_backend": "Backend IA",
     "hub_mod_llm": "Chiavi LLM",
     "hub_mod_keymanager": "Key Manager",
@@ -103,5 +103,5 @@
     "hub_desc_privacy": "Configura le modalità privacy (Normal e Incognito), la conservazione della cronologia e la pulizia dati.",
     "hub_desc_hpm_settings": "Configura i repository del Module Manager, le sorgenti dello Store, i riavvii e la diagnostica pacchetti.",
     "hub_desc_presenter": "Configura il motore Presenter per narrazione vocale live, annunci e guida interattiva dei Playbook.",
-    "hub_desc_chat_ui": "Personalizza il layout della Chat, la visualizzazione dei messaggi, la sidebar e le preferenze visive."
+    "hub_desc_chat_ui": "Configura il layout di Hecos-Home, la sidebar, la schermata iniziale, la chat, le impostazioni di esportazione e le preferenze visive."
 }

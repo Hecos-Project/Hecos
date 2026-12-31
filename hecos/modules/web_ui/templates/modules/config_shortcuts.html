@@ -5,36 +5,32 @@
 
 <div id="tab-shortcuts" class="panel">
 
-<!-- ── Header Card ─────────────────────────────────────────────────────────── -->
-<div class="card" style="margin-bottom:14px; padding:14px 18px;
-    background: linear-gradient(135deg, rgba(var(--accent-rgb),0.08), var(--bg2));
-    border: 1px solid rgba(var(--accent-rgb),0.15);">
-  <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
-    <div style="display:flex; align-items:center; gap:12px;">
-      <div style="width:40px; height:40px; border-radius:11px;
-          background: linear-gradient(135deg, var(--accent), #7c3aed);
-          display:flex; align-items:center; justify-content:center; flex-shrink:0;
-          box-shadow: 0 4px 16px rgba(var(--accent-rgb),0.3);">
-        <i class="fas fa-keyboard" style="color:#fff; font-size:16px;"></i>
+<!-- ── Header Card (harmonized hub_panel_shell.css) ───────────────────────── -->
+<div class="card hh-hero-card" style="margin-bottom:14px;">
+  <div class="hh-hero-row">
+    <div class="hh-hero-left">
+      <div class="hh-icon-box">
+        <i class="fas fa-keyboard" aria-hidden="true"></i>
       </div>
       <div>
-        <div style="font-weight:700; color:var(--text); font-size:1em; letter-spacing:0.2px;">
+        <div class="hh-hero-title">
           Keyboard Shortcuts
+          <span class="hh-pill">HOTKEYS</span>
         </div>
-        <div style="font-size:0.72em; color:var(--muted); margin-top:1px;">
+        <div class="hh-hero-sub">
           Linux-style function keys · Tab cycling · Fully customizable
         </div>
       </div>
     </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+    <div class="hh-hero-actions">
       <button id="hks-show-cheatsheet-btn"
-          class="btn btn-secondary"
+          class="btn btn-secondary btn-sm"
           onclick="window.HKS_OVERLAY && window.HKS_OVERLAY.show()">
         <i class="fas fa-question-circle"></i>
         Cheatsheet
       </button>
       <button id="hks-reset-all-btn"
-          class="btn btn-danger"
+          class="btn btn-danger btn-sm"
           onclick="HKS_Panel.confirmResetAll()">
         <i class="fas fa-undo"></i>
         Reset All

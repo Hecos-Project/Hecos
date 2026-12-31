@@ -166,7 +166,7 @@ window.CONFIG_HUB = {
         { id: 'users',        label: 'hub_mod_users',          descKey: 'hub_desc_users',        icon: '<i class="fas fa-users"></i>',            cat: 'SYSTEM', adminOnly: true, isCore: true },
         { id: 'privacy',      label: 'hub_mod_privacy',        descKey: 'hub_desc_privacy',      icon: '<i class="fas fa-shield-halved"></i>',    cat: 'SYSTEM', isCore: true },
         { id: 'logs',         label: 'hub_mod_logs',           descKey: 'hub_desc_logs',         icon: '<i class="fas fa-scroll"></i>',           cat: 'SYSTEM', isCore: true },
-        { id: 'chat_ui',      label: 'hub_mod_chat_ui',        descKey: 'hub_desc_chat_ui',      icon: '<i class="fas fa-comment-dots"></i>',     cat: 'SYSTEM', isCore: true },
+        { id: 'chat_ui',      label: 'hub_mod_chat_ui',        descKey: 'hub_desc_chat_ui',      icon: '<i class="fas fa-home"></i>',             cat: 'SYSTEM', isCore: true },
         { id: 'shortcuts',    label: 'hub_mod_shortcuts',      descKey: 'hub_desc_shortcuts',    icon: '<i class="fas fa-keyboard"></i>',         cat: 'SYSTEM', isCore: true },
         { id: 'help',         label: 'webui_help_about_title', descKey: 'hub_desc_help',         icon: '<i class="fas fa-circle-question"></i>',  cat: 'SYSTEM', pluginTag: 'HELP', isCore: true }
     ],

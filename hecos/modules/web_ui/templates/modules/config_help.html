@@ -32,18 +32,18 @@
     <!-- System Diagnostics -->
     <div class="card">
         <div class="card-title">{{ t('webui_help_diagnostics') }}</div>
-        <div style="margin-top: 15px; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px;">
-            <div class="diag-card" style="height: auto; padding: 12px; display: flex; flex-direction: column; align-items: flex-start; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid var(--border);">
-                <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);">OS Node Status</span>
-                <strong style="color: var(--green); margin-top: 4px;">ACTIVE (Healthy)</strong>
+        <div class="hh-stats-grid is-standalone" style="margin-top: 12px; margin-bottom: 0;">
+            <div class="diag-card hh-stat-tile">
+                <span class="hh-stat-lbl">OS Node Status</span>
+                <span class="hh-stat-val" style="color: var(--green);">ACTIVE (Healthy)</span>
             </div>
-            <div class="diag-card" style="height: auto; padding: 12px; display: flex; flex-direction: column; align-items: flex-start; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid var(--border);">
-                <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);">Core Version</span>
-                <strong style="color: var(--accent); margin-top: 4px;">{{ core_version or version.split('_')[0] }}</strong>
+            <div class="diag-card hh-stat-tile">
+                <span class="hh-stat-lbl">Core Version</span>
+                <span class="hh-stat-val is-accent">{{ core_version or version.split('_')[0] }}</span>
             </div>
-            <div class="diag-card" style="height: auto; padding: 12px; display: flex; flex-direction: column; align-items: flex-start; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid var(--border);">
-                <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);">Architecture</span>
-                <strong style="color: var(--text); margin-top: 4px;">Modular AI Operating Layer</strong>
+            <div class="diag-card hh-stat-tile">
+                <span class="hh-stat-lbl">Architecture</span>
+                <span class="hh-stat-val">Modular AI Operating Layer</span>
             </div>
         </div>
         

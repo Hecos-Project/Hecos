@@ -1,7 +1,24 @@
 <!-- SYSTEM PANEL -->
 <div id="tab-system" class="panel">
-  
-  <div class="card">
+  <div class="hh-wrap">
+    <div class="card hh-hero-card">
+      <div class="hh-hero-row">
+        <div class="hh-hero-left">
+          <div class="hh-icon-box"><i class="fas fa-sliders" aria-hidden="true"></i></div>
+          <div>
+            <div class="hh-hero-title">System <span class="hh-pill">CORE</span></div>
+            <div class="hh-hero-sub">Logging, rotation, console telemetry, WebUI runtime, and isolated SDK processes.</div>
+          </div>
+        </div>
+        <div class="hh-hero-actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.rotateAndPruneLogsNow && window.rotateAndPruneLogsNow()">
+            <i class="fas fa-broom"></i> Rotate &amp; Prune Logs
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
     <div class="card-title">{{ t('webui_conf_sys_card_console') }}</div>
     <div class="field">
       <label>{{ t('webui_conf_sys_log_level') }}</label>
@@ -115,4 +132,5 @@
     </div>
   </div>
 
+  </div>
 </div>

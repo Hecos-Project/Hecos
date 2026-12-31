@@ -6,6 +6,7 @@ and delegates event fan-out / processing pipeline to `engine_dispatch.py`.
 """
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from typing import Any, Dict, Optional
@@ -94,7 +95,7 @@ class ProactiveEngine:
                 self._started = True
                 if self._audit_log_handler is None:
                     self._audit_log_handler = SystemErrorAuditHandler(self._journal)
-                    logger.addHandler(self._audit_log_handler)
+                    logging.getLogger().addHandler(self._audit_log_handler)
                 record_system_lifecycle(
                     self._journal,
                     "system.lifecycle.started",
@@ -126,7 +127,7 @@ class ProactiveEngine:
                 )
             if self._audit_log_handler is not None:
                 try:
-                    logger.removeHandler(self._audit_log_handler)
+                    logging.getLogger().removeHandler(self._audit_log_handler)
                 except Exception:
                     pass
                 self._audit_log_handler = None

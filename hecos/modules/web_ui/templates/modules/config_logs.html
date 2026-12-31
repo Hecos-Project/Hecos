@@ -1,8 +1,22 @@
 <!-- LOGS PANEL -->
 <div id="tab-logs" class="panel">
-  <div class="card">
-    <div class="card-title">{{ t('webui_conf_logs_title') }}</div>
-    <p style="font-size:13px; color:var(--muted); margin-bottom:16px;">{{ t('webui_conf_logs_help') }}</p>
+  <div class="hh-wrap">
+    <div class="card hh-hero-card">
+      <div class="hh-hero-row">
+        <div class="hh-hero-left">
+          <div class="hh-icon-box"><i class="fas fa-scroll" aria-hidden="true"></i></div>
+          <div>
+            <div class="hh-hero-title">{{ t('webui_conf_logs_title') }} <span class="hh-pill">DIAGNOSTICS</span></div>
+            <div class="hh-hero-sub">{{ t('webui_conf_logs_help') }}</div>
+          </div>
+        </div>
+        <div class="hh-hero-actions">
+          <a href="/hecos/logs" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration:none;" title="Open logs in a dedicated standalone window"><i class="fas fa-external-link-alt"></i> Standalone Logs</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
     
     <div class="log-grid-controls" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; padding:12px; background:var(--glass); border-radius:8px; border:1px solid var(--border); gap:15px; flex-wrap:wrap;">
       <div style="display:flex; gap:8px; align-items:center;">
@@ -96,5 +110,6 @@
       </div>
     </div>
 
+  </div>
   </div>
 </div>

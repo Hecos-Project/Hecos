@@ -205,13 +205,13 @@ window.hpmUninstallSelected = function() {
             // ── Summary screen ────────────────────────────────────────────────
             setHeader(total, null);
 
-            let extraHTML = `<div style="text-align:left; background:rgba(0,0,0,0.2); border-radius:8px; padding:10px; margin-top:12px; max-height:150px; overflow-y:auto; font-size:1em; border:1px solid rgba(255,255,255,0.05);">`;
+            let extraHTML = `<div style="text-align:left; background:rgba(0,0,0,0.2); border-radius:8px; padding:8px 12px; margin-top:12px; height:220px; min-height:110px; max-height:70vh; resize:vertical; overflow-y:auto; font-size:0.85em; line-height:1.45; border:1px solid rgba(255,255,255,0.08);">`;
             results.forEach(r => {
-                const icon = r.ok ? '<i class="fas fa-check" style="color:var(--accent); margin-right:6px; width:14px;"></i>' : '<i class="fas fa-times" style="color:#ef4444; margin-right:6px; width:14px;"></i>';
+                const icon = r.ok ? '<i class="fas fa-check" style="color:var(--accent); margin-right:6px; width:13px; font-size:0.9em;"></i>' : '<i class="fas fa-times" style="color:#ef4444; margin-right:6px; width:13px; font-size:0.9em;"></i>';
                 const removedMsg = r.ok
-                    ? `<span style="color:var(--muted)">${_ti('removed', 'rimosso', 'eliminado')}</span>`
-                    : `<span style="color:#ef4444">${r.error || 'error'}</span>`;
-                extraHTML += `<div style="margin-bottom:4px; display:flex; justify-content:space-between;"><span style="color:var(--text);">${icon}${r.id}</span>${removedMsg}</div>`;
+                    ? `<span style="color:var(--muted); flex-shrink:0;">${_ti('removed', 'rimosso', 'eliminado')}</span>`
+                    : `<span style="color:#ef4444; flex-shrink:0;">${r.error || 'error'}</span>`;
+                extraHTML += `<div style="margin-bottom:3px; display:flex; justify-content:space-between; gap:12px;"><span style="color:var(--text);">${icon}${r.id}</span>${removedMsg}</div>`;
             });
             extraHTML += `</div>`;
 
@@ -226,7 +226,7 @@ window.hpmUninstallSelected = function() {
                 }
             }
 
-            const lblHint = `<div style="font-size:1em;color:var(--muted);margin-top:15px;opacity:0.6;font-weight:normal;">${_ti('Double click anywhere to close', 'Fai doppio clic per chiudere', 'Haz doble clic para cerrar')}</div>`;
+            const lblHint = `<div style="font-size:0.82em;color:var(--muted);margin-top:12px;opacity:0.6;font-weight:normal;">${_ti('Double click anywhere to close', 'Fai doppio clic per chiudere', 'Haz doble clic para cerrar')}</div>`;
             const lblSuccess = failed === 0
                 ? _ti('Batch uninstall completed!', 'Disinstallazione batch completata!', '¡Desinstalación por lotes completada!')
                 : _ti('Completed with some errors', 'Completato con alcuni errori', 'Completado con algunos errores');
@@ -234,10 +234,10 @@ window.hpmUninstallSelected = function() {
             const mainIcon = failed === 0 ? 'fa-check-circle' : (succeeded > 0 ? 'fa-exclamation-circle' : 'fa-times-circle');
 
             window.hpmSetProgress(true, `
-              <div style="text-align:center; padding: 10px 0;">
-                  <i class="fas ${mainIcon}" style="margin-right:6px; color:${mainIconColor}; font-size:1.5em; margin-bottom:8px; display:block;"></i>
-                  <b style="font-size:1.1em; color:var(--text)">${lblSuccess}</b>
-                  <div style="font-size:1em; color:var(--muted); margin-top:4px;">${succeeded} ${_ti('removed', 'rimossi', 'eliminados')} • ${failed} ${_ti('failed', 'falliti', 'fallidos')}</div>
+              <div style="text-align:center; padding: 8px 0;">
+                  <i class="fas ${mainIcon}" style="margin-right:6px; color:${mainIconColor}; font-size:1.35em; margin-bottom:6px; display:block;"></i>
+                  <b style="font-size:1em; color:var(--text)">${lblSuccess}</b>
+                  <div style="font-size:0.88em; color:var(--muted); margin-top:3px;">${succeeded} ${_ti('removed', 'rimossi', 'eliminados')} • ${failed} ${_ti('failed', 'falliti', 'fallidos')}</div>
                   ${extraHTML}
                   ${lblHint}
               </div>`, 100);

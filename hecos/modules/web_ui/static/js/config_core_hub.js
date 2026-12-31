@@ -169,6 +169,7 @@ function _renderHubCategoryBody(filteredModules, hub, catCounts, newPanels, newC
         if (!visible) return;
 
         const activeClass = (activeTab === m.id) ? 'active' : '';
+        const primaryClass = (m.id === 'chat_ui' || m.id === 'companion') ? ' is-primary-card' : '';
         const icon        = window.getIconForModule(m.id, m.label, m.icon);
         const isNew       = newPanels.includes(m.id);
         const typeBadge   = window.hpmGetModuleTypeBadge(m, !isWall);
@@ -176,7 +177,7 @@ function _renderHubCategoryBody(filteredModules, hub, catCounts, newPanels, newC
         if (isWall) {
             const badgeHtml = isNew ? `<div class="new-badge" style="position:absolute; top:8px; right:8px; background:var(--accent); color:white; font-size:9px; padding:2px 6px; border-radius:10px; font-weight:800; animation:hpmPulse 2s infinite; box-shadow:0 0 5px var(--accent);">NEW</div>` : '';
             outHtml += `
-                <div class="module-card ${activeClass}" data-mod-id="${m.id}" data-mod-cat="${currentCat}" onclick="showTab('${m.id}')" style="position:relative;">
+                <div class="module-card ${activeClass}${primaryClass}" data-mod-id="${m.id}" data-mod-cat="${currentCat}" onclick="showTab('${m.id}')" style="position:relative;">
                     ${badgeHtml}
                     ${typeBadge}
                     <div class="m-icon">${icon}</div>
@@ -186,7 +187,7 @@ function _renderHubCategoryBody(filteredModules, hub, catCounts, newPanels, newC
             `;
         } else {
             const badgeHtml = isNew ? `<span class="new-badge" style="margin-left:6px; background:var(--accent); color:white; font-size:9px; padding:2px 5px; border-radius:10px; font-weight:800; animation:hpmPulse 2s infinite;">NEW</span>` : '';
-            outHtml += `<button type="button" class="tab ${activeClass}" data-mod-id="${m.id}" data-mod-cat="${currentCat}" onclick="showTab('${m.id}')">${icon} ${t(m.label, m.label)} ${typeBadge} ${badgeHtml}</button>`;
+            outHtml += `<button type="button" class="tab ${activeClass}${primaryClass}" data-mod-id="${m.id}" data-mod-cat="${currentCat}" onclick="showTab('${m.id}')">${icon} ${t(m.label, m.label)} ${typeBadge} ${badgeHtml}</button>`;
         }
     });
 

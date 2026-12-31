@@ -405,6 +405,9 @@ window.initEvents = function() {
       if (ev.chatui_cursor_style && typeof window.applyTypingCursorStyle === 'function') {
         window.applyTypingCursorStyle(ev.chatui_cursor_style);
       }
+      if (typeof window.applyTopbarPillsVisibility === 'function') {
+        window.applyTopbarPillsVisibility(ev);
+      }
     } else if (ev.type === 'agent_config_updated' && ev.agent) {
       if (typeof window.applyAgentConfigLive === 'function') {
         window.applyAgentConfigLive(ev.agent);

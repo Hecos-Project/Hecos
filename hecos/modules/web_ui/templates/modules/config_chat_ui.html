@@ -1,204 +1,406 @@
-<!-- CHAT UI PANEL -->
+<!-- HECOS-HOME PANEL (Modernized Option 1 — Clean & Harmonized) -->
 {% set _wui_cfg = zconfig.get('plugins', {}).get('WEB_UI', {}) if zconfig else {} %}
 {% set _wui_wmode = (_wui_cfg.get('chatui_welcome_mode') or 'hybrid') %}
 {% set _wui_cursor = (_wui_cfg.get('chatui_cursor_style') or 'console') %}
 {% set _wui_new_first = _wui_cfg.get('dcc_new_first', True) %}
 {% set _wui_hours = (_wui_cfg.get('dcc_new_highlight_hours') or 72) | int %}
 {% set _wui_save_btn = _wui_cfg.get('chatui_show_msg_save_btn', True) %}
+{% set _wui_tb_server = _wui_cfg.get('chatui_show_topbar_server_pill', True) %}
+{% set _wui_tb_backend = _wui_cfg.get('chatui_show_topbar_backend_pill', True) %}
+{% set _wui_tb_tools = _wui_cfg.get('chatui_show_topbar_tools_pill', True) %}
+{% set _wui_tb_companion = _wui_cfg.get('chatui_show_topbar_companion_pill', True) %}
+{% set _wui_tb_vision = _wui_cfg.get('chatui_show_topbar_vision_pill', True) %}
 {% set _wui_exp_fmt = (_wui_cfg.get('chatui_export_default_format') or 'md') %}
 {% set _wui_exp_quick = _wui_cfg.get('chatui_export_quick_save', False) %}
 {% set _wui_exp_meta = _wui_cfg.get('chatui_export_include_meta', True) %}
 {% set _wui_exp_trace = _wui_cfg.get('chatui_export_include_trace', True) %}
 {% set _wui_exp_think = _wui_cfg.get('chatui_export_include_thinking', False) %}
 {% set _wui_exp_dir = (_wui_cfg.get('chatui_export_default_dir') or '') %}
+
 <div id="tab-chat_ui" class="panel">
-  
-  <div class="card">
-    <div class="card-title"><i class="fas fa-desktop" style="margin-right:8px; color:var(--accent);"></i> Welcome Screen Behavior</div>
-    <div style="font-size: 13px; color: var(--muted); margin-bottom: 16px;">
-        Configure how the welcome screen behaves when opening a new chat session.
-    </div>
+  <div class="hh-wrap">
 
-    <div class="field">
-      <label>Welcome Mode</label>
-      <select id="chatui-welcome-mode">
-        <option value="classic" {% if _wui_wmode == 'classic' %}selected{% endif %}>Classic (Only Chips & System Logo)</option>
-        <option value="avatar" {% if _wui_wmode == 'avatar' %}selected{% endif %}>Avatar (Only 3D Flipping Card)</option>
-        <option value="hybrid" {% if _wui_wmode not in ('classic', 'avatar') %}selected{% endif %}>Hybrid (Chips first, flips to Avatar on click/typing)</option>
-      </select>
-      <div id="chatui-welcome-mode-desc" style="font-size:12px; color:var(--muted); margin-top:5px;">
-        {% if _wui_wmode == 'classic' %}
-        <strong>Classic Mode:</strong> Always shows the System Logo and the "Capability Chips" carousel without switching to the 3D Avatar card.
-        {% elif _wui_wmode == 'avatar' %}
-        <strong>Avatar Mode:</strong> Skips the capability chips and displays only the 3D flipping Avatar card for the active Soul.
-        {% else %}
-        <strong>Hybrid Mode:</strong> Shows the "Capability Chips" on startup. When you click the chat area or text input, they fade out to reveal the 3D Avatar card.
-        {% endif %}
-      </div>
-    </div>
-
-    <hr style="border:0; border-top:1px solid var(--border-color); margin: 18px 0;">
-
-    <div class="field">
-      <label for="chatui-cursor-style">{{ t('chatui_cursor_style_label', default='Typing / Waiting Indicator Style') }}</label>
-      <div style="display:flex; align-items:center; gap:12px;">
-        <select id="chatui-cursor-style" style="flex:1;">
-          <option value="console" {% if _wui_cursor == 'console' %}selected{% endif %}>{{ t('chatui_cursor_style_console', default='Console — Blinking Terminal Bar') }}</option>
-          <option value="cli_squares" {% if _wui_cursor == 'cli_squares' %}selected{% endif %}>{{ t('chatui_cursor_style_cli_squares', default='CLI Grid — Spinning Mini Squares (Antigravity Style)') }}</option>
-          <option value="dots" {% if _wui_cursor == 'dots' %}selected{% endif %}>{{ t('chatui_cursor_style_dots', default='Messenger — Three Animated Dots') }}</option>
-        </select>
-        <div id="chatui-cursor-preview-box" title="Live preview" style="min-width:52px; height:38px; padding:0 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg3); display:flex; align-items:center; justify-content:center;">
-          <span id="chatui-cursor-preview" class="hecos-cursor-prev prev-{{ _wui_cursor }}"><i></i><i></i><i></i><i></i></span>
+    <!-- ═══ HERO HEADER & LIVE KPI TILES ═══════════════════════════════════ -->
+    <div class="card hh-hero-card is-primary">
+      <div class="hh-hero-row">
+        <div class="hh-hero-left">
+          <div class="hh-icon-box">
+            <i class="fas fa-home" aria-hidden="true"></i>
+          </div>
+          <div>
+            <div class="hh-hero-title">
+              Hecos-Home
+              <span class="hh-pill">MAIN SHELL</span>
+            </div>
+            <div class="hh-hero-sub">
+              Main window, sidebar controls, Quick Controls audio, welcome screen &amp; conversation defaults.
+            </div>
+          </div>
         </div>
-      </div>
-      <div style="font-size:12px; color:var(--muted); margin-top:5px;">
-        {{ t('chatui_cursor_style_help', default='Indicator shown inside the AI reply bubble while waiting or streaming.') }}
-      </div>
-      <style>
-        .hecos-cursor-prev.prev-console { display:inline-block; width:10px; height:16px; background:var(--accent); border-radius:2px; animation:hecosPrevBlink .6s step-end infinite; }
-        .hecos-cursor-prev.prev-console > i { display:none; }
-        @keyframes hecosPrevBlink { 0%,100%{opacity:1;} 50%{opacity:0;} }
-        .hecos-cursor-prev.prev-cli_squares { display:inline-grid; grid-template-columns:repeat(2,5px); grid-template-rows:repeat(2,5px); gap:2px; animation:hecosPrevGridSpin 2.4s linear infinite; }
-        .hecos-cursor-prev.prev-cli_squares > i { display:block; width:5px; height:5px; border-radius:1.5px; background:var(--accent); animation:hecosPrevSqPulse 1.1s ease-in-out infinite; }
-        .hecos-cursor-prev.prev-cli_squares > i:nth-child(1) { animation-delay:0s; }
-        .hecos-cursor-prev.prev-cli_squares > i:nth-child(2) { animation-delay:.18s; }
-        .hecos-cursor-prev.prev-cli_squares > i:nth-child(4) { animation-delay:.36s; }
-        .hecos-cursor-prev.prev-cli_squares > i:nth-child(3) { animation-delay:.54s; }
-        @keyframes hecosPrevGridSpin { 0%{transform:rotate(0deg);} 100%{transform:rotate(360deg);} }
-        @keyframes hecosPrevSqPulse { 0%,100%{opacity:.28;transform:scale(.75);} 50%{opacity:1;transform:scale(1.08);} }
-        .hecos-cursor-prev.prev-dots { display:inline-flex; align-items:center; gap:4px; }
-        .hecos-cursor-prev.prev-dots > i { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--accent); animation:hecosPrevDot 1.25s ease-in-out infinite; }
-        .hecos-cursor-prev.prev-dots > i:nth-child(1) { animation-delay:0s; }
-        .hecos-cursor-prev.prev-dots > i:nth-child(2) { animation-delay:.18s; }
-        .hecos-cursor-prev.prev-dots > i:nth-child(3) { animation-delay:.36s; }
-        .hecos-cursor-prev.prev-dots > i:nth-child(4) { display:none; }
-        @keyframes hecosPrevDot { 0%,60%,100%{opacity:.32;transform:translateY(0) scale(.85);} 30%{opacity:1;transform:translateY(-3px) scale(1.1);} }
-      </style>
-    </div>
-  </div>
-  <div class="card" style="margin-top: 16px;">
-    <div class="card-title"><i class="fas fa-sparkles" style="margin-right:8px; color:var(--accent);"></i> New Capabilities Highlight</div>
-    <div style="font-size: 13px; color: var(--muted); margin-bottom: 16px;">
-        When you install new modules (like Media Player, Document Maker), their chips can be automatically placed at the front of the welcome screen carousel to ensure you see them.
-    </div>
-
-    <div class="field" style="margin-bottom: 12px;">
-      <label class="checkbox-container">
-        <input type="checkbox" id="wui-dcc-new-first" {% if _wui_new_first %}checked{% endif %}>
-        <span class="checkmark"></span>
-        Show new capabilities on the first page
-      </label>
-    </div>
-
-    <div class="field">
-      <label>Highlight Duration</label>
-      <select id="wui-dcc-highlight-hours">
-        <option value="1" {% if _wui_hours == 1 %}selected{% endif %}>1 Hour</option>
-        <option value="24" {% if _wui_hours == 24 %}selected{% endif %}>24 Hours (1 Day)</option>
-        <option value="72" {% if _wui_hours not in (1, 24, 168, 720) %}selected{% endif %}>72 Hours (3 Days)</option>
-        <option value="168" {% if _wui_hours == 168 %}selected{% endif %}>168 Hours (1 Week)</option>
-        <option value="720" {% if _wui_hours == 720 %}selected{% endif %}>720 Hours (1 Month)</option>
-      </select>
-      <div style="font-size:12px; color:var(--muted); margin-top:5px;">
-        How long a newly installed module will be considered "New" before blending into the standard random rotation.
-      </div>
-    </div>
-  </div>
-
-  <!-- ── Chat Export & Save Defaults ── -->
-  <div class="card" style="margin-top: 16px;">
-    <div class="card-title">
-      <i class="fas fa-file-export" style="margin-right:8px; color:var(--accent);"></i>
-      {{ t('chatui_export_card_title', default='Chat Export & Save Defaults') }}
-    </div>
-    <p class="muted" style="font-size:12px; margin-bottom:18px;">
-      {{ t('chatui_export_card_desc', default='Configure default formats and buttons for saving individual responses/posts and exporting full conversations.') }}
-    </p>
-
-    <div class="grid-2">
-      <div class="field">
-        <label for="wui-export-default-format">
-          {{ t('chatui_export_default_fmt_label', default='Default Export Format') }}
-        </label>
-        <select id="wui-export-default-format" class="config-input">
-          <option value="md" {% if _wui_exp_fmt == 'md' %}selected{% endif %}>Markdown (.md)</option>
-          <option value="html" {% if _wui_exp_fmt == 'html' %}selected{% endif %}>Printable HTML Report (.html)</option>
-          <option value="txt" {% if _wui_exp_fmt == 'txt' %}selected{% endif %}>Plain Text (.txt)</option>
-          <option value="json" {% if _wui_exp_fmt == 'json' %}selected{% endif %}>Structured JSON (.json)</option>
-        </select>
-      </div>
-
-      <div class="field">
-        <label for="wui-export-default-dir">
-          {{ t('chatui_export_default_dir_label', default='Default Save Folder (Optional)') }}
-        </label>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <input type="text" id="wui-export-default-dir" class="config-input" value="{{ _wui_exp_dir }}"
-                 placeholder="{{ t('chatui_export_default_dir_ph', default='Leave empty to remember last folder automatically...') }}"
-                 style="flex:1;">
-          <button type="button" class="btn btn-secondary" style="height:40px; flex-shrink:0;"
-                  onclick="if(window.HecosFilePicker){ HecosFilePicker.open({ title:'Select Default Export Folder', mode:'dir', initialPath: document.getElementById('wui-export-default-dir').value || undefined, onSelect: p => { const el = document.getElementById('wui-export-default-dir'); el.value = p; el.dispatchEvent(new Event('change', { bubbles: true })); } }); }"
-                  title="Browse Folder">
-            <i class="fas fa-folder-open"></i>
+        <div class="hh-hero-actions">
+          <button type="button" class="btn btn-secondary btn-sm"
+                  onclick="window.HecosHomePanel && window.HecosHomePanel.openQuickControlsPopout()"
+                  title="Open standalone Quick Controls remote window">
+            <i class="fas fa-up-right-from-square"></i> Pop-out Remote
           </button>
+          <a href="/home" target="_blank" rel="noopener" class="btn btn-primary btn-sm" style="text-decoration:none;"
+             title="Open Hecos-Home in a new tab">
+            <i class="fas fa-home"></i> Open Home
+          </a>
         </div>
-        <div class="field-help">
-          {{ t('chatui_export_default_dir_help', default="Initial directory proposed by Hecos's native OS Save dialog.") }}
+      </div>
+
+      <div class="hh-stats-grid">
+        <div class="hh-stat-tile">
+          <span class="hh-stat-val" id="hh-stat-welcome">{{ _wui_wmode | upper }}</span>
+          <span class="hh-stat-lbl">Welcome Mode</span>
+        </div>
+        <div class="hh-stat-tile">
+          <span class="hh-stat-val" id="hh-stat-cursor">{% if _wui_cursor == 'cli_squares' %}CLI GRID{% elif _wui_cursor == 'dots' %}DOTS{% else %}CONSOLE{% endif %}</span>
+          <span class="hh-stat-lbl">Cursor Style</span>
+        </div>
+        <div class="hh-stat-tile">
+          <span class="hh-stat-val is-accent" id="hh-stat-sfx">ON</span>
+          <span class="hh-stat-lbl">Quick Controls SFX</span>
+        </div>
+        <div class="hh-stat-tile">
+          <span class="hh-stat-val" id="hh-stat-export">.{{ _wui_exp_fmt | upper }}</span>
+          <span class="hh-stat-lbl">Export Default</span>
         </div>
       </div>
     </div>
 
-    <div class="toggle-row">
-      <div class="toggle-info">
-        {{ t('chatui_show_msg_save_label', default='Show Save Button on Messages') }}
-        <div class="toggle-sub">{{ t('chatui_show_msg_save_desc', default='Displays the inline Save action next to Copy in each message bar.') }}</div>
-      </div>
-      <label class="switch">
-        <input type="checkbox" id="wui-show-msg-save-btn" {% if _wui_save_btn %}checked{% endif %}>
-        <span class="slider"></span>
-      </label>
+    <!-- ═══ SUB-TABS ═══════════════════════════════════════════════════════ -->
+    <div class="hh-subtabs" role="tablist" aria-label="Hecos-Home sections">
+      <button type="button" class="hh-subtab is-active" data-hh-tab="appearance" role="tab" aria-selected="true"
+              onclick="window.HecosHomePanel && window.HecosHomePanel.switchSubTab('appearance')">
+        <i class="fas fa-sparkles"></i> Appearance &amp; Welcome
+      </button>
+      <button type="button" class="hh-subtab" data-hh-tab="controls" role="tab" aria-selected="false"
+              onclick="window.HecosHomePanel && window.HecosHomePanel.switchSubTab('controls')">
+        <i class="fas fa-sliders"></i> Controls &amp; UI Audio
+      </button>
+      <button type="button" class="hh-subtab" data-hh-tab="conversations" role="tab" aria-selected="false"
+              onclick="window.HecosHomePanel && window.HecosHomePanel.switchSubTab('conversations')">
+        <i class="fas fa-file-export"></i> Conversations &amp; Export
+      </button>
     </div>
 
-    <div class="toggle-row">
-      <div class="toggle-info">
-        {{ t('chatui_export_quick_save_label', default='Quick Direct Save (1-Click)') }}
-        <div class="toggle-sub">{{ t('chatui_export_quick_save_desc', default='When enabled, Save/Export immediately uses the default format and options below instead of opening the options modal.') }}</div>
+    <!-- ═══ PANE 1: APPEARANCE & WELCOME ═══════════════════════════════════ -->
+    <div class="hh-pane is-active" data-hh-pane="appearance">
+      <div class="card">
+        <div class="card-title"><i class="fas fa-desktop" style="margin-right:8px; color:var(--accent);"></i> Welcome Screen &amp; Indicator</div>
+        <p class="muted" style="font-size:12.5px; margin-bottom:16px;">
+          Configure how Hecos-Home greets you on a new session and how AI replies animate while streaming.
+        </p>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="chatui-welcome-mode">Welcome Mode</label>
+            <select id="chatui-welcome-mode">
+              <option value="classic" {% if _wui_wmode == 'classic' %}selected{% endif %}>Classic (Only Chips &amp; System Logo)</option>
+              <option value="avatar" {% if _wui_wmode == 'avatar' %}selected{% endif %}>Avatar (Only 3D Flipping Card)</option>
+              <option value="hybrid" {% if _wui_wmode not in ('classic', 'avatar') %}selected{% endif %}>Hybrid (Chips first, flips to Avatar on click/typing)</option>
+            </select>
+            <div id="chatui-welcome-mode-desc" style="font-size:12px; color:var(--muted); margin-top:6px;">
+              {% if _wui_wmode == 'classic' %}
+              <strong>Classic Mode:</strong> Always shows the System Logo and the "Capability Chips" carousel without switching to the 3D Avatar card.
+              {% elif _wui_wmode == 'avatar' %}
+              <strong>Avatar Mode:</strong> Skips the capability chips and displays only the 3D flipping Avatar card for the active Soul.
+              {% else %}
+              <strong>Hybrid Mode:</strong> Shows the "Capability Chips" on startup. When you click the input or conversation area, they fade out to reveal the 3D Avatar card.
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="chatui-cursor-style">{{ t('chatui_cursor_style_label', default='Typing / Waiting Indicator Style') }}</label>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <select id="chatui-cursor-style" style="flex:1;">
+                <option value="console" {% if _wui_cursor == 'console' %}selected{% endif %}>{{ t('chatui_cursor_style_console', default='Console — Blinking Terminal Bar') }}</option>
+                <option value="cli_squares" {% if _wui_cursor == 'cli_squares' %}selected{% endif %}>{{ t('chatui_cursor_style_cli_squares', default='CLI Grid — Spinning Mini Squares (Antigravity Style)') }}</option>
+                <option value="dots" {% if _wui_cursor == 'dots' %}selected{% endif %}>{{ t('chatui_cursor_style_dots', default='Messenger — Three Animated Dots') }}</option>
+              </select>
+              <div id="chatui-cursor-preview-box" title="Live preview" style="min-width:52px; height:38px; padding:0 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg3); display:flex; align-items:center; justify-content:center;">
+                <span id="chatui-cursor-preview" class="hecos-cursor-prev prev-{{ _wui_cursor }}"><i></i><i></i><i></i><i></i></span>
+              </div>
+            </div>
+            <div style="font-size:12px; color:var(--muted); margin-top:6px;">
+              {{ t('chatui_cursor_style_help', default='Indicator shown inside the AI reply bubble while waiting or streaming.') }}
+            </div>
+          </div>
+        </div>
       </div>
-      <label class="switch">
-        <input type="checkbox" id="wui-export-quick-save" {% if _wui_exp_quick %}checked{% endif %}>
-        <span class="slider"></span>
-      </label>
+
+      <div class="card">
+        <div class="card-title"><i class="fas fa-sparkles" style="margin-right:8px; color:var(--accent);"></i> New Capabilities Highlight</div>
+        <p class="muted" style="font-size:12.5px; margin-bottom:14px;">
+          When you install new modules (like Media Player or Document Maker), their chips can be placed at the front of the welcome carousel.
+        </p>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            Show new capabilities on the first page
+            <div class="toggle-sub">Automatically highlights freshly installed modules in the welcome carousel.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="wui-dcc-new-first" {% if _wui_new_first %}checked{% endif %}>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="field" style="margin-top:14px; max-width:340px;">
+          <label for="wui-dcc-highlight-hours">Highlight Duration</label>
+          <select id="wui-dcc-highlight-hours">
+            <option value="1" {% if _wui_hours == 1 %}selected{% endif %}>1 Hour</option>
+            <option value="24" {% if _wui_hours == 24 %}selected{% endif %}>24 Hours (1 Day)</option>
+            <option value="72" {% if _wui_hours not in (1, 24, 168, 720) %}selected{% endif %}>72 Hours (3 Days)</option>
+            <option value="168" {% if _wui_hours == 168 %}selected{% endif %}>168 Hours (1 Week)</option>
+            <option value="720" {% if _wui_hours == 720 %}selected{% endif %}>720 Hours (1 Month)</option>
+          </select>
+          <div style="font-size:12px; color:var(--muted); margin-top:5px;">
+            How long a newly installed module stays marked as "New" before blending into the normal rotation.
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:6px;">
+          <div class="card-title" style="margin:0;"><i class="fas fa-grip-lines" style="margin-right:8px; color:var(--accent);"></i> Top Bar Status Pills</div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-secondary btn-sm"
+                    onclick="window.HecosHomePanel && window.HecosHomePanel.setAllTopbarPills(true)"
+                    title="Show all status pills in the Hecos-Home top bar">
+              Show All
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm"
+                    onclick="window.HecosHomePanel && window.HecosHomePanel.setAllTopbarPills(false)"
+                    title="Hide all status pills for a cleaner top bar">
+              Hide All
+            </button>
+          </div>
+        </div>
+        <p class="muted" style="font-size:12.5px; margin-bottom:14px;">
+          Choose which status indicators appear on the left side of the Hecos-Home top bar. Changes apply immediately in open tabs. (The Incognito badge remains visible during private sessions.)
+        </p>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            Server Status Pill
+            <div class="toggle-sub">Compact green/red Hecos server reachability indicator.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="wui-tb-pill-server" {% if _wui_tb_server %}checked{% endif %}>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            AI Backend Status Pill
+            <div class="toggle-sub">Compact indicator for the active local or cloud AI backend.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="wui-tb-pill-backend" {% if _wui_tb_backend %}checked{% endif %}>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            Tools Mode Pill
+            <div class="toggle-sub">Displays <em>Tools: ON</em>, <em>Direct</em>, or <em>OFF</em> for the active preset.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="wui-tb-pill-tools" {% if _wui_tb_tools %}checked{% endif %}>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            Companion Status Pill
+            <div class="toggle-sub">Displays <em>Companion: ON</em>, <em>DND</em>, or Night Mode status when enabled.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="wui-tb-pill-companion" {% if _wui_tb_companion %}checked{% endif %}>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            Vision Status Pill
+            <div class="toggle-sub">Displays <em>Vision: ON</em> / <em>OFF</em> state in the top bar.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="wui-tb-pill-vision" {% if _wui_tb_vision %}checked{% endif %}>
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
     </div>
 
-    <div class="toggle-row">
-      <div class="toggle-info">
-        {{ t('chatui_export_include_meta_label', default='Include timestamps & model metadata by default') }}
+    <!-- ═══ PANE 2: CONTROLS & UI AUDIO ════════════════════════════════════ -->
+    <div class="hh-pane" data-hh-pane="controls">
+      <div class="card">
+        <div class="card-title"><i class="fas fa-sliders" style="margin-right:8px; color:var(--accent);"></i> Quick Controls &amp; Tactile Audio</div>
+        <p class="muted" style="font-size:12.5px; margin-bottom:14px;">
+          Preferences stored locally for this browser and synced live with Hecos-Home (docked, floating, and pop-out remote).
+        </p>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            Quick Controls Audio Feedback
+            <div class="toggle-sub">Plays instant synthesized confirmation tones when pressing MIC, TTS, Vision, Night, DND, or Panic Stop. Synced with the mute icon in Quick Controls.</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <button type="button" class="btn btn-secondary btn-sm"
+                    onclick="window.HecosHomePanel && window.HecosHomePanel.testQcSfx()"
+                    title="Preview confirmation tone">
+              <i class="fas fa-play"></i> Test
+            </button>
+            <label class="switch">
+              <input type="checkbox" id="hh-qc-sfx-toggle" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            Open Quick Controls Floating by Default
+            <div class="toggle-sub">Automatically detaches Quick Controls into a draggable floating remote when opening Hecos-Home on desktop.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="hh-qc-float-default">
+            <span class="slider"></span>
+          </label>
+        </div>
       </div>
-      <label class="switch">
-        <input type="checkbox" id="wui-export-include-meta" {% if _wui_exp_meta %}checked{% endif %}>
-        <span class="slider"></span>
-      </label>
+
+      <div class="card">
+        <div class="card-title"><i class="fas fa-compass" style="margin-right:8px; color:var(--accent);"></i> Related Hecos-Home Settings</div>
+        <p class="muted" style="font-size:12.5px; margin-bottom:10px;">
+          Jump directly to companion panels that control audio, privacy, shortcuts, and standalone widgets.
+        </p>
+        <div class="hh-shortcuts-row">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="if(typeof showTab==='function') showTab('voice'); else if(typeof showPanel==='function') showPanel('voice');">
+            <i class="fas fa-microphone"></i> Voice &amp; STT
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="if(typeof showTab==='function') showTab('privacy'); else if(typeof showPanel==='function') showPanel('privacy');">
+            <i class="fas fa-shield-halved"></i> Privacy &amp; Incognito
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="if(typeof showTab==='function') showTab('shortcuts'); else if(typeof showPanel==='function') showPanel('shortcuts');">
+            <i class="fas fa-keyboard"></i> Shortcuts
+          </button>
+          <a href="/control-room" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="text-decoration:none;">
+            <i class="fas fa-th-large"></i> Control Room
+          </a>
+        </div>
+      </div>
     </div>
 
-    <div class="toggle-row">
-      <div class="toggle-info">
-        {{ t('chatui_export_include_trace_label', default='Include Agent Trace & search tools summary by default') }}
+    <!-- ═══ PANE 3: CONVERSATIONS & EXPORT ═════════════════════════════════ -->
+    <div class="hh-pane" data-hh-pane="conversations">
+      <div class="card">
+        <div class="card-title">
+          <i class="fas fa-file-export" style="margin-right:8px; color:var(--accent);"></i>
+          {{ t('chatui_export_card_title', default='Chat Export & Save Defaults') }}
+        </div>
+        <p class="muted" style="font-size:12.5px; margin-bottom:16px;">
+          {{ t('chatui_export_card_desc', default='Configure default formats and buttons for saving individual responses/posts and exporting full conversations.') }}
+        </p>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="wui-export-default-format">
+              {{ t('chatui_export_default_fmt_label', default='Default Export Format') }}
+            </label>
+            <select id="wui-export-default-format" class="config-input">
+              <option value="md" {% if _wui_exp_fmt == 'md' %}selected{% endif %}>Markdown (.md)</option>
+              <option value="html" {% if _wui_exp_fmt == 'html' %}selected{% endif %}>Printable HTML Report (.html)</option>
+              <option value="txt" {% if _wui_exp_fmt == 'txt' %}selected{% endif %}>Plain Text (.txt)</option>
+              <option value="json" {% if _wui_exp_fmt == 'json' %}selected{% endif %}>Structured JSON (.json)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="wui-export-default-dir">
+              {{ t('chatui_export_default_dir_label', default='Default Save Folder (Optional)') }}
+            </label>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input type="text" id="wui-export-default-dir" class="config-input" value="{{ _wui_exp_dir }}"
+                     placeholder="{{ t('chatui_export_default_dir_ph', default='Leave empty to remember last folder automatically...') }}"
+                     style="flex:1;">
+              <button type="button" class="btn btn-secondary" style="height:40px; flex-shrink:0;"
+                      onclick="if(window.HecosFilePicker){ HecosFilePicker.open({ title:'Select Default Export Folder', mode:'dir', initialPath: document.getElementById('wui-export-default-dir').value || undefined, onSelect: p => { const el = document.getElementById('wui-export-default-dir'); el.value = p; el.dispatchEvent(new Event('change', { bubbles: true })); } }); }"
+                      title="Browse Folder">
+                <i class="fas fa-folder-open"></i>
+              </button>
+            </div>
+            <div class="field-help">
+              {{ t('chatui_export_default_dir_help', default="Initial directory proposed by Hecos's native OS Save dialog.") }}
+            </div>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            {{ t('chatui_show_msg_save_label', default='Show Save Button on Messages') }}
+            <div class="toggle-sub">{{ t('chatui_show_msg_save_desc', default='Displays the inline Save action next to Copy in each message bar.') }}</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="wui-show-msg-save-btn" {% if _wui_save_btn %}checked{% endif %}>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            {{ t('chatui_export_quick_save_label', default='Quick Direct Save (1-Click)') }}
+            <div class="toggle-sub">{{ t('chatui_export_quick_save_desc', default='When enabled, Save/Export immediately uses the default format and options below instead of opening the options modal.') }}</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="wui-export-quick-save" {% if _wui_exp_quick %}checked{% endif %}>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            {{ t('chatui_export_include_meta_label', default='Include timestamps & model metadata by default') }}
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="wui-export-include-meta" {% if _wui_exp_meta %}checked{% endif %}>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            {{ t('chatui_export_include_trace_label', default='Include Agent Trace & search tools summary by default') }}
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="wui-export-include-trace" {% if _wui_exp_trace %}checked{% endif %}>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            {{ t('chatui_export_include_thinking_label', default='Include internal reasoning (<think>) by default') }}
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="wui-export-include-thinking" {% if _wui_exp_think %}checked{% endif %}>
+            <span class="slider"></span>
+          </label>
+        </div>
       </div>
-      <label class="switch">
-        <input type="checkbox" id="wui-export-include-trace" {% if _wui_exp_trace %}checked{% endif %}>
-        <span class="slider"></span>
-      </label>
     </div>
 
-    <div class="toggle-row">
-      <div class="toggle-info">
-        {{ t('chatui_export_include_thinking_label', default='Include internal reasoning (<think>) by default') }}
-      </div>
-      <label class="switch">
-        <input type="checkbox" id="wui-export-include-thinking" {% if _wui_exp_think %}checked{% endif %}>
-        <span class="slider"></span>
-      </label>
-    </div>
   </div>
 
+  <script src="/static/js/quick_controls/qc_sfx.js?v={{ version }}&t=20261231_sfx1"></script>
+  <script src="/static/js/config_home_panel.js?v={{ version }}&t=20261231_hh3"></script>
 </div>

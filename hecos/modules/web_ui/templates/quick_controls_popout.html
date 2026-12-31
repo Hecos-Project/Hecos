@@ -130,9 +130,14 @@
 <body>
   <div class="qc-top">
     <div class="qc-brand"><span class="qc-dot"></span> HECOS QUICK CONTROLS</div>
-    <button type="button" class="qc-btn" style="padding:3px 8px; flex-direction:row; font-size:10px;" onclick="refreshAll()" title="Sync live state">
-      <i class="fas fa-sync" style="font-size:10px;"></i>
-    </button>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button type="button" id="qc-sfx-popout-btn" class="qc-btn" style="padding:3px 8px; flex-direction:row; font-size:10px;" onclick="window.qcToggleSfx && window.qcToggleSfx(event)" title="Quick Controls audio feedback: ON — Click to mute" aria-pressed="true">
+        <i class="fas fa-volume-high" style="font-size:10px;"></i>
+      </button>
+      <button type="button" class="qc-btn" style="padding:3px 8px; flex-direction:row; font-size:10px;" onclick="refreshAll()" title="Sync live state">
+        <i class="fas fa-sync" style="font-size:10px;"></i>
+      </button>
+    </div>
   </div>
 
   <div>
@@ -170,6 +175,7 @@
 
   <div class="qc-foot" id="r-status">Synced with Hecos Core · Right-click NIGHT to reset Auto</div>
 
+<script src="/static/js/quick_controls/qc_sfx.js?v={{ version }}&t=20261231_sfx1"></script>
 <script>
   const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('hecos_quick_controls') : null;
   let state = {

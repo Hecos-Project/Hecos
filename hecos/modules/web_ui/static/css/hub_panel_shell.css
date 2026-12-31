@@ -1,0 +1,286 @@
+/* hub_panel_shell.css
+ * Centralized Central Hub panel design system (Option 1 — clean single-accent elegance).
+ * Loaded once in _core_head.html and shared across Hecos-Home, System, Privacy,
+ * Logs, Executor, Web Server, Shortcuts, and future modernized Hub panels.
+ */
+
+.hh-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ── Hero Card ─────────────────────────────────────────────────────────────── */
+.hh-hero-card {
+  padding: 18px 20px;
+}
+
+.hh-hero-card.is-primary {
+  border-color: rgba(var(--accent-rgb, 34, 211, 238), 0.38);
+  background: linear-gradient(
+    135deg,
+    rgba(var(--accent-rgb, 34, 211, 238), 0.075) 0%,
+    var(--card, var(--bg2)) 58%
+  );
+}
+
+.hh-hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.hh-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.hh-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  color: var(--accent);
+  background: rgba(var(--accent-rgb, 34, 211, 238), 0.1);
+  border: 1px solid rgba(var(--accent-rgb, 34, 211, 238), 0.28);
+  flex-shrink: 0;
+}
+
+.hh-hero-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.15em;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.hh-hero-sub {
+  font-size: 0.84em;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.hh-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hh-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+  background: rgba(var(--accent-rgb, 34, 211, 238), 0.1);
+  border: 1px solid rgba(var(--accent-rgb, 34, 211, 238), 0.3);
+  white-space: nowrap;
+}
+
+/* ── Centralized Hero KPI Summary Strip (shared across all Hub panels) ──────
+ * Single source of truth for: Hecos-Home (.hh-*), Proactive Companion (.cmp-*),
+ * Ecosystem Awareness (.aw-*), Local ONNX Models (.onnx-*), Visual Perception
+ * (.vc-*), and System Diagnostics (config_help.html).
+ */
+.hh-stats-grid,
+.cmp-stats-grid,
+.aw-stats-grid,
+.onnx-summary-grid,
+.vc-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.vc-stats-grid,
+.hh-stats-grid.is-standalone {
+  margin-top: 0;
+  margin-bottom: 14px;
+  padding-top: 0;
+  border-top: none;
+}
+
+@media (max-width: 780px) {
+  .hh-stats-grid,
+  .cmp-stats-grid,
+  .aw-stats-grid,
+  .onnx-summary-grid,
+  .vc-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.hh-stat-tile,
+.cmp-stat-tile,
+.aw-stat-tile,
+.onnx-stat-tile,
+.vc-stat-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--bg3, rgba(255, 255, 255, 0.025));
+  border: 1px solid var(--border);
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.hh-stat-val,
+.cmp-stat-val,
+.aw-stat-val,
+.onnx-stat-value,
+.vc-stat-val {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text);
+  letter-spacing: 0.02em;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hh-stat-val.is-accent,
+.aw-stat-val {
+  color: var(--accent);
+}
+
+.hh-stat-val.is-muted {
+  color: var(--muted);
+}
+
+.cmp-stat-val.is-split {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 6px;
+  flex-wrap: wrap;
+  white-space: normal;
+}
+
+.cmp-stat-subwin {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.hh-stat-lbl,
+.cmp-stat-lbl,
+.aw-stat-lbl,
+.onnx-stat-label,
+.vc-stat-lbl {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* ── Sub-tabs Navigation ───────────────────────────────────────────────────── */
+.hh-subtabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--bg2, rgba(255, 255, 255, 0.02));
+  border: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.hh-subtab {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 7px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.hh-subtab:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.hh-subtab.is-active {
+  color: var(--accent);
+  background: rgba(var(--accent-rgb, 34, 211, 238), 0.1);
+  border-color: rgba(var(--accent-rgb, 34, 211, 238), 0.3);
+}
+
+.hh-pane {
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hh-pane.is-active {
+  display: flex;
+}
+
+/* ── Quick Link Chips Row (clean neutral buttons) ──────────────────────────── */
+.hh-shortcuts-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+/* ── Cursor Live Preview (clean single accent) ─────────────────────────────── */
+.hecos-cursor-prev.prev-console { display:inline-block; width:10px; height:16px; background:var(--accent); border-radius:2px; animation:hecosPrevBlink .6s step-end infinite; }
+.hecos-cursor-prev.prev-console > i { display:none; }
+@keyframes hecosPrevBlink { 0%,100%{opacity:1;} 50%{opacity:0;} }
+.hecos-cursor-prev.prev-cli_squares { display:inline-grid; grid-template-columns:repeat(2,5px); grid-template-rows:repeat(2,5px); gap:2px; animation:hecosPrevGridSpin 2.4s linear infinite; }
+.hecos-cursor-prev.prev-cli_squares > i { display:block; width:5px; height:5px; border-radius:1.5px; background:var(--accent); animation:hecosPrevSqPulse 1.1s ease-in-out infinite; }
+.hecos-cursor-prev.prev-cli_squares > i:nth-child(1) { animation-delay:0s; }
+.hecos-cursor-prev.prev-cli_squares > i:nth-child(2) { animation-delay:.18s; }
+.hecos-cursor-prev.prev-cli_squares > i:nth-child(4) { animation-delay:.36s; }
+.hecos-cursor-prev.prev-cli_squares > i:nth-child(3) { animation-delay:.54s; }
+@keyframes hecosPrevGridSpin { 0%{transform:rotate(0deg);} 100%{transform:rotate(360deg);} }
+@keyframes hecosPrevSqPulse { 0%,100%{opacity:.28;transform:scale(.75);} 50%{opacity:1;transform:scale(1.08);} }
+.hecos-cursor-prev.prev-dots { display:inline-flex; align-items:center; gap:4px; }
+.hecos-cursor-prev.prev-dots > i { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--accent); animation:hecosPrevDot 1.25s ease-in-out infinite; }
+.hecos-cursor-prev.prev-dots > i:nth-child(1) { animation-delay:0s; }
+.hecos-cursor-prev.prev-dots > i:nth-child(2) { animation-delay:.18s; }
+.hecos-cursor-prev.prev-dots > i:nth-child(3) { animation-delay:.36s; }
+.hecos-cursor-prev.prev-dots > i:nth-child(4) { display:none; }
+@keyframes hecosPrevDot { 0%,60%,100%{opacity:.32;transform:translateY(0) scale(.85);} 30%{opacity:1;transform:translateY(-3px) scale(1.1);} }

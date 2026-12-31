@@ -1,5 +1,16 @@
 <!-- PAYLOAD VIEWER PANEL -->
 <div id="tab-payload" class="panel">
+  <div class="card hh-hero-card" style="margin-bottom:14px;">
+    <div class="hh-hero-row">
+      <div class="hh-hero-left">
+        <div class="hh-icon-box"><i class="fas fa-layer-group" aria-hidden="true"></i></div>
+        <div>
+          <div class="hh-hero-title">Context &amp; Token Payload Inspector <span class="hh-pill">DIAGNOSTICS</span></div>
+          <div class="hh-hero-sub">{{ t('webui_payload_desc') }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
   <div class="card">
     <div class="card-title">Context & Token Payload Inspector</div>
     <p style="color: var(--muted); font-size: 13px; margin-bottom: 15px;">
@@ -28,7 +39,7 @@
         </div>
       </div>
       <div>
-        <button type="button" class="btn btn-secondary" onclick="loadPayloadData()"><i class="fas fa-sync"></i> {{ t('webui_payload_btn_refresh') }}</button>
+        <button type="button" id="pl-refresh-btn" class="btn btn-secondary" onclick="loadPayloadData(this)"><i class="fas fa-sync"></i> {{ t('webui_payload_btn_refresh') }}</button>
       </div>
     </div>
 
@@ -77,10 +88,15 @@
 </div>
 
 <script>
-async function loadPayloadData() {
-  const btn = event ? event.target : null;
-  const oldText = btn ? btn.textContent : '';
-  if (btn) { btn.textContent = window.t ? window.t('webui_conf_msg_loading') : "Loading..."; btn.disabled = true; }
+async function loadPayloadData(triggerBtn) {
+  const btn = (triggerBtn && triggerBtn.nodeType === 1 && triggerBtn.tagName === 'BUTTON')
+    ? triggerBtn
+    : document.getElementById('pl-refresh-btn');
+  const oldHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.textContent = window.t ? window.t('webui_conf_msg_loading') : "Loading...";
+    btn.disabled = true;
+  }
   
   try {
     const res = await fetch('/api/system/payload');
@@ -150,7 +166,7 @@ async function loadPayloadData() {
     console.error("Payload fetch error:", err);
     document.getElementById('pl-preview').textContent = "Connection error to Hecos: " + err.message;
   } finally {
-    if (btn) { btn.textContent = oldText; btn.disabled = false; }
+    if (btn) { btn.innerHTML = oldHtml; btn.disabled = false; }
   }
 }
 

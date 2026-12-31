@@ -122,6 +122,11 @@ function broadcastChatUiConfig(opts = {}) {
     const newFirstEl = document.getElementById('wui-dcc-new-first');
     const hoursEl = document.getElementById('wui-dcc-highlight-hours');
     const msgSaveEl = document.getElementById('wui-show-msg-save-btn');
+    const tbServerEl = document.getElementById('wui-tb-pill-server');
+    const tbBackendEl = document.getElementById('wui-tb-pill-backend');
+    const tbToolsEl = document.getElementById('wui-tb-pill-tools');
+    const tbCompanionEl = document.getElementById('wui-tb-pill-companion');
+    const tbVisionEl = document.getElementById('wui-tb-pill-vision');
     const expFmtEl = document.getElementById('wui-export-default-format');
     const expQuickEl = document.getElementById('wui-export-quick-save');
     const expMetaEl = document.getElementById('wui-export-include-meta');
@@ -134,6 +139,11 @@ function broadcastChatUiConfig(opts = {}) {
     const dccNewFirst = opts.dcc_new_first ?? (newFirstEl ? newFirstEl.checked : (wui.dcc_new_first ?? true));
     const dccHours = opts.dcc_new_highlight_hours ?? (hoursEl ? (parseInt(hoursEl.value, 10) || 72) : (parseInt(wui.dcc_new_highlight_hours, 10) || 72));
     const showMsgSaveBtn = opts.chatui_show_msg_save_btn ?? (msgSaveEl ? msgSaveEl.checked : (wui.chatui_show_msg_save_btn ?? true));
+    const showTbServerPill = opts.chatui_show_topbar_server_pill ?? (tbServerEl ? tbServerEl.checked : (wui.chatui_show_topbar_server_pill ?? true));
+    const showTbBackendPill = opts.chatui_show_topbar_backend_pill ?? (tbBackendEl ? tbBackendEl.checked : (wui.chatui_show_topbar_backend_pill ?? true));
+    const showTbToolsPill = opts.chatui_show_topbar_tools_pill ?? (tbToolsEl ? tbToolsEl.checked : (wui.chatui_show_topbar_tools_pill ?? true));
+    const showTbCompanionPill = opts.chatui_show_topbar_companion_pill ?? (tbCompanionEl ? tbCompanionEl.checked : (wui.chatui_show_topbar_companion_pill ?? true));
+    const showTbVisionPill = opts.chatui_show_topbar_vision_pill ?? (tbVisionEl ? tbVisionEl.checked : (wui.chatui_show_topbar_vision_pill ?? true));
     const exportDefaultFormat = opts.chatui_export_default_format ?? (expFmtEl ? expFmtEl.value : (wui.chatui_export_default_format || 'md'));
     const exportQuickSave = opts.chatui_export_quick_save ?? (expQuickEl ? expQuickEl.checked : (wui.chatui_export_quick_save ?? false));
     const exportIncludeMeta = opts.chatui_export_include_meta ?? (expMetaEl ? expMetaEl.checked : (wui.chatui_export_include_meta ?? true));
@@ -150,6 +160,11 @@ function broadcastChatUiConfig(opts = {}) {
         dcc_new_first: dccNewFirst,
         dcc_new_highlight_hours: dccHours,
         chatui_show_msg_save_btn: showMsgSaveBtn,
+        chatui_show_topbar_server_pill: showTbServerPill,
+        chatui_show_topbar_backend_pill: showTbBackendPill,
+        chatui_show_topbar_tools_pill: showTbToolsPill,
+        chatui_show_topbar_companion_pill: showTbCompanionPill,
+        chatui_show_topbar_vision_pill: showTbVisionPill,
         chatui_export_default_format: exportDefaultFormat,
         chatui_export_quick_save: exportQuickSave,
         chatui_export_include_meta: exportIncludeMeta,
@@ -165,6 +180,11 @@ function broadcastChatUiConfig(opts = {}) {
         dcc_new_first: dccNewFirst,
         dcc_new_highlight_hours: dccHours,
         chatui_show_msg_save_btn: showMsgSaveBtn,
+        chatui_show_topbar_server_pill: showTbServerPill,
+        chatui_show_topbar_backend_pill: showTbBackendPill,
+        chatui_show_topbar_tools_pill: showTbToolsPill,
+        chatui_show_topbar_companion_pill: showTbCompanionPill,
+        chatui_show_topbar_vision_pill: showTbVisionPill,
         chatui_export_default_format: exportDefaultFormat,
         chatui_export_quick_save: exportQuickSave,
         chatui_export_include_meta: exportIncludeMeta,
@@ -228,6 +248,11 @@ document.addEventListener('change', (e) => {
         'wui-dcc-new-first',
         'wui-dcc-highlight-hours',
         'wui-show-msg-save-btn',
+        'wui-tb-pill-server',
+        'wui-tb-pill-backend',
+        'wui-tb-pill-tools',
+        'wui-tb-pill-companion',
+        'wui-tb-pill-vision',
         'wui-export-default-format',
         'wui-export-quick-save',
         'wui-export-include-meta',
@@ -259,6 +284,11 @@ document.addEventListener('change', (e) => {
                             dcc_new_first: snap.dcc_new_first,
                             dcc_new_highlight_hours: snap.dcc_new_highlight_hours,
                             chatui_show_msg_save_btn: snap.chatui_show_msg_save_btn,
+                            chatui_show_topbar_server_pill: snap.chatui_show_topbar_server_pill,
+                            chatui_show_topbar_backend_pill: snap.chatui_show_topbar_backend_pill,
+                            chatui_show_topbar_tools_pill: snap.chatui_show_topbar_tools_pill,
+                            chatui_show_topbar_companion_pill: snap.chatui_show_topbar_companion_pill,
+                            chatui_show_topbar_vision_pill: snap.chatui_show_topbar_vision_pill,
                             chatui_export_default_format: snap.chatui_export_default_format,
                             chatui_export_quick_save: snap.chatui_export_quick_save,
                             chatui_export_include_meta: snap.chatui_export_include_meta,

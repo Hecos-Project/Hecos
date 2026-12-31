@@ -407,29 +407,50 @@ function toggleAllCategories(expanded) {
     renderConfigHub();
 }
 
+function _syncHubStickyTop() {
+    const header = document.querySelector('header');
+    let topOffset = 76;
+    if (header) {
+        const hdrH = Math.ceil(header.getBoundingClientRect().height);
+        if (hdrH > 0) topOffset = Math.max(76, hdrH + 16);
+    }
+    document.documentElement.style.setProperty('--hub-sticky-top', `${topOffset}px`);
+    return topOffset;
+}
+window._syncHubStickyTop = _syncHubStickyTop;
+
+function _initHubStickyObserver() {
+    _syncHubStickyTop();
+    const header = document.querySelector('header');
+    if (header && typeof ResizeObserver !== 'undefined' && !window._hubHdrResizeObs) {
+        window._hubHdrResizeObs = new ResizeObserver(() => _syncHubStickyTop());
+        window._hubHdrResizeObs.observe(header);
+    }
+    window.addEventListener('resize', _syncHubStickyTop);
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _initHubStickyObserver, { once: true });
+} else {
+    _initHubStickyObserver();
+}
+
 function _scrollPanelAlignedToRail(panel) {
     if (!panel) return;
     const doAlign = (behavior) => {
         if (!panel.classList.contains('active')) return;
+        const targetOffset = _syncHubStickyTop();
         const rail = document.getElementById('hub-sidebar-rail');
-        const header = document.querySelector('header');
-        // Match the sticky sidebar rail top (76px desktop), falling back to header height + 16px
-        let targetOffset = 76;
-        if (rail) {
-            const railTop = parseFloat(window.getComputedStyle(rail).top);
-            if (!isNaN(railTop) && railTop > 0) targetOffset = railTop;
-        }
-        if (header) {
-            const hdrBottom = header.getBoundingClientRect().height + 16;
-            if (hdrBottom > targetOffset) targetOffset = hdrBottom;
-        }
+        const railTop = rail ? Math.round(rail.getBoundingClientRect().top) : targetOffset;
+        // Align panel top flush with whichever sits lower: the sticky rail or the header clearance
+        const alignY = Math.max(targetOffset, railTop > 0 && railTop <= targetOffset + 24 ? railTop : targetOffset);
         const rect = panel.getBoundingClientRect();
-        const destY = Math.max(0, window.pageYOffset + rect.top - targetOffset);
+        const destY = Math.max(0, Math.round(window.pageYOffset + rect.top - alignY));
         window.scrollTo({ top: destY, behavior });
     };
-    requestAnimationFrame(() => doAlign('smooth'));
-    // Re-align once if a lazy panel's stylesheet/sub-layout shifts height right after mount
+    requestAnimationFrame(() => doAlign('auto'));
+    // Re-align after lazy panel CSS/sub-layout finishes settling
     setTimeout(() => doAlign('auto'), 180);
+    setTimeout(() => doAlign('auto'), 420);
 }
 
 function _exitWelcomeIfActive() {

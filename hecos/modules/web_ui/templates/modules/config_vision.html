@@ -303,7 +303,7 @@
                             <select id="vision-local-model" class="config-input" style="flex:1;">
                                 <!-- Dynamically populated by populateVisionUI via _populateVisionSelect -->
                             </select>
-                            <button type="button" class="btn btn-secondary" onclick="refreshModels()"
+                            <button type="button" class="btn btn-secondary" onclick="refreshModels(this)"
                                 title="Sync local models from Ollama daemon">
                                 <i class="fas fa-sync"></i> Sync
                             </button>
@@ -330,7 +330,7 @@
                             <select id="vision-cloud-model" class="config-input" style="flex:1;">
                                 <!-- Dynamically populated by populateVisionUI via _populateVisionSelect -->
                             </select>
-                            <button type="button" class="btn btn-secondary" onclick="refreshModels()"
+                            <button type="button" class="btn btn-secondary" onclick="refreshModels(this)"
                                 title="Sync cloud models">
                                 <i class="fas fa-sync"></i> Sync
                             </button>
@@ -424,7 +424,7 @@
 
     <!-- 4 & 5 & 6. Shared Vision Core Scripts (legacy mount anchor preserved hidden for compatibility) -->
     <div id="vision-core-mount" style="display:none;" aria-hidden="true"></div>
-    <link rel="stylesheet" href="/ext/vision_core/static/css/vision_core.css?v=20261230_nvr1">
+    <link rel="stylesheet" href="/ext/vision_core/static/css/vision_core.css?v=20261231_uni1">
     <script src="/ext/vision_core/static/js/vision_hub_cameras.js?v=20261216_vp3"></script>
     <script src="/ext/vision_core/static/js/vision_hub_zones.js?v=20261216_vp3"></script>
     <script src="/ext/vision_core/static/js/vision_hub_recording.js?v=20261216_vp3"></script>

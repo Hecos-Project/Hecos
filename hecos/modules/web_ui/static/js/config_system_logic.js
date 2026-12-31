@@ -53,6 +53,11 @@ function populateSystemUI() {
     setCheck('wui-dcc-new-first', webUiPlug.dcc_new_first ?? true);
     setVal('wui-dcc-highlight-hours', webUiPlug.dcc_new_highlight_hours || 72);
     setCheck('wui-show-msg-save-btn', webUiPlug.chatui_show_msg_save_btn ?? true);
+    setCheck('wui-tb-pill-server', webUiPlug.chatui_show_topbar_server_pill ?? true);
+    setCheck('wui-tb-pill-backend', webUiPlug.chatui_show_topbar_backend_pill ?? true);
+    setCheck('wui-tb-pill-tools', webUiPlug.chatui_show_topbar_tools_pill ?? true);
+    setCheck('wui-tb-pill-companion', webUiPlug.chatui_show_topbar_companion_pill ?? true);
+    setCheck('wui-tb-pill-vision', webUiPlug.chatui_show_topbar_vision_pill ?? true);
     setVal('wui-export-default-format', webUiPlug.chatui_export_default_format || 'md');
     setCheck('wui-export-quick-save', webUiPlug.chatui_export_quick_save ?? false);
     setCheck('wui-export-include-meta', webUiPlug.chatui_export_include_meta ?? true);
@@ -173,6 +178,11 @@ function buildSystemPayload() {
                 dcc_new_first: getC('wui-dcc-new-first', wui.dcc_new_first ?? true),
                 dcc_new_highlight_hours: parseInt(getV('wui-dcc-highlight-hours', wui.dcc_new_highlight_hours || 72)),
                 chatui_show_msg_save_btn: getC('wui-show-msg-save-btn', wui.chatui_show_msg_save_btn ?? true),
+                chatui_show_topbar_server_pill: getC('wui-tb-pill-server', wui.chatui_show_topbar_server_pill ?? true),
+                chatui_show_topbar_backend_pill: getC('wui-tb-pill-backend', wui.chatui_show_topbar_backend_pill ?? true),
+                chatui_show_topbar_tools_pill: getC('wui-tb-pill-tools', wui.chatui_show_topbar_tools_pill ?? true),
+                chatui_show_topbar_companion_pill: getC('wui-tb-pill-companion', wui.chatui_show_topbar_companion_pill ?? true),
+                chatui_show_topbar_vision_pill: getC('wui-tb-pill-vision', wui.chatui_show_topbar_vision_pill ?? true),
                 chatui_export_default_format: getV('wui-export-default-format', wui.chatui_export_default_format || 'md'),
                 chatui_export_quick_save: getC('wui-export-quick-save', wui.chatui_export_quick_save ?? false),
                 chatui_export_include_meta: getC('wui-export-include-meta', wui.chatui_export_include_meta ?? true),
@@ -237,9 +247,9 @@ async function clearMemoryHistory() {
   });
 }
 
-async function refreshModels() {
-  const btn = event ? event.target : null;
-  const oldTxt = btn ? btn.textContent : '';
+async function refreshModels(triggerBtn) {
+  const btn = (triggerBtn && triggerBtn.nodeType === 1 && triggerBtn.tagName === 'BUTTON') ? triggerBtn : null;
+  const oldHtml = btn ? btn.innerHTML : '';
   if (btn) { btn.textContent = '...'; btn.disabled = true; }
   try {
     const res  = await fetch('/api/models/refresh', {method:'POST'});
@@ -281,7 +291,7 @@ async function refreshModels() {
   } catch(e) {
     alert("Refresh failed: " + e);
   } finally {
-    if (btn) { btn.textContent = oldTxt; btn.disabled = false; }
+    if (btn) { btn.innerHTML = oldHtml; btn.disabled = false; }
   }
 }
 

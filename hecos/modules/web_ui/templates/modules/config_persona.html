@@ -4,6 +4,17 @@
 <!-- PERSONA / SOUL PANEL -->
 <link rel="stylesheet" href="/static/css/config_persona.css?v={{ version }}&t=20261222_avsz2">
 <div id="tab-ia" class="panel" data-search="intelligence persona avatar personality soul instructions custom ai">
+  <div class="card hh-hero-card" style="margin-bottom:14px;">
+    <div class="hh-hero-row">
+      <div class="hh-hero-left">
+        <div class="hh-icon-box"><i class="fas fa-masks-theater" aria-hidden="true"></i></div>
+        <div>
+          <div class="hh-hero-title">{{ t('webui_conf_persona_ai_title') }} {{ ia_tip('Sets the default AI Soul identity (character, tone, avatar, and media library) used across Hecos when no Global Preset overrides it. Technically stored as YAML persona profiles inside hecos/personas/.', 'Hecos System Soul') }} <span class="hh-pill">GLOBAL DEFAULTS</span></div>
+          <div class="hh-hero-sub">Default AI Soul profile, avatar, personality traits, and behavioral directives.</div>
+        </div>
+      </div>
+    </div>
+  </div>
   <div class="card">
     <div class="card-title" style="display:flex; align-items:center;">
       {{ t('webui_conf_persona_ai_title') }}

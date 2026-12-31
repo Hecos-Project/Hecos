@@ -240,42 +240,13 @@
     gap: 0;
 }
 
-.vc-stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 10px;
-    margin: 0 0 14px 0;
-}
-
-.vc-stat-tile {
-    background: var(--bg3);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px 13px;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-
-.vc-stat-val {
-    font-size: 13.5px;
-    font-weight: 700;
-    color: var(--text, #eef2ff);
-}
-
+/* KPI stat grid/tile/val/lbl centralized in /static/css/hub_panel_shell.css.
+   Keep only Vision-specific semantic color tokens here. */
 .vc-stat-val.is-ok { color: var(--green, #2ecc71); }
 .vc-stat-val.is-warn { color: var(--yellow, #f59e0b); }
 .vc-stat-val.is-err { color: var(--red, #ef4444); }
 .vc-stat-val.is-safe { color: var(--accent, #38bdf8); }
 .vc-stat-val.is-inactive { color: var(--muted, #94a3b8); }
-
-.vc-stat-lbl {
-    font-size: 10.5px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-    color: var(--muted, #94a3b8);
-}
 
 .vc-grid-2 {
     display: grid;

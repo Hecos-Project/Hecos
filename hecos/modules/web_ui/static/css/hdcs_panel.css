@@ -22,17 +22,17 @@
 }
 
 #tab-hdcs .hdcs-icon-box {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-  background: linear-gradient(135deg, var(--accent, #6c8cff), #7c3aed);
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: rgba(var(--accent-rgb, 34, 211, 238), 0.1);
+  border: 1px solid rgba(var(--accent-rgb, 34, 211, 238), 0.28);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: #fff;
-  font-size: 16px;
-  box-shadow: 0 4px 16px rgba(var(--accent-rgb, 108, 140, 255), 0.28);
+  color: var(--accent);
+  font-size: 18px;
 }
 
 #tab-hdcs .hdcs-stats-row {

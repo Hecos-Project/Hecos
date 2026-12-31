@@ -17,6 +17,15 @@
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
 }
 
+.cmp-card.is-primary {
+    border-color: rgba(var(--accent-rgb, 34, 211, 238), 0.38);
+    background: linear-gradient(
+        135deg,
+        rgba(var(--accent-rgb, 34, 211, 238), 0.075) 0%,
+        var(--card, rgba(20, 26, 42, 0.78)) 58%
+    );
+}
+
 .cmp-header-row {
     display: flex;
     align-items: center;
@@ -35,14 +44,14 @@
 .cmp-icon-box {
     width: 44px;
     height: 44px;
-    border-radius: 12px;
+    border-radius: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.25rem;
-    background: rgba(0, 210, 190, 0.14);
-    border: 1px solid rgba(0, 210, 190, 0.42);
-    color: var(--accent, #00e5ff);
+    font-size: 19px;
+    background: rgba(var(--accent-rgb, 34, 211, 238), 0.1);
+    border: 1px solid rgba(var(--accent-rgb, 34, 211, 238), 0.28);
+    color: var(--accent);
     flex-shrink: 0;
 }
 
@@ -53,48 +62,8 @@
     flex-wrap: wrap;
 }
 
-.cmp-stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 10px;
-    margin-top: 16px;
-}
-
-.cmp-stat-tile {
-    background: rgba(0, 0, 0, 0.22);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 10px;
-    padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-
-.cmp-stat-val {
-    font-size: 1.02rem;
-    font-weight: 700;
-    color: var(--text, #eef2ff);
-    white-space: nowrap;
-}
-
-.cmp-stat-val.is-split {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 6px;
-}
-
-.cmp-stat-subwin {
-    font-size: 0.68rem;
-    font-weight: 500;
-    color: var(--muted, #94a3b8);
-    letter-spacing: 0.1px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-width: 0;
-}
-
+/* KPI stat grid/tile/val/lbl layout centralized in /static/css/hub_panel_shell.css.
+   Keep only Companion-specific semantic color tokens here. */
 .cmp-stat-val.is-ok { color: #2ecc71; }
 .cmp-stat-val.is-warn { color: #f59e0b; }
 .cmp-stat-val.is-err { color: #ef4444; }
@@ -121,13 +90,6 @@
     background: rgba(99, 102, 241, 0.22);
     border: 1px solid rgba(129, 140, 248, 0.48);
     vertical-align: middle;
-}
-
-.cmp-stat-lbl {
-    font-size: 0.74rem;
-    color: var(--muted, #94a3b8);
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
 }
 
 .cmp-sec-title {

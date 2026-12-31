@@ -167,7 +167,58 @@
         order: 9999 !important;
         flex-shrink: 0;
       }
+      /* User-configurable topbar status pill visibility (Hecos-Home panel) */
+      body.tb-hide-server-pill #tb-server-pill,
+      body.tb-hide-backend-pill #tb-backend-pill,
+      body.tb-hide-tools-pill #tb-tool-mode-chip,
+      body.tb-hide-companion-pill #tb-companion-pill,
+      body.tb-hide-vision-pill #tb-vision-pill {
+        display: none !important;
+      }
     </style>
+    {% set _tb_wui = (zconfig.get('plugins', {}).get('WEB_UI', {}) if zconfig else {}) %}
+    <script>
+      (function () {
+        const PILL_MAP = [
+          ['chatui_show_topbar_server_pill',    'tb-hide-server-pill'],
+          ['chatui_show_topbar_backend_pill',   'tb-hide-backend-pill'],
+          ['chatui_show_topbar_tools_pill',     'tb-hide-tools-pill'],
+          ['chatui_show_topbar_companion_pill', 'tb-hide-companion-pill'],
+          ['chatui_show_topbar_vision_pill',    'tb-hide-vision-pill'],
+        ];
+        window.applyTopbarPillsVisibility = function (cfg) {
+          if (!cfg || typeof cfg !== 'object' || !document.body) return;
+          for (const [key, cls] of PILL_MAP) {
+            if (Object.prototype.hasOwnProperty.call(cfg, key)) {
+              document.body.classList.toggle(cls, cfg[key] === false);
+            }
+          }
+        };
+        window.applyTopbarPillsVisibility({
+          chatui_show_topbar_server_pill:    {{ 'false' if _tb_wui.get('chatui_show_topbar_server_pill', True) == False else 'true' }},
+          chatui_show_topbar_backend_pill:   {{ 'false' if _tb_wui.get('chatui_show_topbar_backend_pill', True) == False else 'true' }},
+          chatui_show_topbar_tools_pill:     {{ 'false' if _tb_wui.get('chatui_show_topbar_tools_pill', True) == False else 'true' }},
+          chatui_show_topbar_companion_pill: {{ 'false' if _tb_wui.get('chatui_show_topbar_companion_pill', True) == False else 'true' }},
+          chatui_show_topbar_vision_pill:    {{ 'false' if _tb_wui.get('chatui_show_topbar_vision_pill', True) == False else 'true' }},
+        });
+        try {
+          if (typeof BroadcastChannel !== 'undefined') {
+            const _tbCh = new BroadcastChannel('hecos_chat_ui');
+            _tbCh.onmessage = (e) => {
+              const d = e && e.data;
+              if (d && d.type === 'chat_ui_config_updated') window.applyTopbarPillsVisibility(d);
+            };
+          }
+          window.addEventListener('storage', (e) => {
+            if (!e || e.key !== 'hecos_chat_ui_sync' || !e.newValue) return;
+            try {
+              const d = JSON.parse(e.newValue);
+              if (d && d.type === 'chat_ui_config_updated') window.applyTopbarPillsVisibility(d);
+            } catch (_) {}
+          });
+        } catch (_) {}
+      })();
+    </script>
   </div>
   <div class="topbar-chips" style="flex-wrap: wrap;">
     <div id="topbar-audio-origin-pill" class="topbar-audio-origin-pill" style="display:none;" role="status" aria-live="polite"></div>

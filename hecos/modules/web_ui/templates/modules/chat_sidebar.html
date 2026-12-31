@@ -99,7 +99,10 @@
     <div class="sidebar-card-title clickable" onclick="toggleAudioCollapse()" style="cursor:pointer; display:flex; align-items:center; gap:6px;">
       <span><i class="fas fa-sliders"></i> QUICK CONTROLS</span>
       <span class="qc-title-actions">
-        <button type="button" class="qc-head-icon-btn desktop-only" id="qc-float-btn" onclick="window.qcToggleFloating && window.qcToggleFloating(event)" title="Detach as floating draggable remote inside Chat">
+        <button type="button" class="qc-head-icon-btn" id="qc-sfx-btn" onclick="window.qcToggleSfx && window.qcToggleSfx(event)" title="Quick Controls audio feedback: ON — Click to mute" aria-pressed="true">
+          <i class="fas fa-volume-high"></i>
+        </button>
+        <button type="button" class="qc-head-icon-btn desktop-only" id="qc-float-btn" onclick="window.qcToggleFloating && window.qcToggleFloating(event)" title="Detach as floating draggable remote inside Hecos-Home">
           <i class="fas fa-up-down-left-right"></i>
         </button>
         <button type="button" class="qc-head-icon-btn desktop-only" id="qc-popout-btn" onclick="window.qcOpenPopout && window.qcOpenPopout(event)" title="Pop out to standalone window (for another monitor)">

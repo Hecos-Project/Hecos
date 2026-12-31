@@ -31,7 +31,7 @@
     "hub_mod_shortcuts": "Atajos de Teclado",
     "hub_mod_hpm_settings": "Gestor de Módulos",
     "hub_mod_presenter": "Presentador",
-    "hub_mod_chat_ui": "Interfaz de Chat",
+    "hub_mod_chat_ui": "Hecos-Home",
     "hub_mod_backend": "Servidor de IA",
     "hub_mod_llm": "Claves del Máster en Derecho",
     "hub_mod_keymanager": "Administrador de claves",
@@ -101,5 +101,5 @@
     "hub_desc_privacy": "Configura los modos de privacidad (Normal e Incógnito), retención de historial y limpieza de datos.",
     "hub_desc_hpm_settings": "Configura repositorios del Module Manager, fuentes de la Store, reinicios y diagnósticos de paquetes.",
     "hub_desc_presenter": "Configura el motor Presenter para comentarios de voz en vivo, anuncios y guía de Playbooks.",
-    "hub_desc_chat_ui": "Personaliza el diseño del Chat, visualización de mensajes, barra lateral y preferencias visuales."
+    "hub_desc_chat_ui": "Configura el diseño de Hecos-Home, la barra lateral, la pantalla inicial, el chat, la exportación y las preferencias visuales."
 }
