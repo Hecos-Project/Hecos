@@ -111,6 +111,7 @@ class AudioPerceptionService:
         self._backend_error_ts: float = 0.0
         self._last_offline_notify_ts: float = 0.0
         self._last_sound_event_ts: Dict[str, float] = {}
+        self._last_yamnet_emit_ts: Dict[tuple[str, str], float] = {}
 
     def record_tts_text(self, text: str) -> None:
         """Record spoken TTS text into the RAM ring buffer for semantic self-echo filtering."""
@@ -286,6 +287,76 @@ class AudioPerceptionService:
             logger.debug(f"[AUDIO:PERCEPTION] sound event emit error: {exc}")
             return False
 
+    def _maybe_classify_sound(
+        self,
+        audio_data: Any,
+        cfg: Dict[str, Any],
+        *,
+        source_id: str,
+        source_label: str,
+    ) -> Optional[Dict[str, Any]]:
+        """Run optional local CPU YAMNet AudioSet classification when yamnet_enabled=True."""
+        if not bool(cfg.get("yamnet_enabled", False)):
+            return None
+        try:
+            from hecos.core.audio.perception.yamnet_classifier import classify_pcm, is_yamnet_present
+            if not is_yamnet_present():
+                return None
+            if hasattr(audio_data, "get_raw_data"):
+                raw_pcm = audio_data.get_raw_data(convert_rate=16000, convert_width=2)
+                res = classify_pcm(raw_pcm, sample_rate=16000, top_k=5, min_score=0.14)
+            else:
+                res = classify_pcm(audio_data, sample_rate=16000, top_k=5, min_score=0.14)
+            if not res.get("ok") or not res.get("detections"):
+                return None
+            dets = res["detections"]
+            top = dets[0]
+            top_lbl = str(top["label"])
+            top_sc = float(top["score"])
+            if top_lbl.lower() == "silence" or top_sc < 0.22:
+                return None
+            dog_keywords = ("dog", "bark", "yip", "howl", "bow-wow", "whimper", "growling")
+            is_dog_bark = any(
+                any(kw in str(d.get("label") or "").lower() for kw in dog_keywords) and float(d.get("score") or 0.0) >= 0.18
+                for d in dets[:4]
+            )
+            cat_hint = "dog_bark" if is_dog_bark else ""
+            emit_key = (str(source_id or "local:default"), cat_hint or top_lbl.lower())
+            now = time.monotonic()
+            with self._lock:
+                prev_ts = self._last_yamnet_emit_ts.get(emit_key)
+                if prev_ts is not None and (now - prev_ts) < 5.0:
+                    return res
+                self._last_yamnet_emit_ts[emit_key] = now
+            from hecos.core.onnx_registry.telemetry import emit_presenter, log_onnx
+            payload = {
+                "source_id": str(source_id or "local:default"),
+                "source_label": str(source_label or source_id or "Local Mic"),
+                "label": top_lbl,
+                "score": round(top_sc, 3),
+                "category_hint": cat_hint,
+                "top_sounds": [{"label": d["label"], "score": d["score"]} for d in dets[:3]],
+                "inference_ms": res.get("inference_ms", 0.0),
+            }
+            event_bus.emit(
+                "audio.sound.classified",
+                payload,
+                source="AUDIO_YAMNET",
+                severity="info",
+                offline_safe=True,
+            )
+            log_onnx("info", f"[yamnet_audio] Sound classified: '{top_lbl}' ({top_sc:.2f}, hint={cat_hint or '-'}, {res.get('inference_ms')}ms)")
+            if cat_hint or top_sc >= 0.45:
+                emit_presenter(
+                    "audio_sound_classified",
+                    f"YAMNet heard: {top_lbl} ({int(round(top_sc * 100))}%){' [DOG BARK]' if is_dog_bark else ''}",
+                    persist=False,
+                )
+            return res
+        except Exception as exc:
+            logger.debug(f"[AUDIO:YAMNET] classification skipped: {exc}")
+            return None
+
     def evaluate_raw_audio(
         self,
         audio_data: Any,
@@ -311,6 +382,8 @@ class AudioPerceptionService:
         )
         if not _is_incognito_active():
             self._maybe_emit_sound_event(ac, cfg, source_id=source_id, source_label=source_label)
+            if ac.get("kind") != "silence":
+                self._maybe_classify_sound(audio_data, cfg, source_id=source_id, source_label=source_label)
         if not ac["should_transcribe"]:
             dec = "context_only" if ac["kind"] == "ambient_steady" else "ignore"
             self._record_event(

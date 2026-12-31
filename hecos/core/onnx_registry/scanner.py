@@ -34,6 +34,9 @@ def load_catalog() -> Dict[str, Any]:
 
 
 def resolve_model_path(entry: Dict[str, Any]) -> str:
+    ext = str(entry.get("external_abs_path") or "").strip()
+    if ext:
+        return os.path.abspath(ext)
     rel = str(entry.get("local_rel_path") or "").replace("/", os.sep)
     abs_path = os.path.abspath(os.path.join(_REPO_ROOT, rel))
     # Strict containment check inside hecos/data/models
@@ -104,6 +107,8 @@ def scan_entry(entry: Dict[str, Any], sidecar_state: Dict[str, Any]) -> Dict[str
         "sha256_short": sha256[:12] if sha256 else "",
         "license": entry.get("license", ""),
         "integration_status": entry.get("integration_status", "staged"),
+        "origin": entry.get("origin", "official"),
+        "is_external_link": bool(entry.get("external_abs_path")),
         "used_by": entry.get("used_by", ""),
         "classes_info": entry.get("classes_info", ""),
         "official_url": entry.get("official_url", ""),
@@ -117,8 +122,28 @@ def scan_entry(entry: Dict[str, Any], sidecar_state: Dict[str, Any]) -> Dict[str
     }
 
 
+def list_all_entries() -> List[Dict[str, Any]]:
+    """Return merged catalog entries: official + user-added + auto-discovered on disk."""
+    from .user_models import discover_untracked_models, load_user_models
+
+    cat = load_catalog()
+    official = [dict(e, origin="official") for e in (cat.get("models") or [])]
+    user_entries = load_user_models()
+    merged = official + user_entries
+
+    known_paths = set()
+    for e in merged:
+        try:
+            known_paths.add(resolve_model_path(e))
+        except Exception:
+            pass
+
+    discovered = discover_untracked_models(known_paths)
+    return merged + discovered
+
+
 def list_catalog_models(sidecar_state: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     cat = load_catalog()
-    models = [scan_entry(entry, sidecar_state) for entry in (cat.get("models") or [])]
+    models = [scan_entry(entry, sidecar_state) for entry in list_all_entries()]
     registries = list(cat.get("official_registries") or [])
     return models, registries

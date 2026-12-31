@@ -201,16 +201,22 @@ class OllamaLifecycleManager:
         stop_server_processes(self._server_proc)
 
     def on_application_exit(self, config: Optional[dict] = None) -> None:
-        """Cleanup hook executed on application exit to unload VRAM and stop Ollama if configured."""
+        """Cleanup hook executed on application exit. Only stops Ollama when auto-managed by Hecos."""
         ollama_cfg = (config or {}).get("backend", {}).get("ollama", {}) or {}
-        auto_stop = ollama_cfg.get("auto_stop_server", True)
+        auto_start = bool(ollama_cfg.get("auto_start_server", False))
+        auto_stop = bool(ollama_cfg.get("auto_stop_server", False))
         ollama_url = ollama_cfg.get("url", "http://localhost:11434")
+
+        if not auto_start:
+            logger.info("[OllamaLifecycle] Manual mode (auto_start_server=False) — leaving Ollama running.")
+            return
 
         if not auto_stop:
             logger.info("[OllamaLifecycle] auto_stop_server=False — leaving Ollama server running.")
             return
 
-        if not self._started_by_us and not is_ollama_running(ollama_url, timeout=2):
+        if not self._started_by_us:
+            logger.info("[OllamaLifecycle] Ollama was not started by Hecos — leaving external server running.")
             reap_orphan_ollama_runners()
             return
 

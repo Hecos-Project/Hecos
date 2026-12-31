@@ -378,7 +378,13 @@ if __name__ == "__main__":
             pass
         try:
             from hecos.core.llm.ollama_lifecycle import OllamaLifecycleManager
-            OllamaLifecycleManager.get_instance().stop_server()
+            _cfg = {}
+            try:
+                from hecos.app.config import ConfigManager
+                _cfg = ConfigManager().config or {}
+            except Exception:
+                pass
+            OllamaLifecycleManager.get_instance().on_application_exit(_cfg)
         except Exception:
             pass
         instance_lock.release_lock(lock_name)

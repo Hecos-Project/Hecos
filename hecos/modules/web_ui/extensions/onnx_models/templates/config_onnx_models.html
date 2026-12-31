@@ -1,6 +1,6 @@
 <!-- HECOS LOCAL ONNX MODELS & SENSORS — CENTRAL HUB PANEL (Isolated Extension) -->
 <div id="tab-onnx_models" class="panel">
-  <link rel="stylesheet" href="/ext/onnx_models/static/css/onnx_models.css?v=5">
+  <link rel="stylesheet" href="/ext/onnx_models/static/css/onnx_models.css?v=7">
 
   <div class="onnx-reg-wrap">
 
@@ -20,6 +20,9 @@
         </div>
 
         <div class="onnx-header-controls">
+          <button type="button" class="btn btn-sm" id="onnx-add-toggle-btn" onclick="window.toggleOnnxAddDrawer()">
+            <i class="fas fa-plus"></i> Add Model
+          </button>
           <button type="button" class="btn btn-sm" onclick="window.loadOnnxModels()">
             <i class="fas fa-sync-alt"></i> Refresh
           </button>
@@ -51,6 +54,59 @@
           <span class="onnx-stat-label">Disk Used</span>
         </div>
       </div>
+
+      <div class="onnx-deps-strip" id="onnx-deps-strip" title="Active Python runtime dependencies for ONNX audio &amp; vision sensors">
+        <span style="color:var(--muted);font-size:11px;">Checking Python runtime dependencies…</span>
+      </div>
+    </div>
+
+    <!-- ═══ ADD CUSTOM / LOCAL MODEL DRAWER ═══════════════════════════════ -->
+    <div class="onnx-card onnx-add-drawer" id="onnx-add-drawer" style="display:none;">
+      <div class="onnx-add-head">
+        <span style="font-weight:700;font-size:0.95em;"><i class="fas fa-plus-circle" style="color:var(--accent);margin-right:6px;"></i>Add Custom or Local ONNX Model</span>
+        <button type="button" class="btn btn-sm" onclick="window.toggleOnnxAddDrawer(false)"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="onnx-add-grid">
+        <div class="onnx-add-box">
+          <div class="onnx-add-box-title"><i class="fas fa-link"></i> From Direct URL (<code>.onnx</code>)</div>
+          <input type="text" id="onnx-url-name" class="form-control" placeholder="Model name (e.g. Custom YOLO Pets)">
+          <select id="onnx-url-cat" class="form-control">
+            <option value="custom">Category: Custom</option>
+            <option value="vision">Category: Vision</option>
+            <option value="audio">Category: Audio</option>
+            <option value="safety">Category: Safety</option>
+          </select>
+          <input type="url" id="onnx-url-input" class="form-control" placeholder="https://.../model.onnx">
+          <input type="text" id="onnx-url-task" class="form-control" placeholder="Optional task/notes (e.g. Animal detection)">
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="button" class="btn btn-sm btn-primary" onclick="window.submitOnnxUrlModel()"><i class="fas fa-download"></i> Add &amp; Download</button>
+          </div>
+        </div>
+        <div class="onnx-add-box">
+          <div class="onnx-add-box-title"><i class="fas fa-folder-open"></i> From Local Computer (<code>.onnx</code>)</div>
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="onnx-local-path" class="form-control" style="flex:1;" placeholder="C:\path\to\model.onnx">
+            <button type="button" class="btn btn-sm" onclick="window.browseOnnxLocalFile()"><i class="fas fa-folder"></i> Browse</button>
+          </div>
+          <input type="text" id="onnx-local-name" class="form-control" placeholder="Display name (optional)">
+          <select id="onnx-local-cat" class="form-control">
+            <option value="custom">Category: Custom</option>
+            <option value="vision">Category: Vision</option>
+            <option value="audio">Category: Audio</option>
+            <option value="safety">Category: Safety</option>
+          </select>
+          <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);cursor:pointer;">
+            <input type="checkbox" id="onnx-local-copy" checked>
+            Copy into <code>hecos/data/models/custom/</code> (uncheck to link read-only)
+          </label>
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="button" class="btn btn-sm btn-primary" onclick="window.submitOnnxLocalImport()"><i class="fas fa-check"></i> Import &amp; Verify</button>
+          </div>
+        </div>
+      </div>
+      <div class="onnx-add-hint">
+        Tip: any <code>.onnx</code> file placed manually inside <code>hecos/data/models/</code> is automatically discovered on <strong>Refresh</strong>.
+      </div>
     </div>
 
     <!-- ═══ CATALOG & CATEGORY FILTERS ════════════════════════════════════ -->
@@ -61,6 +117,7 @@
           <button type="button" class="type-filter-chip" onclick="window.setOnnxCategoryFilter('vision', this)"><i class="fas fa-eye"></i> Vision</button>
           <button type="button" class="type-filter-chip" onclick="window.setOnnxCategoryFilter('audio', this)"><i class="fas fa-wave-square"></i> Audio</button>
           <button type="button" class="type-filter-chip" onclick="window.setOnnxCategoryFilter('safety', this)"><i class="fas fa-shield-alt"></i> Safety</button>
+          <button type="button" class="type-filter-chip" onclick="window.setOnnxCategoryFilter('custom', this)"><i class="fas fa-puzzle-piece"></i> Custom</button>
         </div>
         <div class="onnx-action-group">
           <button type="button" class="btn btn-sm" id="onnx-enable-all-btn" onclick="window.onnxToggleAll(true)" title="Enable all integrated ONNX models (audio.yaml &amp; vision.yaml)">
@@ -87,5 +144,5 @@
 
   </div>
 
-  <script src="/ext/onnx_models/static/js/onnx_models.js?v=4"></script>
+  <script src="/ext/onnx_models/static/js/onnx_models.js?v=6"></script>
 </div>

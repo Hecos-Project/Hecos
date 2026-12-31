@@ -366,11 +366,12 @@ class ProactiveVoiceDispatcher:
         dry_run: bool = False,
         session_id: str = "",
         persona_name: str = "",
+        force_speak: bool = False,
     ) -> tuple[str, bool]:
         """Synthesize speech ONCE and route playback. Returns (audio_url, auto_play_browser)."""
         if dry_run or not text:
             return "", False
-        if not is_global_voice_enabled():
+        if not force_speak and not is_global_voice_enabled():
             logger.info("[PROACTIVE:VOICE] TTS skipped: global Voice Output (voice_status) is OFF.")
             return "", False
 

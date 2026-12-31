@@ -111,15 +111,22 @@ class ProactiveOutbox:
 
         # 1. Voice synthesis & playback routing (use clean spoken_text without raw Markdown cards)
         # Global sidebar/system Voice Output master toggle (`voice_status`) always takes precedence,
-        # matching normal chat behavior identically.
+        # matching normal chat behavior identically, unless the caller explicitly sets `force_speak=True`.
         tts_text = (composed.spoken_text or composed.text or "").strip()
         target_sid = _resolve_active_session_id() or ""
+        force_speak = bool((event.get("payload") or {}).get("force_speak", False))
         if "voice_tts" in channels and not is_global_voice_enabled():
-            logger.info(
-                f"[PROACTIVE:OUTBOX] Skipping voice_tts for '{decision.event_type}': "
-                "global Voice Output (voice_status) is OFF."
-            )
-            channels = [ch for ch in channels if ch != "voice_tts"]
+            if force_speak:
+                logger.info(
+                    f"[PROACTIVE:OUTBOX] Bypassing global Voice Output (voice_status) OFF for "
+                    f"'{decision.event_type}' (force_speak=True)."
+                )
+            else:
+                logger.info(
+                    f"[PROACTIVE:OUTBOX] Skipping voice_tts for '{decision.event_type}': "
+                    "global Voice Output (voice_status) is OFF."
+                )
+                channels = [ch for ch in channels if ch != "voice_tts"]
         if "voice_tts" in channels and tts_text:
             audio_url, auto_play_browser = self._voice.synthesize_and_route(
                 tts_text,
@@ -129,6 +136,7 @@ class ProactiveOutbox:
                 dry_run=dry_run,
                 session_id=target_sid,
                 persona_name=composed.persona_name,
+                force_speak=force_speak,
             )
             if audio_url or dry_run:
                 delivered_channels.append("voice_tts")
@@ -195,6 +203,7 @@ class ProactiveOutbox:
             "channels": channels,
             "audio_url": audio_url,
             "auto_play_browser": auto_play_browser,
+            "force_speak": bool(force_speak),
             "quiet_hours_muted": quiet_muted,
             "quiet_hours_window": quiet_win,
             "model_info": rich_model_info,

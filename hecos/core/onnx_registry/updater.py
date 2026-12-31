@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from .scanner import get_models_root, load_catalog, scan_entry
+from .telemetry import emit_presenter, log_onnx
 
 _STATE_FILE = os.path.join(get_models_root(), "onnx_registry_state.json")
 _state_lock = threading.RLock()
@@ -124,6 +125,12 @@ def check_all_updates(timeout_sec: float = 7.0) -> Dict[str, Any]:
         results.append(scan_entry(entry, state))
 
     save_state(state)
+    log_onnx(
+        "info",
+        f"Upstream update check finished: {updates_found} update(s) available, {offline_count} offline/unreachable.",
+    )
+    if updates_found > 0:
+        emit_presenter("onnx_updates_available", f"ONNX update check: {updates_found} model update(s) available.", persist=True)
     return {
         "ok": True,
         "checked_at": now_iso,

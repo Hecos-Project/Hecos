@@ -134,6 +134,18 @@ class VisionCoreService(_VisionFaceIdentityMixin):
         tripwires = list(getattr(getattr(cfg, "camera_hub", None), "tripwires", None) or [])
         has_tw_obj = any(bool(getattr(tw, "enabled", True) and getattr(tw, "watch_objects", True)) for tw in tripwires)
         has_tw_motion = any(bool(getattr(tw, "enabled", True) and getattr(tw, "watch_motion", True)) for tw in tripwires)
+        try:
+            from hecos.core.vision_core.scene.pose_detector import is_pose_model_present
+            pose_ready = is_pose_model_present()
+        except Exception:
+            pose_ready = False
+        need_pose = bool(
+            cfg.enabled
+            and cfg.optical_privacy.shutter_open
+            and pose_ready
+            and hud_cfg
+            and getattr(hud_cfg, "show_pose_skeleton", False)
+        )
         need_obj = bool(
             cfg.enabled
             and cfg.optical_privacy.shutter_open
@@ -150,7 +162,7 @@ class VisionCoreService(_VisionFaceIdentityMixin):
                 or (hud_cfg and hud_cfg.enabled and hud_cfg.show_motion_regions and not should_run_live)
             )
         )
-        if need_obj or need_standalone_motion:
+        if need_obj or need_pose or need_standalone_motion:
             self._start_hud_tracker()
         else:
             self._stop_hud_tracker()

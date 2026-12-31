@@ -203,7 +203,8 @@
         const wantsToast = d.show_toast === true || channels.includes('webui_toast');
         const allowAudioHere = fromStartupHttp || isStartup || !d.is_interactive_test;
         const globalTtsEnabled = window.currentTTSOn !== false;
-        const canAutoplay = Boolean(globalTtsEnabled && d.audio_url && d.auto_play_browser !== false && allowAudioHere);
+        const allowForcedVoice = d.force_speak === true;
+        const canAutoplay = Boolean((globalTtsEnabled || allowForcedVoice) && d.audio_url && d.auto_play_browser !== false && allowAudioHere);
 
         if (!alreadyRendered && d.text) {
             if (wantsChat && typeof NS.renderCompanionChatBubble === 'function') {

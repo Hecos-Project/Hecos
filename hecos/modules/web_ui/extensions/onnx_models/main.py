@@ -10,12 +10,18 @@ from flask_login import login_required
 
 from hecos.core.logging import logger
 from hecos.core.onnx_registry import (
+    add_user_url_model,
     check_all_updates,
     download_model,
+    get_download_status,
     get_registry_payload,
+    import_local_model,
+    inspect_model_graph,
     remove_model,
+    remove_user_model,
     set_all_runtime,
     set_model_runtime,
+    start_download_async,
 )
 
 _EXT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -56,6 +62,15 @@ def init_routes(app, root_dir: str = None) -> None:
             logger.error(f"[Ext:ONNXModels] check-updates error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
 
+    @app.route("/api/ext/onnx_models/status", methods=["GET"])
+    @login_required
+    def api_onnx_models_status():
+        try:
+            return jsonify({"ok": True, "downloads": get_download_status()})
+        except Exception as exc:
+            logger.error(f"[Ext:ONNXModels] status error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
     @app.route("/api/ext/onnx_models/download", methods=["POST"])
     @login_required
     def api_onnx_models_download():
@@ -64,6 +79,8 @@ def init_routes(app, root_dir: str = None) -> None:
             model_id = str(body.get("model_id") or "").strip()
             if not model_id:
                 return jsonify({"ok": False, "error": "Missing model_id"}), 400
+            if body.get("async"):
+                return jsonify(start_download_async(model_id)), 202
             res = download_model(model_id)
             code = 200 if res.get("ok") else 500
             return jsonify(res), code
@@ -117,6 +134,74 @@ def init_routes(app, root_dir: str = None) -> None:
             return jsonify(payload)
         except Exception as exc:
             logger.error(f"[Ext:ONNXModels] toggle-all error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/onnx_models/custom/url", methods=["POST"])
+    @login_required
+    def api_onnx_models_custom_url():
+        try:
+            body = request.get_json(silent=True) or {}
+            res = add_user_url_model(
+                name=str(body.get("name") or ""),
+                url=str(body.get("url") or ""),
+                category=str(body.get("category") or "custom"),
+                task=str(body.get("task") or ""),
+                description=str(body.get("description") or ""),
+            )
+            if not res.get("ok"):
+                return jsonify(res), 400
+            if body.get("download_now", True):
+                dl = start_download_async(res["entry"]["id"])
+                res["job"] = dl.get("job")
+            return jsonify(res), 201
+        except Exception as exc:
+            logger.error(f"[Ext:ONNXModels] custom/url error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/onnx_models/custom/import", methods=["POST"])
+    @login_required
+    def api_onnx_models_custom_import():
+        try:
+            body = request.get_json(silent=True) or {}
+            res = import_local_model(
+                source_path=str(body.get("path") or ""),
+                name=str(body.get("name") or ""),
+                category=str(body.get("category") or "custom"),
+                task=str(body.get("task") or ""),
+                description=str(body.get("description") or ""),
+                copy_file=bool(body.get("copy_file", True)),
+            )
+            return jsonify(res), (201 if res.get("ok") else 400)
+        except Exception as exc:
+            logger.error(f"[Ext:ONNXModels] custom/import error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/onnx_models/custom/delete", methods=["POST"])
+    @login_required
+    def api_onnx_models_custom_delete():
+        try:
+            body = request.get_json(silent=True) or {}
+            model_id = str(body.get("model_id") or "").strip()
+            if not model_id:
+                return jsonify({"ok": False, "error": "Missing model_id"}), 400
+            res = remove_user_model(model_id, delete_file=bool(body.get("delete_file", True)))
+            return jsonify(res), (200 if res.get("ok") else 404)
+        except Exception as exc:
+            logger.error(f"[Ext:ONNXModels] custom/delete error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
+    @app.route("/api/ext/onnx_models/inspect", methods=["POST"])
+    @login_required
+    def api_onnx_models_inspect():
+        try:
+            body = request.get_json(silent=True) or {}
+            model_id = str(body.get("model_id") or "").strip()
+            if not model_id:
+                return jsonify({"ok": False, "error": "Missing model_id"}), 400
+            res = inspect_model_graph(model_id)
+            return jsonify(res), (200 if res.get("ok") else 400)
+        except Exception as exc:
+            logger.error(f"[Ext:ONNXModels] inspect error: {exc}")
             return jsonify({"ok": False, "error": str(exc)}), 500
 
     @app.route("/ext/onnx_models/static/<path:filename>", methods=["GET"])

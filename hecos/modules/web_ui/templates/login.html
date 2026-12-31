@@ -349,6 +349,9 @@
         {% endif %}
 
         <form method="POST" action="/login">
+            {% if next_url %}
+                <input type="hidden" name="next" value="{{ next_url }}">
+            {% endif %}
             <div class="input-group">
                 <label for="username">{{ t('auth_username_label', default='Identificativo') }}</label>
                 <div class="input-wrap">
@@ -395,7 +398,7 @@
         </div>
     </div>
 
-    <script src="/static/js/hecos_auth_guard.js?v=20261215_auth1"></script>
-    <script src="/ext/vision_core/static/js/vision_face_login.js?v=20261215_login1" defer></script>
+    <script src="/static/js/hecos_auth_guard.js?v=20261231_next1"></script>
+    <script src="/ext/vision_core/static/js/vision_face_login.js?v=20261231_next1" defer></script>
 </body>
 </html>

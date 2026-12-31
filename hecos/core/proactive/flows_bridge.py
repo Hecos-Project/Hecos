@@ -387,6 +387,11 @@ def flow_dict_to_event_and_rule(flow_dict: Dict[str, Any]) -> Tuple[Dict[str, An
     if tpl_txt and not tpls:
         tpls = {"en": tpl_txt, "it": tpl_txt, "es": tpl_txt}
 
+    _trig_obj = flow_dict.get("trigger") if isinstance(flow_dict.get("trigger"), dict) else {}
+    _eff_cd = int(
+        comp["cooldown_sec"] if comp.get("cooldown_sec") is not None
+        else (_trig_obj.get("cooldown_sec") if _trig_obj.get("cooldown_sec") is not None else 300)
+    )
     ev_dict = {
         "id": topic,
         "category": str(comp.get("category") or "other"),
@@ -404,13 +409,13 @@ def flow_dict_to_event_and_rule(flow_dict: Dict[str, Any]) -> Tuple[Dict[str, An
         "llm_directive": str(comp.get("llm_directive") or ""),
         "templates": tpls,
         "default_enabled": bool(flow_dict.get("enabled", True)),
-        "default_cooldown_sec": int(comp.get("cooldown_sec", 300)),
+        "default_cooldown_sec": _eff_cd,
         "default_channels": channels,
     }
     rule_dict = {
         "enabled": bool(flow_dict.get("enabled", True)),
         "severity": sev,
-        "cooldown_sec": int(comp.get("cooldown_sec", 300)),
+        "cooldown_sec": _eff_cd,
         "channels": channels,
         "precision_mode": (ann_params or {}).get("precision_mode") or comp.get("precision_mode"),
         "style_mode": comp.get("style_mode"),

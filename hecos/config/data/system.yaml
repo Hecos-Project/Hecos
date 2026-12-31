@@ -61,7 +61,7 @@ backend:
     enable_thinking: null
     binary_path: C:\Users\melon\AppData\Local\Programs\Ollama\ollama.exe
     auto_start_server: false
-    auto_stop_server: true
+    auto_stop_server: false
     warmup_model: true
     warmup_keep_alive: 120m
     adaptive_ctx: false

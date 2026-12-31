@@ -10,10 +10,35 @@ EVT_AUDIO_AMBIENT_REACTION = "audio.ambient.reaction"
 EVT_AUDIO_AMBIENT_ALERT = "audio.ambient.alert"
 EVT_AUDIO_TRANSCRIPT_HEARD = "audio.transcript.heard"
 EVT_AUDIO_SOUND_DETECTED = "audio.sound.detected"
+EVT_AUDIO_SOUND_CLASSIFIED = "audio.sound.classified"
 EVT_AUDIO_REC_STARTED = "audio.recording.started"
 EVT_AUDIO_REC_STOPPED = "audio.recording.stopped"
 
 AUDIO_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
+    EVT_AUDIO_SOUND_CLASSIFIED: {
+        "id": EVT_AUDIO_SOUND_CLASSIFIED,
+        "category": "audio",
+        "severity": "info",
+        "offline_safe": True,
+        "is_builtin": True,
+        "default_enabled": False,
+        "default_cooldown_sec": 6,
+        "default_channels": ["webui_toast", "presenter_feed"],
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "payload_fields": ["source_id", "source_label", "label", "score", "category_hint", "top_sounds", "inference_ms"],
+        "label_en": "Environmental Sound Classified (YAMNet ONNX)",
+        "label_it": "Suono Ambientale Classificato (YAMNet ONNX)",
+        "label_es": "Sonido Ambiental Clasificado (YAMNet ONNX)",
+        "description": "Emitted by the local CPU YAMNet AudioSet classifier (521 classes: Dog/Bark, Siren, Glass, Doorbell, Applause, Cough, etc.).",
+        "templates": {
+            "it": "Suono rilevato: {label} ({score}) su {source_label}.",
+            "en": "Sound detected: {label} ({score}) on {source_label}.",
+            "es": "Sonido detectado: {label} ({score}) en {source_label}.",
+        },
+    },
     EVT_AUDIO_SOUND_DETECTED: {
         "id": EVT_AUDIO_SOUND_DETECTED,
         "category": "audio",

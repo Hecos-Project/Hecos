@@ -164,30 +164,34 @@
             
             <div id="advanced-audio-panel" style="display: none; padding-top: 4px;">
                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
-                    <span style="font-size: 11px; color: var(--text); display:flex; align-items:center; gap:4px;"><i class="fas fa-volume-down" style="width:14px; color:var(--muted);"></i> Vol:</span>
-                    <div style="display:flex; align-items:center; gap: 8px;">
-                        <input type="range" id="global-volume-slider" min="0" max="100" value="100" style="width: 75px; accent-color: var(--accent); cursor: pointer;" oninput="updateGlobalVolume(this.value); document.getElementById('vol-pct').textContent = this.value + '%';">
-                        <span id="vol-pct" style="font-size:10px; font-family:var(--font-mono); color:var(--accent); width: 28px; text-align:right;">100%</span>
+                    <button type="button" id="adv-voice-mute-btn" onclick="toggleTTS()" title="Toggle Voice (TTS) output [F6]" style="background:none;border:none;padding:0;font-size:11px;color:var(--text);display:flex;align-items:center;gap:4px;cursor:pointer;">
+                        <i class="fas fa-volume-up" style="width:14px;color:var(--accent);"></i> <span>Voice:</span>
+                    </button>
+                    <div style="display:flex; align-items:center; gap: 6px;">
+                        <input type="range" id="global-volume-slider" min="0" max="100" value="100" style="width: 72px; accent-color: var(--accent); cursor: pointer;" oninput="updateGlobalVolume(this.value); document.getElementById('vol-pct').textContent = this.value + '%';">
+                        <span id="vol-pct" style="font-size:10px; font-family:var(--font-mono); color:var(--accent); width: 32px; text-align:right;">100%</span>
                     </div>
                 </div>
 
-                <div style="display: flex; align-items: center; justify-content: space-between;">
-                    <span style="font-size: 11px; color: var(--text); display:flex; align-items:center; gap:4px;"><i class="fas fa-microphone-alt" style="width:14px; color:var(--muted);"></i> Mic:</span>
-                    <div style="display:flex; align-items:center; gap: 8px;">
-                        <div style="width: 75px; height: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; position: relative;">
-                            <div id="mic-vu-meter" style="width: 0%; height: 100%; background: linear-gradient(90deg, var(--accent) 0%, #00ffcc 100%); transition: width 0.05s linear;"></div>
+                <div style="border-top:1px solid var(--border); padding-top:7px; display:flex; flex-direction:column; gap:7px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <span style="font-size: 10.5px; color: var(--muted); display:flex; align-items:center; gap:4px;"><i class="fas fa-microphone-alt" style="width:13px;"></i> Mic IN</span>
+                        <div style="display:flex; align-items:center; gap: 6px;">
+                            <div style="width: 72px; height: 5px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                                <div id="mic-vu-meter" style="width: 0%; height: 100%; background: linear-gradient(90deg, var(--accent) 0%, #00ffcc 100%); transition: width 0.05s linear;"></div>
+                            </div>
+                            <span id="mic-pct" style="font-size:10px; font-family:var(--font-mono); color:var(--accent); width: 32px; text-align:right; opacity:0.85;">0%</span>
                         </div>
-                        <span id="mic-pct" style="font-size:10px; font-family:var(--font-mono); color:var(--accent); width: 28px; text-align:right; opacity:0.8;">0%</span>
                     </div>
-                </div>
 
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px;">
-                    <span style="font-size: 11px; color: var(--text); display:flex; align-items:center; gap:4px;"><i class="fas fa-volume-up" style="width:14px; color:var(--muted);"></i> Out:</span>
-                    <div style="display:flex; align-items:center; gap: 8px;">
-                        <div style="width: 75px; height: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; position: relative;">
-                            <div id="out-vu-meter" style="width: 0%; height: 100%; background: linear-gradient(90deg, #ff00cc 0%, #3333ff 100%); transition: width 0.05s linear;"></div>
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <span style="font-size: 10.5px; color: var(--muted); display:flex; align-items:center; gap:4px;"><i class="fas fa-comment-dots" style="width:13px;"></i> Voice</span>
+                        <div style="display:flex; align-items:center; gap: 6px;">
+                            <div style="width: 72px; height: 5px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                                <div id="out-vu-meter" style="width: 0%; height: 100%; background: linear-gradient(90deg, #ff00cc 0%, #3333ff 100%); transition: width 0.05s linear;"></div>
+                            </div>
+                            <span id="out-pct" style="font-size:10px; font-family:var(--font-mono); color:var(--accent); width: 32px; text-align:right; opacity:0.85;">0%</span>
                         </div>
-                        <span id="out-pct" style="font-size:10px; font-family:var(--font-mono); color:var(--accent); width: 28px; text-align:right; opacity:0.8;">0%</span>
                     </div>
                 </div>
             </div>

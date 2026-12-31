@@ -41,6 +41,8 @@ class VisionMonitorHub:
         self._motion_regions: List[Dict[str, Any]] = []
         self._objects: List[Dict[str, Any]] = []
         self._objects_updated_ts: float = 0.0
+        self._poses: List[Dict[str, Any]] = []
+        self._poses_updated_ts: float = 0.0
         self._mask_active_zone_ids: List[str] = []
         self._mask_blocked_by_zone: Dict[str, int] = {}
         self._mask_updated_ts: float = 0.0
@@ -351,6 +353,45 @@ class VisionMonitorHub:
             self._seq += 1
             self._cond.notify_all()
 
+    def record_pose_detections(
+        self,
+        *,
+        camera_id: str,
+        poses: List[Dict[str, Any]],
+        frame_w: int = 1,
+        frame_h: int = 1,
+    ) -> None:
+        """Record latest YOLOv8n-Pose 17-keypoint skeletons for HUD overlay & telemetry."""
+        fw = float(max(1, frame_w))
+        fh = float(max(1, frame_h))
+        norm_poses: List[Dict[str, Any]] = []
+        for p in (poses or [])[:8]:
+            bb = p.get("bbox") or []
+            if len(bb) < 4:
+                continue
+            x1, y1, x2, y2 = bb[:4]
+            norm_kps = [
+                {
+                    "name": kp.get("name", ""),
+                    "nx": round(float(kp.get("x", 0)) / fw, 4),
+                    "ny": round(float(kp.get("y", 0)) / fh, 4),
+                    "conf": round(float(kp.get("conf", 0.0)), 3),
+                }
+                for kp in (p.get("keypoints") or [])
+            ]
+            norm_poses.append({
+                "camera_id": str(camera_id or ""),
+                "score": round(float(p.get("score") or 0.0), 3),
+                "posture": str(p.get("posture") or "upright"),
+                "norm_bbox": [round(x1 / fw, 4), round(y1 / fh, 4), round((x2 - x1) / fw, 4), round((y2 - y1) / fh, 4)],
+                "keypoints": norm_kps,
+            })
+        with self._lock:
+            self._poses = norm_poses
+            self._poses_updated_ts = time.time()
+            self._seq += 1
+            self._cond.notify_all()
+
     def record_vlm_start(
         self,
         *,
@@ -610,6 +651,8 @@ class VisionMonitorHub:
             active_motion_regions = list(self._motion_regions) if motion_fresh else []
             obj_fresh = (now_w - self._objects_updated_ts) <= 6.0
             active_objects = list(self._objects) if obj_fresh else []
+            pose_fresh = (now_w - self._poses_updated_ts) <= 6.0
+            active_poses = list(self._poses) if pose_fresh else []
             mask_fresh = (now_w - self._mask_updated_ts) <= 10.0
             mask_active_ids = list(self._mask_active_zone_ids) if mask_fresh else []
             mask_blocked = dict(self._mask_blocked_by_zone)
@@ -634,6 +677,7 @@ class VisionMonitorHub:
                 "phantom_faces": active_phantoms,
                 "motion_regions": active_motion_regions,
                 "objects": active_objects,
+                "poses": active_poses,
                 "mask_stats": {
                     "active_zone_ids": mask_active_ids,
                     "blocked_by_zone": mask_blocked,

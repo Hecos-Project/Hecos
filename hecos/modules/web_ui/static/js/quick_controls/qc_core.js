@@ -93,6 +93,22 @@
                 ? 'Automations & Flows are FROZEN — Click or press Esc×2 to unfreeze and resume'
                 : 'PANIC STOP: cut ALL audio (TTS + alarms + SFX), kill all Flows, and freeze automations until resumed  [Esc×2]';
         }
+
+        syncVoiceMuteUI();
+    }
+
+    function syncVoiceMuteUI() {
+        const ttsBtn = document.getElementById('tts-btn');
+        const ttsOn = ttsBtn ? !ttsBtn.classList.contains('off') : (window.currentTTSOn !== false);
+        const advBtn = document.getElementById('adv-voice-mute-btn');
+        if (advBtn) {
+            const ico = advBtn.querySelector('i');
+            if (ico) {
+                ico.className = ttsOn ? 'fas fa-volume-up' : 'fas fa-volume-xmark';
+                ico.style.color = ttsOn ? 'var(--accent, #22d3ee)' : 'var(--red, #f87171)';
+            }
+            advBtn.style.opacity = ttsOn ? '1' : '0.65';
+        }
     }
 
     async function refreshQuickState() {
@@ -360,6 +376,11 @@
     };
 
     document.addEventListener('DOMContentLoaded', () => {
+        syncVoiceMuteUI();
+        const ttsBtn = document.getElementById('tts-btn');
+        if (ttsBtn && typeof MutationObserver !== 'undefined') {
+            new MutationObserver(syncVoiceMuteUI).observe(ttsBtn, { attributes: true, attributeFilter: ['class'] });
+        }
         refreshQuickState();
         // Restore floating remote if previously detached (desktop only)
         try {

@@ -14,8 +14,49 @@ from hecos.core.vision_core.identity import is_object_model_ready
 from hecos.core.vision_core.monitor import get_vision_monitor
 
 _OBJ_EMIT_COOLDOWN_SEC = 20.0
+_POSE_EMIT_COOLDOWN_SEC = 10.0
 _last_obj_emit: dict[tuple[str, str], float] = {}
+_last_pose_emit: dict[tuple[str, str], float] = {}
 _last_motion_emit: dict[str, float] = {}
+
+
+def _emit_pose_events(camera_id: str, poses: list[dict]) -> None:
+    """Emit throttled `vision.pose.detected` events onto Event Bus & log notable postures."""
+    if not poses:
+        return
+    now = _time.monotonic()
+    best = max(poses, key=lambda p: float(p.get("score") or 0.0))
+    posture = str(best.get("posture") or "upright")
+    score = round(float(best.get("score") or 0.0), 2)
+    key = (str(camera_id or "default"), posture)
+    prev_ts = _last_pose_emit.get(key)
+    if prev_ts is not None and (now - prev_ts) < _POSE_EMIT_COOLDOWN_SEC:
+        return
+    _last_pose_emit[key] = now
+    try:
+        from hecos.core.onnx_registry.telemetry import emit_presenter, log_onnx
+        _event_bus.emit(
+            "vision.pose.detected",
+            {
+                "camera_id": str(camera_id or "default"),
+                "posture": posture,
+                "score": score,
+                "count": len(poses),
+                "summary": f"{len(poses)}x person ({posture}, {int(round(score * 100))}%)",
+            },
+            source="VISION_POSE",
+            severity="warning" if posture == "lying_or_fall" else "info",
+            offline_safe=True,
+        )
+        log_onnx("info", f"[yolov8n_pose] Pose on {camera_id}: {len(poses)}x person, posture={posture} ({score:.2f})")
+        if posture != "upright":
+            emit_presenter(
+                "vision_pose_detected",
+                f"Pose alert ({camera_id}): {posture} ({int(round(score * 100))}%)",
+                persist=False,
+            )
+    except Exception:
+        pass
 
 
 def _emit_motion_event(camera_id: str, motion_score: float, regions: list[dict], *, threshold: float, cooldown_sec: float) -> None:
@@ -132,17 +173,40 @@ def run_hud_tracker_loop(service: Any) -> None:
                 continue
             yolo_ready = is_object_model_ready("yolov8n")
             do_obj_cfg = bool(yolo_ready and ((hud_active and hud.show_object_reticles) or has_tw_obj))
+            try:
+                from hecos.core.vision_core.scene.pose_detector import is_pose_model_present
+                do_pose_cfg = bool(is_pose_model_present() and hud_active and getattr(hud, "show_pose_skeleton", False))
+            except Exception:
+                do_pose_cfg = False
             do_motion = bool(has_tw_motion or motion_ev_enabled or (hud_active and hud.show_motion_regions and not service._live_watcher.is_running()))
-            if not do_obj_cfg and not do_motion and not occ_enabled:
+            if not do_obj_cfg and not do_pose_cfg and not do_motion and not occ_enabled:
                 break
             obj_interval = max(0.25, float(getattr(hud, "object_det_interval_sec", 1.2) or 1.2))
             interval = min(obj_interval, tw_poll_sec) if (has_tw_motion or occ_enabled) else obj_interval
             now_mono = _time.monotonic()
             run_obj_now = bool(do_obj_cfg and (now_mono - last_obj_scan_ts) >= (obj_interval - 0.04))
+            run_pose_now = bool(do_pose_cfg and (now_mono - last_obj_scan_ts) >= (obj_interval - 0.04))
             frame = service.capture_frame(explicit_user_action=False)
             if frame is not None:
                 try:
                     ignored = list(getattr(getattr(cfg, "camera_hub", None), "ignored_zones", []) or [])
+                    if run_pose_now:
+                        if not run_obj_now:
+                            last_obj_scan_ts = now_mono
+                        try:
+                            from hecos.core.vision_core.scene.pose_detector import detect_poses
+                            p_res = detect_poses(frame.bgr, conf_threshold=0.35)
+                            if p_res.get("ok"):
+                                fh, fw = frame.bgr.shape[:2]
+                                get_vision_monitor().record_pose_detections(
+                                    camera_id=frame.source_id,
+                                    poses=p_res.get("poses") or [],
+                                    frame_w=fw,
+                                    frame_h=fh,
+                                )
+                                _emit_pose_events(frame.source_id, p_res.get("poses") or [])
+                        except Exception as p_exc:
+                            logger.debug(f"[VISION:POSE] tick error: {p_exc}")
                     if run_obj_now:
                         last_obj_scan_ts = now_mono
                         detect_bgr, applied_mask_ids = apply_ignored_zones_mask(

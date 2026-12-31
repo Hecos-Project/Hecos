@@ -78,12 +78,17 @@
         } catch (_) {}
     }
 
-    function handleRemoteLogout() {
+    function handleRemoteLogout(opts) {
         if (IS_LOGIN_PAGE || _loggingOut) return;
         _loggingOut = true;
+        const preserveNext = Boolean(opts && opts.preserveNext);
+        const currentTarget = window.location.pathname + window.location.search + window.location.hash;
+        const loginUrl = (preserveNext && currentTarget && !currentTarget.startsWith('/login'))
+            ? '/login?next=' + encodeURIComponent(currentTarget)
+            : '/login';
 
         stopActiveMediaAndAudio();
-        closeTrackedChildWindows();
+        if (!preserveNext) closeTrackedChildWindows();
 
         // Wipe visible sensitive UI immediately so chat/panel content disappears at once
         try {
@@ -91,17 +96,20 @@
                 document.body.innerHTML =
                     '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;' +
                     'background:#0b0c10;color:#c5c6c7;font-family:Inter,system-ui,sans-serif;font-size:14px;">' +
-                    'Session closed — redirecting to login...</div>';
+                    (preserveNext ? 'Session expired — redirecting to login...' : 'Session closed — redirecting to login...') +
+                    '</div>';
             }
         } catch (_) {}
 
-        // Try closing the tab directly (works for tabs opened via window.open from Central Hub)
-        try { window.close(); } catch (_) {}
+        // Try closing the tab directly only on explicit logout (never close on restart/401)
+        if (!preserveNext) {
+            try { window.close(); } catch (_) {}
+        }
 
-        // Always redirect immediately as fallback when the browser prevents window.close()
+        // Redirect to login (preserving ?next=... on session expiry)
         setTimeout(() => {
-            try { window.location.replace('/login'); } catch (_) {}
-        }, 60);
+            try { window.location.replace(loginUrl); } catch (_) {}
+        }, preserveNext ? 20 : 60);
     }
 
     function openAppTab(url, windowName) {
@@ -187,9 +195,9 @@
                 const sameOrigin = !reqUrl || reqUrl.startsWith('/') || reqUrl.startsWith(window.location.origin);
                 if (sameOrigin && !reqUrl.includes('/face-login/')) {
                     if (resp.status === 401) {
-                        handleRemoteLogout();
+                        handleRemoteLogout({ preserveNext: true });
                     } else if (resp.redirected && resp.url && new URL(resp.url, window.location.origin).pathname === '/login') {
-                        handleRemoteLogout();
+                        handleRemoteLogout({ preserveNext: true });
                     }
                 }
             } catch (_) {}

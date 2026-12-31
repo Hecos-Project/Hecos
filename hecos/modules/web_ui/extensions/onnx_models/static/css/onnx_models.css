@@ -240,3 +240,136 @@
     align-items: center;
     gap: 6px;
 }
+
+/* Runtime dependencies health strip */
+.onnx-deps-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.onnx-dep-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--muted, #94a3b8);
+}
+
+.onnx-dep-chip.is-ok {
+    color: var(--text, #e2e8f0);
+}
+
+.onnx-dep-chip.is-ok i {
+    color: #34d399;
+}
+
+.onnx-dep-chip.is-missing {
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.4);
+    background: rgba(239, 68, 68, 0.1);
+}
+
+/* Live per-card download progress bar */
+.onnx-dl-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.08);
+    border: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.25);
+    font-size: 10.5px;
+    color: var(--text, #e2e8f0);
+}
+
+.onnx-dl-bar {
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+}
+
+.onnx-dl-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--accent, #6c8cff);
+    transition: width 0.25s ease;
+}
+
+/* Add custom / local ONNX drawer */
+.onnx-add-drawer {
+    border-color: rgba(var(--accent-rgb, 108, 140, 255), 0.35);
+}
+
+.onnx-add-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.onnx-add-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+}
+
+.onnx-add-box {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.onnx-add-box-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text, #e2e8f0);
+}
+
+.onnx-add-box .form-control {
+    font-size: 12px;
+    padding: 6px 8px;
+}
+
+.onnx-add-hint {
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--muted, #94a3b8);
+}
+
+.onnx-origin-chip {
+    display: inline-block;
+    margin-left: 5px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--accent, #a5b4fc);
+    background: rgba(var(--accent-rgb, 108, 140, 255), 0.12);
+    border: 1px solid rgba(var(--accent-rgb, 108, 140, 255), 0.28);
+    vertical-align: middle;
+}
+
+.onnx-inspect-box {
+    padding: 7px 9px;
+    border-radius: 7px;
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 10.5px;
+    color: var(--text-soft, #cbd5e1);
+    line-height: 1.45;
+    word-break: break-word;
+}

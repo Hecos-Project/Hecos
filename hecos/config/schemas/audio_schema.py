@@ -99,6 +99,7 @@ class AmbientPerceptionConfig(BaseModel):
     echo_mode: str = "smart_barge_in"    # 'smart_barge_in' (semantic echo filter, mic stays open) | 'mute_while_speaking'
     post_tts_cooldown_sec: float = 0.7   # Echo tail after TTS finishes speaking (mute mode & stricter echo window)
     silero_vad_enabled: bool = True      # Use Silero VAD ONNX (~2 MB) for human speech vs noise/impulse gating
+    yamnet_enabled: bool = False         # Use YAMNet AudioSet ONNX (~15.4 MB) for 521 environmental sound classes
     silero_vad_auto_download: bool = True # Auto-download Silero VAD ONNX when missing (with explicit UI/log status)
     silero_vad_threshold: float = 0.45   # Speech probability threshold (0.2..0.85)
     filter_whisper_hallucinations: bool = True

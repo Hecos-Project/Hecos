@@ -2,13 +2,26 @@ from flask import render_template, request, redirect, url_for, jsonify, flash, s
 from flask_login import login_user, logout_user, login_required
 from hecos.core.auth.auth_manager import auth_mgr
 
+def _safe_next_url(raw: str | None) -> str:
+    """Allow only safe relative same-origin redirect paths (prevents open redirects)."""
+    candidate = str(raw or "").strip()
+    if not candidate:
+        return ""
+    if not candidate.startswith("/") or candidate.startswith("//") or "\\" in candidate:
+        return ""
+    if candidate.startswith("/login") or candidate.startswith("/logout"):
+        return ""
+    return candidate
+
+
 def init_auth_routes(app, cfg_mgr, logger):
 
     @app.route('/login', methods=['GET', 'POST'])
     def login_page():
         from flask_login import current_user
+        next_url = _safe_next_url(request.form.get('next') or request.args.get('next'))
         if current_user.is_authenticated:
-            return redirect(url_for('chat_ui'))
+            return redirect(next_url or url_for('chat_ui'))
 
         error = None
         if request.method == 'POST':
@@ -32,6 +45,7 @@ def init_auth_routes(app, cfg_mgr, logger):
                 return render_template(
                     'login.html',
                     error=msg,
+                    next_url=next_url,
                     zconfig=cfg_mgr.config,
                     t=t,
                     core_version=VERSION,
@@ -47,8 +61,8 @@ def init_auth_routes(app, cfg_mgr, logger):
                 if user:
                     clear_login_failures(client_ip)
                     login_user(user, remember=remember)
-                    logger.info(f"[WebUI Auth] User '{username}' logged in successfully. (Remember: {remember})")
-                    return redirect(url_for('chat_ui'))
+                    logger.info(f"[WebUI Auth] User '{username}' logged in successfully. (Remember: {remember}, next={next_url or '/'})")
+                    return redirect(next_url or url_for('chat_ui'))
             
             # Auth failed
             locked, lock_s = record_login_failure(client_ip, webui_cfg)
@@ -80,6 +94,7 @@ def init_auth_routes(app, cfg_mgr, logger):
         return render_template(
             'login.html',
             error=error,
+            next_url=next_url,
             zconfig=cfg_mgr.config,
             t=t,
             core_version=VERSION,

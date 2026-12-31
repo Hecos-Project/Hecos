@@ -18,6 +18,7 @@ legacy hardcoded default (zero UX friction).
 from __future__ import annotations
 
 import hmac
+import os
 import secrets
 import sys
 import threading
@@ -93,28 +94,68 @@ def get_client_ip(req, webui_cfg: dict | None = None) -> str:
     return (req.remote_addr or "").strip()
 
 
-def ensure_flask_secret_key(cfg_mgr, logger=None) -> str:
-    """Ensure Flask uses a strong random secret key persisted in system config."""
+def _secret_key_file_path(cfg_mgr=None) -> str:
+    """Return untracked local path for the persisted Flask secret key."""
+    data_dir = None
     try:
-        cfg = cfg_mgr.config
-        sys_cfg = cfg.setdefault("system", {})
-        current = str(sys_cfg.get("flask_secret_key") or "").strip()
-        if current and current != _LEGACY_DEFAULT_SECRET and len(current) >= 16:
-            return current
-
-        new_key = secrets.token_hex(32)
-        sys_cfg["flask_secret_key"] = new_key
+        data_dir = getattr(cfg_mgr, "data_dir", None)
+    except Exception:
+        data_dir = None
+    if not data_dir:
         try:
-            if hasattr(cfg_mgr, "save"):
-                cfg_mgr.save()
-            elif hasattr(cfg_mgr, "update_config"):
-                cfg_mgr.update_config({"system": {"flask_secret_key": new_key}})
+            from hecos.core.constants import CONFIG_DIR
+            data_dir = os.path.join(CONFIG_DIR, "data")
+        except Exception:
+            data_dir = os.path.join(os.getcwd(), "hecos", "config", "data")
+    return os.path.join(str(data_dir), "flask_secret.key")
+
+
+def ensure_flask_secret_key(cfg_mgr, logger=None) -> str:
+    """
+    Ensure Flask uses a strong random secret key persisted locally across restarts
+    (in gitignored `hecos/config/data/flask_secret.key`, never in tracked system.yaml).
+    """
+    try:
+        key_path = _secret_key_file_path(cfg_mgr)
+
+        # 1. Read persisted local secret key file (survives restarts + Pydantic save)
+        if os.path.isfile(key_path):
+            try:
+                with open(key_path, "r", encoding="utf-8") as fh:
+                    stored = fh.read().strip()
+                if stored and stored != _LEGACY_DEFAULT_SECRET and len(stored) >= 32:
+                    return stored
+            except Exception as read_err:
+                if logger:
+                    logger.warning(f"[WebUI Security] Could not read '{key_path}': {read_err}")
+
+        # 2. One-time migration if a valid key existed in memory / legacy config
+        current = ""
+        try:
+            sys_cfg = (getattr(cfg_mgr, "config", None) or {}).get("system", {}) or {}
+            current = str(sys_cfg.get("flask_secret_key") or "").strip()
+        except Exception:
+            current = ""
+
+        key = current if (current and current != _LEGACY_DEFAULT_SECRET and len(current) >= 32) else secrets.token_hex(32)
+
+        # 3. Persist locally (atomic write, owner-only best effort)
+        try:
+            os.makedirs(os.path.dirname(key_path), exist_ok=True)
+            tmp_path = key_path + ".tmp"
+            with open(tmp_path, "w", encoding="utf-8") as fh:
+                fh.write(key)
+            try:
+                os.chmod(tmp_path, 0o600)
+            except Exception:
+                pass
+            os.replace(tmp_path, key_path)
             if logger:
-                logger.info("[WebUI Security] Generated and persisted a new strong Flask secret key.")
+                logger.info(f"[WebUI Security] Persisted strong Flask secret key to local file: {os.path.basename(key_path)}")
         except Exception as save_err:
             if logger:
                 logger.warning(f"[WebUI Security] Generated Flask secret key in memory (could not persist): {save_err}")
-        return new_key
+        return key
     except Exception:
         return secrets.token_hex(32)
 

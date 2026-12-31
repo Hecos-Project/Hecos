@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from hecos.core.logging import logger
+from .telemetry import emit_presenter, log_onnx
 
 _RUNTIME_BINDINGS: Dict[str, Dict[str, Any]] = {
     "silero_vad": {
@@ -42,6 +42,22 @@ _RUNTIME_BINDINGS: Dict[str, Dict[str, Any]] = {
         "config_label": "Vision Core → Optical HUD",
         "shared_group": "",
     },
+    "yamnet_audio": {
+        "source": "audio",
+        "section": "ambient_perception",
+        "key": "yamnet_enabled",
+        "config_panel": "voice",
+        "config_label": "Voice → Ambient Perception (YAMNet)",
+        "shared_group": "",
+    },
+    "yolov8n_pose": {
+        "source": "vision",
+        "section": "optical_hud",
+        "key": "show_pose_skeleton",
+        "config_panel": "vision",
+        "config_label": "Vision Core → Optical HUD (Pose)",
+        "shared_group": "",
+    },
 }
 
 
@@ -68,7 +84,7 @@ def _sync_vision_runtime() -> None:
         from hecos.modules.web_ui.extensions.vision_core.main import get_vision_core
         get_vision_core().sync_from_config()
     except Exception as exc:
-        logger.debug(f"[ONNX:Runtime] vision sync skipped: {exc}")
+        log_onnx("debug", f"[ONNX:Runtime] vision sync skipped: {exc}")
 
 
 def get_runtime_info(model_id: str, installed: bool) -> Dict[str, Any]:
@@ -127,6 +143,8 @@ def set_model_runtime(model_id: str, enabled: bool) -> Dict[str, Any]:
         update_vision_core_sections({binding["section"]: {binding["key"]: flag}})
         _sync_vision_runtime()
 
+    log_onnx("info", f"[{model_id}] Runtime flag '{binding['section']}.{binding['key']}' set to {'ON' if flag else 'OFF'}")
+    emit_presenter("onnx_runtime_toggled", f"ONNX {model_id}: {'ON' if flag else 'OFF'} ({binding['config_label']})", persist=False)
     return {
         "ok": True,
         "model_id": model_id,
@@ -144,6 +162,7 @@ def set_all_runtime(enabled: bool) -> Dict[str, Any]:
     acfg = _load_audio_config() or {}
     ap = dict(acfg.get("ambient_perception") or {})
     ap["silero_vad_enabled"] = flag
+    ap["yamnet_enabled"] = flag
     acfg["ambient_perception"] = ap
     audio_ok = _save_audio_config(acfg)
 
@@ -151,10 +170,12 @@ def set_all_runtime(enabled: bool) -> Dict[str, Any]:
     from hecos.core.vision_core.config.store import update_vision_core_sections
     update_vision_core_sections({
         "face_identity": {"enabled": flag},
-        "optical_hud": {"show_object_reticles": flag},
+        "optical_hud": {"show_object_reticles": flag, "show_pose_skeleton": flag},
     })
     _sync_vision_runtime()
 
+    log_onnx("info", f"Bulk toggle: all integrated ONNX models set to {'ON' if flag else 'OFF'} (audio_ok={audio_ok})")
+    emit_presenter("onnx_runtime_toggled", f"ONNX models bulk toggle: all {'ON' if flag else 'OFF'}", persist=False)
     return {
         "ok": bool(audio_ok),
         "runtime_enabled": flag,

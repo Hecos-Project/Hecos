@@ -7,6 +7,9 @@
 
     let _models = [];
     let _registries = [];
+    let _downloads = {};
+    let _inspected = {};
+    let _pollTimer = null;
     let _activeCategory = 'all';
     let _busyIds = new Set();
 
@@ -50,6 +53,62 @@
         set('onnx-sum-disk', `${Number(s.disk_mb || 0).toFixed(2)} MB`);
     }
 
+    function _renderDependencies(deps) {
+        const box = document.getElementById('onnx-deps-strip');
+        if (!box) return;
+        if (!deps || !Array.isArray(deps.items)) {
+            box.innerHTML = '';
+            return;
+        }
+        const pyChip = `<span class="onnx-dep-chip is-ok" title="${_esc(deps.python_executable || '')}"><i class="fab fa-python"></i> Python ${_esc(deps.python_version || '')}</span>`;
+        const itemChips = deps.items.map(d => {
+            const cls = d.installed ? 'is-ok' : 'is-missing';
+            const ico = d.installed ? 'fa-check-circle' : 'fa-exclamation-triangle';
+            const tip = d.installed ? `${d.label} (${d.domain}) v${d.version}` : `Missing: ${d.module} (${d.error || 'not installed'})`;
+            return `<span class="onnx-dep-chip ${cls}" title="${_esc(tip)}"><i class="fas ${ico}"></i> ${_esc(d.module)}${d.version ? ` ${_esc(d.version)}` : ''}</span>`;
+        }).join('');
+        box.innerHTML = pyChip + itemChips;
+    }
+
+    function _ensurePollTimer() {
+        const anyRunning = Object.values(_downloads || {}).some(j => j && j.running);
+        if (anyRunning && !_pollTimer) {
+            _pollTimer = setInterval(_pollDownloadStatus, 650);
+        } else if (!anyRunning && _pollTimer) {
+            clearInterval(_pollTimer);
+            _pollTimer = null;
+        }
+    }
+
+    async function _pollDownloadStatus() {
+        try {
+            const res = await fetch('/api/ext/onnx_models/status', { cache: 'no-store' });
+            const data = await res.json();
+            if (!res.ok || !data.ok) return;
+            const prevRunning = new Set(Object.entries(_downloads || {}).filter(([, j]) => j && j.running).map(([k]) => k));
+            _downloads = data.downloads || {};
+            let finishedAny = false;
+            prevRunning.forEach((id) => {
+                const job = _downloads[id];
+                if (!job || !job.running) {
+                    _busyIds.delete(id);
+                    finishedAny = true;
+                    if (job && job.state === 'completed') {
+                        _toast(`ONNX ready: ${job.name || id} (verified)`, 'success');
+                    } else if (job && job.state === 'error') {
+                        _toast(job.error || `Download failed: ${id}`, 'error');
+                    }
+                }
+            });
+            _ensurePollTimer();
+            if (finishedAny) {
+                await loadOnnxModels();
+            } else {
+                _renderModels();
+            }
+        } catch (_) {}
+    }
+
     function _renderRegistries() {
         const box = document.getElementById('onnx-official-registries');
         if (!box) return;
@@ -68,7 +127,9 @@
         if (!grid) return;
         const filtered = _activeCategory === 'all'
             ? _models
-            : _models.filter(m => String(m.category || '').toLowerCase() === _activeCategory);
+            : (_activeCategory === 'custom'
+                ? _models.filter(m => String(m.category || '').toLowerCase() === 'custom' || (m.origin && m.origin !== 'official'))
+                : _models.filter(m => String(m.category || '').toLowerCase() === _activeCategory));
 
         if (!filtered.length) {
             grid.innerHTML = '<div style="color:var(--muted);font-size:12px;">No ONNX models in this category.</div>';
@@ -76,7 +137,17 @@
         }
 
         grid.innerHTML = filtered.map(m => {
-            const busy = _busyIds.has(m.id);
+            const job = _downloads[m.id];
+            const isDl = Boolean(job && job.running);
+            const busy = _busyIds.has(m.id) || isDl;
+            const pct = job ? Number(job.percent || 0) : 0;
+            const dlMb = job ? (Number(job.downloaded_bytes || 0) / (1024 * 1024)).toFixed(2) : '0.00';
+            const totMb = job ? (Number(job.total_bytes || 0) / (1024 * 1024)).toFixed(2) : '0.00';
+            const spd = job && job.speed_kbps ? `${job.speed_kbps} KB/s` : '';
+            const stateLbl = job && job.state === 'validating' ? 'Validating with ONNX Runtime…' : `Downloading ${pct}% (${dlMb}/${totMb} MB${spd ? ` · ${spd}` : ''})`;
+            const dlProgressHtml = isDl
+                ? `<div class="onnx-dl-progress"><div class="onnx-dl-bar"><span style="width:${pct}%;"></span></div><div><i class="fas fa-spinner fa-spin"></i> ${_esc(stateLbl)}</div></div>`
+                : '';
             const sizeTxt = m.installed ? `${m.size_mb.toFixed(2)} MB on disk` : `~${Number(m.approx_mb || 0).toFixed(2)} MB`;
             const shaTxt = m.sha256_short ? `<code>${_esc(m.sha256_short)}…</code>` : '—';
             const updNote = m.update_status === 'up_to_date'
@@ -103,19 +174,42 @@
                         <span style="color:var(--muted);"><i class="fas fa-clock" style="margin-right:4px;"></i>Staged — runtime inference hook not yet wired</span>
                     </div>
                 `;
+            const isUserCustom = m.origin === 'user_url' || m.origin === 'user_local' || m.origin === 'user_linked';
+            const originChip = m.origin === 'user_url'
+                ? '<span class="onnx-origin-chip">Custom · URL</span>'
+                : (m.origin === 'user_local'
+                    ? '<span class="onnx-origin-chip">Custom · Local</span>'
+                    : (m.origin === 'user_linked'
+                        ? '<span class="onnx-origin-chip">Linked</span>'
+                        : (m.origin === 'discovered' ? '<span class="onnx-origin-chip">On Disk</span>' : '')));
+            const insp = _inspected[m.id];
+            const inspHtml = insp
+                ? `<div class="onnx-inspect-box"><strong>Graph (${_esc(insp.load_ms)} ms · ${_esc((insp.providers || []).join(', '))}):</strong><br><strong>In:</strong> ${_esc((insp.inputs || []).map(x => `${x.name}[${(x.shape || []).join(',')}]`).join(', ') || '—')}<br><strong>Out:</strong> ${_esc((insp.outputs || []).map(x => `${x.name}[${(x.shape || []).join(',')}]`).join(', ') || '—')}</div>`
+                : '';
             const cfgBtn = m.config_panel
                 ? `<button type="button" class="btn btn-sm" onclick="window.onnxOpenConfigPanel('${_esc(m.config_panel)}')" title="Open ${_esc(m.config_label)}"><i class="fas fa-cog"></i> Configure</button>`
                 : '';
+            const inspBtn = m.installed
+                ? `<button type="button" class="btn btn-sm" ${busy ? 'disabled' : ''} onclick="window.onnxInspectModel('${_esc(m.id)}')" title="Inspect ONNX tensor inputs/outputs with CPU Runtime"><i class="fas fa-microscope"></i> Inspect</button>`
+                : '';
+            const refBtn = m.official_url
+                ? `<a href="${_esc(m.official_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm" title="Open source URL"><i class="fas fa-book"></i> Ref</a>`
+                : '';
+            const rmAction = isUserCustom
+                ? `window.onnxDeleteCustomModel('${_esc(m.id)}', ${m.is_external_link ? 'true' : 'false'})`
+                : `window.onnxRemoveModel('${_esc(m.id)}')`;
+            const rmLabel = m.is_external_link ? 'Unlink' : 'Remove';
             return `
                 <div class="onnx-model-card ${isActive ? 'is-active-card' : ''}" data-model-id="${_esc(m.id)}">
                     <div class="onnx-model-head">
                         <div>
-                            <div class="onnx-model-name">${_esc(m.name)}</div>
+                            <div class="onnx-model-name">${_esc(m.name)}${originChip}</div>
                             <div class="onnx-model-task">${_esc(m.category.toUpperCase())} · ${_esc(m.task)} · ${_esc(m.license)}</div>
                         </div>
                         ${_statusPill(m)}
                     </div>
                     ${runtimeBar}
+                    ${dlProgressHtml}
                     <div class="onnx-model-desc">${_esc(m.description)}</div>
                     <div class="onnx-model-meta">
                         <div><strong>Detects:</strong> ${_esc(m.classes_info)}</div>
@@ -123,12 +217,12 @@
                         <div><strong>SHA-256:</strong> ${shaTxt} · <strong>Upstream:</strong> ${_esc(updNote)}</div>
                         <div><strong>Integration:</strong> ${_esc(m.used_by)}</div>
                     </div>
+                    ${inspHtml}
                     <div class="onnx-model-actions">
                         <div class="onnx-action-group">
                             ${cfgBtn}
-                            <a href="${_esc(m.official_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm" title="Open official source page">
-                                <i class="fas fa-book"></i> Ref
-                            </a>
+                            ${inspBtn}
+                            ${refBtn}
                         </div>
                         <div class="onnx-action-group">
                             ${canDl ? `
@@ -136,9 +230,9 @@
                                     <i class="fas ${busy ? 'fa-spinner fa-spin' : 'fa-download'}"></i> ${busy ? 'Working…' : dlLabel}
                                 </button>
                             ` : ''}
-                            ${m.installed ? `
-                                <button type="button" class="btn btn-sm" ${busy ? 'disabled' : ''} onclick="window.onnxRemoveModel('${_esc(m.id)}')" title="Remove local ONNX file from disk">
-                                    <i class="fas fa-trash-alt"></i> Remove
+                            ${(m.installed || isUserCustom) ? `
+                                <button type="button" class="btn btn-sm" ${busy ? 'disabled' : ''} onclick="${rmAction}" title="${m.is_external_link ? 'Unlink from registry (keeps file on disk)' : 'Remove model'}">
+                                    <i class="fas fa-trash-alt"></i> ${rmLabel}
                                 </button>
                             ` : ''}
                         </div>
@@ -155,9 +249,12 @@
             if (!res.ok || !data.ok) throw new Error(data.error || 'Failed to load ONNX catalog');
             _models = Array.isArray(data.models) ? data.models : [];
             _registries = Array.isArray(data.official_registries) ? data.official_registries : [];
+            _downloads = data.active_downloads || {};
             _renderSummary(data.summary);
+            _renderDependencies(data.dependencies);
             _renderRegistries();
             _renderModels();
+            _ensurePollTimer();
         } catch (err) {
             _toast(`ONNX Registry error: ${err.message || err}`, 'error');
         }
@@ -189,16 +286,23 @@
             const res = await fetch('/api/ext/onnx_models/download', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ model_id: modelId }),
+                body: JSON.stringify({ model_id: modelId, async: true }),
             });
             const data = await res.json();
             if (!res.ok || !data.ok) throw new Error(data.error || 'Download failed');
+            if (data.job) {
+                _downloads[modelId] = data.job;
+                _toast(`Download started: ${data.job.name || modelId} (check Log Command Center & Presenter).`, 'info');
+                _ensurePollTimer();
+                _renderModels();
+                return;
+            }
             _toast(`Downloaded ${modelId} (${data.size_mb} MB).`, 'success');
+            _busyIds.delete(modelId);
             await loadOnnxModels();
         } catch (err) {
-            _toast(`Download failed: ${err.message || err}`, 'error');
-        } finally {
             _busyIds.delete(modelId);
+            _toast(`Download failed: ${err.message || err}`, 'error');
             _renderModels();
         }
     }
@@ -292,6 +396,130 @@
         }
     }
 
+    function toggleOnnxAddDrawer(forceState) {
+        const el = document.getElementById('onnx-add-drawer');
+        if (!el) return;
+        const show = typeof forceState === 'boolean' ? forceState : el.style.display === 'none';
+        el.style.display = show ? 'block' : 'none';
+    }
+
+    async function submitOnnxUrlModel() {
+        const name = (document.getElementById('onnx-url-name')?.value || '').trim();
+        const url = (document.getElementById('onnx-url-input')?.value || '').trim();
+        const category = document.getElementById('onnx-url-cat')?.value || 'custom';
+        const task = (document.getElementById('onnx-url-task')?.value || '').trim();
+        if (!name || !url) {
+            _toast('Please enter both model name and direct .onnx URL.', 'warning');
+            return;
+        }
+        try {
+            const res = await fetch('/api/ext/onnx_models/custom/url', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, url, category, task, download_now: true }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.error || 'Failed to add model');
+            document.getElementById('onnx-url-name').value = '';
+            document.getElementById('onnx-url-input').value = '';
+            document.getElementById('onnx-url-task').value = '';
+            toggleOnnxAddDrawer(false);
+            if (data.job && data.entry) {
+                _downloads[data.entry.id] = data.job;
+                _ensurePollTimer();
+            }
+            _toast(`Added "${name}" — download started (check Log Command Center & Presenter).`, 'info');
+            await loadOnnxModels();
+        } catch (err) {
+            _toast(`Add URL model failed: ${err.message || err}`, 'error');
+        }
+    }
+
+    function browseOnnxLocalFile() {
+        if (window.HecosFilePicker && typeof window.HecosFilePicker.open === 'function') {
+            window.HecosFilePicker.open({
+                title: 'Select Local .onnx Model File',
+                mode: 'file',
+                onSelect: (p) => {
+                    const inp = document.getElementById('onnx-local-path');
+                    if (inp) inp.value = p;
+                },
+            });
+        } else {
+            document.getElementById('onnx-local-path')?.focus();
+        }
+    }
+
+    async function submitOnnxLocalImport() {
+        const path = (document.getElementById('onnx-local-path')?.value || '').trim();
+        const name = (document.getElementById('onnx-local-name')?.value || '').trim();
+        const category = document.getElementById('onnx-local-cat')?.value || 'custom';
+        const copyFile = Boolean(document.getElementById('onnx-local-copy')?.checked);
+        if (!path) {
+            _toast('Select or enter a local .onnx file path.', 'warning');
+            return;
+        }
+        try {
+            const res = await fetch('/api/ext/onnx_models/custom/import', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path, name, category, copy_file: copyFile }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.error || 'Import failed');
+            document.getElementById('onnx-local-path').value = '';
+            document.getElementById('onnx-local-name').value = '';
+            toggleOnnxAddDrawer(false);
+            if (data.entry && data.probe) _inspected[data.entry.id] = data.probe;
+            _toast(`Imported "${data.entry?.name || 'model'}" (${data.probe?.size_mb || 0} MB · verified).`, 'success');
+            await loadOnnxModels();
+        } catch (err) {
+            _toast(`Import failed: ${err.message || err}`, 'error');
+        }
+    }
+
+    async function onnxDeleteCustomModel(modelId, isExternal) {
+        const msg = isExternal
+            ? `Unlink external model "${modelId}"? (Your file on disk will NOT be deleted.)`
+            : `Remove custom model "${modelId}" and delete its local file?`;
+        if (!confirm(msg)) return;
+        try {
+            const res = await fetch('/api/ext/onnx_models/custom/delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ model_id: modelId, delete_file: !isExternal }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.error || 'Delete failed');
+            delete _inspected[modelId];
+            _toast(isExternal ? `Unlinked ${modelId}.` : `Removed ${modelId}.`, 'info');
+            await loadOnnxModels();
+        } catch (err) {
+            _toast(`Remove failed: ${err.message || err}`, 'error');
+        }
+    }
+
+    async function onnxInspectModel(modelId) {
+        _busyIds.add(modelId);
+        _renderModels();
+        try {
+            const res = await fetch('/api/ext/onnx_models/inspect', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ model_id: modelId }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.error || 'Inspection failed');
+            _inspected[modelId] = data;
+            _toast(`Graph verified: ${data.inputs.length} input(s), ${data.outputs.length} output(s) (${data.load_ms} ms).`, 'success');
+        } catch (err) {
+            _toast(`Inspect failed: ${err.message || err}`, 'error');
+        } finally {
+            _busyIds.delete(modelId);
+            _renderModels();
+        }
+    }
+
     window.loadOnnxModels = loadOnnxModels;
     window.checkOnnxUpdates = checkOnnxUpdates;
     window.onnxDownloadModel = onnxDownloadModel;
@@ -300,6 +528,12 @@
     window.onnxToggleAll = onnxToggleAll;
     window.setOnnxCategoryFilter = setOnnxCategoryFilter;
     window.onnxOpenConfigPanel = onnxOpenConfigPanel;
+    window.toggleOnnxAddDrawer = toggleOnnxAddDrawer;
+    window.submitOnnxUrlModel = submitOnnxUrlModel;
+    window.browseOnnxLocalFile = browseOnnxLocalFile;
+    window.submitOnnxLocalImport = submitOnnxLocalImport;
+    window.onnxDeleteCustomModel = onnxDeleteCustomModel;
+    window.onnxInspectModel = onnxInspectModel;
 
     function _boot() {
         if (document.getElementById('onnx-models-grid')) {

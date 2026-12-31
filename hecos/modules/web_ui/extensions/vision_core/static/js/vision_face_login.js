@@ -88,7 +88,12 @@
                 const authData = await authRes.json();
                 if (authRes.ok && authData.ok) {
                     setMsg(`Welcome back, ${authData.display_name || authData.username}! Redirecting...`, false);
-                    window.location.href = authData.redirect || '/chat';
+                    const params = new URLSearchParams(window.location.search);
+                    const nextParam = String(params.get('next') || '').trim();
+                    const safeNext = (nextParam.startsWith('/') && !nextParam.startsWith('//') && !nextParam.startsWith('/login') && !nextParam.startsWith('/logout'))
+                        ? nextParam
+                        : '';
+                    window.location.href = safeNext || authData.redirect || '/chat';
                     return;
                 }
                 setMsg(authData.error || 'Face not recognized. Please use your password.', true);

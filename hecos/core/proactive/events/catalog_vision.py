@@ -17,11 +17,36 @@ EVT_VISION_LIVE_ALERT = "vision.live.alert"
 EVT_VISION_EPISODE_STARTED = "vision.episode.started"
 EVT_VISION_EPISODE_ENDED = "vision.episode.ended"
 EVT_VISION_OBJECT_DETECTED = "vision.object.detected"
+EVT_VISION_POSE_DETECTED = "vision.pose.detected"
 EVT_VISION_MOTION_DETECTED = "vision.motion.detected"
 EVT_VISION_TRIPWIRE_CROSSED = "vision.tripwire.crossed"
 EVT_VISION_CAMERA_OCCLUDED = "vision.camera.occluded"
 
 VISION_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
+    EVT_VISION_POSE_DETECTED: {
+        "id": EVT_VISION_POSE_DETECTED,
+        "category": "vision",
+        "severity": "info",
+        "offline_safe": True,
+        "is_builtin": True,
+        "default_enabled": False,
+        "default_cooldown_sec": 10,
+        "default_channels": ["webui_toast", "presenter_feed"],
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "payload_fields": ["camera_id", "posture", "score", "count", "summary"],
+        "label_en": "Human Pose / Posture Detected (YOLOv8n-Pose ONNX)",
+        "label_it": "Postura / Scheletro Rilevato (YOLOv8n-Pose ONNX)",
+        "label_es": "Postura Detectada (YOLOv8n-Pose ONNX)",
+        "description": "Emitted by the local CPU YOLOv8n-Pose 17-keypoint detector (upright, hand_raised, both_hands_up, lying_or_fall).",
+        "templates": {
+            "it": "Postura rilevata su {camera_id}: {posture} ({count} persona/e).",
+            "en": "Pose detected on {camera_id}: {posture} ({count} person(s)).",
+            "es": "Postura detectada en {camera_id}: {posture} ({count} persona(s)).",
+        },
+    },
     EVT_VISION_CAMERA_OCCLUDED: {
         "id": EVT_VISION_CAMERA_OCCLUDED,
         "category": "vision",

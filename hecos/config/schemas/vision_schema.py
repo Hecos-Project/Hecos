@@ -586,6 +586,10 @@ class VisionOpticalHudConfig(BaseModel):
         default=False,
         description="Run local CPU multi-object detection (YOLOv8n ONNX) to draw labeled tracking reticles across visible objects and people",
     )
+    show_pose_skeleton: bool = Field(
+        default=False,
+        description="Run local CPU human pose estimation (YOLOv8n-Pose ONNX, 17 keypoints) for posture and fall detection",
+    )
     show_person_body: bool = Field(
         default=True,
         description="Include YOLO full-body 'person' tracking boxes alongside face reticles (turn off at desk to show only face + non-person objects)",

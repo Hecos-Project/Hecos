@@ -60,8 +60,7 @@
       "classes_info": "Face bounding boxes + 5 facial landmarks.",
       "official_url": "https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet",
       "download_urls": [
-        "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
-        "https://raw.githubusercontent.com/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
+        "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
       ],
       "description": "Ultra-fast local face detector used for optical reticles, presence, and Tripwire."
     },
@@ -79,8 +78,7 @@
       "classes_info": "128-D face embedding vectors (local FaceVault, no raw photos stored).",
       "official_url": "https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface",
       "download_urls": [
-        "https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx",
-        "https://raw.githubusercontent.com/opencv/opencv_zoo/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx"
+        "https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx"
       ],
       "description": "Matches detected faces against registered local user profiles offline."
     },
@@ -111,8 +109,8 @@
       "local_rel_path": "hecos/data/models/audio/yamnet.onnx",
       "approx_mb": 15.38,
       "license": "Apache-2.0",
-      "integration_status": "staged",
-      "used_by": "Audio Perception (ready to download; classifier hook planned)",
+      "integration_status": "active",
+      "used_by": "Audio Perception (yamnet_classifier.py)",
       "classes_info": "521 AudioSet classes (dog bark, glass break, siren, doorbell, cough, crying, footsteps, etc.).",
       "official_url": "https://github.com/tensorflow/models/tree/master/research/audioset/yamnet",
       "download_urls": [
@@ -166,8 +164,8 @@
       "local_rel_path": "hecos/data/models/vision/yolov8n-pose.onnx",
       "approx_mb": 12.86,
       "license": "AGPL-3.0",
-      "integration_status": "staged",
-      "used_by": "Senior Care & Safety (ready to download; pose hook planned)",
+      "integration_status": "active",
+      "used_by": "Vision Core Pose & Safety (pose_detector.py)",
       "classes_info": "17 human body skeleton keypoints for posture and fall detection.",
       "official_url": "https://huggingface.co/Xenova/yolov8n-pose",
       "download_urls": [
