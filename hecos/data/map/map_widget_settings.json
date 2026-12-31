@@ -1,0 +1,12 @@
+{
+  "default_source": "profile",
+  "tile_style": "local",
+  "local_theme": "cyber_dark",
+  "offline_tile_provider": "esri_streets",
+  "zoom": 13,
+  "auto_fallback": true,
+  "show_coords": true,
+  "show_tech_hud": true,
+  "custom_address": "",
+  "enable_online_services": false
+}

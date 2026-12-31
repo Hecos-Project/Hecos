@@ -67,6 +67,7 @@ window.HUB_CANONICAL_PKG_CAT = {
     'remote_access_pro':  'CONNECTIVITY',
     'weather_pro':        'CONNECTIVITY',
     'map':                'CONNECTIVITY',
+    'maps':               'CONNECTIVITY',
 
     // RESOURCES
     'drive':              'RESOURCES',

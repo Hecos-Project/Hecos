@@ -277,6 +277,7 @@ def register_config_ui_routes(app, cfg_mgr, get_sm=None):
                 "remote_access_pro":  "CONNECTIVITY",
                 "weather_pro":        "CONNECTIVITY",
                 "map":                "CONNECTIVITY",
+    "maps":               "CONNECTIVITY",
                 "drive":              "RESOURCES",
                 "document_reader":    "RESOURCES",
                 "document_maker":     "RESOURCES",

@@ -1,0 +1,16 @@
+{
+  "active_origin": {
+    "lat": 39.3765,
+    "lon": 9.1563,
+    "name": "Serdiana, Cagliari, Sardegna, Italia",
+    "source": "profile"
+  },
+  "active_focus": {
+    "lat": 35.43333,
+    "lon": 139.65,
+    "name": "Yokohama, JP",
+    "zoom": 11
+  },
+  "active_route": null,
+  "updated_at": 1798706381
+}

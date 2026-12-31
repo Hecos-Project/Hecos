@@ -5,15 +5,26 @@
  */
 
 window.hpmConfirmUninstall = function (id, name) {
+  const _ti = (en, it, es) => { const l = (document.documentElement.lang||'en').toLowerCase(); if(l.startsWith('it')) return it; if(l.startsWith('es')) return es; return en; };
   const msgTemplate = window.HPM_I18N?.confirm_uninstall || 'Are you sure you want to uninstall the package \'%s\'?';
-  const msg = msgTemplate.replace('%s', name);
-  
+  const purgeLbl = _ti(
+    'Also delete saved data &amp; offline caches (e.g. downloaded maps)',
+    'Cancella anche dati salvati e cache offline (es. mappe scaricate)',
+    'Eliminar también datos guardados y cachés offline (ej. mapas descargados)'
+  );
+  const msg = msgTemplate.replace('%s', name) + `
+    <label style="display:flex;align-items:center;gap:8px;margin-top:14px;padding:8px 10px;border-radius:7px;background:rgba(255,255,255,0.04);border:1px solid var(--border);font-size:0.86em;color:var(--muted);cursor:pointer;text-align:left;">
+      <input type="checkbox" id="hpm-uninstall-purge-data" style="width:15px;height:15px;accent-color:#ef4444;cursor:pointer;flex-shrink:0;">
+      <span>${purgeLbl}</span>
+    </label>`;
+
   window.hpmShowConfirm(msg, window.HPM_I18N?.uninstall || 'Uninstall', () => {
-    window.hpmUninstall(id, name);
+    const purgeData = Boolean(document.getElementById('hpm-uninstall-purge-data')?.checked);
+    window.hpmUninstall(id, name, purgeData);
   });
 };
 
-window.hpmUninstall = async function(id, name) {
+window.hpmUninstall = async function(id, name, purgeData = false) {
   window._isHpmInstalling = true;
   const card = document.getElementById(`hpm-pkg-${id}`);
   if (card) { card.style.opacity = '0.4'; card.style.pointerEvents = 'none'; }
@@ -60,7 +71,8 @@ window.hpmUninstall = async function(id, name) {
   document.addEventListener('hpmProgressUpdate', logListener);
 
   try {
-    const resp = await fetch(`/api/packages/${id}`, { method: 'DELETE' });
+    const qs = purgeData ? '?purge_data=1' : '';
+    const resp = await fetch(`/api/packages/${id}${qs}`, { method: 'DELETE' });
     const data = await resp.json();
 
     if (data.ok) {
@@ -109,10 +121,20 @@ window.hpmUninstallSelected = function() {
         `Sei sicuro di voler disinstallare <b>{count} pacchetti</b>?<br><br><span style="font-size:1em;color:var(--muted);">Questa operazione non è annullabile.</span>`,
         `¿Estás seguro de que deseas desinstalar <b>{count} paquetes</b>?<br><br><span style="font-size:1em;color:var(--muted);">Esta operación no se puede deshacer.</span>`
     );
-    const msg = msgTemplate.replace('{count}', count);
+    const purgeLbl = _ti(
+        'Also delete saved data &amp; offline caches (e.g. downloaded maps)',
+        'Cancella anche dati salvati e cache offline (es. mappe scaricate)',
+        'Eliminar también datos guardados y cachés offline (ej. mapas descargados)'
+    );
+    const msg = msgTemplate.replace('{count}', count) + `
+        <label style="display:flex;align-items:center;gap:8px;margin-top:14px;padding:8px 10px;border-radius:7px;background:rgba(255,255,255,0.04);border:1px solid var(--border);font-size:0.86em;color:var(--muted);cursor:pointer;text-align:left;">
+            <input type="checkbox" id="hpm-batch-purge-data" style="width:15px;height:15px;accent-color:#ef4444;cursor:pointer;flex-shrink:0;">
+            <span>${purgeLbl}</span>
+        </label>`;
     const title = _ti(`Uninstall ${count}`, `Disinstalla ${count}`, `Desinstalar ${count}`);
     
     window.hpmShowConfirm(msg, title, async () => {
+        const batchPurgeData = Boolean(document.getElementById('hpm-batch-purge-data')?.checked);
         // Extract IDs BEFORE exiting selection mode (Set gets cleared)
         const ids = Array.from(window._hpmSelectedPackages);
         const total = ids.length;
@@ -187,7 +209,8 @@ window.hpmUninstallSelected = function() {
                 }
 
                 try {
-                    const resp = await fetch(`/api/packages/${pkgId}`, { method: 'DELETE' });
+                    const qs = batchPurgeData ? '?purge_data=1' : '';
+                    const resp = await fetch(`/api/packages/${pkgId}${qs}`, { method: 'DELETE' });
                     const data = await resp.json();
                     if (data.ok) {
                         results.push({ id: pkgId, ok: true });

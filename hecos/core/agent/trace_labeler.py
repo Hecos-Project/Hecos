@@ -119,7 +119,7 @@ _MODULE_NAMES: Dict[str, Dict[str, str]] = {
     "MESSENGER": {"it": "Messenger", "en": "Messenger"},
     "REMOTE_ACCESS_PRO": {"it": "Accesso Remoto", "en": "Remote Access"},
     "WEATHER_PRO": {"it": "Meteo", "en": "Weather"},
-    "MAP": {"it": "Mappa", "en": "Map"},
+    "MAP": {"it": "Mappe", "en": "Maps"},
     "SLASH_COMMAND": {"it": "Comando Diretto", "en": "Direct Command"},
     "DIRECT_COMMAND": {"it": "Comando Diretto", "en": "Direct Command"},
 }

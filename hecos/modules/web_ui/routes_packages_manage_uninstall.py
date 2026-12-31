@@ -67,7 +67,13 @@ def register_manage_uninstall_routes(app, _hecos_src: str, cfg_mgr, log):
                 except Exception as _kill_e:
                     log.warning(f"[HPM] Hard-kill sweep failed: {_kill_e}")
 
-            result = uninstaller.uninstall(pkg_id)
+            raw_purge = request.args.get("purge_data", "").strip().lower()
+            if not raw_purge:
+                _body = request.get_json(silent=True) or {}
+                raw_purge = "1" if _body.get("purge_data") else "0"
+            purge_data = raw_purge in ("1", "true", "yes")
+
+            result = uninstaller.uninstall(pkg_id, purge_data=purge_data)
 
             if result.success:
                 # ── Purge extensions from the in-memory registry immediately ──
@@ -130,6 +136,7 @@ def register_manage_uninstall_routes(app, _hecos_src: str, cfg_mgr, log):
         """
         data = request.get_json(silent=True) or {}
         ids = data.get("ids", [])
+        purge_data = bool(data.get("purge_data", False))
         if not isinstance(ids, list) or not ids:
             return jsonify({"ok": False, "error": "Missing or empty 'ids' list"}), 400
 
@@ -155,8 +162,8 @@ def register_manage_uninstall_routes(app, _hecos_src: str, cfg_mgr, log):
                     except: snap = {}
                 widget_ids_to_hide = [w.get("id") for w in snap.get("widgets", []) if w.get("id")]
 
-                log.info(f"[HPM:Batch] Uninstalling: {pkg_id}")
-                result = uninstaller.uninstall(pkg_id)
+                log.info(f"[HPM:Batch] Uninstalling: {pkg_id} (purge_data={purge_data})")
+                result = uninstaller.uninstall(pkg_id, purge_data=purge_data)
 
                 if result.success:
                     any_cache_invalidate = True

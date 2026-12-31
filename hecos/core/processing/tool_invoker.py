@@ -264,11 +264,24 @@ def resolve_native_tools_method_and_args(
     """
     actual_method_name = method_name
     actual_args = action_or_args
+    mod_prefix = str(module_to_call or "").upper()
+
+    def _resolve_attr(name: str) -> Optional[str]:
+        if not name:
+            return None
+        if hasattr(plugin_tools_obj, name):
+            return name
+        prefixed = f"{mod_prefix}__{name}"
+        if mod_prefix and hasattr(plugin_tools_obj, prefixed):
+            return prefixed
+        return None
 
     # Normalize raw string args even when method_name was already extracted (e.g. MODULE__method(k=v))
-    if actual_method_name and isinstance(action_or_args, str):
-        parsed = parse_call_kwargs(action_or_args)
-        return actual_method_name, parsed
+    if actual_method_name:
+        resolved_direct = _resolve_attr(actual_method_name) or actual_method_name
+        if isinstance(action_or_args, str):
+            return resolved_direct, parse_call_kwargs(action_or_args)
+        return resolved_direct, actual_args
 
     if not actual_method_name and isinstance(action_or_args, str):
         clean_str = action_or_args.strip()
@@ -278,13 +291,13 @@ def resolve_native_tools_method_and_args(
         colon_match = re.match(r'^(?:[A-Za-z0-9_]+__)?([a-zA-Z_][a-zA-Z0-9_]*)\s*:\s*(.*)$', clean_str, re.DOTALL)
         space_match = re.match(r'^(?:[A-Za-z0-9_]+__)?([a-zA-Z_][a-zA-Z0-9_]*)(?:\s+(.*))?$', clean_str, re.DOTALL)
 
-        if call_match and hasattr(plugin_tools_obj, call_match.group(1).strip()):
-            actual_method_name = call_match.group(1).strip()
+        if call_match and _resolve_attr(call_match.group(1).strip()):
+            actual_method_name = _resolve_attr(call_match.group(1).strip())
             actual_args = parse_call_kwargs(call_match.group(2).strip())
 
         # 2. Match method: arg syntax ONLY when colon immediately follows identifier
-        elif colon_match and hasattr(plugin_tools_obj, colon_match.group(1).strip()):
-            actual_method_name = colon_match.group(1).strip()
+        elif colon_match and _resolve_attr(colon_match.group(1).strip()):
+            actual_method_name = _resolve_attr(colon_match.group(1).strip())
             m_args = colon_match.group(2).strip()
             actual_args = {
                 "query": m_args,
@@ -293,8 +306,8 @@ def resolve_native_tools_method_and_args(
             }
 
         # 3. Match bare method or "method key=val ..." / "method {json}" syntax
-        elif space_match and hasattr(plugin_tools_obj, space_match.group(1).strip()):
-            actual_method_name = space_match.group(1).strip()
+        elif space_match and _resolve_attr(space_match.group(1).strip()):
+            actual_method_name = _resolve_attr(space_match.group(1).strip())
             rest = (space_match.group(2) or "").strip()
             if not rest:
                 actual_args = {}

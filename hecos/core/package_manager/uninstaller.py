@@ -53,17 +53,18 @@ class PackageUninstaller:
 
     # ── Public API ───────────────────────────────────────────────────────────
 
-    def uninstall(self, pkg_id: str) -> UninstallResult:
+    def uninstall(self, pkg_id: str, purge_data: bool = False) -> UninstallResult:
         """
         Uninstall a package by its id.
 
         Args:
             pkg_id: The package identifier (e.g. 'mail', 'my_plugin').
+            purge_data: When True, also delete persistent user data in hecos/data/<pkg_id>/.
         """
         with hpm_monitor_guard(self._hecos_root):
-            return self._uninstall_inner(pkg_id)
+            return self._uninstall_inner(pkg_id, purge_data=purge_data)
 
-    def _uninstall_inner(self, pkg_id: str) -> UninstallResult:
+    def _uninstall_inner(self, pkg_id: str, purge_data: bool = False) -> UninstallResult:
         result = UninstallResult(package_id=pkg_id)
 
         # ── Step 1: Verify it's installed ────────────────────────────────────
@@ -184,8 +185,25 @@ class PackageUninstaller:
             import shutil
             logger.info(f"[HPM:Uninstaller] Wiping remaining install directory (including venv): {install_path}")
             shutil.rmtree(install_path, ignore_errors=True)
-            
+
         self._cleanup_empty_dirs(result.removed_files)
+
+        # ── Step 4b: Optional persistent user data dir (hecos/data/<pkg_id>/) ──
+        data_root = os.path.abspath(os.path.join(self._hecos_root, "data"))
+        custom_data_name = str(manifest.get("user_data_dir") or pkg_id).strip().strip("/\\")
+        if custom_data_name and ".." not in custom_data_name and "/" not in custom_data_name and "\\" not in custom_data_name:
+            user_data_dir = os.path.abspath(os.path.join(data_root, custom_data_name))
+            if os.path.commonpath([data_root, user_data_dir]) == data_root and os.path.isdir(user_data_dir):
+                if purge_data:
+                    import shutil
+                    logger.info(f"[HPM:Uninstaller] Purging persistent user data dir: {user_data_dir}")
+                    try:
+                        shutil.rmtree(user_data_dir)
+                        result.removed_files.append(user_data_dir)
+                    except Exception as _pd_e:
+                        logger.warning(f"[HPM:Uninstaller] Could not remove user data dir '{user_data_dir}': {_pd_e}")
+                else:
+                    logger.info(f"[HPM:Uninstaller] Preserving persistent user data dir: {user_data_dir}")
 
         # ── Step 5: Unregister from DB ────────────────────────────────────────
         ok = self._registry.unregister(pkg_id)

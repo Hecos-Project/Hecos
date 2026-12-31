@@ -249,16 +249,33 @@ window._hpmDoRestart = async function() {
       pct
     );
     try {
+      // Check BootGate readiness first so we never reload onto the boot splash before Flask is live
+      const bootRes = await fetch('/api/boot/status', { cache: 'no-store' });
+      if (bootRes.ok) {
+        const bootData = await bootRes.json().catch(() => null);
+        if (bootData && bootData.ready === false) {
+          setStatus(
+            bootData.phase || _ti('Initializing subsystems…', 'Inizializzazione moduli…', 'Inicializando módulos…'),
+            Math.max(pct, Math.min(95, Number(bootData.progress) || pct))
+          );
+          if (attempts < maxAttempts) { setTimeout(poll, 1200); return; }
+        }
+      }
       const res = await fetch('/hecos/heartbeat', { method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({type: 'restart_poll'})
       });
       if (res.ok) {
-        // Server is back up!
-        setStatus(_ti('Reloading…', 'Ricaricamento…', 'Recargando…'), 100);
-        await new Promise(r => setTimeout(r, 800));
-        location.reload();
-        return;
+        const hb = await res.json().catch(() => null);
+        if (hb && hb.booting === true) {
+          setStatus(_ti('Initializing subsystems…', 'Inizializzazione moduli…', 'Inicializando módulos…'), Math.max(pct, 80));
+        } else {
+          // Real Flask server is fully promoted and ready!
+          setStatus(_ti('Reloading…', 'Ricaricamento…', 'Recargando…'), 100);
+          await new Promise(r => setTimeout(r, 500));
+          location.reload();
+          return;
+        }
       }
     } catch (_) { /* server still down — keep polling */ }
 

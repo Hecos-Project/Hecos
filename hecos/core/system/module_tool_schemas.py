@@ -99,8 +99,13 @@ def _extract_module_tools(tag, module):
     extracted = []
     if hasattr(module, "tools"):
         tools_instance = module.tools
-        for name, method in inspect.getmembers(tools_instance, predicate=inspect.ismethod):
+        methods = list(inspect.getmembers(tools_instance, predicate=inspect.ismethod))
+        explicit_prefix = f"{tag}__"
+        has_explicit_prefixed = any(m_name.startswith(explicit_prefix) for m_name, _ in methods)
+        for name, method in methods:
             if name.startswith("_") or name.startswith("slash_"):
+                continue
+            if has_explicit_prefixed and not name.startswith(explicit_prefix):
                 continue
             if tag == "MCP_BRIDGE" and name in ["get_mcp_schemas", "call_tool"]:
                 continue
@@ -126,10 +131,11 @@ def _extract_module_tools(tag, module):
                 if param.default == inspect.Parameter.empty:
                     required.append(param_name)
 
+            tool_fn_name = name if name.startswith(explicit_prefix) else f"{tag}__{name}"
             extracted.append({
                 "type": "function",
                 "function": {
-                    "name": f"{tag}__{name}",
+                    "name": tool_fn_name,
                     "description": description,
                     "parameters": {
                         "type": "object",
@@ -219,7 +225,7 @@ def _build_builtin_system_tool():
                         "type": "string",
                         "description": (
                             "The ID of the module to describe (e.g. 'webcam', 'calendar', 'reminder', "
-                            "'lists', 'weather_pro', 'voice_visualizer', 'quick_links', 'map', "
+                            "'lists', 'weather_pro', 'voice_visualizer', 'quick_links', 'maps', "
                             "'image_gen', 'webcam_feed'). Use lowercase with underscores."
                         ),
                     }
