@@ -7,6 +7,7 @@ DESCRIPTION: Microphone input and speech recognition.
 
 import array
 import math
+import threading
 import speech_recognition as sr
 from . import voice
 from hecos.core.logging import logger
@@ -44,6 +45,19 @@ _is_calibrated = False
 _persistent_source = None
 _failed_device_cooldown = {}  # requested_src_id -> retry_after_monotonic
 _DEVICE_RETRY_COOLDOWN_SEC = 30.0
+_manual_flush_event = threading.Event()
+
+
+def request_flush_phrase() -> None:
+    """Signal the continuous/hybrid listener to immediately finalize & submit captured speech."""
+    _manual_flush_event.set()
+
+
+def _consume_manual_flush() -> bool:
+    if _manual_flush_event.is_set():
+        _manual_flush_event.clear()
+        return True
+    return False
 
 
 from hecos.core.audio.capture_loop import capture_phrase_interruptible, pcm16_rms as _pcm16_rms
@@ -245,6 +259,7 @@ def listen(state=None):
                     phrase_limit=float(conf.get("phrase_limit", 15) or 15),
                     check_ptt=(lambda: bool(ptt_bus.ptt_active)) if is_ptt_cfg else None,
                     check_stop=_should_stop_continuous,
+                    check_flush=_consume_manual_flush,
                     check_periodic=_dev_changed,
                     periodic_interval_sec=1.0,
                     dynamic_energy=bool(_recognizer.dynamic_energy_threshold),

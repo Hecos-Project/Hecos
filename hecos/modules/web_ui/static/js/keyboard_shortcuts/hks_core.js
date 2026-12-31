@@ -122,9 +122,15 @@
         }
 
         const inInput = _isInputFocused();
+        const ae = document.activeElement;
+        const isEmptyTextInput = Boolean(
+            inInput && ae && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT') &&
+            !String(ae.value || '').trim()
+        );
+        const allowWakeFlushEnter = Boolean(combo === 'enter' && window._wakeWordArmed && isEmptyTextInput);
 
-        // If user is in an input, only allow ALWAYS_CAPTURE keys
-        if (inInput && !ALWAYS_CAPTURE.has(e.key) && !e.ctrlKey && !e.altKey) return;
+        // If user is in an input, only allow ALWAYS_CAPTURE keys (or Enter to flush armed Wake Word when box is empty)
+        if (inInput && !ALWAYS_CAPTURE.has(e.key) && !e.ctrlKey && !e.altKey && !allowWakeFlushEnter) return;
 
         // Find which action matches this combo
         let matchedActionId = null;
@@ -142,6 +148,15 @@
         // because that would block legitimate combos like Ctrl+Shift+R, Ctrl+Shift+C, etc.
         // The PTT trigger action exists only as metadata for the cheatsheet HUD.
         if (matchedActionId === 'ui.ptt_trigger') return;
+
+        // Special guard for 'ui.wake_flush' (default: bare 'enter'):
+        // Never steal Enter from non-empty inputs/buttons/links, and only intercept bare Enter
+        // while a Wake Word armed listening window is actively open.
+        if (matchedActionId === 'ui.wake_flush' && combo === 'enter') {
+            const tag = ae && ae.tagName ? ae.tagName.toUpperCase() : '';
+            if ((inInput && !isEmptyTextInput) || tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return;
+            if (!window._wakeWordArmed) return;
+        }
 
         // Check if handler is registered
         const entry = _handlers[matchedActionId];

@@ -37,6 +37,7 @@ def capture_phrase_interruptible(
     min_speech_sec: float = 0.12,
     check_ptt: Optional[Callable[[], bool]] = None,
     check_stop: Optional[Callable[[], bool]] = None,
+    check_flush: Optional[Callable[[], bool]] = None,
     check_periodic: Optional[Callable[[], bool]] = None,
     periodic_interval_sec: float = 1.0,
     dynamic_energy: bool = True,
@@ -70,6 +71,9 @@ def capture_phrase_interruptible(
     silent_chunks = 0
     consecutive_errors = 0
     last_periodic = time.monotonic()
+    # Match PTT's 350ms release tail so pressing Enter on a short word never clips the final syllable
+    flush_tail_chunks = max(2, int(math.ceil(0.35 / seconds_per_chunk)))
+    flush_tail_remaining: Optional[int] = None
 
     # Conservative dynamic energy adaptation parameters (bounded to prevent runaway drift)
     min_dyn_thresh = max(80.0, threshold * 0.55)
@@ -81,6 +85,9 @@ def capture_phrase_interruptible(
             return "ptt", None, sample_rate, sample_width, threshold
         if check_stop is not None and check_stop():
             return "stop", None, sample_rate, sample_width, threshold
+        if flush_tail_remaining is None and check_flush is not None and check_flush():
+            if speaking and frames:
+                flush_tail_remaining = flush_tail_chunks
 
         now_m = time.monotonic()
         if check_periodic is not None and (now_m - last_periodic) >= periodic_interval_sec:
@@ -110,6 +117,9 @@ def capture_phrase_interruptible(
             return "ptt", None, sample_rate, sample_width, threshold
         if check_stop is not None and check_stop():
             return "stop", None, sample_rate, sample_width, threshold
+        if flush_tail_remaining is None and check_flush is not None and check_flush():
+            if speaking and frames:
+                flush_tail_remaining = flush_tail_chunks
 
         rms = pcm16_rms(raw) if sample_width == 2 else 0.0
         is_loud = rms > threshold
@@ -138,6 +148,11 @@ def capture_phrase_interruptible(
                 silent_chunks = 0
             else:
                 silent_chunks += 1
+
+            if flush_tail_remaining is not None:
+                flush_tail_remaining -= 1
+                if flush_tail_remaining <= 0:
+                    return "phrase", b"".join(frames), sample_rate, sample_width, threshold
 
             if silent_chunks >= pause_chunks or len(frames) >= max_phrase_chunks:
                 if speech_chunks >= min_speech_chunks:

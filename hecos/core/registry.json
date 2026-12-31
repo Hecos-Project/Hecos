@@ -2106,178 +2106,167 @@
         "slash_commands": []
     },
     "WEBCAM_PRO": {
-        "description": "Pro multi-camera WebRTC & NVR widget with Smart Masking 2.0 (OpenCV auto-contour, drag/resize, privacy blackout), Sci-Fi Optical Vision Modes (Tactical Red, Thermal, NVG, Cyber Noir), Target Trails, Laser Tripwire, Tactical SFX, VLOG/MP4 recording, AI tools (`WEBCAM_PRO__*`) and HDCS slash commands.",
+        "description": "Autonomous control of Webcam Feed Pro: camera power & device switching, zoom/pan/mirror/collapse, snapshot to chat, NVR MP4 recording & playback, forensic clip library, Optical Telemetry HUD, and multi-camera CAM-XX naming.",
         "commands": {
             "camera_power": "Turn Webcam Feed Pro camera on/off, check status, or switch video device.",
-            "view_control": "Adjust zoom, fit, horizontal mirror, framing, video/log height or collapse, and monitor layout.",
-            "capture_photo": "Take a snapshot photo from the live Webcam Feed Pro widget and optionally send it to Chat.",
-            "recording_control": "Start, stop, or inspect NVR/WebRTC MP4 video recording and configure microphone audio or burned-in OSD.",
-            "playback_control": "Switch Live/Playback mode, play/pause/skip clips, set speed, toggle recordings drawer, or open recordings folder.",
-            "recordings_library": "List saved NVR clips, inspect forensic technical specs & SHA-256, export JSON report, or delete a clip.",
-            "hud_and_vision": "Toggle Optical Telemetry HUD features (reticles, YOLO objects, motion bar, logs), speed profile, or Privacy Shutter.",
-            "manage_cameras": "List cameras & CAM-XX IDs, rename a camera slot, or add a new multi-camera tile to Control Room."
+            "capture_photo": "Take a snapshot photo from the live Webcam Feed Pro widget and optionally attach it to chat.",
+            "hud_and_vision": "Toggle Optical Telemetry HUD features (reticles, YOLO objects, motion bar, logs, optical vision modes, HUD color palette, trails, telemetry, privacy mask blur, tactical SFX, tripwire), speed profile, or Privacy Shutter.",
+            "manage_cameras": "List Control Room & Vision Core cameras, rename a camera slot (CAM-01 -> Camera Ufficio), or add a new camera tile.",
+            "playback_control": "Switch Live/Playback mode, play/pause/skip clips or VLOGs (optionally filtered by date/topic), set speed, or open folder.",
+            "recording_control": "Start, stop, or inspect NVR/WebRTC MP4 video/VLOG recording and configure microphone audio or burned-in OSD.",
+            "recordings_library": "List saved NVR clips/VLOGs (with optional date/topic filter), inspect forensic metadata & SHA-256, export report, or delete.",
+            "view_control": "Adjust zoom, pan/fit, horizontal mirror, framing, video/log height or collapse, and monitor layout."
         },
-        "status": "ONLINE (DORMANT)",
+        "status": "ONLINE",
         "example": "",
-        "routing_instructions": "",
+        "routing_instructions": "WEBCAM_PRO CONTROL RULE: When the user asks to control the Webcam Feed widget, switch cameras, rename cameras (e.g. CAM-01 / Camera Ufficio), zoom, mirror, collapse video/logs, start/stop video recording or record a VLOG / video diary / video note: - To START a VLOG/recording: call `WEBCAM_PRO__recording_control(action='start', vlog=True, audio=True, title=...)` (mic audio enabled automatically). - To STOP/END/BLOCK an active recording or VLOG (e.g. 'stoppa il vlog', 'ferma la registrazione', 'blocca la registrazione', 'stop recording'): ALWAYS call `WEBCAM_PRO__recording_control(action='stop')` (exact prefix `WEBCAM_PRO__`, never misspell it). - To switch to Playback mode, find or replay VLOGs/clips by date (e.g. 'yesterday', 'today', 'YYYY-MM-DD') or topic: call `WEBCAM_PRO__playback_control` or `WEBCAM_PRO__recordings_library` with `date_filter`/`query`/`only_vlogs`. - To EXIT Playback and return the camera to LIVE mode (e.g. 'rimetti la camera in live', 'torna in live', 'modalità live', 'esci dal playback', 'back to live'): ALWAYS call `WEBCAM_PRO__playback_control(action='live')`. - To toggle HUD reticles/YOLO objects/motion/privacy shutter, switch sci-fi Optical Vision Modes (normal/tactical_red/thermal/nvg/cyber_noir), HUD reticle colors (auto/cyan/red/green/amber/white), target trails, optical telemetry, or tactical SFX: ALWAYS use `WEBCAM_PRO__hud_and_vision`. STRICT ANTI-HALLUCINATION RULE: NEVER claim you started, stopped, played a recording/VLOG, or returned the camera to live mode (or emit fake text like '[🎥 Riproduzione Vlog in corso...]', 'Ho fermato la registrazione', or 'La telecamera è tornata in modalità live') without ACTUALLY calling `WEBCAM_PRO__recording_control` or `WEBCAM_PRO__playback_control` first and receiving its tool output. SLASH COMMAND EQUIVALENTS (you may alternatively call `EXECUTOR__execute_slash_command` with these direct commands): `/vlog start <title>`, `/vlog stop`, `/vlog play <query|latest|today|yesterday>`, `/vlog list`, `/rec start`, `/rec stop`, `/playback live`. Use `WEBCAM__desktop_screenshot` only when asked to look at the computer screen.",
         "is_class_based": true,
-        "is_lazy": true,
-        "icon": "fas fa-video",
+        "icon": "📹",
         "category": "PLUGINS",
-        "module_type": "hpm",
         "slash_commands": [
             {
                 "id": "cam",
-                "manifest_version": "1",
                 "aliases": [
                     "/cam",
                     "/camera"
                 ],
-                "description": "Control Webcam Feed Pro camera power, devices, list & rename",
+                "description": "Control Webcam Feed Pro camera power, devices, list & rename (e.g. /cam start, /cam rename CAM-01 Ufficio)",
                 "usage": "/cam [start|stop|status|list|add|switch <name>|rename <id> <name>]",
                 "example": "/cam start",
                 "icon": "📹",
                 "method": "_slash_cam",
-                "requires_args": false,
                 "args_schema": {
                     "args": "str?"
-                }
+                },
+                "requires_args": false
             },
             {
                 "id": "camzoom",
-                "manifest_version": "1",
                 "aliases": [
                     "/camzoom",
                     "/zoomcam"
                 ],
-                "description": "Adjust zoom, fit, mirror, framing, or collapse video/logs",
+                "description": "Adjust zoom, fit, mirror, framing, or video/log collapse (e.g. /camzoom 2.0, /camzoom fit)",
                 "usage": "/camzoom [<zoom>|in|out|fit|mirror|fill|collapse|logs]",
                 "example": "/camzoom 2.0",
                 "icon": "🔍",
                 "method": "_slash_camzoom",
-                "requires_args": false,
                 "args_schema": {
                     "args": "str?"
-                }
+                },
+                "requires_args": false
             },
             {
                 "id": "camphoto",
-                "manifest_version": "1",
                 "aliases": [
                     "/camphoto",
                     "/scatta"
                 ],
-                "description": "Take snapshot from Webcam Feed Pro and attach to Chat",
+                "description": "Take a snapshot from Webcam Feed Pro and attach it to Chat (add 'nosend' to keep in PIP)",
                 "usage": "/camphoto [CAM-01|nosend]",
                 "example": "/scatta",
                 "icon": "📸",
                 "method": "_slash_camphoto",
-                "requires_args": false,
                 "args_schema": {
                     "args": "str?"
-                }
+                },
+                "requires_args": false
             },
             {
                 "id": "camrec",
-                "manifest_version": "1",
                 "aliases": [
                     "/camrec",
                     "/rec"
                 ],
-                "description": "Start/stop MP4 video recording or toggle mic audio & OSD",
+                "description": "Start/stop MP4 video recording or configure mic audio & OSD (e.g. /rec start, /rec stop)",
                 "usage": "/rec [start|stop|status|audio on|off|osd on|off]",
                 "example": "/rec start",
                 "icon": "⏺️",
                 "method": "_slash_camrec",
-                "requires_args": false,
                 "args_schema": {
                     "args": "str?"
-                }
+                },
+                "requires_args": false
             },
             {
                 "id": "camplay",
-                "manifest_version": "1",
                 "aliases": [
                     "/camplay",
                     "/playback"
                 ],
-                "description": "Switch Live/Playback mode, play clips, speed, drawer & folder",
+                "description": "Switch Live/Playback mode, play clips, change speed, or open recordings drawer/folder",
                 "usage": "/playback [on|live|latest|next|prev|pause|play|speed <x>|clips|cards|list|folder]",
                 "example": "/playback latest",
                 "icon": "🎬",
                 "method": "_slash_camplay",
-                "requires_args": false,
                 "args_schema": {
                     "args": "str?"
-                }
+                },
+                "requires_args": false
             },
             {
                 "id": "camclips",
-                "manifest_version": "1",
                 "aliases": [
                     "/camclips",
                     "/clips"
                 ],
-                "description": "List, inspect forensic technical info, or delete NVR clips",
+                "description": "List, inspect forensic technical info, or delete NVR video recordings",
                 "usage": "/clips [list|info [filename]|delete <filename>]",
                 "example": "/clips info",
                 "icon": "🗂️",
                 "method": "_slash_camclips",
-                "requires_args": false,
                 "args_schema": {
                     "args": "str?"
-                }
+                },
+                "requires_args": false
             },
             {
                 "id": "camhud",
-                "manifest_version": "1",
                 "aliases": [
                     "/camhud",
                     "/hud"
                 ],
-                "description": "Control Optical HUD overlays, sci-fi vision modes, HUD colors, trails, SFX, YOLO objects & shutter",
+                "description": "Control Optical Telemetry HUD, sci-fi vision modes (red/thermal/nvg/noir), HUD colors, trails, SFX, YOLO objects & shutter",
                 "usage": "/hud [on|off|optic <normal|red|thermal|nvg|noir>|color <auto|cyan|red|green|amber|white>|trails|telemetry|sfx|blur|reticles|objects|tripwire clear|clear|quiet|balanced|live|shutter open|close]",
                 "example": "/hud optic thermal",
                 "icon": "🎯",
                 "method": "_slash_camhud",
-                "requires_args": false,
                 "args_schema": {
                     "args": "str?"
-                }
+                },
+                "requires_args": false
             },
             {
                 "id": "camvlog",
-                "manifest_version": "1",
                 "aliases": [
                     "/vlog",
                     "/videolog"
                 ],
-                "description": "Record or replay personal VLOGs (auto-enables mic audio, supports title & date filter)",
+                "description": "Record or replay personal VLOGs (auto-enables mic audio, supports title & date filter like today/yesterday)",
                 "usage": "/vlog [start [title]|stop|list [today|yesterday|YYYY-MM-DD]|play [today|yesterday|latest|<query>]]",
                 "example": "/vlog start Morning ideas",
                 "icon": "🎥",
                 "method": "_slash_vlog",
-                "requires_args": false,
                 "args_schema": {
                     "args": "str?"
-                }
+                },
+                "requires_args": false
             },
             {
                 "id": "camwatch",
-                "manifest_version": "1",
                 "aliases": [
                     "/watch",
                     "/episode"
                 ],
-                "description": "Start/stop Episode Watch Mode (follows full scene using 2x2 temporal grids & summarizes on stop)",
+                "description": "Start/stop Episode Watch Mode (full-res frame-by-frame Live Vision tracking with 40-frame timeline & final summary; same as 2× SNAP / 2× F2)",
                 "usage": "/watch [start [topic]|stop|status]",
                 "example": "/watch start Repairing radio",
                 "icon": "👁️",
                 "method": "_slash_watch",
-                "requires_args": false,
                 "args_schema": {
                     "args": "str?"
-                }
+                },
+                "requires_args": false
             }
         ]
     }

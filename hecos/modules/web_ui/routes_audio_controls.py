@@ -17,6 +17,18 @@ def register_audio_controls_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
 
     _speaking_timer = None
 
+    @app.route("/api/audio/listen/flush", methods=["POST"])
+    def flush_listening_phrase():
+        """Manually signal the continuous/hybrid mic loop to finish & transcribe captured speech now."""
+        try:
+            from hecos.core.audio.listen import request_flush_phrase
+            request_flush_phrase()
+            logger.info("[WebUI] Manual Wake Word phrase flush requested.")
+            return jsonify({"ok": True})
+        except Exception as exc:
+            logger.error(f"[WebUI] flush_listening_phrase error: {exc}")
+            return jsonify({"ok": False, "error": str(exc)}), 500
+
     @app.route("/api/audio/speaking/start", methods=["POST"])
     def speaking_start():
         nonlocal _speaking_timer

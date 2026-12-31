@@ -175,7 +175,7 @@ def try_start_isolated_hpm(plugin_dir, module_abs_dir, manifest_file, config, pk
                 "commands": manifest_data.get("commands", {}),
                 "status": "ONLINE (ISOLATED)",
                 "example": manifest_data.get("example", ""),
-                "routing_instructions": manifest_data.get("routing_instructions", ""),
+                "routing_instructions": _extract_manifest_routing(manifest_data),
                 "is_class_based": True,
                 "is_lazy": False,
                 "icon": manifest_data.get("icon", ""),
@@ -190,6 +190,19 @@ def try_start_isolated_hpm(plugin_dir, module_abs_dir, manifest_file, config, pk
     except Exception as e:
         logger.error(f"LOADER: Error starting isolated HPM module '{plugin_dir}': {e}")
     return True
+
+
+def _extract_manifest_routing(manifest_data):
+    """Read routing instructions from either flat `routing_instructions` or `[routing].instructions`."""
+    if not isinstance(manifest_data, dict):
+        return ""
+    flat = str(manifest_data.get("routing_instructions") or "").strip()
+    if flat:
+        return flat
+    rblock = manifest_data.get("routing")
+    if isinstance(rblock, dict):
+        return str(rblock.get("instructions") or "").strip()
+    return ""
 
 
 def _derive_lazy_commands(manifest_data, lazy_schemas):
@@ -238,7 +251,7 @@ def try_register_lazy_manifest(plugin_dir, module_type, main_file, manifest_file
                 "commands": _derive_lazy_commands(manifest_data, lazy_schemas),
                 "status": "ONLINE (DORMANT)",
                 "example": manifest_data.get("example", ""),
-                "routing_instructions": manifest_data.get("routing_instructions", ""),
+                "routing_instructions": _extract_manifest_routing(manifest_data),
                 "is_class_based": manifest_data.get("is_class_based", True),
                 "is_lazy": True,
                 "icon": manifest_data.get("icon", ""),

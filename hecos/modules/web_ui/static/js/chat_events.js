@@ -202,15 +202,18 @@ window.initEvents = function() {
               clearTimeout(window._wakeWordToastTimer);
               window._wakeWordToastTimer = null;
           }
+          window._wakeWordArmed = Boolean(ev.armed);
           const dur = Math.max(800, Number(ev.duration_ms || (ev.armed ? 12000 : 1400)));
           window.UnifiedToast.show('🎙️ Listening...', 'fas fa-microphone', 0, 'rgba(235, 75, 75, 0.9)');
           window._wakeWordToastTimer = setTimeout(() => {
               window._wakeWordToastTimer = null;
+              window._wakeWordArmed = false;
               if (window.UnifiedToast) window.UnifiedToast.hide();
           }, dur);
       }
 
     } else if (ev.type === 'wake_word_disarmed') {
+      window._wakeWordArmed = false;
       if (window._wakeWordToastTimer) {
           clearTimeout(window._wakeWordToastTimer);
           window._wakeWordToastTimer = null;

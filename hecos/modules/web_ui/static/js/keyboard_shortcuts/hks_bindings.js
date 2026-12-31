@@ -25,7 +25,7 @@
     const STORAGE_KEY   = 'hecos_hks_bindings';
     const PREFS_KEY     = 'hecos_hks_prefs';
     const VERSION_KEY   = 'hecos_hks_version';
-    const BINDINGS_VER  = '11'; // ← increment this whenever DEFAULTS change
+    const BINDINGS_VER  = '12'; // ← increment this whenever DEFAULTS change
 
     // ── Default bindings ──────────────────────────────────────────────────────
     // Inspired by Linux terminal function key conventions.
@@ -47,6 +47,7 @@
         'ui.open_hdcs':      'ctrl+space',
         
         'ui.ptt_trigger':    'ctrl+shift',
+        'ui.wake_flush':     'enter',
         'nav.drive':         'ctrl+shift+d',
         'nav.flows':         'ctrl+shift+f',
         'ui.toggle_room':    'ctrl+shift+m',

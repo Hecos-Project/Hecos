@@ -300,6 +300,19 @@
         },
 
         {
+            id: 'ui.wake_flush',
+            label: 'Send Wake Word Audio Now',
+            description: 'Manually finalize & send captured speech during Wake Word Listening (Enter when armed and not typing)',
+            icon: 'fas fa-paper-plane',
+            category: 'chat',
+            contexts: ['global', 'chat', 'hub', 'home'],
+            handler: () => {
+                if (typeof window._webptt_beep === 'function') window._webptt_beep(440, 0.12);
+                fetch('/api/audio/listen/flush', { method: 'POST' }).catch(() => {});
+            }
+        },
+
+        {
             id: 'ui.new_chat',
             label: 'New Conversation',
             icon: 'fas fa-plus',
