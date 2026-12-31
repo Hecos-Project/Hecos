@@ -90,6 +90,18 @@
       <input type="text" id="ap-wake-words" value="" placeholder="Auto: hecos, haicos + active persona" onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
       <div id="ap-wake-effective" style="font-size:10px; color:var(--muted); margin-top:3px;">Active: auto</div>
       <div style="font-size:10px; color:var(--muted); margin-top:2px; opacity:0.85;">When ON, Hecos replies ONLY to Wake Words or Urgent Alert Keywords (other speech is saved silently for context).</div>
+      <div style="display:flex; align-items:center; gap:8px; margin-top:8px; flex-wrap:wrap;">
+        <label style="display:inline-flex; align-items:center; gap:5px; font-size:11px; color:var(--muted); margin:0; cursor:pointer;" title="Play a confirmation chime the instant a Wake Word is recognized, so you know Hecos is listening before speaking your request.">
+          <input type="checkbox" id="ap-wake-sound-enabled" checked onchange="if(window.apSyncWakeState) window.apSyncWakeState(); if(window.saveAudioConfig) window.saveAudioConfig()">
+          Confirmation Sound
+        </label>
+        <select id="ap-wake-sound" style="flex:1; min-width:170px; font-size:11.5px; padding:4px 8px;" title="Default matches the exact Ctrl+Shift PTT &amp; Chat Mic start beep. Or pick any short WAV chime from sounds_pack." onchange="if(window.saveAudioConfig) window.saveAudioConfig()">
+          <option value="ptt_beep" selected>PTT / Mic Beep (Ctrl+Shift)</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" id="ap-wake-sound-preview" style="padding:4px 9px;" title="Preview selected Wake Word confirmation sound" onclick="if(window.apPreviewWakeSound) window.apPreviewWakeSound()">
+          <i class="fas fa-play"></i>
+        </button>
+      </div>
     </div>
     <div class="field">
       <label>Urgent / Alert Keywords (optional CSV) <i class="fas fa-question-circle" style="color:var(--muted); font-size:10px; cursor:help;" title="Comma-separated critical words that ALWAYS bypass Wake Words and the AI gate to trigger an urgent Proactive Alert (Chat + Toast + Voice when TTS is ON). Leave empty for automatic multilingual presets."></i></label>

@@ -30,6 +30,60 @@
     let _lastRenderSig = '';
     let _pollTimer = null;
     let _inFlight = false;
+    let _pendingWakeSound = 'ptt_beep';
+
+    function _syncWakeSoundOptions(sounds, preferredValue) {
+        const sel = document.getElementById('ap-wake-sound');
+        if (!sel) return;
+        const list = Array.isArray(sounds) ? sounds : [];
+        const sig = list.join('|');
+        const curVal = (preferredValue !== undefined && preferredValue !== null && preferredValue !== '')
+            ? String(preferredValue)
+            : (sel.value || _pendingWakeSound || 'ptt_beep');
+        if (sel.dataset.soundsSig !== sig) {
+            const opts = ['<option value="ptt_beep">PTT / Mic Beep (Ctrl+Shift)</option>'];
+            list.forEach((name) => {
+                opts.push(`<option value="${_esc(name)}">${_esc(name)}</option>`);
+            });
+            sel.innerHTML = opts.join('');
+            sel.dataset.soundsSig = sig;
+        }
+        const exists = Array.from(sel.options).some((o) => o.value === curVal);
+        sel.value = exists ? curVal : 'ptt_beep';
+    }
+
+    function apPreviewWakeSound() {
+        const sel = document.getElementById('ap-wake-sound');
+        const snd = (sel && sel.value) || 'ptt_beep';
+        if (snd === 'ptt_beep') {
+            if (typeof window._webptt_beep === 'function') {
+                window._webptt_beep(880, 0.1);
+            } else {
+                try {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (!Ctx) return;
+                    const ctx = new Ctx();
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, ctx.currentTime);
+                    gain.gain.setValueAtTime(0, ctx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.08, ctx.currentTime + 0.01);
+                    gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.1);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.12);
+                } catch (_) {}
+            }
+            return;
+        }
+        try {
+            const audio = new Audio(`/api/audio/sources/chime/${encodeURIComponent(snd)}`);
+            audio.volume = 0.7;
+            audio.play().catch(() => {});
+        } catch (_) {}
+    }
 
     function _parseEntryDate(rawTs) {
         const str = String(rawTs || '').trim();
@@ -356,6 +410,9 @@
         _setVal('ap-vad-threshold', ap.silero_vad_threshold ?? 0.45);
         _setChk('ap-wake-enabled', ap.wake_words_enabled !== false);
         _setVal('ap-wake-words', ap.wake_words ?? '');
+        _setChk('ap-wake-sound-enabled', ap.wake_word_sound_enabled !== false);
+        _pendingWakeSound = String(ap.wake_word_sound || 'ptt_beep').trim() || 'ptt_beep';
+        _syncWakeSoundOptions([], _pendingWakeSound);
         apSyncWakeState();
         _setVal('ap-alert-keywords', ap.alert_keywords ?? '');
         _setChk('ap-stt-corrections-enabled', ap.stt_corrections_enabled !== false);
@@ -388,6 +445,8 @@
             min_words_smart: Math.max(1, Math.min(10, parseInt(_getVal('ap-min-words', f.min_words_smart ?? 3), 10) || 3)),
             wake_words_enabled: _getChk('ap-wake-enabled', f.wake_words_enabled !== false),
             wake_words: String(_getVal('ap-wake-words', f.wake_words ?? '') || '').trim(),
+            wake_word_sound_enabled: _getChk('ap-wake-sound-enabled', f.wake_word_sound_enabled !== false),
+            wake_word_sound: String(_getVal('ap-wake-sound', f.wake_word_sound || 'ptt_beep') || 'ptt_beep').trim() || 'ptt_beep',
             alert_keywords: String(_getVal('ap-alert-keywords', f.alert_keywords ?? '') || '').trim(),
             stt_corrections_enabled: _getChk('ap-stt-corrections-enabled', f.stt_corrections_enabled !== false),
             stt_corrections: String(_getVal('ap-stt-corrections', f.stt_corrections ?? '') || '').trim(),
@@ -437,6 +496,14 @@
             } else if (Array.isArray(data.effective_wake_words)) {
                 wakeEffEl.textContent = `Active: ${data.effective_wake_words.join(', ')}`;
             }
+        }
+        if (Array.isArray(data.available_alias_sounds)) {
+            const sel = document.getElementById('ap-wake-sound');
+            const pref = (sel && document.activeElement === sel)
+                ? sel.value
+                : (_pendingWakeSound || data.wake_word_sound || 'ptt_beep');
+            _syncWakeSoundOptions(data.available_alias_sounds, pref);
+            if (data.wake_word_sound) _pendingWakeSound = String(data.wake_word_sound);
         }
         if (alertEffEl && Array.isArray(data.effective_alert_keywords)) {
             alertEffEl.textContent = `Active (${String(data.system_lang || 'en').toUpperCase()}): ${data.effective_alert_keywords.join(', ')}`;
@@ -606,9 +673,25 @@
         const en = _getChk('ap-wake-enabled', true);
         const inp = document.getElementById('ap-wake-words');
         const eff = document.getElementById('ap-wake-effective');
+        const sndChk = document.getElementById('ap-wake-sound-enabled');
+        const sndSel = document.getElementById('ap-wake-sound');
+        const sndBtn = document.getElementById('ap-wake-sound-preview');
+        const sndOn = en && _getChk('ap-wake-sound-enabled', true);
         if (inp) {
             inp.disabled = !en;
             inp.style.opacity = en ? '1' : '0.45';
+        }
+        if (sndChk) {
+            sndChk.disabled = !en;
+            if (sndChk.parentElement) sndChk.parentElement.style.opacity = en ? '1' : '0.45';
+        }
+        if (sndSel) {
+            sndSel.disabled = !sndOn;
+            sndSel.style.opacity = sndOn ? '1' : '0.45';
+        }
+        if (sndBtn) {
+            sndBtn.disabled = !en;
+            sndBtn.style.opacity = en ? '1' : '0.45';
         }
         if (eff && !en) eff.textContent = 'Active: disabled (wake words turned OFF)';
     }
@@ -637,4 +720,5 @@
     window.apToggleJournalDay = apToggleJournalDay;
     window.apToggleAllJournalDays = apToggleAllJournalDays;
     window.apSyncWakeState = apSyncWakeState;
+    window.apPreviewWakeSound = apPreviewWakeSound;
 })();

@@ -390,7 +390,7 @@ def flow_dict_to_event_and_rule(flow_dict: Dict[str, Any]) -> Tuple[Dict[str, An
     _trig_obj = flow_dict.get("trigger") if isinstance(flow_dict.get("trigger"), dict) else {}
     _eff_cd = int(
         comp["cooldown_sec"] if comp.get("cooldown_sec") is not None
-        else (_trig_obj.get("cooldown_sec") if _trig_obj.get("cooldown_sec") is not None else 300)
+        else (_trig_obj.get("cooldown_sec") if _trig_obj.get("cooldown_sec") is not None else 15)
     )
     ev_dict = {
         "id": topic,

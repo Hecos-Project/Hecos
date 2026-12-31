@@ -70,6 +70,9 @@ def _load_perception_cfg(audio_cfg: Optional[Dict[str, Any]] = None) -> Dict[str
         "min_words_smart": 3,
         "wake_words_enabled": True,
         "wake_words": "",
+        "wake_word_sound_enabled": True,
+        "wake_word_sound": "ptt_beep",
+        "wake_word_window_sec": 12,
         "alert_keywords": "",
         "stt_corrections_enabled": True,
         "stt_corrections": "",
@@ -112,6 +115,8 @@ class AudioPerceptionService:
         self._last_offline_notify_ts: float = 0.0
         self._last_sound_event_ts: Dict[str, float] = {}
         self._last_yamnet_emit_ts: Dict[tuple[str, str], float] = {}
+        self._wake_armed_until: Dict[str, float] = {}
+        self._wake_armed_label: Dict[str, str] = {}
 
     def record_tts_text(self, text: str) -> None:
         """Record spoken TTS text into the RAM ring buffer for semantic self-echo filtering."""
@@ -637,6 +642,99 @@ class AudioPerceptionService:
                     "action_type": "reply",
                 }
 
+        # Two-phase Wake Word unlock ("Urania" -> chime + Listening toast -> next phrase runs directly!)
+        if mode != "passive_only" and cfg.get("wake_words_enabled", True) is not False and kind == "speech":
+            from hecos.core.audio.perception.decision_gate import resolve_effective_wake_words
+            wake_kws = resolve_effective_wake_words(cfg)
+            if wake_kws:
+                now_ts = time.time()
+                window_sec = max(3.0, min(60.0, float(cfg.get("wake_word_window_sec", 12) or 12)))
+                bare_ww = self._match_bare_wake_word(clean, wake_kws)
+                armed_until = self._wake_armed_until.get(src_id, 0.0)
+
+                if bare_ww:
+                    with self._lock:
+                        self._wake_armed_until[src_id] = now_ts + window_sec
+                        self._wake_armed_label[src_id] = clean.strip(" \t\r\n.,!?;:") or bare_ww
+                    self.buffer.clear_pending_fragment(src_id)
+                    self._play_wake_word_sound(
+                        cfg,
+                        source_id=src_id,
+                        armed=True,
+                        duration_ms=int(window_sec * 1000),
+                    )
+                    reason_arm = f"wake_word_armed:{bare_ww}" + fix_suffix
+                    self._record_event(
+                        acoustic_kind=kind,
+                        transcript=clean,
+                        decision="context_only",
+                        reason=reason_arm,
+                        mode=mode,
+                        vad_prob=ac.get("vad_prob"),
+                        vad_used=bool(ac.get("vad_used")),
+                        rms=float(ac.get("rms") or 0.0),
+                        duration_sec=float(ac.get("duration_sec") or 0.0),
+                        source_id=str(ac.get("source_id") or "local:default"),
+                        source_label=str(ac.get("source_label") or ""),
+                    )
+                    self._bump_stat("context_only")
+                    if cfg.get("debug_log_enabled", True):
+                        logger.info(
+                            f"[AUDIO:PERCEPTION] Wake word unlocked '{bare_ww}' on {src_id} "
+                            f"(listening window={window_sec:.0f}s, NOT sent to LLM)"
+                        )
+                    return {
+                        "decision": "context_only",
+                        "text": "",
+                        "transcript": clean,
+                        "reason": reason_arm,
+                        "severity": "info",
+                        "acoustic_kind": kind,
+                    }
+
+                if armed_until > now_ts:
+                    with self._lock:
+                        self._wake_armed_until.pop(src_id, None)
+                        armed_lbl = self._wake_armed_label.pop(src_id, "")
+                    self._emit_wake_disarmed(src_id, reason="consumed")
+                    self.buffer.clear_pending_fragment(src_id)
+                    # Preserve the spoken wake word in the forwarded text (unless it's a slash command)
+                    combined_text = clean
+                    if armed_lbl and not clean.lstrip().startswith("/"):
+                        if armed_lbl.lower() not in clean.lower():
+                            combined_text = f"{armed_lbl} {clean}"
+                    reason_sess = "wake_session_armed" + fix_suffix
+                    self._record_event(
+                        acoustic_kind=kind,
+                        transcript=combined_text,
+                        decision="chat_reply",
+                        reason=reason_sess,
+                        mode=mode,
+                        vad_prob=ac.get("vad_prob"),
+                        vad_used=bool(ac.get("vad_used")),
+                        rms=float(ac.get("rms") or 0.0),
+                        duration_sec=float(ac.get("duration_sec") or 0.0),
+                        source_id=str(ac.get("source_id") or "local:default"),
+                        source_label=str(ac.get("source_label") or ""),
+                    )
+                    self._bump_stat("chat_reply")
+                    if cfg.get("debug_log_enabled", True):
+                        logger.info(
+                            f"[AUDIO:PERCEPTION] Armed follow-up accepted on {src_id}: {combined_text!r}"
+                        )
+                    return {
+                        "decision": "chat_reply",
+                        "text": combined_text,
+                        "transcript": combined_text,
+                        "reason": reason_sess,
+                        "severity": "info",
+                        "acoustic_kind": kind,
+                    }
+                elif armed_until:
+                    with self._lock:
+                        self._wake_armed_until.pop(src_id, None)
+                        self._wake_armed_label.pop(src_id, None)
+
         recent_ctx = self.buffer.format_context_for_vision(window_sec=float(cfg.get("context_window_sec", 45) or 45))
         if mode == "ai_discretion":
             verdict = decide_with_ai_discretion(
@@ -681,6 +779,7 @@ class AudioPerceptionService:
         # Wake word + spoken slash command normalization (e.g. 'haicos slash status' -> '/status')
         # Keeps HDCS direct commands working cleanly over continuous Wake Word & remote satellites!
         if dec == "chat_reply" and reason.startswith("wake_word:"):
+            self._play_wake_word_sound(cfg, source_id=src_id, armed=False, duration_ms=1400)
             hit_ww = reason.split(":", 1)[1].split("|", 1)[0].strip()
             norm_cmd = _extract_slash_after_wake_word(clean, hit_ww)
             if norm_cmd:
@@ -749,6 +848,65 @@ class AudioPerceptionService:
             return ""
         return self.buffer.format_context_for_vision(window_sec=float(cfg.get("context_window_sec", 45) or 45))
 
+    @staticmethod
+    def _match_bare_wake_word(text: str, wake_kws: list) -> str:
+        """Return matched wake word if the utterance is ONLY a greeting + wake word (no command yet)."""
+        import re
+        norm = re.sub(r"[^\w\sà-öø-ÿ]+", " ", str(text or "").lower(), flags=re.UNICODE)
+        norm = re.sub(r"\s+", " ", norm).strip()
+        if not norm:
+            return ""
+        # Strip optional leading greeting filler words (e.g. "eh urania", "hey hecos", "ciao urania")
+        fillers = {"hey", "ehi", "eh", "oh", "ciao", "ok", "okay", "scusa", "senti", "listen", "yo", "salve"}
+        toks = norm.split()
+        while len(toks) > 1 and toks[0] in fillers:
+            toks.pop(0)
+        core = " ".join(toks)
+        for kw in sorted((str(k or "").strip().lower() for k in wake_kws if k), key=len, reverse=True):
+            if core == kw:
+                return kw
+        return ""
+
+    def _emit_wake_disarmed(self, source_id: str, *, reason: str = "consumed") -> None:
+        try:
+            from hecos.modules.web_ui.server import get_state_manager
+            sm = get_state_manager()
+            if sm is not None:
+                sm.add_event("wake_word_disarmed", {"source_id": str(source_id or "local:default"), "reason": reason})
+        except Exception as exc:
+            logger.debug(f"[AUDIO:PERCEPTION] Wake word disarm SSE emit failed: {exc}")
+
+    def _play_wake_word_sound(
+        self,
+        cfg: Dict[str, Any],
+        *,
+        source_id: str = "local:default",
+        armed: bool = False,
+        duration_ms: int = 1400,
+    ) -> None:
+        """Always emit SSE for the Listening toast; play confirmation sound when enabled."""
+        sound_enabled = bool(cfg.get("wake_word_sound_enabled", True))
+        snd = str(cfg.get("wake_word_sound") or "ptt_beep").strip() or "ptt_beep"
+        play_browser_beep = sound_enabled and (snd == "ptt_beep")
+        if sound_enabled and snd.lower().endswith(".wav"):
+            try:
+                from hecos.core.audio.perception.voice_aliases import _play_chime_async
+                _play_chime_async(snd)
+            except Exception as exc:
+                logger.debug(f"[AUDIO:PERCEPTION] Wake word WAV chime failed: {exc}")
+        try:
+            from hecos.modules.web_ui.server import get_state_manager
+            sm = get_state_manager()
+            if sm is not None:
+                sm.add_event("wake_word_chime", {
+                    "sound": snd if play_browser_beep else "",
+                    "source_id": str(source_id or "local:default"),
+                    "armed": bool(armed),
+                    "duration_ms": int(duration_ms),
+                })
+        except Exception as exc:
+            logger.debug(f"[AUDIO:PERCEPTION] Wake word chime SSE emit failed: {exc}")
+
     def _get_effective_aliases(self, cfg: Dict[str, Any]) -> list:
         try:
             from hecos.core.audio.perception.voice_aliases import resolve_effective_voice_aliases
@@ -804,6 +962,8 @@ class AudioPerceptionService:
             "log_retention_sec": int(cfg.get("log_retention_sec", 900) if cfg.get("log_retention_sec") is not None else 900),
             "journal_retention": ret,
             "wake_words_enabled": bool(cfg.get("wake_words_enabled", True)),
+            "wake_word_sound_enabled": bool(cfg.get("wake_word_sound_enabled", True)),
+            "wake_word_sound": str(cfg.get("wake_word_sound") or "ptt_beep").strip() or "ptt_beep",
             "effective_wake_words": resolve_effective_wake_words(cfg),
             "effective_alert_keywords": resolve_effective_alert_keywords(cfg),
             "stt_corrections_enabled": bool(cfg.get("stt_corrections_enabled", True)),

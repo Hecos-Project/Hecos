@@ -37,7 +37,7 @@
             `/static/js/config_audio/ca_core.js${VER}`,
             `/static/js/config_audio/ca_stt.js${VER}`,
             `/static/js/config_audio/ca_audio_sources.js${VER}&t=20261224_av7`,
-            `/static/js/config_audio/ca_ambient_perception.js${VER}&t=20261224_av5`,
+            `/static/js/config_audio/ca_ambient_perception.js${VER}&t=20261231_wws1`,
             `/static/js/config_audio/ca_voice_aliases.js${VER}&t=20261224_av6`,
             `/static/js/config_audio/ca_modals.js${VER}`,
             `/static/js/config_audio/ca_tts_testing.js${VER}`,

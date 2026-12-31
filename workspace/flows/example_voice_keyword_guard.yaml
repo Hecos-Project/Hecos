@@ -1,8 +1,14 @@
 id: example_voice_keyword_guard
-name: "Voice Keyword Reminder (Anti-Spam)"
-description: "Listens for the spoken word 'followup' during daytime hours, prevents duplicate triggers with debounce, and creates a real Hecos Reminder 10 minutes from now."
+name: Voice Keyword Reminder (Anti-Spam)
+description: Listens for the spoken word 'followup' during daytime hours, prevents
+  duplicate triggers with debounce, and creates a real Hecos Reminder 10 minutes from
+  now.
 group: Examples
-tags: [example, voice, reminder, temporal]
+tags:
+- example
+- voice
+- reminder
+- temporal
 enabled: false
 trigger:
   type: event
@@ -11,48 +17,58 @@ trigger:
   match_operator: contains
   match_value: followup
 pipeline:
-  - id: start_1
-    action: CONTROL__start
-  - id: daytime_check
-    action: LOGIC__time_window
-    params:
-      start_time: "08:00"
-      end_time: "22:00"
-    output_as: win
-    depends_on: [start_1]
-  - id: is_daytime
-    action: LOGIC__if_else
-    params:
-      branches:
-        - "{{ win.in_window == true }}"
-    depends_on: [daytime_check]
-  - id: anti_spam
-    action: LOGIC__debounce
-    params:
-      window_seconds: 15
-      mode: leading
-    depends_on:
-      - node: is_daytime
-        branch: branch_0
-  - id: ensure_reminder
-    action: PACKAGE__ensure
-    params:
-      package_id: reminder
-      mode: notify
-      announce_missing: true
-    depends_on: [anti_spam]
-  - id: create_followup
-    action: REMINDER__set_reminder
-    params:
-      title: "Follow up on your voice note"
-      when: "in 10 minutes"
-    depends_on:
-      - node: ensure_reminder
-        branch: true_branch
-  - id: confirm_announce
-    action: COMPANION__announce
-    params:
-      message: "Got it — reminder set for 10 minutes from now."
-      severity: info
-      channels: [voice_tts, webui_toast]
-    depends_on: [create_followup]
+- id: start_1
+  action: CONTROL__start
+- id: daytime_check
+  action: LOGIC__time_window
+  params:
+    start_time: 08:00
+    end_time: '22:00'
+  output_as: win
+  depends_on:
+  - start_1
+- id: is_daytime
+  action: LOGIC__if_else
+  params:
+    branches:
+    - '{{ win.in_window == true }}'
+  depends_on:
+  - daytime_check
+- id: anti_spam
+  action: LOGIC__debounce
+  params:
+    window_seconds: 15
+    mode: leading
+  depends_on:
+  - node: is_daytime
+    branch: branch_0
+- id: ensure_reminder
+  action: PACKAGE__ensure
+  params:
+    package_id: reminder
+    mode: notify
+    announce_missing: true
+  depends_on:
+  - anti_spam
+- id: create_followup
+  action: REMINDER__set_reminder
+  params:
+    title: Follow up on your voice note
+    when: in 10 minutes
+  depends_on:
+  - node: ensure_reminder
+    branch: true_branch
+- id: confirm_announce
+  action: COMPANION__announce
+  params:
+    message: Got it — reminder set for 10 minutes from now.
+    severity: info
+    channels:
+    - voice_tts
+    - webui_toast
+  depends_on:
+  - create_followup
+_meta:
+  created_at: '2026-12-31T14:32:26.680984'
+  updated_at: '2026-12-31T14:32:34.552927'
+  last_run: '2026-12-31T14:32:34.529980'

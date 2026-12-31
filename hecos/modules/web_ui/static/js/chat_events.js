@@ -186,6 +186,37 @@ window.initEvents = function() {
           }
       }
       
+    } else if (ev.type === 'wake_word_chime') {
+      const snd = String(ev.sound || '').trim();
+      if (snd === 'ptt_beep') {
+          if (typeof window._webptt_beep === 'function') window._webptt_beep(880, 0.1);
+      } else if (snd.toLowerCase().endsWith('.wav')) {
+          try {
+              const a = new Audio(`/api/audio/sources/chime/${encodeURIComponent(snd)}`);
+              a.volume = 0.65;
+              a.play().catch(() => {});
+          } catch (_) {}
+      }
+      if (window.UnifiedToast) {
+          if (window._wakeWordToastTimer) {
+              clearTimeout(window._wakeWordToastTimer);
+              window._wakeWordToastTimer = null;
+          }
+          const dur = Math.max(800, Number(ev.duration_ms || (ev.armed ? 12000 : 1400)));
+          window.UnifiedToast.show('🎙️ Listening...', 'fas fa-microphone', 0, 'rgba(235, 75, 75, 0.9)');
+          window._wakeWordToastTimer = setTimeout(() => {
+              window._wakeWordToastTimer = null;
+              if (window.UnifiedToast) window.UnifiedToast.hide();
+          }, dur);
+      }
+
+    } else if (ev.type === 'wake_word_disarmed') {
+      if (window._wakeWordToastTimer) {
+          clearTimeout(window._wakeWordToastTimer);
+          window._wakeWordToastTimer = null;
+      }
+      if (window.UnifiedToast) window.UnifiedToast.hide();
+
     } else if (ev.type === 'stt_error' || ev.type === 'stt_notice') {
       const msg = (ev.message || (ev.offline ? 'STT offline: no internet connection' : 'STT unavailable')).trim();
       if (window.showToast) {
