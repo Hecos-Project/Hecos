@@ -171,6 +171,7 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
             # (system.yaml may lag behind the in-memory preset activation)
 
             active_preset_id = cfg.get("ai", {}).get("active_global_preset")
+            active_preset_name = ""
             _active_tts_engine = None
             _active_tts_voice = None
             _active_soul_voice = None
@@ -184,6 +185,8 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
                     active_soul = get_soul(active_preset_id)
 
                     if active_soul:
+
+                        active_preset_name = str(getattr(active_soul.meta, "name", "") or active_preset_id)
 
                         if active_soul.persona and active_soul.persona.soul_file:
 
@@ -255,6 +258,19 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
 
 
 
+            # Apply Persistent Quick Controls HOLD override (quick_controls_payload.json)
+            try:
+                from hecos.core.constants import CONFIG_DATA_DIR
+                qc_lock_path = os.path.join(CONFIG_DATA_DIR, "quick_controls_payload.json")
+                if os.path.exists(qc_lock_path):
+                    import json as _qc_json
+                    with open(qc_lock_path, "r", encoding="utf-8") as _qcf:
+                        _qc_d = _qc_json.load(_qcf)
+                    if isinstance(_qc_d, dict) and _qc_d.get("persistent") is True and isinstance(_qc_d.get("overrides"), dict):
+                        pctrl.update(_qc_d["overrides"])
+            except Exception:
+                pass
+
             sid = request.args.get("session_id")
 
             if sid:
@@ -279,7 +295,9 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
 
             disable_tools = cfg.get("disable_tools", False)
 
-            send_tools = pctrl.get("send_tools", True)
+            send_tools = bool(pctrl.get("send_tools", True))
+
+            send_slash = bool(pctrl.get("send_slash_commands", True))
 
             tool_selection_mode = str(pctrl.get("tool_selection_mode") or "all").strip().lower()
 
@@ -297,9 +315,13 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
 
                 tool_mode = "custom" if tool_selection_mode == "custom" else "native"
 
-            else:
+            elif send_slash:
 
                 tool_mode = "direct"
+
+            else:
+
+                tool_mode = "off"
 
 
 
@@ -388,6 +410,18 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
             except Exception:
                 _audio_meta = {}
 
+            _ctx_info = {"approx_tokens": 0, "num_ctx": 0, "usage_pct": 0.0}
+            try:
+                from hecos.core.llm.payload_tracker import LAST_PAYLOAD_INFO
+                _ctx_info = {
+                    "approx_tokens": int(LAST_PAYLOAD_INFO.get("approx_tokens") or 0),
+                    "num_ctx": int(LAST_PAYLOAD_INFO.get("num_ctx") or 0),
+                    "usage_pct": float(LAST_PAYLOAD_INFO.get("usage_pct") or 0.0),
+                }
+            except Exception:
+                pass
+            last_command = str(getattr(sm, "last_command", "") or "") if sm is not None else ""
+
             return jsonify({
 
                 "backend":       backend.upper(),
@@ -428,6 +462,14 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
 
                 "last_tool":  last_tool,
 
+                "last_command": last_command,
+
+                "active_preset_id": active_preset_id or "",
+
+                "active_preset_name": active_preset_name or active_preset_id or "",
+
+                "context_usage": _ctx_info,
+
                 "tokens_p":   tokens_p,
 
                 "tokens_c":   tokens_c,
@@ -439,6 +481,8 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
                 "tool_mode":            tool_mode,
 
                 "send_tools":           send_tools,
+
+                "send_slash_commands":  send_slash,
 
                 "tool_selection_mode":  tool_selection_mode,
 
@@ -461,6 +505,18 @@ def init_system_status_routes(app, cfg_mgr, root_dir, logger, get_sm, cpu_cache,
             })
 
         except Exception as exc:
+
+            _ctx_info = {"approx_tokens": 0, "num_ctx": 0, "usage_pct": 0.0}
+            try:
+                from hecos.core.llm.payload_tracker import LAST_PAYLOAD_INFO
+                _ctx_info = {
+                    "approx_tokens": int(LAST_PAYLOAD_INFO.get("approx_tokens") or 0),
+                    "num_ctx": int(LAST_PAYLOAD_INFO.get("num_ctx") or 0),
+                    "usage_pct": float(LAST_PAYLOAD_INFO.get("usage_pct") or 0.0),
+                }
+            except Exception:
+                pass
+            last_command = str(getattr(sm, "last_command", "") or "") if sm is not None else ""
 
             return jsonify({"error": str(exc)}), 500
 

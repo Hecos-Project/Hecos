@@ -4,8 +4,9 @@ window.sfOnToolsToggle = function(isChecked) {
     const scopePanel = document.getElementById('sf-tools-scope-panel');
     if (scopePanel) scopePanel.classList.toggle('sf-tools-disabled', !isChecked);
     const isCustom = (window.sfState?.toolSelectionMode === 'custom');
+    const slashOn = document.getElementById('sf-payload-slash')?.checked !== false;
     if (window.updateToolModeBadge) {
-        window.updateToolModeBadge(isChecked ? (isCustom ? 'custom' : 'native') : 'direct');
+        window.updateToolModeBadge(isChecked ? (isCustom ? 'custom' : 'native') : (slashOn ? 'direct' : 'off'));
     }
     if (window.Presenter && typeof window.Presenter.notify === 'function') {
         if (isChecked) {
@@ -21,10 +22,30 @@ window.sfOnToolsToggle = function(isChecked) {
             window.Presenter.notify({
                 type: 'action_confirm',
                 title: 'Payload Control',
-                text: 'Direct Commands Mode: Tool schemas stripped for maximum speed (~8,000 tokens saved). Direct /img and /search active.',
+                text: slashOn
+                    ? 'Direct Slash Mode: JSON tool schemas stripped for maximum speed. Lightweight /slash catalog stays active.'
+                    : 'Pure Chat Mode: Both JSON tools and direct /slash commands are disabled.',
                 duration: 4000
             });
         }
+    }
+};
+
+window.sfOnSlashToggle = function(isChecked) {
+    const toolsOn = document.getElementById('sf-payload-tools')?.checked !== false;
+    if (window.Presenter && typeof window.Presenter.notify === 'function') {
+        window.Presenter.notify({
+            type: 'action_confirm',
+            title: 'Direct Slash Commands',
+            text: isChecked
+                ? (toolsOn
+                    ? 'Direct /slash command hints enabled alongside JSON tools.'
+                    : 'Slash-Only Mode: Lightweight /slash catalog sent without heavy JSON schemas.')
+                : (toolsOn
+                    ? 'Direct /slash commands disabled (native JSON tools remain active).'
+                    : 'Pure Chat Mode: Both JSON tools and direct /slash commands disabled.'),
+            duration: 3500
+        });
     }
 };
 

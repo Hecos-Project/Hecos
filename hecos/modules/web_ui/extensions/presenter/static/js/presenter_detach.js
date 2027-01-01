@@ -341,6 +341,15 @@
         });
     }
 
+    function broadcastTokenStyleChanged(tokenStyle) {
+        _post({
+            type: 'token_style_changed',
+            fromPopout: isPopoutWindow(),
+            tokenStyle,
+            ts: Date.now(),
+        });
+    }
+
     function broadcastCleared(sessionId) {
         _post({
             type: 'feed_cleared',
@@ -413,6 +422,12 @@
                 case 'style_changed': {
                     if (!msg.fromPopout && typeof _callbacks.onStyleSynced === 'function' && msg.feedStyle) {
                         _callbacks.onStyleSynced(msg.feedStyle);
+                    }
+                    break;
+                }
+                case 'token_style_changed': {
+                    if (!msg.fromPopout && typeof _callbacks.onTokenStyleSynced === 'function' && msg.tokenStyle) {
+                        _callbacks.onTokenStyleSynced(msg.tokenStyle);
                     }
                     break;
                 }
@@ -505,6 +520,12 @@
             case 'style_changed': {
                 if (msg.fromPopout && typeof _callbacks.onStyleSynced === 'function' && msg.feedStyle) {
                     _callbacks.onStyleSynced(msg.feedStyle);
+                }
+                break;
+            }
+            case 'token_style_changed': {
+                if (msg.fromPopout && typeof _callbacks.onTokenStyleSynced === 'function' && msg.tokenStyle) {
+                    _callbacks.onTokenStyleSynced(msg.tokenStyle);
                 }
                 break;
             }
@@ -641,6 +662,7 @@
         broadcastSessionChanged,
         broadcastModeChanged,
         broadcastStyleChanged,
+        broadcastTokenStyleChanged,
         broadcastCleared,
         broadcastPlaybookChanged,
         syncCollapsedInFloating,

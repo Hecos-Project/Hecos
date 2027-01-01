@@ -19,6 +19,7 @@ from hecos.core.llm.prompting import (
     load_memory_context,
     load_personality,
     load_playbook_chat_context,
+    load_slash_commands_catalog,
     resolve_personality_name,
 )
 from hecos.core.llm.routing_manager import RoutingManager
@@ -48,8 +49,10 @@ class PromptBuilder:
         send_personality = pctrl.get("send_personality", True)
         send_memory = pctrl.get("send_memory", True)
         send_tools = pctrl.get("send_tools", True)
+        send_slash = pctrl.get("send_slash_commands", True)
         if config.get("disable_tools", False):
             send_tools = False
+            send_slash = False
 
         if send_personality:
             personality_prompt, visual_identity_block, display_name, v_desc = PromptBuilder._load_personality(personality_name)
@@ -82,9 +85,12 @@ class PromptBuilder:
 
         if send_tools:
             capabilities = PromptBuilder._load_capabilities(config=config)
+        elif send_slash:
+            capabilities = load_slash_commands_catalog(config=config)
+            logger.info("[PromptBuilder] PayloadControl: Native JSON Tools DISABLED; using compact Direct Slash Commands catalog.")
         else:
             capabilities = ""
-            logger.info("[PromptBuilder] PayloadControl: Capabilities and Tool protocols DISABLED.")
+            logger.info("[PromptBuilder] PayloadControl: Capabilities, Tool protocols, and Slash Commands DISABLED.")
 
         # Inject active turn session_id non-destructively so rules/action-plan resolution stays decoupled
         rules_cfg = dict(config) if isinstance(config, dict) else {}
@@ -123,11 +129,26 @@ class PromptBuilder:
                 "Provide ONLY text commentary in 1-2 sentences.\n"
             )
         else:
-            operative_rule_tools = (
-                "2. IMPORTANT: Check [ACTIVE PROTOCOLS] before offering a service. If a specific protocol (like IMAGE_GEN, WEB, etc.) is NOT listed in the section above, YOU DO NOT HAVE THAT ABILITY. Do NOT offer to generate images, search the web, or perform other plugin actions if they are not active.\n"
-                if send_tools else
-                "2. DIRECT SLASH COMMANDS: Native JSON function calling schemas are disabled for this session. Action modules can be invoked via direct slash commands (e.g. /search <query>, /img <description>) only when explicitly requested by the user.\n"
-            )
+            if send_tools:
+                slash_note = (
+                    ""
+                    if send_slash
+                    else " Direct slash commands (/) are DISABLED for this session; use native JSON tool calls only."
+                )
+                operative_rule_tools = (
+                    "2. IMPORTANT: Check [ACTIVE PROTOCOLS] before offering a service. If a specific protocol (like IMAGE_GEN, WEB, etc.) is NOT listed in the section above, YOU DO NOT HAVE THAT ABILITY. Do NOT offer to generate images, search the web, or perform other plugin actions if they are not active."
+                    f"{slash_note}\n"
+                )
+            elif send_slash:
+                operative_rule_tools = (
+                    "2. DIRECT SLASH COMMANDS: Native JSON function calling schemas are disabled for this session. "
+                    "Invoke active modules using ONLY the commands listed in [DIRECT SLASH COMMANDS] above (one command per line) when requested by the user.\n"
+                )
+            else:
+                operative_rule_tools = (
+                    "2. PURE CHAT MODE: All tools and direct slash commands are disabled for this session. "
+                    "Answer conversationally in plain text; do NOT claim to execute actions, generate images, or search the web.\n"
+                )
 
         system_prompt = (
             f"{playbook_mission_block}"

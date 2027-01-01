@@ -50,13 +50,67 @@
     color: var(--accent);
   }
   .qc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .qc-section {
+    background: rgba(15, 23, 42, 0.62);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 10px;
+    padding: 8px 9px 9px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  }
   .qc-sec-lbl {
-    font-size: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 9.5px;
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
     color: var(--muted);
-    margin: 2px 2px 5px;
+    margin: 0 1px 7px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    cursor: pointer;
+  }
+  .qc-sec-lbl i { color: var(--accent); opacity: 0.9; margin-right: 4px; }
+  .qc-sec-chev { font-size: 8.5px; color: var(--muted) !important; margin-right: 0 !important; transition: transform 0.18s ease; }
+  .qc-section.is-collapsed .qc-sec-lbl { margin-bottom: 0; padding-bottom: 0; border-bottom-color: transparent; }
+  .qc-section.is-collapsed .qc-grid,
+  .qc-section.is-collapsed .qc-persist-bar { display: none; }
+  .qc-persist-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; padding: 5px 8px; border-radius: 7px; background: rgba(255,255,255,0.03); border: 1px solid rgba(148,163,184,0.14); }
+  .qc-persist-bar.is-on { background: rgba(34,211,238,0.06); border-color: rgba(34,211,238,0.28); }
+  .qc-persist-info { display: inline-flex; align-items: center; gap: 6px; }
+  .qc-persist-led { width: 6px; height: 6px; border-radius: 50%; background: #64748b; transition: background 0.18s ease, box-shadow 0.18s ease; }
+  .qc-persist-bar.is-on .qc-persist-led { background: #22d3ee; box-shadow: 0 0 6px rgba(34,211,238,0.7); }
+  .qc-persist-text { font-size: 9.2px; font-weight: 700; letter-spacing: 0.05em; color: var(--muted); }
+  .qc-persist-bar.is-on .qc-persist-text { color: #e2e8f0; }
+  .qc-rocker-80s { background: none; border: none; padding: 0; cursor: pointer; }
+  .qc-rocker-track { position: relative; display: block; width: 32px; height: 17px; border-radius: 999px; background: rgba(148,163,184,0.22); border: 1px solid rgba(148,163,184,0.28); transition: background 0.18s ease, border-color 0.18s ease; }
+  .qc-rocker-80s.is-on .qc-rocker-track { background: rgba(34,211,238,0.28); border-color: rgba(34,211,238,0.65); }
+  .qc-rocker-thumb { position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: #cbd5e1; transition: transform 0.18s ease, background 0.18s ease; }
+  .qc-rocker-80s.is-on .qc-rocker-thumb { transform: translateX(15px); background: #22d3ee; }
+  /* Optional skins synced from Home Config Panel */
+  body[data-qc-skin="retro80s"] .qc-section { background: linear-gradient(180deg, #0b101a 0%, #101725 100%); border-color: rgba(245,158,11,0.26); border-radius: 6px; }
+  body[data-qc-skin="retro80s"] .qc-persist-bar { border-radius: 4px; background: linear-gradient(180deg, #070a11 0%, #121826 100%); border-color: rgba(148,163,184,0.28); }
+  body[data-qc-skin="retro80s"] .qc-persist-bar.is-on { border-color: rgba(245,158,11,0.45); }
+  body[data-qc-skin="retro80s"] .qc-persist-bar.is-on .qc-persist-led { background: #f59e0b; box-shadow: 0 0 7px rgba(245,158,11,0.88); }
+  body[data-qc-skin="retro80s"] .qc-persist-text { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.08em; }
+  body[data-qc-skin="retro80s"] .qc-persist-bar.is-on .qc-persist-text { color: #fde68a; }
+  body[data-qc-skin="retro80s"] .qc-rocker-track { width: 38px; border-radius: 3px; background: linear-gradient(180deg, #06090f 0%, #1b2434 100%); border-color: rgba(148,163,184,0.44); }
+  body[data-qc-skin="retro80s"] .qc-rocker-80s.is-on .qc-rocker-track { border-color: rgba(245,158,11,0.68); }
+  body[data-qc-skin="retro80s"] .qc-rocker-thumb { top: 1px; left: 1px; width: 17px; height: 13px; border-radius: 2px; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.14) 0px, rgba(255,255,255,0.14) 1px, transparent 1px, transparent 3px), linear-gradient(180deg, #64748b 0%, #334155 55%, #1e293b 100%); border: 1px solid rgba(226,232,240,0.35); }
+  body[data-qc-skin="retro80s"] .qc-rocker-80s.is-on .qc-rocker-thumb { transform: translateX(17px); background: repeating-linear-gradient(90deg, rgba(255,255,255,0.22) 0px, rgba(255,255,255,0.22) 1px, transparent 1px, transparent 3px), linear-gradient(180deg, #fbbf24 0%, #d97706 58%, #92400e 100%); border-color: rgba(253,230,138,0.78); box-shadow: 0 0 8px rgba(245,158,11,0.45); }
+  body[data-qc-skin="minimal"] .qc-section { background: transparent; border: none; border-bottom: 1px solid rgba(148,163,184,0.16); border-radius: 0; padding: 6px 2px 8px; box-shadow: none; }
+  body[data-qc-skin="minimal"] .qc-sec-lbl { border-bottom: none; padding-bottom: 3px; }
+  body[data-qc-skin="minimal"] .qc-persist-bar { background: transparent; border: none; border-top: 1px dashed rgba(148,163,184,0.18); border-radius: 0; padding: 6px 1px 0; }
+  .qc-section.is-collapsed .qc-sec-chev { transform: rotate(-90deg); }
+  .qc-ctx-pill {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--muted);
   }
   .qc-grid {
     display: grid;
@@ -71,23 +125,70 @@
     justify-content: center;
     gap: 5px;
     padding: 11px 6px 9px;
-    border-radius: 8px;
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 700;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.032);
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    color: rgba(148, 163, 184, 0.9);
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     cursor: pointer;
-    transition: all 0.14s ease;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
   }
-  .qc-btn i { font-size: 15px; }
-  .qc-btn:hover { border-color: rgba(34, 211, 238, 0.55); color: var(--text); background: var(--bg3); }
+  .qc-btn i { font-size: 14.5px; }
+  .qc-btn:hover { border-color: rgba(255, 255, 255, 0.18); color: #f8fafc; background: rgba(255, 255, 255, 0.075); transform: translateY(-1px); }
+  .qc-btn:active { transform: scale(0.96); }
   .qc-btn.is-on {
-    color: var(--accent);
-    border-color: rgba(34, 211, 238, 0.55);
-    background: rgba(34, 211, 238, 0.14);
-    box-shadow: 0 0 12px rgba(34, 211, 238, 0.14);
+    color: #e0f2fe;
+    border-color: rgba(34, 211, 238, 0.45);
+    background: linear-gradient(180deg, rgba(34, 211, 238, 0.18) 0%, rgba(14, 165, 233, 0.08) 100%);
+    box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.08) inset, 0 4px 14px rgba(34, 211, 238, 0.14);
   }
+  .qc-btn.is-on i { color: #22d3ee; }
+  /* Industrial PLC skin (compact SCADA / CNC automation style) */
+  body[data-qc-skin="industrial"] .qc-section { background: #0d121a; border: 1px solid #263142; border-radius: 3px; padding: 6px; box-shadow: none; }
+  body[data-qc-skin="industrial"] .qc-grid { gap: 4px; }
+  body[data-qc-skin="industrial"] .qc-btn { flex-direction: row; justify-content: flex-start; gap: 6px; padding: 6px 8px; border-radius: 2px; background: #131a25; border: 1px solid #273345; border-left: 3px solid #334155; color: #7c8ca1; font-family: ui-monospace, Consolas, monospace; font-size: 9.5px; box-shadow: none; transform: none !important; }
+  body[data-qc-skin="industrial"] .qc-btn i { font-size: 11px; }
+  body[data-qc-skin="industrial"] .qc-btn.is-on { background: #152230; border-color: #2c4a66; border-left-color: #22d3ee; color: #e2e8f0; box-shadow: none; }
+  body[data-qc-skin="industrial"] .qc-kbd { display: none; }
+  body[data-qc-skin="industrial"] .qc-persist-bar { border-radius: 2px; background: #0a0f16; border-color: #263142; padding: 4px 6px; }
+  body[data-qc-skin="industrial"] .qc-rocker-track { border-radius: 2px; width: 30px; height: 14px; }
+  body[data-qc-skin="industrial"] .qc-rocker-thumb { border-radius: 1px; width: 11px; height: 10px; top: 1px; left: 1px; }
+  body[data-qc-skin="industrial"] .qc-rocker-80s.is-on .qc-rocker-thumb { transform: translateX(15px); }
+  /* Tactical Avionics skin (sharp mission-control console) */
+  body[data-qc-skin="cockpit"] .qc-section { background: #090d14; border: 1px solid rgba(100,116,139,0.28); border-radius: 2px; padding: 6px; box-shadow: none; }
+  body[data-qc-skin="cockpit"] .qc-grid { gap: 4px; }
+  body[data-qc-skin="cockpit"] .qc-btn { padding: 7px 4px 6px; gap: 3px; border-radius: 2px; background: #0f1520; border: 1px solid rgba(100,116,139,0.22); border-bottom: 2px solid rgba(100,116,139,0.28); color: #6b7b90; font-family: ui-monospace, Consolas, monospace; font-size: 9px; letter-spacing: 0.08em; box-shadow: none; transform: none !important; }
+  body[data-qc-skin="cockpit"] .qc-btn i { font-size: 12px; }
+  body[data-qc-skin="cockpit"] .qc-btn.is-on { background: #101d2b; border-color: rgba(56,189,248,0.35); border-bottom-color: #22d3ee; color: #e0f2fe; box-shadow: none; }
+  body[data-qc-skin="cockpit"] .qc-persist-bar { border-radius: 2px; background: #070a10; border-color: rgba(100,116,139,0.25); padding: 4px 6px; }
+  body[data-qc-skin="cockpit"] .qc-persist-led { border-radius: 0; width: 5px; height: 5px; }
+  body[data-qc-skin="cockpit"] .qc-rocker-track { border-radius: 2px; width: 30px; height: 14px; }
+  body[data-qc-skin="cockpit"] .qc-rocker-thumb { border-radius: 1px; width: 11px; height: 10px; top: 1px; left: 1px; }
+  body[data-qc-skin="cockpit"] .qc-rocker-80s.is-on .qc-rocker-thumb { transform: translateX(15px); }
+  /* Classic Legacy skin (early WebUI horizontal red/green look) */
+  body[data-qc-skin="classic"] .qc-btn {
+    flex-direction: row;
+    padding: 8px 6px;
+    font-size: 10.5px;
+    text-transform: none;
+    letter-spacing: 0.02em;
+    background: rgba(244, 63, 94, 0.06);
+    border-color: rgba(244, 63, 94, 0.22);
+    color: #f87171;
+    box-shadow: none;
+  }
+  body[data-qc-skin="classic"] .qc-btn.is-on {
+    background: rgba(52, 211, 153, 0.12);
+    border-color: rgba(52, 211, 153, 0.35);
+    color: #34d399;
+    box-shadow: none;
+  }
+  body[data-qc-skin="classic"] .qc-btn.is-on i { color: inherit; }
+  body[data-qc-skin="classic"] .qc-kbd { display: none; }
   .qc-btn.is-night {
     color: #c7d2fe;
     border-color: rgba(129, 140, 248, 0.65);
@@ -125,12 +226,67 @@
     padding-top: 6px;
     border-top: 1px solid var(--border);
   }
+  /* Hecos Dark-Glass Tooltip Engine (matching WebUI components.css) */
+  .hecos-tooltip {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 999999;
+    pointer-events: none;
+    max-width: 290px;
+    min-width: 80px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: rgba(11, 16, 28, 0.96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(34, 211, 238, 0.34);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+    color: #e2e8f0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: 11.5px;
+    line-height: 1.4;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(4px);
+    transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s ease;
+    box-sizing: border-box;
+    text-align: left;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .hecos-tooltip.hecos-tooltip-rich { min-width: 190px; padding: 9px 12px; }
+  .hecos-tooltip[data-pos="bottom"] { transform: translateY(-4px); }
+  .hecos-tooltip.visible { opacity: 1; visibility: visible; transform: translateY(0); }
+  .hecos-tooltip-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .hecos-tooltip-title { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #f8fafc; line-height: 1.25; }
+  .hecos-tooltip-title i { color: #22d3ee; font-size: 11.5px; flex-shrink: 0; }
+  .hecos-tooltip-badge { font-size: 9px; font-weight: 700; letter-spacing: 0.35px; text-transform: uppercase; padding: 2px 6px; border-radius: 999px; background: rgba(34, 211, 238, 0.15); color: #22d3ee; border: 1px solid rgba(34, 211, 238, 0.3); }
+  .hecos-tooltip-simple { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 11.5px; font-weight: 500; color: #e2e8f0; }
+  .hecos-tooltip-body { font-size: 11.5px; line-height: 1.45; color: #cbd5e1; }
+  .hecos-tooltip-meta { display: flex; flex-direction: column; gap: 2px; margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(148, 163, 184, 0.22); font-size: 10.5px; color: #94a3b8; }
+  .hecos-tooltip-rows { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(148, 163, 184, 0.22); }
+  .hecos-tooltip-row { display: flex; align-items: baseline; gap: 6px; font-size: 11px; }
+  .hecos-tooltip-row i { width: 13px; text-align: center; font-size: 10.5px; color: #22d3ee; opacity: 0.8; flex-shrink: 0; }
+  .hecos-tooltip-row-label { color: #94a3b8; font-weight: 500; flex-shrink: 0; }
+  .hecos-tooltip-row-val { color: #e2e8f0; font-weight: 500; min-width: 0; word-break: break-word; }
+  .hecos-tooltip-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(148, 163, 184, 0.22); font-size: 10.5px; color: #94a3b8; }
+  .hecos-tooltip-kbd { display: inline-flex; align-items: center; padding: 1px 5px; border-radius: 4px; font-family: ui-monospace, Consolas, monospace; font-size: 10px; font-weight: 600; color: #22d3ee; background: rgba(34, 211, 238, 0.12); border: 1px solid rgba(34, 211, 238, 0.28); white-space: nowrap; }
+  .hecos-tooltip-arrow { position: absolute; width: 8px; height: 8px; background: rgba(11, 16, 28, 0.96); border-right: 1px solid rgba(34, 211, 238, 0.34); border-bottom: 1px solid rgba(34, 211, 238, 0.34); transform: rotate(45deg); }
+  .hecos-tooltip[data-pos="top"] .hecos-tooltip-arrow { bottom: -5px; }
+  .hecos-tooltip[data-pos="bottom"] .hecos-tooltip-arrow { top: -5px; transform: rotate(225deg); }
 </style>
 </head>
 <body>
   <div class="qc-top">
     <div class="qc-brand"><span class="qc-dot"></span> HECOS QUICK CONTROLS</div>
-    <div style="display:flex; gap:6px; align-items:center;">
+    <div style="display:flex; gap:5px; align-items:center;">
+      <button type="button" class="qc-btn" style="padding:3px 7px; flex-direction:row; font-size:10px;" onclick="setAllPopoutSections(false)" title="Expand all sections">
+        <i class="fas fa-plus" style="font-size:9px;"></i>
+      </button>
+      <button type="button" class="qc-btn" style="padding:3px 7px; flex-direction:row; font-size:10px;" onclick="setAllPopoutSections(true)" title="Collapse all sections">
+        <i class="fas fa-minus" style="font-size:9px;"></i>
+      </button>
       <button type="button" id="qc-sfx-popout-btn" class="qc-btn" style="padding:3px 8px; flex-direction:row; font-size:10px;" onclick="window.qcToggleSfx && window.qcToggleSfx(event)" title="Quick Controls audio feedback: ON — Click to mute" aria-pressed="true">
         <i class="fas fa-volume-high" style="font-size:10px;"></i>
       </button>
@@ -140,8 +296,8 @@
     </div>
   </div>
 
-  <div>
-    <div class="qc-sec-lbl">Audio</div>
+  <div class="qc-section is-collapsed" data-sec="audio">
+    <div class="qc-sec-lbl" onclick="togglePopoutSection('audio')"><span><i class="fas fa-headphones"></i> Audio</span><i class="fas fa-chevron-down qc-sec-chev"></i></div>
     <div class="qc-grid">
       <button type="button" class="qc-btn" id="r-mic" onclick="toggleAudio('mic')" title="Toggle Microphone"><span class="qc-kbd">F4</span><i class="fas fa-microphone"></i><span>MIC</span></button>
       <button type="button" class="qc-btn" id="r-tts" onclick="toggleAudio('tts')" title="Toggle Voice Output"><span class="qc-kbd">F6</span><i class="fas fa-volume-up"></i><span>TTS</span></button>
@@ -149,8 +305,8 @@
     </div>
   </div>
 
-  <div>
-    <div class="qc-sec-lbl">Vision</div>
+  <div class="qc-section is-collapsed" data-sec="vision">
+    <div class="qc-sec-lbl" onclick="togglePopoutSection('vision')"><span><i class="fas fa-eye"></i> Vision</span><i class="fas fa-chevron-down qc-sec-chev"></i></div>
     <div class="qc-grid">
       <button type="button" class="qc-btn" id="r-vision" onclick="sendChatCmd('vision')" title="Toggle Live Vision"><span class="qc-kbd">Alt+V</span><i class="fas fa-eye"></i><span id="r-vision-lbl">VISION</span></button>
       <button type="button" class="qc-btn" id="r-vprof" onclick="sendChatCmd('vision_profile')" title="Cycle Vision Reactivity"><i class="fas fa-gauge-high"></i><span id="r-vprof-lbl">BAL</span></button>
@@ -158,8 +314,8 @@
     </div>
   </div>
 
-  <div>
-    <div class="qc-sec-lbl">Companion &amp; Alerts</div>
+  <div class="qc-section is-collapsed" data-sec="companion">
+    <div class="qc-sec-lbl" onclick="togglePopoutSection('companion')"><span><i class="fas fa-bell"></i> Companion &amp; Alerts</span><i class="fas fa-chevron-down qc-sec-chev"></i></div>
     <div class="qc-grid">
       <button type="button" class="qc-btn" id="r-night" onclick="toggleNight(event)" oncontextmenu="toggleNight(event)" title="Toggle Night Mode (Right-click: Reset Auto)"><i id="r-night-ico" class="fas fa-moon"></i><span id="r-night-lbl">NIGHT</span></button>
       <button type="button" class="qc-btn" id="r-dnd" onclick="toggleDnd()" title="Pause/Resume Companion Session (DND)"><i id="r-dnd-ico" class="fas fa-bell"></i><span id="r-dnd-lbl">LIVE</span></button>
@@ -168,20 +324,51 @@
       <button type="button" class="qc-btn is-danger" onclick="stopVoiceRemote()" title="Stop Active TTS Voice Immediately"><i class="fas fa-stop"></i><span>STOP TTS</span></button>
       <button type="button" class="qc-btn" onclick="window.open('/hecos/config/ui', '_blank')" title="Open Central Hub"><span class="qc-kbd">F7</span><i class="fas fa-cog"></i><span>HUB</span></button>
     </div>
-    <button type="button" id="r-panic" class="qc-btn is-danger" style="width:100%; flex-direction:row; margin-top:8px; padding:10px;" onclick="togglePanicRemote()" title="PANIC STOP: cut ALL audio, kill all Flows, and freeze automations until resumed">
-      <i id="r-panic-ico" class="fas fa-hand"></i><span id="r-panic-lbl">PANIC STOP · FREEZE ALL</span>
-    </button>
   </div>
+
+  <div class="qc-section is-collapsed" data-sec="payload">
+    <div class="qc-sec-lbl" onclick="togglePopoutSection('payload')">
+      <span><i class="fas fa-brain"></i> AI &amp; Payload</span>
+      <span style="display:inline-flex; align-items:center; gap:6px;">
+        <span class="qc-ctx-pill" id="r-ctx-pill" style="display:none;">--%</span>
+        <i class="fas fa-chevron-down qc-sec-chev"></i>
+      </span>
+    </div>
+    <div class="qc-grid">
+      <button type="button" class="qc-btn" id="r-pl-tools" onclick="togglePayload('send_tools')" title="JSON Tool Calling Schemas ON/OFF"><i class="fas fa-wrench"></i><span>TOOLS</span></button>
+      <button type="button" class="qc-btn" id="r-pl-slash" onclick="togglePayload('send_slash_commands')" title="Direct Slash Commands (/) ON/OFF"><i class="fas fa-bolt"></i><span>SLASH</span></button>
+      <button type="button" class="qc-btn" id="r-pl-soul" onclick="togglePayload('send_personality')" title="Soul Directives ON/OFF"><i class="fas fa-masks-theater"></i><span>SOUL</span></button>
+      <button type="button" class="qc-btn" id="r-pl-mem" onclick="togglePayload('send_memory')" title="Memory & History ON/OFF"><i class="fas fa-memory"></i><span>MEM</span></button>
+      <button type="button" class="qc-btn" id="r-pl-think" onclick="togglePayload('enable_thinking')" title="Thinking / Reasoning ON/OFF"><i class="fas fa-lightbulb"></i><span>THINK</span></button>
+      <button type="button" class="qc-btn" onclick="window.open('/hecos/config/ui#payload', '_blank')" title="Open Payload Inspector"><i class="fas fa-chart-pie"></i><span>STATS</span></button>
+    </div>
+    <div class="qc-persist-bar is-on" id="r-persist-bar">
+      <div class="qc-persist-info">
+        <span class="qc-persist-led"></span>
+        <span class="qc-persist-text" id="r-persist-lbl">PERSIST AI · ALL CHATS</span>
+      </div>
+      <button type="button" class="qc-rocker-80s is-on" id="r-persist-sw" role="switch" aria-checked="true" onclick="togglePayloadPersist()" title="Applies to AI & Payload switches only (Audio/Vision/Companion are already global). ON = persist across new chats & restarts · OFF = this chat only.">
+        <span class="qc-rocker-track"><span class="qc-rocker-thumb"></span></span>
+      </button>
+    </div>
+  </div>
+
+  <button type="button" id="r-panic" class="qc-btn is-danger" style="width:100%; flex-direction:row; padding:10px;" onclick="togglePanicRemote()" title="PANIC STOP: cut ALL audio, kill all Flows, and freeze automations until resumed">
+    <i id="r-panic-ico" class="fas fa-hand"></i><span id="r-panic-lbl">PANIC STOP · FREEZE ALL</span>
+  </button>
 
   <div class="qc-foot" id="r-status">Synced with Hecos Core · Right-click NIGHT to reset Auto</div>
 
+<script src="/static/js/hecos_tooltip.js?v={{ version }}"></script>
 <script src="/static/js/quick_controls/qc_sfx.js?v={{ version }}&t=20261231_sfx1"></script>
 <script>
   const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('hecos_quick_controls') : null;
   let state = {
     quiet_hours_enabled: true, quiet_hours_active: false, quiet_hours_override: null, quiet_hours_window: '',
     session_paused: false, external_enabled: true, sound_cues_enabled: true, automation_frozen: false,
-    micOn: false, ttsOn: false, pttOn: false, visionOn: false, visionProfile: 'BAL'
+    micOn: false, ttsOn: false, pttOn: false, visionOn: false, visionProfile: 'BAL',
+    send_tools: true, send_slash_commands: true, send_personality: true, send_memory: true, enable_thinking: true,
+    persistent: true, approx_tokens: 0, num_ctx: 0, usage_pct: 0
   };
 
   function setStatus(txt) {
@@ -214,6 +401,42 @@
     document.getElementById('r-sfx').classList.toggle('is-on', !!state.sound_cues_enabled);
     document.getElementById('r-sfx-lbl').textContent = state.sound_cues_enabled ? 'SFX ON' : 'SFX OFF';
 
+    const tBtn = document.getElementById('r-pl-tools');
+    const tOn = state.send_tools !== false;
+    const tTemp = !tOn && !!(state.toolsOverride && state.toolsOverride.active);
+    tBtn.classList.toggle('is-on', tOn);
+    tBtn.classList.toggle('is-warn', tTemp);
+    if (tTemp) {
+      const tTags = Array.isArray(state.toolsOverride.enabled_tags) && state.toolsOverride.enabled_tags.length
+        ? state.toolsOverride.enabled_tags.join(', ')
+        : (state.toolsOverride.module || 'ACTION_PLANS');
+      tBtn.title = `TOOLS · TEMP AUTO (${tTags}) — Temporarily enabled for this turn only. Your Tools OFF lock remains unchanged.`;
+    } else {
+      tBtn.title = tOn ? 'Native JSON Tools ON — Click to disable' : 'Native JSON Tools OFF — Click to enable';
+    }
+    document.getElementById('r-pl-slash').classList.toggle('is-on', state.send_slash_commands !== false);
+    document.getElementById('r-pl-soul').classList.toggle('is-on', state.send_personality !== false);
+    document.getElementById('r-pl-mem').classList.toggle('is-on', state.send_memory !== false);
+    document.getElementById('r-pl-think').classList.toggle('is-on', state.enable_thinking !== false);
+    const rpBar = document.getElementById('r-persist-bar');
+    const rpSw = document.getElementById('r-persist-sw');
+    const rpLbl = document.getElementById('r-persist-lbl');
+    const isP = state.persistent !== false;
+    if (rpBar) rpBar.classList.toggle('is-on', isP);
+    if (rpSw) { rpSw.classList.toggle('is-on', isP); rpSw.setAttribute('aria-checked', isP ? 'true' : 'false'); }
+    if (rpLbl) rpLbl.textContent = isP ? 'PERSIST AI · ALL CHATS' : 'TEMP AI · THIS CHAT';
+    const pill = document.getElementById('r-ctx-pill');
+    if (pill) {
+      if (state.num_ctx > 0 && state.approx_tokens > 0) {
+        const pct = Math.round(state.usage_pct || ((state.approx_tokens * 100) / state.num_ctx));
+        const col = pct >= 85 ? '#f87171' : (pct >= 60 ? '#fbbf24' : '#4ade80');
+        pill.textContent = pct + '%';
+        pill.style.color = col;
+        pill.style.borderColor = col;
+        pill.style.display = 'inline-block';
+      } else pill.style.display = 'none';
+    }
+
     const pBtn = document.getElementById('r-panic');
     const frozen = !!state.automation_frozen;
     pBtn.classList.toggle('is-warn', frozen);
@@ -224,15 +447,53 @@
 
   async function refreshAll() {
     try {
-      const [r, pr] = await Promise.all([
+      const [r, pr, pl] = await Promise.all([
         fetch('/api/ext/companion/quick_state', { cache: 'no-store' }).catch(() => null),
         fetch('/api/system/panic_status', { cache: 'no-store' }).catch(() => null),
+        fetch('/api/system/payload_controls', { cache: 'no-store' }).catch(() => null),
       ]);
       if (r && r.ok) { const d = await r.json(); if (d.ok) Object.assign(state, d); }
       if (pr && pr.ok) { const pd = await pr.json(); if (pd.ok) state.automation_frozen = !!pd.frozen; }
+      if (pl && pl.ok) {
+        const pld = await pl.json();
+        if (pld.ok && pld.controls) {
+          Object.assign(state, pld.controls, { persistent: pld.persistent !== false, approx_tokens: pld.approx_tokens || 0, num_ctx: pld.num_ctx || 0, usage_pct: pld.usage_pct || 0 });
+        }
+      }
     } catch (_) {}
     if (bc) bc.postMessage({ kind: 'request_snapshot' });
     render();
+  }
+
+  async function togglePayloadPersist() {
+    const nextP = !(state.persistent !== false);
+    const res = await fetch('/api/system/payload_controls', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ persistent: nextP })
+    });
+    const d = await res.json();
+    if (res.ok && d.ok) {
+      state.persistent = d.persistent !== false;
+      if (d.controls) Object.assign(state, d.controls);
+      render();
+      if (bc) bc.postMessage({ kind: 'payload_controls', payload: { ...d.controls, persistent: state.persistent } });
+      setStatus(state.persistent ? 'HOLD ON: switches persist across new chats.' : 'TEMP mode: active chat only.');
+    }
+  }
+
+  async function togglePayload(key) {
+    const nextVal = !(state[key] !== false);
+    const res = await fetch('/api/system/payload_controls', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ [key]: nextVal })
+    });
+    const d = await res.json();
+    if (res.ok && d.ok && d.controls) {
+      Object.assign(state, d.controls, { persistent: d.persistent !== false });
+      render();
+      if (bc) bc.postMessage({ kind: 'payload_controls', payload: { ...d.controls, persistent: state.persistent } });
+      setStatus(key.replace('send_', '').replace('enable_', '') + ': ' + (nextVal ? 'ON' : 'OFF') + (state.persistent ? ' (HOLD)' : ' (TEMP)'));
+    }
   }
 
   async function togglePanicRemote() {
@@ -323,6 +584,12 @@
       const m = ev && ev.data;
       if (!m) return;
       if (m.kind === 'quick_state' && m.payload) { Object.assign(state, m.payload); render(); }
+      else if (m.kind === 'qc_skin') { applyPopoutSkin(m.payload); }
+      else if (m.kind === 'payload_controls' && m.payload) { Object.assign(state, m.payload); render(); }
+      else if (m.kind === 'tools_override_state' && m.payload) {
+        state.toolsOverride = m.payload.active ? { ...m.payload } : { active: false };
+        render();
+      }
       else if (m.kind === 'ui_snapshot' && m.payload) {
         state.micOn = m.payload.micOn;
         state.ttsOn = m.payload.ttsOn;
@@ -330,10 +597,27 @@
         state.visionOn = m.payload.visionOn;
         state.visionProfile = m.payload.visionProfile;
         if (m.payload.quickState) Object.assign(state, m.payload.quickState);
+        if (m.payload.payloadState) Object.assign(state, m.payload.payloadState);
         render();
       }
     };
   }
+
+  function togglePopoutSection(sec) {
+    const el = document.querySelector(`.qc-section[data-sec="${sec}"]`);
+    if (el) el.classList.toggle('is-collapsed');
+  }
+  function setAllPopoutSections(collapsed) {
+    document.querySelectorAll('.qc-section[data-sec]').forEach((el) => {
+      el.classList.toggle('is-collapsed', !!collapsed);
+    });
+  }
+
+  function applyPopoutSkin(skin) {
+    const val = ['industrial', 'cockpit', 'classic', 'retro80s', 'minimal'].includes(skin) ? skin : 'modern';
+    document.body.setAttribute('data-qc-skin', val);
+  }
+  try { applyPopoutSkin(localStorage.getItem('hecos_qc_skin_v1')); } catch (_) { applyPopoutSkin('modern'); }
 
   refreshAll();
   setInterval(refreshAll, 15000);

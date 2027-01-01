@@ -162,7 +162,7 @@ window.sfComputeDiff = function() {
     for (const k of ['preset_name', 'temperature', 'top_p', 'repeat_penalty', 'num_predict', 'num_ctx', 'n_gpu_layers']) {
         if (!eq(curr.inference?.[k], base.inference?.[k])) { result.inference = true; result.total++; }
     }
-    for (const k of ['send_tools', 'send_personality', 'send_memory', 'include_thinking_in_history', 'enable_thinking', 'tool_selection_mode']) {
+    for (const k of ['send_tools', 'send_slash_commands', 'send_personality', 'send_memory', 'include_thinking_in_history', 'enable_thinking', 'tool_selection_mode']) {
         if (!eq(curr.payload?.[k], base.payload?.[k])) { result.payload = true; result.total++; }
     }
     const _normSel = (arr) => Array.isArray(arr) ? [...new Set(arr.map(String))].sort().join('|') : '';
@@ -235,18 +235,65 @@ window.sfRefreshUIVisibilityAndSummaries = function() {
     }
 
     if (paySummary) {
+        const slOn = document.getElementById('sf-payload-slash')?.checked !== false;
         const sOn = document.getElementById('sf-payload-soul')?.checked !== false;
         const mOn = document.getElementById('sf-payload-memory')?.checked !== false;
         const thOn = document.getElementById('sf-payload-thinking')?.checked === true;
+        const slashBadge = document.getElementById('sf-payload-slash-badge');
+        if (slashBadge) {
+            slashBadge.textContent = slOn ? (tOn ? 'Included' : 'Slash-Only') : 'OFF';
+        }
         let tDesc = 'OFF';
         if (tOn) {
             tDesc = (tMode === 'custom' && telemetry)
                 ? `${telemetry.selectedCount}/${telemetry.totalCount} (~${fmtTok(telemetry.selectedTokens)} tok)`
                 : 'ON (All)';
         }
-        paySummary.textContent = `Tools ${tDesc} · Soul ${sOn ? 'ON' : 'OFF'} · Mem ${mOn ? 'ON' : 'OFF'}${thOn ? ' · <think>' : ''}`;
+        const slDesc = slOn ? 'ON' : 'OFF';
+        paySummary.textContent = `Tools ${tDesc} · Slash ${slDesc} · Soul ${sOn ? 'ON' : 'OFF'} · Mem ${mOn ? 'ON' : 'OFF'}${thOn ? ' · <think>' : ''}`;
         if (window.updateToolModeBadge && !window._sfApplyingSoul) {
-            window.updateToolModeBadge(tOn ? (tMode === 'custom' ? 'custom' : 'native') : 'direct');
+            window.updateToolModeBadge(tOn ? (tMode === 'custom' ? 'custom' : 'native') : (slOn ? 'direct' : 'off'));
+        }
+
+        // Live compact Context Budget % pill (fetched dynamically from /api/system/payload once)
+        const budgetPill = document.getElementById('sf-payload-budget-pill');
+        if (budgetPill) {
+            if (!window._sfLastPayloadFetched && !window._sfLastPayloadFetching) {
+                window._sfLastPayloadFetching = true;
+                fetch('/api/system/payload')
+                    .then(r => r.json())
+                    .then(d => {
+                        if (d && d.ok && d.payload) window._sfLastPayload = d.payload;
+                    })
+                    .catch(() => {})
+                    .finally(() => {
+                        window._sfLastPayloadFetched = true;
+                        window._sfLastPayloadFetching = false;
+                        if (window.sfRefreshUIVisibilityAndSummaries) window.sfRefreshUIVisibilityAndSummaries();
+                    });
+            }
+            const lp = window._sfLastPayload || {};
+            const ctxRaw = parseInt(document.getElementById('sf-ctx')?.value || '0', 10);
+            const effCtx = (ctxRaw > 0) ? ctxRaw : Number(lp.num_ctx || 0);
+            const estToolsTok = tOn
+                ? (tMode === 'custom' && telemetry
+                    ? Math.round(telemetry.selectedTokens * 1.25)
+                    : (lp.tools_chars > 0 ? Math.round(lp.tools_chars / 3) : (telemetry ? Math.round(telemetry.eagerTokens * 1.25) : 0)))
+                : (slOn ? 450 : 0);
+            const baseSysTok = lp.system_chars ? Math.round(lp.system_chars / 3) : 0;
+            const estTotalTok = estToolsTok + baseSysTok;
+            if (effCtx > 0 && estTotalTok > 0) {
+                const pct = Math.round((estTotalTok * 100) / effCtx);
+                const color = pct >= 85 ? '#f87171' : (pct >= 60 ? '#fbbf24' : '#4ade80');
+                const fmtK = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`);
+                budgetPill.textContent = `~${fmtK(estTotalTok)}/${fmtK(effCtx)} (${pct}%)`;
+                budgetPill.style.color = color;
+                budgetPill.style.borderColor = color;
+                budgetPill.style.display = 'inline-flex';
+                budgetPill.title = `Est. ~${estTotalTok.toLocaleString()} / ${effCtx.toLocaleString()} tokens (${pct}%) — Tools: ~${estToolsTok.toLocaleString()} tok, System/Soul/Mem baseline: ~${baseSysTok.toLocaleString()} tok. Open Payload Inspector for full breakdown.`;
+            } else {
+                budgetPill.style.display = 'none';
+            }
         }
     }
 

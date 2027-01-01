@@ -106,6 +106,7 @@ class SoulModel(BaseModel):
 
 class SoulPayload(BaseModel):
     send_tools: Optional[bool] = None
+    send_slash_commands: Optional[bool] = None  # Independent direct /slash commands toggle
     tool_selection_mode: Optional[str] = None  # "all" (default) | "custom"
     selected_tools: Optional[List[str]] = None  # ["EXECUTOR__*", "NETSEARCH__web_search", ...]
     send_personality: Optional[bool] = None

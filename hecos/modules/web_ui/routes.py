@@ -19,6 +19,7 @@ from .routes_shortcuts import init_shortcuts_routes
 from .routes_progress import init_progress_routes
 from .routes_workspace_runner import init_workspace_runner_routes
 from .action_plans import init_action_plans_routes
+from .routes_copilot import init_copilot_routes
 
 def init_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
     """Initializes all component routes for the Web UI."""
@@ -34,6 +35,7 @@ def init_routes(app, cfg_mgr, root_dir, logger, get_sm=None):
     init_progress_routes(app, logger)
     init_workspace_runner_routes(app, cfg_mgr, logger)
     init_action_plans_routes(app, cfg_mgr, logger)
+    init_copilot_routes(app, logger)
     
 
     # Hecos Package Manager (HPM)

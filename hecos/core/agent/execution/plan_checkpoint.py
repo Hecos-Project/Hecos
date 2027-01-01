@@ -43,7 +43,8 @@ def detect_manual_plan_intent(
                 boot_cfg["_turn_allow_action_plan"] = True
                 if not wants_immediate_plan_execution(user_text):
                     boot_cfg["_turn_plan_only"] = True
-                boot_cfg.setdefault("payload_control", {})["send_tools"] = True
+                from hecos.core.action_plans.events import activate_scoped_tools_for_turn
+                activate_scoped_tools_for_turn(boot_cfg, reason="plan_first", session_id=session_id)
                 logger.info("[AGENT] Explicit natural-language plan request detected — enabling Action Plans for this turn.")
             elif is_explicit_plan_revision_text(user_text):
                 pend = get_action_plan_manager().resolve_plan(source_id=session_id or "")
@@ -51,7 +52,8 @@ def detect_manual_plan_intent(
                     boot_cfg["_turn_allow_action_plan"] = True
                     boot_cfg["_turn_plan_only"] = True
                     boot_cfg["_turn_revise_plan_id"] = str(pend.get("plan_id") or "")
-                    boot_cfg.setdefault("payload_control", {})["send_tools"] = True
+                    from hecos.core.action_plans.events import activate_scoped_tools_for_turn
+                    activate_scoped_tools_for_turn(boot_cfg, reason="revise_plan", session_id=session_id, plan=pend)
                     logger.info(f"[AGENT] Explicit natural-language plan revision detected for {pend.get('plan_id')}.")
 
         if tracer_session is not None and isinstance(getattr(tracer_session, "config", None), dict):

@@ -99,6 +99,9 @@ def _run_inference(sess: dict, session_id: str, user_message: str, history: list
         # Allow browser to open the SSE stream BEFORE first tokens arrive.
         time.sleep(0.4)
         emit_turn_status_ack(sess, session_id, sender_tab_id, user_message, active_cfg_mgr.config, cancel_event)
+        _scoped_meta = active_cfg_mgr.config.get("_turn_scoped_tools_meta") if isinstance(active_cfg_mgr.config, dict) else None
+        if isinstance(_scoped_meta, dict) and _scoped_meta.get("active"):
+            sess["queue"].put({"type": "tools_override_state", **_scoped_meta})
 
         _chat_log.info("[INFERENCE] Calling AgentExecutor.run_agentic_loop...")
         t_llm_start = time.monotonic()
@@ -173,6 +176,11 @@ def _run_inference(sess: dict, session_id: str, user_message: str, history: list
             sess["queue"].put({"type": "error", "text": str(exc)})
     finally:
         _timed_out.set()
+        try:
+            if not sess.get("done") and active_cfg_mgr and isinstance(active_cfg_mgr.config, dict) and active_cfg_mgr.config.get("_turn_scoped_tools_meta"):
+                sess["queue"].put({"type": "tools_override_state", "active": False})
+        except Exception:
+            pass
         try:
             from hecos.core.agent.turn_control import complete_turn
             complete_turn(turn_id)

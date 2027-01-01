@@ -75,13 +75,30 @@ def generate_response(user_text, external_config=None, tag=None, images=None, ag
     logger.debug("BRAIN", f"LiteLLM call ({backend_config['backend_type']}) with model: {backend_config['model']}")
     payload_ctrl = config.get("payload_control") or {}
     send_tools = payload_ctrl.get("send_tools", True)
-    if config.get("disable_tools", False) or not send_tools:
+    scoped_tags = config.get("_turn_scoped_tools")
+    if config.get("disable_tools", False) or (not send_tools and not scoped_tags):
         tools = None
         logger.info("[BRAIN] PayloadControl: Tools schema injection DISABLED.")
+    elif not send_tools and scoped_tags:
+        scoped_pc = dict(payload_ctrl)
+        scoped_pc["send_tools"] = True
+        scoped_pc["tool_selection_mode"] = "custom"
+        scoped_pc["selected_tools"] = [f"{str(t).strip().upper()}__*" for t in scoped_tags if str(t).strip()]
+        tools = get_tools_schema(payload_control=scoped_pc, config=config)
+        logger.info(f"[BRAIN] PayloadControl: Scoped temporary tools ENABLED for this turn: {scoped_tags}")
     else:
         tools = get_tools_schema(payload_control=payload_ctrl, config=config)
     backend_config["payload_control"] = payload_ctrl
-    
+    _tag_up = str(tag or "").strip().upper()
+    if (
+        _tag_up in ("COMPANION", "PRESENTER", "VISION_LIVE")
+        or session_id == "__proactive_ephemeral__"
+        or bool(config.get("is_presenter"))
+    ):
+        backend_config["_payload_scope"] = "background"
+    else:
+        backend_config["_payload_scope"] = "chat"
+
     response = client.generate(
         system_prompt, 
         user_text, 

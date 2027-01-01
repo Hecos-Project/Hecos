@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hecos Copilot Dock</title>
+  <link rel="icon" type="image/png" href="/assets/Hecos_Logo_SQR_NBG_LogoOnly.png?v={{ version }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/static/css/copilot_dock.css?v={{ version }}&t=20270101_cd6">
+  <script>
+    (function(){
+      var saved = localStorage.getItem('hecos-ui-theme') || 'cyberpunk';
+      if (saved && saved !== 'default') document.documentElement.classList.add('theme-' + saved);
+    })();
+  </script>
+</head>
+<body class="hcd-popout-body">
+  {% set copilot_initial_context = initial_context %}
+  {% include 'components/copilot_dock.html' %}
+
+  <script src="/static/js/copilot_dock/cd_markdown.js?v={{ version }}&t=20270101_cd1"></script>
+  <script src="/static/js/copilot_dock/cd_presets.js?v={{ version }}&t=20270101_cd1"></script>
+  <script src="/static/js/copilot_dock/cd_history.js?v={{ version }}&t=20270101_cd6"></script>
+  <script src="/static/js/copilot_dock/cd_voice.js?v={{ version }}&t=20270101_cd1"></script>
+  <script src="/static/js/copilot_dock/cd_mic.js?v={{ version }}&t=20270101_cd1"></script>
+  <script src="/static/js/copilot_dock/cd_floating.js?v={{ version }}&t=20270101_cd5"></script>
+  <script src="/static/js/copilot_dock/cd_core.js?v={{ version }}&t=20270101_cd6"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.HecosCopilot) {
+        window.HecosCopilot.init({
+          initialContext: {{ initial_context | tojson }},
+          isPopout: true,
+          defaultOpen: true,
+        });
+      }
+    });
+  </script>
+</body>
+</html>

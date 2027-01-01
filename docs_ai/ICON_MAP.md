@@ -23,6 +23,7 @@ Single source of truth for semantic icons & colors across **Hecos Web UI** (Font
 | **Mic / STT (Listening)** | `fas fa-microphone` | `#34d399` | `🎤` | Microphone input, PTT, Whisper STT |
 | **Image Generation / SwarmUI** | `fas fa-image` / `fas fa-images` | `#f472b6` | `🖼` | SwarmUI & image gallery |
 | **Flows / Logic Branching** | `fas fa-diagram-project` / `fas fa-code-branch` | `#a78bfa` | `🔀` | Flows canvas & `Logic & Blocks` |
+| **Copilot Dock (Unified AI Sidekick)** | `fas fa-headset` | `#22d3ee` | `🎧` | Canonical icon for Copilot Dock (Central Hub, toggle buttons, pop-out `/copilot`); inside the dock header it switches dynamically to the active module's icon |
 | **External Notifications** | `fas fa-paper-plane` | `#38bdf8` | `✉` | Companion `notifications_ext` (Mail/Telegram/WhatsApp) |
 | **Contacts / Address Book** | `fas fa-address-book` | `#f472b6` | `📒` | HPM Contacts bridge |
 | **Mail / Email** | `fas fa-envelope` | `#a78bfa` | `📧` | Email fields & SMTP accounts |

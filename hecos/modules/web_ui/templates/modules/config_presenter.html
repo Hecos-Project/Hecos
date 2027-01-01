@@ -38,6 +38,16 @@
     </div>
 
     <div class="field" style="margin-top: 16px;">
+      <label>Token &amp; Typography Style</label>
+      <select id="presenter-token-style" onchange="savePresenterConfig()">
+        <option value="terminal">Linux Terminal / IDE (Flat monospace, no button boxes)</option>
+        <option value="subtle">Subtle Minimal (Soft text cues, status pills only)</option>
+        <option value="chips">Classic Badges &amp; Glow (Tactile keycaps &amp; colored pills)</option>
+      </select>
+      <small style="color:var(--muted); font-size:11px;">Applies to both Console and Cards views. Terminal mode keeps non-clickable prefixes, tags, and shortcuts flat so only real buttons look clickable.</small>
+    </div>
+
+    <div class="field" style="margin-top: 16px;">
       <label>Global Preset (Model, Voice &amp; Soul)</label>
       <select id="presenter-preset-id" onchange="savePresenterConfig()">
         <option value="">Use Global Defaults</option>

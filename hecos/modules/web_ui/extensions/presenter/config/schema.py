@@ -76,6 +76,7 @@ class PresenterConfig(BaseModel):
     allow_commands: bool = False
     panel_default: str = "collapsed"
     feed_style: str = "console"  # "console" (compact Console Pro) | "cards" (airy Event Feed)
+    token_style: str = "terminal"  # "terminal" (Linux TTY / IDE) | "subtle" (flat minimal) | "chips" (classic glowing badges)
     briefing_on_new_chat: bool = True
     briefing_sections: List[str] = Field(default_factory=lambda: ["system", "backend", "persona", "tips"])
     install_guide_announcements: bool = True

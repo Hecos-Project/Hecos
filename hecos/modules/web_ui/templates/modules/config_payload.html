@@ -23,9 +23,12 @@
         <div class="toggle-info">
           <strong>Model:</strong> <span id="pl-model" style="color: var(--accent); font-weight:600;">N/A</span>
         </div>
-        <div style="display: flex; gap: 6px; align-items: center;">
+        <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
           <span style="font-size:11px; padding: 2px 7px; border-radius: 4px; background: var(--bg2); border: 1px solid var(--border);">
             Tools: <strong id="pl-badge-tools" style="color: var(--accent);">ON</strong>
+          </span>
+          <span style="font-size:11px; padding: 2px 7px; border-radius: 4px; background: var(--bg2); border: 1px solid var(--border);">
+            Slash: <strong id="pl-badge-slash" style="color: #22d3ee;">ON</strong>
           </span>
           <span style="font-size:11px; padding: 2px 7px; border-radius: 4px; background: var(--bg2); border: 1px solid var(--border);">
             Soul: <strong id="pl-badge-soul" style="color: #4ade80;">ON</strong>
@@ -34,13 +37,28 @@
             Memory: <strong id="pl-badge-mem" style="color: #60a5fa;">ON</strong>
           </span>
           <span style="font-size:11px; padding: 2px 7px; border-radius: 4px; background: var(--bg2); border: 1px solid var(--border);">
-            Thinking: <strong id="pl-badge-thinking" style="color: #a78bfa;">OFF</strong>
+            Think Gen: <strong id="pl-badge-enable-thinking" style="color: #a78bfa;">ON</strong>
+          </span>
+          <span style="font-size:11px; padding: 2px 7px; border-radius: 4px; background: var(--bg2); border: 1px solid var(--border);">
+            &lt;think&gt; Hist: <strong id="pl-badge-thinking" style="color: #a78bfa;">OFF</strong>
           </span>
         </div>
       </div>
       <div>
         <button type="button" id="pl-refresh-btn" class="btn btn-secondary" onclick="loadPayloadData(this)"><i class="fas fa-sync"></i> {{ t('webui_payload_btn_refresh') }}</button>
       </div>
+    </div>
+
+    <!-- Context Budget Meter -->
+    <div id="pl-ctx-box" style="margin-bottom:14px; padding:10px 14px; border-radius:8px; background:var(--bg2); border:1px solid var(--border);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:12.5px;">
+        <span style="font-weight:600; color:var(--text);"><i class="fas fa-gauge-high" style="color:var(--accent); margin-right:6px;"></i>Context Window Usage</span>
+        <span id="pl-ctx-label" style="font-family:monospace; color:var(--muted);">No data yet</span>
+      </div>
+      <div style="height:8px; width:100%; background:var(--bg3); border-radius:6px; overflow:hidden;">
+        <div id="pl-ctx-bar" style="height:100%; width:0%; background:#4ade80; border-radius:6px; transition:width 0.3s ease, background 0.3s ease;"></div>
+      </div>
+      <div id="pl-real-tokens" style="margin-top:6px; font-size:11px; color:var(--muted); display:none;"></div>
     </div>
 
     <!-- Metrics -->
@@ -50,6 +68,9 @@
         <div class="toggle-info">{{ t('webui_payload_sys_mem') }}</div>
         <span id="pl-sys" style="font-family: monospace; color: var(--muted);">0 chars</span>
       </div>
+
+      <!-- Dynamic System Prompt Sections Breakdown -->
+      <div id="pl-sys-sections-box" style="margin-left: 15px; padding-left: 10px; border-left: 2px solid var(--accent); font-size: 12px; color: var(--muted); display: none;"></div>
       
       <div class="toggle-row" style="padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.1);">
         <div class="toggle-info">{{ t('webui_payload_user_msg') }}</div>
@@ -110,6 +131,35 @@ async function loadPayloadData(triggerBtn) {
       document.getElementById('pl-tls').textContent   = (pl.tools_chars || 0).toLocaleString() + " chars";
       document.getElementById('pl-tot').textContent   = (pl.total_chars || 0).toLocaleString() + " chars";
       document.getElementById('pl-tks').textContent   = "~ " + (pl.approx_tokens || 0).toLocaleString() + " Tokens";
+
+      // Context Window Budget Bar
+      const numCtx = Number(pl.num_ctx || 0);
+      const effTokens = (pl.prompt_tokens && pl.prompt_tokens > 0) ? Number(pl.prompt_tokens) : Number(pl.approx_tokens || 0);
+      const ctxLbl = document.getElementById('pl-ctx-label');
+      const ctxBar = document.getElementById('pl-ctx-bar');
+      const realTokEl = document.getElementById('pl-real-tokens');
+      if (ctxLbl && ctxBar) {
+        if (numCtx > 0) {
+          const pct = Math.round((effTokens * 1000) / numCtx) / 10;
+          const color = pct >= 85 ? '#f87171' : (pct >= 60 ? '#fbbf24' : '#4ade80');
+          ctxLbl.textContent = `${effTokens.toLocaleString()} / ${numCtx.toLocaleString()} tok (${pct}%)`;
+          ctxLbl.style.color = color;
+          ctxBar.style.width = Math.min(100, pct) + '%';
+          ctxBar.style.background = color;
+        } else {
+          ctxLbl.textContent = `~${effTokens.toLocaleString()} tok (num_ctx: auto/unknown)`;
+          ctxLbl.style.color = 'var(--muted)';
+          ctxBar.style.width = '0%';
+        }
+      }
+      if (realTokEl) {
+        if (pl.prompt_tokens > 0 || pl.completion_tokens > 0) {
+          realTokEl.style.display = 'block';
+          realTokEl.textContent = `Backend actual: ${Number(pl.prompt_tokens || 0).toLocaleString()} prompt tok · ${Number(pl.completion_tokens || 0).toLocaleString()} completion tok`;
+        } else {
+          realTokEl.style.display = 'none';
+        }
+      }
       
       // Update Granular Badges
       if (pl.payload_control) {
@@ -119,6 +169,12 @@ async function loadPayloadData(triggerBtn) {
           const tCnt = pl.payload_control.tools_count || 0;
           bTools.textContent = tOn ? `ON (${tCnt} tools)` : 'OFF';
           bTools.style.color = tOn ? 'var(--accent)' : 'var(--muted)';
+        }
+        const bSlash = document.getElementById('pl-badge-slash');
+        if (bSlash) {
+          const slOn = pl.payload_control.send_slash_commands !== false;
+          bSlash.textContent = slOn ? 'ON' : 'OFF';
+          bSlash.style.color = slOn ? '#22d3ee' : 'var(--muted)';
         }
         const bSoul = document.getElementById('pl-badge-soul');
         if (bSoul) {
@@ -132,6 +188,12 @@ async function loadPayloadData(triggerBtn) {
           bMem.textContent = mOn ? 'ON' : 'OFF';
           bMem.style.color = mOn ? '#60a5fa' : 'var(--muted)';
         }
+        const bEnThink = document.getElementById('pl-badge-enable-thinking');
+        if (bEnThink) {
+          const eThOn = pl.payload_control.enable_thinking !== false;
+          bEnThink.textContent = eThOn ? 'ON' : 'OFF';
+          bEnThink.style.color = eThOn ? '#a78bfa' : 'var(--muted)';
+        }
         const bThink = document.getElementById('pl-badge-thinking');
         if (bThink) {
           const thOn = pl.payload_control.include_thinking === true;
@@ -140,12 +202,32 @@ async function loadPayloadData(triggerBtn) {
         }
       }
 
+      const sysBox = document.getElementById('pl-sys-sections-box');
+      if (sysBox) {
+        if (Array.isArray(pl.system_sections) && pl.system_sections.length > 0) {
+          const esc = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+          sysBox.innerHTML = pl.system_sections.slice(0, 12).map(sec => {
+            const pctStr = numCtx > 0 ? ` · ${((sec.est_tokens * 100) / numCtx).toFixed(1)}%` : '';
+            return `<div style="display:flex; justify-content:space-between; gap:10px; margin-bottom:2px;">
+                      <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">▸ ${esc(sec.name)}</span>
+                      <span style="white-space:nowrap; font-family:monospace;">${Number(sec.chars || 0).toLocaleString()} ch (~${Number(sec.est_tokens || 0).toLocaleString()} tok${pctStr})</span>
+                    </div>`;
+          }).join('');
+          sysBox.style.display = 'block';
+        } else {
+          sysBox.style.display = 'none';
+        }
+      }
+
       const pBox = document.getElementById('pl-plugins-box');
       if (pl.plugins_cost && Object.keys(pl.plugins_cost).length > 0) {
+        const sorted = Object.entries(pl.plugins_cost).sort((a, b) => b[1] - a[1]);
         let html = "";
-        for (const [tag, cost] of Object.entries(pl.plugins_cost)) {
+        for (const [tag, cost] of sorted) {
+            const tok = Math.round(cost / 3);
+            const pctStr = numCtx > 0 ? ` · ${((tok * 100) / numCtx).toFixed(1)}%` : '';
             html += `<div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
-                        <span>➤ ${tag}</span> <span>${cost.toLocaleString()} chars</span>
+                        <span>➤ ${tag}</span> <span style="font-family:monospace;">${cost.toLocaleString()} ch (~${tok.toLocaleString()} tok${pctStr})</span>
                      </div>`;
         }
         pBox.innerHTML = html;

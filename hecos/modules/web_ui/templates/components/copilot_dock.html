@@ -1,0 +1,104 @@
+<!-- Unified Hecos Copilot Dock (Docked | Floating | Pop-out /copilot) -->
+<aside id="hecos-copilot-dock" class="hcd-dock is-closed is-docked" data-hcd-context="{{ copilot_initial_context or 'general' }}" aria-label="Hecos AI Copilot Dock">
+  <div class="hcd-resizer-left" id="hcd-resizer-left" title="Drag to resize Copilot width"></div>
+  <div class="hcd-resizer-bottom" id="hcd-resizer-bottom" title="Drag to resize Copilot height"></div>
+  <div class="hcd-resizer-corner" id="hcd-resizer-corner" title="Drag to resize floating window"></div>
+
+  <!-- Header (draggable in floating mode) -->
+  <div class="hcd-header" id="hcd-drag-handle">
+    <div class="hcd-header-left">
+      <i class="fas fa-comments hcd-logo-icon" id="hcd-context-icon"></i>
+      <span class="hcd-title">HECOS COPILOT</span>
+      <select id="hcd-context-select" class="hcd-context-select" title="Switch Copilot context (each context keeps its own Global Preset, Voice toggle, and chat history)">
+        <option value="general">General</option>
+        <option value="flows">Flows</option>
+        <option value="netsearch">NetSearch</option>
+      </select>
+    </div>
+    <div class="hcd-header-actions">
+      <button type="button" id="hcd-btn-mode" class="hcd-icon-btn" title="Toggle Docked / Floating window">
+        <i class="fas fa-up-right-and-down-left-from-center"></i>
+      </button>
+      <button type="button" id="hcd-btn-popout" class="hcd-icon-btn" title="Pop out into standalone window (/copilot)">
+        <i class="fas fa-external-link-alt"></i>
+      </button>
+      <button type="button" id="hcd-btn-clear" class="hcd-icon-btn" title="Clear current context conversation">
+        <i class="fas fa-trash-can"></i>
+      </button>
+      <button type="button" id="hcd-btn-close" class="hcd-icon-btn hcd-btn-close" title="Close Copilot Dock">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Global Preset Card (per-context independent!) -->
+  <div class="hcd-preset-card" id="hcd-preset-card">
+    <div class="hcd-preset-row">
+      <span class="hcd-preset-label"><i class="fas fa-sliders"></i> Global Preset</span>
+      <span id="hcd-context-badge" class="hcd-context-badge">FLOWS</span>
+      <button type="button" id="hcd-preset-info-btn" class="hcd-icon-btn hcd-info-btn" title="Inspect model, inference, and voice settings">
+        <i class="fas fa-circle-info"></i>
+      </button>
+    </div>
+    <select id="hcd-preset-select" class="hcd-preset-select" title="Select Global Preset for this context only (independent from main Chat deck)">
+      <option value="default">Loading presets...</option>
+    </select>
+    <div id="hcd-preset-summary" class="hcd-preset-summary"></div>
+    <div id="hcd-preset-popover" class="hcd-preset-popover" style="display:none;"></div>
+  </div>
+
+  <!-- Optional Context Slot (e.g. Presenter feed on NetSearch, hidden on Flows by default) -->
+  <div id="hcd-context-slot" class="hcd-context-slot" style="display:none;"></div>
+
+  <!-- Session History Bar (persistent per context) -->
+  <div class="hcd-session-bar" id="hcd-session-bar">
+    <i class="fas fa-clock-rotate-left hcd-session-ico" title="Saved sessions for this context"></i>
+    <select id="hcd-session-select" class="hcd-session-select" title="Switch saved conversation for this context">
+      <option value="">New Session</option>
+    </select>
+    <button type="button" id="hcd-session-new" class="hcd-icon-btn hcd-sess-btn" title="Start a new session (keeps previous one saved)">
+      <i class="fas fa-plus"></i>
+    </button>
+    <button type="button" id="hcd-session-del" class="hcd-icon-btn hcd-sess-btn hcd-btn-close" title="Delete current saved session">
+      <i class="fas fa-trash-can"></i>
+    </button>
+  </div>
+
+  <!-- Chat Header Controls -->
+  <div class="hcd-chat-bar">
+    <span class="hcd-chat-title"><i class="fas fa-message"></i> <span id="hcd-chat-title-text">Ask Hecos Copilot</span></span>
+    <div class="hcd-chat-controls">
+      <div id="hcd-adapter-actions" class="hcd-adapter-actions"></div>
+      <button type="button" id="hcd-tts-toggle" class="hcd-pill-btn is-muted" title="Toggle local Voice Output for this context (independent from main Chat deck)">
+        <i class="fas fa-volume-xmark"></i> Voice: OFF
+      </button>
+    </div>
+  </div>
+
+  <!-- Live Messages -->
+  <div class="hcd-messages" id="hcd-messages"></div>
+
+  <!-- Horizontal Section Splitter (drag up/down to resize chat area) -->
+  <div class="hcd-splitter-h" id="hcd-chat-splitter" title="Drag up/down to resize chat area (double-click to reset)">
+    <span class="hcd-splitter-grip"></span>
+  </div>
+
+  <!-- Quick Chips (swapped dynamically by active context adapter) -->
+  <div class="hcd-chips" id="hcd-chips"></div>
+
+  <!-- Stop Voice Button -->
+  <button type="button" id="hcd-stop-voice-btn" class="hcd-stop-voice-btn" style="display:none;" title="Stop Voice Output">
+    <i class="fas fa-stop"></i> Stop Voice
+  </button>
+
+  <!-- Input Bar -->
+  <div class="hcd-input-bar">
+    <textarea id="hcd-input" class="hcd-input" rows="1" placeholder="Ask Copilot... (Enter to send, Shift+Enter newline)"></textarea>
+    <button type="button" id="hcd-mic-btn" class="hcd-input-btn hcd-mic-btn" title="Hold or tap to dictate">
+      <i class="fas fa-microphone"></i>
+    </button>
+    <button type="button" id="hcd-send-btn" class="hcd-input-btn hcd-send-btn" title="Send (Enter)">
+      <i class="fas fa-paper-plane"></i>
+    </button>
+  </div>
+</aside>

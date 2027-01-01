@@ -274,6 +274,11 @@ class AgentExecutor:
             try:
                 clean_cfg = self._resolve_current_cfg()
                 if isinstance(clean_cfg, dict):
+                    if clean_cfg.get("_turn_scoped_tools_meta") and self.trace_callback is not None:
+                        try:
+                            self.trace_callback({"type": "tools_override_state", "active": False}, "info")
+                        except Exception:
+                            pass
                     for tk in (
                         "_turn_plan_only",
                         "_turn_revise_plan_id",
@@ -281,6 +286,8 @@ class AgentExecutor:
                         "_turn_single_step_index",
                         "_turn_fast_code",
                         "_turn_allow_action_plan",
+                        "_turn_scoped_tools",
+                        "_turn_scoped_tools_meta",
                     ):
                         clean_cfg.pop(tk, None)
             except Exception:

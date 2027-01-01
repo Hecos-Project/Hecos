@@ -309,6 +309,134 @@
   background: var(--glass);
 }
 
+/* ── Semantic Chat Highlighting — 3 Visual Styles (data-hc-hl-style on <html>) ─ */
+
+/* Shared base */
+.hc-hl-chip {
+  transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+.hc-hl-slash { cursor: pointer; }
+
+/* 1. IDE Syntax (Default — serious programmer / Python-style colors, zero boxes/glow) */
+:root:not([data-hc-hl-style]),
+[data-hc-hl-style="syntax"] .hc-hl-slash,
+[data-hc-hl-style="syntax"] .hc-hl-module,
+[data-hc-hl-style="syntax"] .hc-hl-placeholder {
+  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, Consolas, monospace);
+  font-size: 0.92em;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+}
+[data-hc-hl-style="syntax"] .hc-hl-slash {
+  color: #4ec9b0;
+  font-weight: 500;
+}
+[data-hc-hl-style="syntax"] .hc-hl-slash:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: #7ee3cf;
+}
+[data-hc-hl-style="syntax"] .hc-hl-module {
+  color: #9cdcfe;
+  font-weight: 500;
+}
+[data-hc-hl-style="syntax"] .hc-hl-placeholder {
+  color: #ce9178;
+  font-weight: 400;
+}
+[data-hc-hl-style="syntax"] .hc-hl-custom {
+  color: #dcdcaa;
+  font-weight: 600;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+/* 2. Subtle Underline (clean prose with delicate color + hairline underline) */
+[data-hc-hl-style="subtle"] .hc-hl-slash {
+  font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+  font-size: 0.92em;
+  color: #67e8f9;
+  border-bottom: 1px solid rgba(103, 232, 249, 0.35);
+  padding: 0 1px;
+}
+[data-hc-hl-style="subtle"] .hc-hl-slash:hover {
+  border-bottom-color: #67e8f9;
+}
+[data-hc-hl-style="subtle"] .hc-hl-module {
+  font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+  font-size: 0.9em;
+  color: #c4b5fd;
+  border-bottom: 1px dotted rgba(196, 181, 253, 0.42);
+  padding: 0 1px;
+}
+[data-hc-hl-style="subtle"] .hc-hl-placeholder {
+  font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+  font-size: 0.9em;
+  color: #e5b567;
+  padding: 0 1px;
+}
+[data-hc-hl-style="subtle"] .hc-hl-custom {
+  color: #6ee7b7;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(110, 231, 183, 0.38);
+}
+
+/* 3. Soft Badges (rounded inline pill chips) */
+[data-hc-hl-style="badges"] .hc-hl-slash {
+  display: inline-block;
+  font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+  font-size: 0.88em;
+  font-weight: 600;
+  color: #67e8f9;
+  background: rgba(34, 211, 238, 0.1);
+  border: 1px solid rgba(34, 211, 238, 0.26);
+  border-radius: 5px;
+  padding: 0 5px;
+  line-height: 1.45;
+}
+[data-hc-hl-style="badges"] .hc-hl-slash:hover {
+  color: #ecfeff;
+  background: rgba(34, 211, 238, 0.2);
+  border-color: rgba(34, 211, 238, 0.5);
+}
+[data-hc-hl-style="badges"] .hc-hl-module {
+  display: inline-block;
+  font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+  font-size: 0.84em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.12);
+  border: 1px solid rgba(167, 139, 250, 0.28);
+  border-radius: 5px;
+  padding: 0 5px;
+  line-height: 1.45;
+}
+[data-hc-hl-style="badges"] .hc-hl-placeholder {
+  display: inline-block;
+  font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+  font-size: 0.86em;
+  font-weight: 500;
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.09);
+  border: 1px solid rgba(245, 158, 11, 0.24);
+  border-radius: 5px;
+  padding: 0 4px;
+  line-height: 1.42;
+}
+[data-hc-hl-style="badges"] .hc-hl-custom {
+  display: inline;
+  font-weight: 600;
+  color: #6ee7b7;
+  background: rgba(52, 211, 153, 0.1);
+  border-bottom: 1px solid rgba(52, 211, 153, 0.4);
+  border-radius: 3px;
+  padding: 0 3px;
+}
+
 /* ── Blockquotes / Callouts & Dividers ────────────────────────────────────── */
 :where(.hecos-prose, .msg-bubble, .ap-modal-markdown, .hpm-readme-content, .doc-markdown-body) blockquote {
   margin: 0.75em 0;

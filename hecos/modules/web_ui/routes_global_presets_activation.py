@@ -23,6 +23,7 @@ _PERSONA_FIELDS = (
 
 _PAYLOAD_BOOL_FIELDS = (
     "send_tools",
+    "send_slash_commands",
     "send_personality",
     "send_memory",
     "include_thinking_in_history",

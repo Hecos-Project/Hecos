@@ -24,17 +24,27 @@ LAST_PAYLOAD_INFO: Dict[str, Any] = {
     "approx_tokens": 0,
     "prompt_tokens": 0,
     "completion_tokens": 0,
+    "num_ctx": 0,
+    "usage_pct": 0.0,
     "messages_count": 0,
     "messages_preview": [],
     "plugins_cost": {},
+    "system_sections": [],
     "model_info": None,
     "payload_control": {
         "send_tools": True,
+        "send_slash_commands": True,
         "tools_count": 0,
         "send_personality": True,
         "send_memory": True,
+        "include_thinking": False,
+        "enable_thinking": True,
     },
 }
+
+# Separate snapshot for background/ephemeral calls (Proactive Companion, Presenter, Live Vision)
+# so they never overwrite the main chat's Payload Inspector & Global Preset % meter.
+LAST_BACKGROUND_PAYLOAD_INFO: Dict[str, Any] = {}
 
 _LOCAL_BACKENDS = frozenset({"ollama", "kobold", "koboldcpp", "llama_cpp", "llamacpp", "local"})
 _CLOUD_PROVIDERS = frozenset({
@@ -275,31 +285,89 @@ def get_active_model(cfg: Optional[dict] = None) -> str:
     return "?"
 
 
+def _split_system_sections(system_text: str) -> list:
+    """Dynamically split the rendered system prompt into header sections with char/token cost."""
+    import re
+
+    if not system_text:
+        return []
+    parts = re.split(r"\n(?=(?:###\s+|\[[A-Z][A-Z0-9 _\-()/:&]+\]))", system_text)
+    sections = []
+    for part in parts:
+        clean = part.strip()
+        if not clean:
+            continue
+        first = clean.splitlines()[0].strip()
+        label = first.strip("#").strip() if first.startswith("###") else first
+        if len(label) > 64:
+            label = label[:61] + "..."
+        sections.append({
+            "name": label or "BASE / PERSONA",
+            "chars": len(part),
+            "est_tokens": max(1, len(part) // 3),
+        })
+    # Merge duplicate section names if any, then sort descending
+    merged: Dict[str, int] = {}
+    for sec in sections:
+        merged[sec["name"]] = merged.get(sec["name"], 0) + sec["chars"]
+    out = [
+        {"name": k, "chars": v, "est_tokens": max(1, v // 3)}
+        for k, v in merged.items()
+    ]
+    out.sort(key=lambda x: x["chars"], reverse=True)
+    return out
+
+
+def _resolve_num_ctx_from_config(specific_config: Dict[str, Any], params: Dict[str, Any]) -> int:
+    """Dynamically resolve active context window (num_ctx) from Ollama options or config."""
+    try:
+        opts = params.get("options") if isinstance(params, dict) else None
+        if isinstance(opts, dict) and opts.get("num_ctx"):
+            return max(0, int(opts["num_ctx"]))
+    except (TypeError, ValueError):
+        pass
+    for key in ("num_ctx", "max_input_tokens", "context_window"):
+        try:
+            val = (specific_config or {}).get(key)
+            if val:
+                return max(0, int(val))
+        except (TypeError, ValueError):
+            pass
+    return 0
+
+
 def analyze_and_record_payload(
     params: Dict[str, Any],
     model_name: str,
     backend_type: str,
     specific_config: Dict[str, Any],
 ) -> None:
-    """Calculates characters, token approximations, and tool schemas overhead."""
+    """Calculates characters, token approximations, context % and dynamic tool/system breakdown."""
     try:
         messages = params.get("messages", [])
         tools = params.get("tools", [])
 
-        sys_chars = sum(len(str(m.get('content', ''))) for m in messages if m.get('role') == 'system')
+        sys_text = "\n".join(str(m.get('content', '')) for m in messages if m.get('role') == 'system')
+        sys_chars = len(sys_text)
         usr_chars = sum(len(str(m.get('content', ''))) for m in messages if m.get('role') != 'system')
         tls_chars = len(json.dumps(tools)) if tools else 0
         tot_chars = sys_chars + usr_chars + tls_chars
 
-        plugins_cost: Dict[str, int] = {}
+        raw_plugins_cost: Dict[str, int] = {}
         for tool in tools:
             try:
                 name = tool.get("function", {}).get("name", "")
                 tag = name.split("__")[0] if "__" in name else "CORE_TOOLS"
                 tool_size = len(json.dumps(tool))
-                plugins_cost[tag] = plugins_cost.get(tag, 0) + tool_size
+                raw_plugins_cost[tag] = raw_plugins_cost.get(tag, 0) + tool_size
             except Exception:
                 pass
+        plugins_cost = dict(sorted(raw_plugins_cost.items(), key=lambda kv: kv[1], reverse=True))
+        system_sections = _split_system_sections(sys_text)
+
+        approx_tokens = tot_chars // 3  # Conservative estimate (JSON ~3 chars/tok)
+        num_ctx = _resolve_num_ctx_from_config(specific_config, params)
+        usage_pct = round((approx_tokens * 100.0) / num_ctx, 1) if num_ctx > 0 else 0.0
 
         preview_msgs = []
         for pm in messages[-2:]:
@@ -311,9 +379,10 @@ def analyze_and_record_payload(
         pctrl = specific_config.get("payload_control") or {}
         tools_on = bool(tools)
         tools_cnt = len(tools)
+        is_bg = str((specific_config or {}).get("_payload_scope") or "").lower() == "background"
 
         _b_meta = classify_backend_metadata(backend_type, model_name, specific_config.get("provider", ""))
-        LAST_PAYLOAD_INFO.update({
+        snapshot = {
             "model": model_name,
             "provider": backend_type,
             "backend_mode": _b_meta["backend_mode"],
@@ -324,27 +393,38 @@ def analyze_and_record_payload(
             "user_chars": usr_chars,
             "tools_chars": tls_chars,
             "total_chars": tot_chars,
-            "approx_tokens": tot_chars // 3,  # Approximate 1 token ~ 3-4 chars
+            "approx_tokens": approx_tokens,
             "prompt_tokens": 0,               # Reset prior counters
             "completion_tokens": 0,
+            "num_ctx": num_ctx,
+            "usage_pct": usage_pct,
             "messages_count": len(messages),
             "messages_preview": preview_msgs,
             "plugins_cost": plugins_cost,
+            "system_sections": system_sections,
             "payload_control": {
                 "send_tools": tools_on,
+                "send_slash_commands": pctrl.get("send_slash_commands", True),
                 "tools_count": tools_cnt,
                 "send_personality": pctrl.get("send_personality", True),
                 "send_memory": pctrl.get("send_memory", True),
                 "include_thinking": pctrl.get("include_thinking_in_history", False),
+                "enable_thinking": pctrl.get("enable_thinking", True),
             },
-        })
+        }
+        if is_bg:
+            LAST_BACKGROUND_PAYLOAD_INFO.clear()
+            LAST_BACKGROUND_PAYLOAD_INFO.update(snapshot)
+        else:
+            LAST_PAYLOAD_INFO.update(snapshot)
 
         t_label = f"ON ({tools_cnt} tools, {tls_chars:,} chars)" if tools_on else "OFF (0 chars)"
-        approx_t = tot_chars // 3
+        ctx_suffix = f" / {num_ctx:,} ({usage_pct:.0f}%)" if num_ctx > 0 else ""
+        scope_tag = "[BG] " if is_bg else ""
         zlog_info(
             "LiteLLM",
-            f"[PAYLOAD CONTROL] Tools: {t_label} | System: {sys_chars:,} chars | "
-            f"User: {usr_chars:,} chars | Prompt: ~{approx_t:,} tokens",
+            f"[PAYLOAD CONTROL] {scope_tag}Tools: {t_label} | System: {sys_chars:,} chars | "
+            f"User: {usr_chars:,} chars | Prompt: ~{approx_tokens:,} tokens{ctx_suffix}",
         )
     except Exception as e:
         zlog_debug("LiteLLM", f"Payload analysis skipped: {e}")

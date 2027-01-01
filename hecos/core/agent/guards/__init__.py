@@ -20,7 +20,9 @@ from .media_search import (
     _IMAGE_GEN_INTENT_RE,
     _NETSEARCH_REQUEST_RE,
     _WEB_SEARCH_EXCLUSION_RE,
+    are_image_gen_tools_enabled,
     are_netsearch_tools_enabled,
+    check_image_gen_guard,
     check_netsearch_guard,
     check_stream_guard,
     detect_unexecuted_netsearch_request,
@@ -49,6 +51,8 @@ from .vision_guard import (
 __all__ = [
     "is_uninstalled_image_gen_request",
     "emit_missing_image_gen_warning",
+    "are_image_gen_tools_enabled",
+    "check_image_gen_guard",
     "are_netsearch_tools_enabled",
     "detect_unexecuted_netsearch_request",
     "get_netsearch_unexecuted_guard_message",

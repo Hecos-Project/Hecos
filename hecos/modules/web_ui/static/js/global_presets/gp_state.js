@@ -121,6 +121,7 @@ window.sfBuildBaseVirtualSoul = function(cfg) {
         },
         payload: {
             send_tools: cfg.payload_control?.send_tools !== false,
+            send_slash_commands: cfg.payload_control?.send_slash_commands !== false,
             send_personality: cfg.payload_control?.send_personality !== false,
             send_memory: cfg.payload_control?.send_memory !== false,
             include_thinking_in_history: cfg.payload_control?.include_thinking_in_history === true,

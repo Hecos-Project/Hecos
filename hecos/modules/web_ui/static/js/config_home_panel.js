@@ -9,6 +9,67 @@
     const QC_SFX_KEY = 'hecos_qc_sfx_enabled_v1';
     const QC_FLOAT_KEY = 'hecos_qc_floating_v1';
     const CHANNEL_NAME = 'hecos_quick_controls';
+    const QC_SKIN_KEY = 'hecos_qc_skin_v1';
+    const CHAT_HL_KEY = 'hecos_chat_hl_v1';
+    const CHAT_HL_DEFAULTS = { enabled: true, style: 'syntax', slash_commands: true, module_tags: true, placeholders: true, custom_keywords: '' };
+
+    function _readChatHl() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(CHAT_HL_KEY) || 'null');
+            if (raw && typeof raw === 'object') return Object.assign({}, CHAT_HL_DEFAULTS, raw);
+        } catch (_) {}
+        return Object.assign({}, CHAT_HL_DEFAULTS);
+    }
+
+    function _writeChatHl(next) {
+        try { localStorage.setItem(CHAT_HL_KEY, JSON.stringify(next)); } catch (_) {}
+        if (_bc) {
+            try { _bc.postMessage({ kind: 'chat_hl_cfg', payload: next, ts: Date.now() }); } catch (_) {}
+        }
+    }
+
+    function _syncChatHlUI() {
+        const cfg = _readChatHl();
+        const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = v !== false; };
+        setChk('hh-hl-enabled', cfg.enabled);
+        setChk('hh-hl-slash', cfg.slash_commands);
+        setChk('hh-hl-modules', cfg.module_tags);
+        setChk('hh-hl-placeholders', cfg.placeholders);
+        const stEl = document.getElementById('hh-hl-style');
+        if (stEl) stEl.value = (cfg.style === 'subtle' || cfg.style === 'badges') ? cfg.style : 'syntax';
+        const cust = document.getElementById('hh-hl-custom');
+        if (cust) cust.value = cfg.custom_keywords || '';
+    }
+
+    function _saveChatHlFromUI() {
+        const getChk = (id) => { const el = document.getElementById(id); return el ? Boolean(el.checked) : true; };
+        const stEl = document.getElementById('hh-hl-style');
+        const cust = document.getElementById('hh-hl-custom');
+        _writeChatHl({
+            enabled: getChk('hh-hl-enabled'),
+            style: stEl ? stEl.value : 'syntax',
+            slash_commands: getChk('hh-hl-slash'),
+            module_tags: getChk('hh-hl-modules'),
+            placeholders: getChk('hh-hl-placeholders'),
+            custom_keywords: cust ? cust.value : '',
+        });
+    }
+
+    function _readSkin() {
+        try {
+            const v = localStorage.getItem(QC_SKIN_KEY);
+            if (['modern', 'industrial', 'cockpit', 'classic', 'retro80s', 'minimal'].includes(v)) return v;
+        } catch (_) {}
+        return 'modern';
+    }
+
+    function setQcSkin(skin) {
+        const val = ['industrial', 'cockpit', 'classic', 'retro80s', 'minimal'].includes(skin) ? skin : 'modern';
+        try { localStorage.setItem(QC_SKIN_KEY, val); } catch (_) {}
+        if (_bc) {
+            try { _bc.postMessage({ kind: 'qc_skin', payload: val, ts: Date.now() }); } catch (_) {}
+        }
+    }
 
     let _bc = null;
     try {
@@ -176,12 +237,36 @@
 
         const floatEl = document.getElementById('hh-qc-float-default');
         if (floatEl) floatEl.addEventListener('change', () => setQcFloatDefault(floatEl.checked));
+
+        const skinEl = document.getElementById('hh-qc-skin-select');
+        if (skinEl) {
+            skinEl.value = _readSkin();
+            skinEl.addEventListener('change', () => setQcSkin(skinEl.value));
+        }
+
+        _syncChatHlUI();
+        ['hh-hl-enabled', 'hh-hl-style', 'hh-hl-slash', 'hh-hl-modules', 'hh-hl-placeholders'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('change', _saveChatHlFromUI);
+        });
+        const hlCust = document.getElementById('hh-hl-custom');
+        if (hlCust) {
+            let hlTimer = null;
+            hlCust.addEventListener('input', () => {
+                clearTimeout(hlTimer);
+                hlTimer = setTimeout(_saveChatHlFromUI, 280);
+            });
+        }
     }
 
     if (_bc) {
         _bc.addEventListener('message', (ev) => {
             const msg = ev && ev.data;
             if (msg && msg.kind === 'qc_sfx_enabled') syncLocalControls();
+            if (msg && msg.kind === 'qc_skin') {
+                const skinEl = document.getElementById('hh-qc-skin-select');
+                if (skinEl) skinEl.value = _readSkin();
+            }
         });
     }
 
@@ -192,6 +277,7 @@
         setQcSfx,
         testQcSfx,
         setQcFloatDefault,
+        setQcSkin,
         setAllTopbarPills,
         openQuickControlsPopout,
         init: initHomePanel,

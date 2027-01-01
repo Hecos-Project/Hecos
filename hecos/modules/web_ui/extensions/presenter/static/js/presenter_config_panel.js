@@ -20,6 +20,7 @@
         setChecked('presenter-search-notifications-enabled', presenterConfig.search_notifications_enabled !== false);
         setValue('presenter-display-mode', presenterConfig.panel_default || 'embedded');
         setValue('presenter-feed-style', presenterConfig.feed_style || 'console');
+        setValue('presenter-token-style', presenterConfig.token_style || 'terminal');
         setChecked('presenter-live-commentary', presenterConfig.live_commentary !== false);
         setChecked('presenter-commentary-on-messages', presenterConfig.commentary_on_messages === true);
         setChecked('presenter-commentary-on-search', presenterConfig.commentary_on_search === true);
@@ -97,6 +98,7 @@
     presenterConfig.search_notifications_enabled = isChecked('presenter-search-notifications-enabled', true);
     presenterConfig.panel_default = document.getElementById('presenter-display-mode')?.value || 'embedded';
     presenterConfig.feed_style = document.getElementById('presenter-feed-style')?.value || 'console';
+    presenterConfig.token_style = document.getElementById('presenter-token-style')?.value || 'terminal';
     presenterConfig.live_commentary = isChecked('presenter-live-commentary', true);
     presenterConfig.commentary_on_messages = isChecked('presenter-commentary-on-messages', false);
     presenterConfig.commentary_on_search = isChecked('presenter-commentary-on-search', false);
@@ -138,6 +140,9 @@
            window.Presenter.setDisplayMode(presenterConfig.panel_default);
            if (typeof window.Presenter.setFeedStyle === 'function') {
                window.Presenter.setFeedStyle(presenterConfig.feed_style, { syncBackend: false });
+           }
+           if (typeof window.Presenter.setTokenStyle === 'function') {
+               window.Presenter.setTokenStyle(presenterConfig.token_style, { syncBackend: false });
            }
         }
       } else {

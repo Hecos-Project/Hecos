@@ -27,7 +27,7 @@ from .persona_context import (
     load_playbook_chat_context,
 )
 from .memory_context import load_memory_context
-from .capabilities import load_capabilities
+from .capabilities import load_capabilities, load_slash_commands_catalog
 from .rules_builder import build_rules
 
 __all__ = [
@@ -46,5 +46,6 @@ __all__ = [
     "build_closing_identity_block",
     "load_memory_context",
     "load_capabilities",
+    "load_slash_commands_catalog",
     "build_rules",
 ]

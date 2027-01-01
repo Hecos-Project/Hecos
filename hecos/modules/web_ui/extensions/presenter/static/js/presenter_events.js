@@ -51,6 +51,11 @@
             try { localStorage.setItem('hecos_presenter_feed_style', cfg.feed_style); } catch (_) {}
             if (UI && typeof UI.updateFeedStyleUI === 'function') UI.updateFeedStyleUI(cfg.feed_style);
         }
+        if (cfg.token_style === 'terminal' || cfg.token_style === 'subtle' || cfg.token_style === 'chips') {
+            STATE.tokenStyle = cfg.token_style;
+            try { localStorage.setItem('hecos_presenter_token_style', cfg.token_style); } catch (_) {}
+            if (UI && typeof UI.updateTokenStyleUI === 'function') UI.updateTokenStyleUI(cfg.token_style);
+        }
         if (!isPopoutWin && cfg.ui && typeof cfg.ui === 'object' && typeof presenter.applySavedUIHeight === 'function') {
             let localState = {};
             try { localState = JSON.parse(localStorage.getItem('hecos_presenter_ui_state') || '{}') || {}; } catch (_) {}
@@ -214,6 +219,11 @@
             },
             onStyleSynced: function(feedStyle) {
                 ctx.presenter.setFeedStyle(feedStyle, { syncBackend: false, broadcast: false });
+            },
+            onTokenStyleSynced: function(tokenStyle) {
+                if (typeof ctx.presenter.setTokenStyle === 'function') {
+                    ctx.presenter.setTokenStyle(tokenStyle, { syncBackend: false, broadcast: false });
+                }
             },
             onRemoteClear: function() {
                 ctx.presenter.clear({ skipBroadcast: true });

@@ -276,6 +276,12 @@ class CommandInterceptor:
 
         cmd_verb = testo_pulito.split()[0]
         cmd_arg = testo_pulito[len(cmd_verb):].strip()
+        try:
+            sm_ref = getattr(agent, "state_manager", None)
+            if sm_ref is not None:
+                sm_ref.last_command = cmd_verb
+        except Exception:
+            pass
         cmd_step = AgentTracer.start_step(
             kind="command",
             label=tr(f"Comando Diretto · {cmd_verb}", f"Direct Command · {cmd_verb}"),

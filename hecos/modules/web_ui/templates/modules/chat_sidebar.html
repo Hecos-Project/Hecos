@@ -99,6 +99,12 @@
     <div class="sidebar-card-title clickable" onclick="toggleAudioCollapse()" style="cursor:pointer; display:flex; align-items:center; gap:6px;">
       <span><i class="fas fa-sliders"></i> QUICK CONTROLS</span>
       <span class="qc-title-actions">
+        <button type="button" class="qc-head-icon-btn" id="qc-expand-all-btn" onclick="window.qcSetAllSections && window.qcSetAllSections(false, event)" title="Expand all sections">
+          <i class="fas fa-plus"></i>
+        </button>
+        <button type="button" class="qc-head-icon-btn" id="qc-collapse-all-btn" onclick="window.qcSetAllSections && window.qcSetAllSections(true, event)" title="Collapse all sections">
+          <i class="fas fa-minus"></i>
+        </button>
         <button type="button" class="qc-head-icon-btn" id="qc-sfx-btn" onclick="window.qcToggleSfx && window.qcToggleSfx(event)" title="Quick Controls audio feedback: ON — Click to mute" aria-pressed="true">
           <i class="fas fa-volume-high"></i>
         </button>
@@ -119,39 +125,114 @@
 
     <div id="qc-dock-host">
       <div id="qc-controls-inner">
-        <div class="audio-toggle-row">
-          <button class="audio-toggle-btn" id="mic-btn" onclick="toggleMic()" title="Toggle Microphone [F4]">
-            <i class="fas fa-microphone"></i> <span id="mic-label">MIC</span>
-          </button>
-          <button class="audio-toggle-btn" id="tts-btn" onclick="toggleTTS()" title="Toggle Voice Output [F6]">
-            <i class="fas fa-volume-up"></i> <span id="tts-label">TTS</span>
-          </button>
-          <button class="audio-toggle-btn" id="ptt-btn" onclick="togglePTT()" title="Toggle Push-To-Talk [F8]">
-            <i class="fas fa-keyboard"></i> <span id="ptt-label">PTT</span>
-          </button>
+        <!-- Section 1: Audio -->
+        <div class="qc-section is-collapsed" data-qc-sec="audio">
+          <div class="qc-section-head" onclick="window.qcToggleSection && window.qcToggleSection('audio', event)">
+            <span><i class="fas fa-headphones"></i> AUDIO</span>
+            <i class="fas fa-chevron-down qc-sec-chev"></i>
+          </div>
+          <div class="qc-section-body">
+            <div class="audio-toggle-row">
+              <button class="audio-toggle-btn" id="mic-btn" onclick="toggleMic()" title="Toggle Microphone [F4]">
+                <i class="fas fa-microphone"></i> <span id="mic-label">MIC</span>
+              </button>
+              <button class="audio-toggle-btn" id="tts-btn" onclick="toggleTTS()" title="Toggle Voice Output [F6]">
+                <i class="fas fa-volume-up"></i> <span id="tts-label">TTS</span>
+              </button>
+              <button class="audio-toggle-btn" id="ptt-btn" onclick="togglePTT()" title="Toggle Push-To-Talk [F8]">
+                <i class="fas fa-keyboard"></i> <span id="ptt-label">PTT</span>
+              </button>
+            </div>
+          </div>
         </div>
-        <div class="audio-toggle-row" id="vision-toggle-row">
-          <button class="audio-toggle-btn off" id="vision-btn" onclick="toggleLiveVision && toggleLiveVision()" title="Toggle Continuous Live Vision [Alt+V]">
-            <i class="fas fa-eye-slash" id="vision-icon"></i> <span id="vision-label">OFF</span>
-          </button>
-          <button class="audio-toggle-btn off" id="vision-profile-btn" onclick="cycleVisionProfile && cycleVisionProfile()" title="Live Vision Reactivity (Quiet / Balanced / Live)">
-            <i class="fas fa-gauge-high" style="color:#38bdf8;"></i> <span id="vision-profile-label">BAL</span>
-          </button>
-          <button class="audio-toggle-btn off" id="vision-instant-btn" onclick="window.handleVisionSnapPress ? window.handleVisionSnapPress() : (window.triggerInstantVisionRead && window.triggerInstantVisionRead())" title="Instant Optical Read — 1× Snap · 2× Watch Mode (Follow Whole Scene) [F2]">
-            <i class="fas fa-crosshairs" id="vision-instant-icon"></i> <span id="vision-instant-label">SNAP</span>
-          </button>
+
+        <!-- Section 2: Vision -->
+        <div class="qc-section is-collapsed" id="qc-vision-section" data-qc-sec="vision">
+          <div class="qc-section-head" onclick="window.qcToggleSection && window.qcToggleSection('vision', event)">
+            <span><i class="fas fa-eye"></i> VISION</span>
+            <i class="fas fa-chevron-down qc-sec-chev"></i>
+          </div>
+          <div class="qc-section-body">
+            <div class="audio-toggle-row" id="vision-toggle-row">
+              <button class="audio-toggle-btn off" id="vision-btn" onclick="toggleLiveVision && toggleLiveVision()" title="Toggle Continuous Live Vision [Alt+V]">
+                <i class="fas fa-eye-slash" id="vision-icon"></i> <span id="vision-label">OFF</span>
+              </button>
+              <button class="audio-toggle-btn off" id="vision-profile-btn" onclick="cycleVisionProfile && cycleVisionProfile()" title="Live Vision Reactivity (Quiet / Balanced / Live)">
+                <i class="fas fa-gauge-high" style="color:#38bdf8;"></i> <span id="vision-profile-label">BAL</span>
+              </button>
+              <button class="audio-toggle-btn off" id="vision-instant-btn" onclick="window.handleVisionSnapPress ? window.handleVisionSnapPress() : (window.triggerInstantVisionRead && window.triggerInstantVisionRead())" title="Instant Optical Read — 1× Snap · 2× Watch Mode (Follow Whole Scene) [F2]">
+                <i class="fas fa-crosshairs" id="vision-instant-icon"></i> <span id="vision-instant-label">SNAP</span>
+              </button>
+            </div>
+          </div>
         </div>
-        <div class="audio-toggle-row" id="qc-mode-row" style="margin-bottom:8px;">
-          <button type="button" class="audio-toggle-btn off" id="qc-night-btn" onclick="window.qcToggleNightMode && window.qcToggleNightMode(event)" oncontextmenu="window.qcToggleNightMode && window.qcToggleNightMode(event)" title="Toggle Night Mode (Right-click: Reset Auto)">
-            <i class="fas fa-moon" id="qc-night-icon"></i> <span id="qc-night-label">NIGHT</span>
-          </button>
-          <button type="button" class="audio-toggle-btn off" id="qc-dnd-btn" onclick="window.qcToggleDnd && window.qcToggleDnd()" title="Pause / Resume Proactive Companion (DND)">
-            <i class="fas fa-bell" id="qc-dnd-icon"></i> <span id="qc-dnd-label">LIVE</span>
-          </button>
-          <button type="button" class="audio-toggle-btn off" id="qc-ext-btn" onclick="window.qcToggleExternal && window.qcToggleExternal()" title="Toggle External Notifications (Mail / Telegram / WhatsApp)">
-            <i class="fas fa-paper-plane"></i> <span id="qc-ext-label">EXT</span>
-          </button>
+
+        <!-- Section 3: Companion & Alerts -->
+        <div class="qc-section is-collapsed" id="qc-companion-section" data-qc-sec="companion">
+          <div class="qc-section-head" onclick="window.qcToggleSection && window.qcToggleSection('companion', event)">
+            <span><i class="fas fa-bell"></i> COMPANION</span>
+            <i class="fas fa-chevron-down qc-sec-chev"></i>
+          </div>
+          <div class="qc-section-body">
+            <div class="audio-toggle-row" id="qc-mode-row">
+              <button type="button" class="audio-toggle-btn off" id="qc-night-btn" onclick="window.qcToggleNightMode && window.qcToggleNightMode(event)" oncontextmenu="window.qcToggleNightMode && window.qcToggleNightMode(event)" title="Toggle Night Mode (Right-click: Reset Auto)">
+                <i class="fas fa-moon" id="qc-night-icon"></i> <span id="qc-night-label">NIGHT</span>
+              </button>
+              <button type="button" class="audio-toggle-btn off" id="qc-dnd-btn" onclick="window.qcToggleDnd && window.qcToggleDnd()" title="Pause / Resume Proactive Companion (DND)">
+                <i class="fas fa-bell" id="qc-dnd-icon"></i> <span id="qc-dnd-label">LIVE</span>
+              </button>
+              <button type="button" class="audio-toggle-btn off" id="qc-ext-btn" onclick="window.qcToggleExternal && window.qcToggleExternal()" title="Toggle External Notifications (Mail / Telegram / WhatsApp)">
+                <i class="fas fa-paper-plane"></i> <span id="qc-ext-label">EXT</span>
+              </button>
+            </div>
+          </div>
         </div>
+
+        <!-- Section 4: AI & Payload (Session Remote) -->
+        <div class="qc-section is-collapsed" id="qc-payload-section" data-qc-sec="payload">
+          <div class="qc-section-head" onclick="window.qcToggleSection && window.qcToggleSection('payload', event)">
+            <span><i class="fas fa-brain"></i> AI &amp; PAYLOAD</span>
+            <span style="display:inline-flex; align-items:center; gap:6px;">
+              <span class="qc-ctx-badge" id="qc-ctx-badge" title="Last chat context window usage — Open section and click STATS for full breakdown" style="display:none;">--%</span>
+              <i class="fas fa-chevron-down qc-sec-chev"></i>
+            </span>
+          </div>
+          <div class="qc-section-body">
+            <div class="qc-grid-3" id="qc-payload-row">
+              <button type="button" class="audio-toggle-btn qc-pl-btn" id="qc-pl-tools" onclick="window.qcTogglePayload && window.qcTogglePayload('send_tools')" title="JSON Tool Calling Schemas ON/OFF (turn OFF to save ~20–30k tokens)">
+                <i class="fas fa-wrench"></i> <span>TOOLS</span>
+              </button>
+              <button type="button" class="audio-toggle-btn qc-pl-btn" id="qc-pl-slash" onclick="window.qcTogglePayload && window.qcTogglePayload('send_slash_commands')" title="Direct Slash Commands (/) ON/OFF (lightweight mode when TOOLS are OFF)">
+                <i class="fas fa-bolt"></i> <span>SLASH</span>
+              </button>
+              <button type="button" class="audio-toggle-btn qc-pl-btn" id="qc-pl-soul" onclick="window.qcTogglePayload && window.qcTogglePayload('send_personality')" title="Soul / Personality Directives ON/OFF (OFF = neutral raw LLM)">
+                <i class="fas fa-masks-theater"></i> <span>SOUL</span>
+              </button>
+              <button type="button" class="audio-toggle-btn qc-pl-btn" id="qc-pl-mem" onclick="window.qcTogglePayload && window.qcTogglePayload('send_memory')" title="Memory & Chat History ON/OFF (OFF = isolated one-shot query)">
+                <i class="fas fa-memory"></i> <span>MEM</span>
+              </button>
+              <button type="button" class="audio-toggle-btn qc-pl-btn" id="qc-pl-think" onclick="window.qcTogglePayload && window.qcTogglePayload('enable_thinking')" title="Model Thinking / Reasoning ON/OFF (Qwen3, DeepSeek-R1, Gemma 4)">
+                <i class="fas fa-lightbulb"></i> <span>THINK</span>
+              </button>
+              <button type="button" class="audio-toggle-btn qc-pl-btn" id="qc-pl-inspect" onclick="window.qcOpenPayloadInspector && window.qcOpenPayloadInspector()" title="Open Config Hub → Payload Inspector (full token breakdown)">
+                <i class="fas fa-chart-pie"></i> <span>STATS</span>
+              </button>
+            </div>
+            <!-- Persistent Scope Switch (AI & Payload only; Audio/Vision/Companion are already global) -->
+            <div class="qc-persist-bar is-on" id="qc-persist-bar">
+              <div class="qc-persist-info">
+                <span class="qc-persist-led" id="qc-persist-led"></span>
+                <span class="qc-persist-text" id="qc-persist-label">PERSIST AI · ALL CHATS</span>
+              </div>
+              <button type="button" class="qc-rocker-80s is-on" id="qc-persist-switch" role="switch" aria-checked="true" onclick="window.qcTogglePayloadPersist && window.qcTogglePayloadPersist()" title="Applies to AI & Payload switches only (Audio/Vision/Companion are already global). ON = persist across new chats & restarts · OFF = this chat only.">
+                <span class="qc-rocker-track">
+                  <span class="qc-rocker-thumb"></span>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <button type="button" id="qc-panic-btn" class="qc-panic-btn" onclick="window.qcTogglePanic && window.qcTogglePanic()" title="PANIC STOP: immediately cut ALL audio (TTS + alarms + SFX), kill all active Flows, and freeze automations until resumed  [Esc×2]">
           <i class="fas fa-hand" id="qc-panic-icon"></i> <span id="qc-panic-label">PANIC STOP · FREEZE ALL</span>
         </button>

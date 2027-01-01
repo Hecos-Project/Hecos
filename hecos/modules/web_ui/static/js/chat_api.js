@@ -94,6 +94,10 @@ function _attachChatStreamListeners({ evtSrc, sessionId, aiBubble, cursor, strea
       if (/Executor|verified on disk|Directory created|patched|write_file|patch_file|create_dir|delete_file|move_path|run_aider|start_app|stop_app/i.test(trText)) {
         window._HecosWorkspaceShared?.notifyFilesChanged?.('chat_trace');
       }
+    } else if (ev.type === 'tools_override_state') {
+      if (window.HecosQuickControls && typeof window.HecosQuickControls.setToolsOverrideState === 'function') {
+        window.HecosQuickControls.setToolsOverrideState(ev);
+      }
     } else if (ev.type === 'status_ack') {
       if (!aiText && ev.text) {
         const ackEl = document.createElement('div');

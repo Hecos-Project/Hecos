@@ -360,6 +360,25 @@
 
         getFeedStyle: function() { return STATE.feedStyle || 'console'; },
 
+        setTokenStyle: function(tokenStyle, opts = {}) {
+            const validStyle = (tokenStyle === 'subtle' || tokenStyle === 'chips') ? tokenStyle : 'terminal';
+            STATE.tokenStyle = validStyle;
+            try { localStorage.setItem('hecos_presenter_token_style', validStyle); } catch (_) {}
+            if (UI && typeof UI.updateTokenStyleUI === 'function') UI.updateTokenStyleUI(validStyle);
+            if (opts.broadcast !== false && window.HBSPresenterDetach && typeof window.HBSPresenterDetach.broadcastTokenStyleChanged === 'function') {
+                window.HBSPresenterDetach.broadcastTokenStyleChanged(validStyle);
+            }
+            if (opts.syncBackend !== false) {
+                fetch('/api/ext/presenter/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token_style: validStyle })
+                }).catch(err => console.error('[Presenter] Failed to save token_style:', err));
+            }
+        },
+
+        getTokenStyle: function() { return STATE.tokenStyle || 'terminal'; },
+
         togglePower: function(e) {
             if (e) { e.preventDefault(); e.stopPropagation(); }
             if (!STATE.presenterEnabled) return;

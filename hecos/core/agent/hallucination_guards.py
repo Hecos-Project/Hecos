@@ -20,9 +20,11 @@ from hecos.core.agent.guards import (
     _is_image_only_user_request,
     append_verified_file_links,
     are_executor_write_tools_enabled,
+    are_image_gen_tools_enabled,
     are_messenger_tools_enabled,
     are_netsearch_tools_enabled,
     check_executor_guard,
+    check_image_gen_guard,
     check_lists_guard,
     check_mermaid_guard,
     check_messenger_guard,
@@ -47,6 +49,8 @@ from hecos.core.agent.guards import (
 __all__ = [
     "is_uninstalled_image_gen_request",
     "emit_missing_image_gen_warning",
+    "are_image_gen_tools_enabled",
+    "check_image_gen_guard",
     "are_netsearch_tools_enabled",
     "detect_unexecuted_netsearch_request",
     "get_netsearch_unexecuted_guard_message",
@@ -94,6 +98,7 @@ def evaluate_plain_text_guards(
     retries_state: Dict[str, int],
     images: Optional[List[Any]] = None,
     agent_context: Optional[List[Dict[str, Any]]] = None,
+    image_gen_failed: bool = False,
 ) -> Tuple[Optional[str], Optional[str], Optional[str]]:
     """
     Evaluate streaming, Vision/Webcam, Executor, NetSearch, Messenger, Ecosystem Awareness,
@@ -123,6 +128,20 @@ def evaluate_plain_text_guards(
     )
     if stream_hit:
         return stream_hit[0], stream_hit[1], None
+
+    igen_hit = check_image_gen_guard(
+        user_text,
+        extracted_text,
+        accumulated_tool_results,
+        current_cfg,
+        iteration,
+        max_iterations,
+        retries_state,
+        images=images,
+        image_gen_failed=image_gen_failed,
+    )
+    if igen_hit:
+        return igen_hit[0], igen_hit[1], None
 
     exec_retry, exec_trace, unverified_file_notice = check_executor_guard(
         user_text=user_text,

@@ -8,16 +8,31 @@ from typing import Any, Dict, List, Optional
 from hecos.core.logging import logger
 
 NUMBER_WORDS = {
-    'un': 1, 'uno': 1, 'una': 1, 'due': 2, 'tre': 3, 'quattro': 4, 'cinque': 5,
-    'sei': 6, 'sette': 7, 'otto': 8, 'nove': 9, 'dieci': 10, 'undici': 11,
-    'dodici': 12, 'tredici': 13, 'quattordici': 14, 'quindici': 15, 'sedici': 16,
-    'diciassette': 17, 'diciotto': 18, 'diciannove': 19, 'venti': 20,
-    'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6,
-    'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10, 'eleven': 11, 'twelve': 12,
+    'un': 1, 'uno': 1, 'una': 1,
+    'due': 2, 'paio': 2, 'paia': 2,
+    'tre': 3, 'terzetto': 3, 'quattro': 4, 'cinque': 5,
+    'sei': 6, 'sette': 7, 'otto': 8, 'nove': 9,
+    'dieci': 10, 'decina': 10, 'undici': 11,
+    'dodici': 12, 'dozzina': 12, 'tredici': 13, 'quattordici': 14, 'quindici': 15, 'sedici': 16,
+    'diciassette': 17, 'diciotto': 18, 'diciannove': 19, 'venti': 20, 'ventina': 20,
+    'one': 1, 'two': 2, 'couple': 2, 'pair': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6,
+    'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10, 'eleven': 11, 'twelve': 12, 'dozen': 12,
     'fifteen': 15, 'twenty': 20,
 }
 
 _WORD_OR_DIGIT_PATTERN = r'(\d+|' + '|'.join(NUMBER_WORDS.keys()) + r')'
+
+
+def _load_image_gen_limit_defaults() -> tuple[int, int]:
+    """Read configurable (default_per_turn_limit, max_images_per_turn) from image_gen config."""
+    try:
+        from hecos.hpm.image_gen.igen_config.config_manager import get_image_gen_config
+        cfg = get_image_gen_config() or {}
+        d_lim = int(cfg.get("default_per_turn_limit", 1) or 1)
+        m_cap = int(cfg.get("max_images_per_turn", 20) or 20)
+        return max(1, min(d_lim, 30)), max(1, min(m_cap, 50))
+    except Exception:
+        return 1, 20
 
 
 def _parse_num_val(val: Optional[str]) -> Optional[int]:
@@ -53,9 +68,9 @@ def get_requested_image_limit(
             if n and n >= 1:
                 counts.append(n)
 
-        # 2. Pattern: <verb> [ne/mi/ci] <number> e.g. 'devi farne 6', 'fanne 6', 'fammi 6', 'generane 6'
+        # 2. Pattern: <verb> [ne/mi/ci/mene] <number> e.g. 'devi farmene 10', 'fanne 6', 'fammi una decina'
         m_verb = re.findall(
-            r'\b(?:fai|fammi|fanne|farne|fare|faccene|facci|crea|creami|creane|creare|genera|generami|generane|generi|generare|manda|mandami|mandane|mandare|invia|inviami|inviane|mostra|mostrami|mostrane|produci|producimi|producine|disegna|disegnami|disegnane|scatta|scattami|scattane|voglio|vorrei|desidero|metti|inserisci|includi|allega|aggiungi|prepara|preparami|make|generate|create|produce|draw|take|want)\s+(?:almeno\s+|circa\s+)?' + _WORD_OR_DIGIT_PATTERN + r'\b',
+            r'\b(?:fai|fammi|fanne|fammene|farmene|farne|fare|faccene|facci|crea|creami|creane|crearmene|creare|genera|generami|generane|generarmene|generi|generare|manda|mandami|mandane|mandarmene|mandare|invia|inviami|inviane|inviarmene|mostra|mostrami|mostrane|produci|producimi|producine|produrmene|disegna|disegnami|disegnane|disegnarmene|scatta|scattami|scattane|scattarmene|voglio|vorrei|desidero|metti|inserisci|includi|allega|aggiungi|prepara|preparami|prepararmene|make|generate|create|produce|draw|take|want)\s+(?:(?:almeno|circa|un|una|a|an)\s+)?' + _WORD_OR_DIGIT_PATTERN + r'\b',
             t,
         )
         for match in m_verb:
@@ -92,6 +107,16 @@ def get_requested_image_limit(
             t,
         ))
         if has_img_keyword:
+            # 4a. Collective approximate nouns anywhere in an image request: "un paio", "una decina", "una dozzina", "una ventina", "a couple", "a dozen"
+            m_coll = re.findall(
+                r'\b(?:un|una|a|an)?\s*(paio|paia|terzetto|decina|dozzina|ventina|couple|pair|dozen)\b',
+                t,
+            )
+            for match in m_coll:
+                n = _parse_num_val(match)
+                if n and n >= 2:
+                    counts.append(n)
+
             # 4b. Collective quantifiers: "tutte e 3", "tutte e tre", "all 3", "all three"
             m_all = re.findall(
                 r'\b(?:tutt[ei]\s+e\s+|all\s+(?:of\s+the\s+)?)' + _WORD_OR_DIGIT_PATTERN + r'\b',
@@ -117,7 +142,8 @@ def get_requested_image_limit(
                 if seq_len >= 2:
                     counts.append(seq_len)
 
-    text_limit = min(max(1, max(counts)), 20) if counts else 1
+    default_limit, max_cap = _load_image_gen_limit_defaults()
+    text_limit = min(max(1, max(counts)), max_cap) if counts else default_limit
 
     # Single-step execution (Next Step): allow only 1 image (or count explicitly mentioned on that step)
     if isinstance(active_plan, dict):
@@ -138,7 +164,7 @@ def get_requested_image_limit(
         )
         plan_need = remaining_steps if remaining_steps > 0 else len(steps)
         if plan_need > 1:
-            return min(max(plan_need, text_limit), 30)
+            return min(max(plan_need, text_limit), max(30, max_cap))
 
     if counts:
         return text_limit
@@ -147,9 +173,9 @@ def get_requested_image_limit(
     has_doc_intent = bool(re.search(r'\b(?:documento|doc|pdf|html|scheda)\b', t))
     has_img_intent = bool(re.search(r'\b(?:foto|immagini|illustrazioni|photos?|images?|illustrato|illustrata)\b', t))
     if has_doc_intent and has_img_intent:
-        return 6
+        return max(default_limit, min(6, max_cap))
 
-    return 1
+    return default_limit
 
 
 def is_image_tool_call(
@@ -210,17 +236,16 @@ def update_image_turn_counters(
     if not is_image_call:
         return images_already_done
     out_str = str(output_val or "")
-    if "[[IMG:" in out_str or "gen_" in out_str:
+    if "[[IMG:" in out_str:
         images_already_done += 1
         if sm:
             sm.total_images_in_turn = images_already_done
     elif (
         "[[IGEN_ALERT]]" in out_str
         or "FATAL_BACKEND_ERROR" in out_str
-        or out_str.startswith("Error:")
         or "[IMAGE_GEN_ERROR]" in out_str
     ):
-        logger.warning("[PROCESSOR] Image generation returned a backend/plugin error — blocking further retries in this turn.")
+        logger.warning("[PROCESSOR] Image generation returned a fatal backend/plugin error — blocking further retries in this turn.")
         images_already_done = image_limit
         if sm:
             sm.total_images_in_turn = image_limit

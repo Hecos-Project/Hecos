@@ -145,24 +145,50 @@ class LoopStagnationTracker:
         tools_brief = ", ".join(
             sorted({str(r.get("action") or r.get("tag") or "tool") for r in (tool_results or [])})
         )
+        tags_upper = {str(r.get("tag") or "").upper() for r in (tool_results or [])}
+        actions_lower = {str(r.get("action") or "").lower() for r in (tool_results or [])}
+        outputs_lower = " ".join(str(r.get("output") or "").lower() for r in (tool_results or []))
+        is_image_loop = (
+            "IMAGE_GEN" in tags_upper
+            or "image_gen: per-turn limit" in outputs_lower
+            or "fatal_backend_error" in outputs_lower
+        )
+        is_coding_loop = (
+            "EXECUTOR" in tags_upper
+            or bool(actions_lower & {"start_app", "probe_url", "test_app", "run_project_test", "get_app_logs", "write_file", "patch_file", "run_aider_task"})
+        )
         diag_hint = f" Last error: {self.last_diag}" if self.last_diag else ""
 
         if self.repeat_streak >= 3 or self.unfixed_fail_streak >= 5:
             notice = (
                 f"> ⚠️ **Loop Breaker:** Stopped after {max(self.repeat_streak, self.unfixed_fail_streak)} "
-                f"repetitive failing step(s) (`{tools_brief}`) with no file fixes.{diag_hint}"
+                f"repetitive failing step(s) (`{tools_brief}`) with no progress.{diag_hint}"
             )
             return "break", notice, self.last_diag
 
         if self.repeat_streak == 2 or self.unfixed_fail_streak == 3:
-            nudge = (
-                f"[SYSTEM LOOP BREAKER]: You repeated the same failing call(s) ({tools_brief}) "
-                f"without fixing the underlying code.{diag_hint}\n"
-                "STOP re-running start_app / probe_url / test_app / get_app_logs unchanged!\n"
-                "Do one of these concrete actions NEXT:\n"
-                "1. Call EXECUTOR__read_file on the broken source file (e.g. app.py / test_app.py / index.html) to inspect the real code.\n"
-                "2. Fix it cleanly with EXECUTOR__patch_file / EXECUTOR__write_file, OR delegate the fix cleanly to EXECUTOR__run_aider_task."
-            )
+            if is_image_loop:
+                nudge = (
+                    f"[SYSTEM LOOP BREAKER]: Your image generation calls ({tools_brief}) were blocked or failed repeatedly.{diag_hint}\n"
+                    "STOP retrying the same image call! Report clearly to the user which real `[[IMG:...]]` image(s) "
+                    "were actually generated (if any) and explain the limit or backend error honestly without inventing fake images."
+                )
+            elif is_coding_loop:
+                nudge = (
+                    f"[SYSTEM LOOP BREAKER]: You repeated the same failing call(s) ({tools_brief}) "
+                    f"without fixing the underlying code.{diag_hint}\n"
+                    "STOP re-running start_app / probe_url / test_app / get_app_logs unchanged!\n"
+                    "Do one of these concrete actions NEXT:\n"
+                    "1. Call EXECUTOR__read_file on the broken source file (e.g. app.py / test_app.py / index.html) to inspect the real code.\n"
+                    "2. Fix it cleanly with EXECUTOR__patch_file / EXECUTOR__write_file, OR delegate the fix cleanly to EXECUTOR__run_aider_task."
+                )
+            else:
+                nudge = (
+                    f"[SYSTEM LOOP BREAKER]: You repeated the same failing or blocked tool call(s) ({tools_brief}) "
+                    f"with no progress.{diag_hint}\n"
+                    "STOP repeating the exact same call unchanged. Either adjust your arguments/strategy "
+                    "or report honestly to the user what succeeded and what failed."
+                )
             return "nudge", nudge, self.last_diag
 
         return "continue", "", self.last_diag

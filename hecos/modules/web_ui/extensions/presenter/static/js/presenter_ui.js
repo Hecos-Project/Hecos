@@ -234,6 +234,7 @@
         }
         updateModeUI(state.mode || 'notifications');
         updateFeedStyleUI(state.feedStyle || 'console');
+        updateTokenStyleUI(state.tokenStyle || 'terminal');
         updateDetachUI(isPopoutWin ? 'popout' : (state.detachMode || 'docked'));
     }
 
@@ -318,6 +319,14 @@
                 btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
             });
         }
+    }
+
+    function updateTokenStyleUI(tokenStyle) {
+        const valid = (tokenStyle === 'subtle' || tokenStyle === 'chips') ? tokenStyle : 'terminal';
+        const emb = getEmbedded();
+        if (emb) emb.dataset.tokenStyle = valid;
+        const ov = getOverlay();
+        if (ov) ov.dataset.tokenStyle = valid;
     }
 
     function updateDetachUI(detachMode) {
@@ -414,6 +423,7 @@
         renderPlaybookPill: (...a) => PB_PILL.renderPlaybookPill(...a),
         updateModeUI,
         updateFeedStyleUI,
+        updateTokenStyleUI,
         updatePowerUI,
         updateDetachUI,
         updateCollapseUI,

@@ -84,6 +84,9 @@ def load_capabilities(config=None) -> str:
     core_capabilities = []
     hpm_capabilities = []
 
+    pctrl = (config.get("payload_control") or {}) if isinstance(config, dict) else {}
+    include_slash = bool(pctrl.get("send_slash_commands", True)) and not bool((config or {}).get("disable_tools", False))
+
     for tag, info in db.items():
         tag_upper = tag.upper()
         if tag_upper in INTERNAL_SYSTEM_MODULES:
@@ -132,17 +135,19 @@ def load_capabilities(config=None) -> str:
         if len(cmds) > 5:
             cmds_str += f" (+{len(cmds) - 5} more)"
 
-        slash_aliases = []
-        for sc in (info.get("slash_commands") or []):
-            if isinstance(sc, dict):
-                als = sc.get("aliases") or []
-                if als:
-                    slash_aliases.append(str(als[0]))
-                elif sc.get("usage"):
-                    slash_aliases.append(str(sc.get("usage")).split()[0])
-            elif isinstance(sc, str) and sc.strip():
-                slash_aliases.append(sc.strip())
-        slash_str = ", ".join(dict.fromkeys(slash_aliases[:4]))
+        slash_str = ""
+        if include_slash:
+            slash_aliases = []
+            for sc in (info.get("slash_commands") or []):
+                if isinstance(sc, dict):
+                    als = sc.get("aliases") or []
+                    if als:
+                        slash_aliases.append(str(als[0]))
+                    elif sc.get("usage"):
+                        slash_aliases.append(str(sc.get("usage")).split()[0])
+                elif isinstance(sc, str) and sc.strip():
+                    slash_aliases.append(sc.strip())
+            slash_str = ", ".join(dict.fromkeys(slash_aliases[:4]))
 
         entry = f"- {tag_upper}: {desc}"
         meta_parts = []
@@ -168,3 +173,81 @@ def load_capabilities(config=None) -> str:
     if not sections:
         return ""
     return "\n" + "\n\n".join(sections) + "\n"
+
+
+def load_slash_commands_catalog(config=None) -> str:
+    """Build an ultra-compact direct /slash command catalog for Slash-Only mode (send_tools=False)."""
+    if not os.path.exists(REGISTRY_PATH):
+        return ""
+
+    try:
+        with open(REGISTRY_PATH, "r", encoding="utf-8") as f:
+            db = json.load(f)
+    except Exception as e:
+        logger.error(f"PromptBuilder: Slash catalog reading error: {e}")
+        return ""
+
+    installed_hpm_ids = _get_installed_hpm_ids()
+    cfg_plugins = (config.get("plugins") or {}) if isinstance(config, dict) else {}
+    sel_mode, custom_allowed_tags = parse_custom_allowed_tags(config)
+    if sel_mode == "custom" and not custom_allowed_tags:
+        return ""
+
+    ap_visible = _should_advertise_action_plans(config)
+    lines = []
+
+    for tag, info in db.items():
+        tag_upper = tag.upper()
+        if tag_upper in INTERNAL_SYSTEM_MODULES:
+            continue
+        if tag_upper == "ACTION_PLANS" and not ap_visible:
+            continue
+        if tag_upper == "AWARENESS":
+            try:
+                from hecos.core.agent.module_awareness.config import resolve_effective_awareness_config
+                if not resolve_effective_awareness_config(config).enabled:
+                    continue
+            except Exception:
+                pass
+        if custom_allowed_tags is not None:
+            mcp_match = (tag_upper == "MCP_BRIDGE") and any(t.startswith("MCP_") for t in custom_allowed_tags)
+            if tag_upper not in custom_allowed_tags and not mcp_match:
+                continue
+        if not cfg_plugins.get(tag_upper, {}).get("enabled", True):
+            continue
+        if tag_upper == "MESSENGER":
+            try:
+                import telegram  # noqa: F401
+            except ImportError:
+                continue
+
+        m_type = info.get("module_type")
+        is_hpm = (m_type == "hpm") or (tag.lower() in installed_hpm_ids) or (tag_upper in installed_hpm_ids)
+        if is_hpm and not (tag.lower() in installed_hpm_ids or tag_upper in installed_hpm_ids):
+            continue
+
+        usages = []
+        for sc in (info.get("slash_commands") or []):
+            if isinstance(sc, dict):
+                usage = str(sc.get("usage") or "").strip()
+                als = sc.get("aliases") or []
+                if usage and "__" not in usage:
+                    usages.append(usage)
+                elif als and "__" not in str(als[0]):
+                    usages.append(str(als[0]).strip())
+            elif isinstance(sc, str) and sc.strip() and "__" not in sc:
+                usages.append(sc.strip())
+
+        deduped = list(dict.fromkeys(usages))[:4]
+        if deduped:
+            lines.append(f"- {tag_upper}: {', '.join(deduped)}")
+
+    if not lines:
+        return ""
+    return (
+        "\n### DIRECT SLASH COMMANDS (LIGHTWEIGHT MODE) ###\n"
+        "Native JSON tool schemas are disabled for speed. To execute an action when requested, "
+        "emit the exact slash command on its own line:\n"
+        + "\n".join(lines)
+        + "\n"
+    )

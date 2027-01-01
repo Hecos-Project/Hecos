@@ -127,6 +127,8 @@ def init_routes(app, root_dir: str = None):
             if 'panel_default' in data: cfg.panel_default = data['panel_default']
             if 'feed_style' in data and data['feed_style'] in ('console', 'cards'):
                 cfg.feed_style = data['feed_style']
+            if 'token_style' in data and data['token_style'] in ('terminal', 'subtle', 'chips'):
+                cfg.token_style = data['token_style']
             if 'live_commentary' in data: cfg.live_commentary = bool(data['live_commentary'])
             if 'commentary_on_messages' in data: cfg.commentary_on_messages = bool(data['commentary_on_messages'])
             if 'commentary_on_search' in data: cfg.commentary_on_search = bool(data['commentary_on_search'])

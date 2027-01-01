@@ -190,13 +190,23 @@ def extract_and_execute_tools(
         logger.debug("PROCESSOR", "Tools execution disabled by config. Returning text response.")
         return False, [], base_text, think_block
 
+    pctrl = (current_config.get("payload_control") or {}) if isinstance(current_config, dict) else {}
+    allow_direct_slash = bool(pctrl.get("send_slash_commands", True))
+    allow_native_tools = bool(pctrl.get("send_tools", True))
+
     malformed_inline_calls: List[str] = []
     if not is_tool_call_object:
-        base_text, think_block, malformed_inline_calls = JsonFallbackParser.parse_with_diagnostics(
-            base_text, tags_found, think_block
-        )
+        if allow_native_tools:
+            base_text, think_block, malformed_inline_calls = JsonFallbackParser.parse_with_diagnostics(
+                base_text, tags_found, think_block
+            )
         LegacyTagParser.parse(base_text, raw_response, tags_found)
         base_text = re.sub(r"<tool_response>[\s\S]*?(?:</tool_response>|$)", "", base_text, flags=re.IGNORECASE).strip()
+
+    if not allow_direct_slash and tags_found:
+        tags_found = [t for t in tags_found if t[0] != "direct_command"]
+    if not allow_native_tools and tags_found:
+        tags_found = [t for t in tags_found if t[0] == "direct_command"]
 
     if not tags_found and not malformed_inline_calls:
         return False, [], base_text, think_block

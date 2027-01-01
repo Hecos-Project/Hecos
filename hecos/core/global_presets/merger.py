@@ -25,6 +25,9 @@ def merge_soul_into_config(global_config: Dict[str, Any], soul: SoulProfile) -> 
         
     logger.debug(f"[GlobalPresets] Merging Global Preset (Soul) '{soul.meta.name}' into config")
     merged = copy.deepcopy(global_config)
+    if soul.meta.id and soul.meta.id != '_session_draft':
+        merged['active_global_preset'] = soul.meta.id
+        merged['active_global_preset_name'] = soul.meta.name
     
     # -- Persona Layer --
     if soul.persona.soul_file:
@@ -65,6 +68,8 @@ def merge_soul_into_config(global_config: Dict[str, Any], soul: SoulProfile) -> 
             merged['payload_control'] = {}
         if soul.payload.send_tools is not None:
             merged['payload_control']['send_tools'] = soul.payload.send_tools
+        if getattr(soul.payload, 'send_slash_commands', None) is not None:
+            merged['payload_control']['send_slash_commands'] = soul.payload.send_slash_commands
         if getattr(soul.payload, 'tool_selection_mode', None) is not None:
             merged['payload_control']['tool_selection_mode'] = soul.payload.tool_selection_mode
         if getattr(soul.payload, 'selected_tools', None) is not None:

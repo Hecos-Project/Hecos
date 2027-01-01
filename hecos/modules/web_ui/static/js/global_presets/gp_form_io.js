@@ -50,6 +50,8 @@ window.sfApplySoulToUI = async function(soul) {
     // Payload & Tools Control
     const payloadTools = document.getElementById('sf-payload-tools');
     if (payloadTools) payloadTools.checked = soul.payload?.send_tools !== false;
+    const payloadSlash = document.getElementById('sf-payload-slash');
+    if (payloadSlash) payloadSlash.checked = soul.payload?.send_slash_commands !== false;
     const payloadSoul = document.getElementById('sf-payload-soul');
     if (payloadSoul) payloadSoul.checked = soul.payload?.send_personality !== false;
     const payloadMem = document.getElementById('sf-payload-memory');
@@ -190,6 +192,10 @@ window.sfApplySessionOverridesToUI = async function(cfg) {
     // Payload Control (check both payload_control and payload)
     const pCtrl = Object.assign({}, cfg.payload || {}, cfg.payload_control || {});
     if (pCtrl.send_tools !== undefined) document.getElementById('sf-payload-tools').checked = pCtrl.send_tools !== false;
+    if (pCtrl.send_slash_commands !== undefined) {
+        const elSl = document.getElementById('sf-payload-slash');
+        if (elSl) elSl.checked = pCtrl.send_slash_commands !== false;
+    }
     if (pCtrl.send_personality !== undefined) document.getElementById('sf-payload-soul').checked = pCtrl.send_personality !== false;
     if (pCtrl.send_memory !== undefined) document.getElementById('sf-payload-memory').checked = pCtrl.send_memory !== false;
     if (pCtrl.include_thinking_in_history !== undefined) document.getElementById('sf-payload-thinking').checked = pCtrl.include_thinking_in_history === true;
@@ -321,6 +327,7 @@ window.sfCollectUIState = function() {
     const mName = getVal('sf-model-select');
     const payloadObj = {
         send_tools: getCheck('sf-payload-tools'),
+        send_slash_commands: getCheck('sf-payload-slash'),
         send_personality: getCheck('sf-payload-soul'),
         send_memory: getCheck('sf-payload-memory'),
         include_thinking_in_history: getCheck('sf-payload-thinking'),

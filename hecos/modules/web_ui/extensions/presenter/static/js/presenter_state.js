@@ -55,9 +55,16 @@
         if (s === 'console' || s === 'cards') savedFeedStyle = s;
     } catch (_) {}
 
+    let savedTokenStyle = 'terminal';
+    try {
+        const ts = localStorage.getItem('hecos_presenter_token_style');
+        if (ts === 'terminal' || ts === 'subtle' || ts === 'chips') savedTokenStyle = ts;
+    } catch (_) {}
+
     window.HBSPresenterState = {
         displayMode: 'collapsed',
         feedStyle: savedFeedStyle, // 'console' | 'cards'
+        tokenStyle: savedTokenStyle, // 'terminal' | 'subtle' | 'chips'
         presenterEnabled: true,
         contextActive: true,
         mode: 'notifications', // 'off' | 'notifications' | 'comments' | 'both'

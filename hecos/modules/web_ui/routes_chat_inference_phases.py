@@ -99,21 +99,34 @@ def build_active_config_manager(cfg_mgr, session_id: str, turn_options):
     from hecos.config.session_config_manager import merge_session_config
     merged_config_dict = merge_session_config(cfg_mgr.config, session_id)
 
+    from hecos.core.action_plans.events import activate_scoped_tools_for_turn
     if t_opts.get("plan_only"):
         merged_config_dict["_turn_plan_only"] = True
-        merged_config_dict.setdefault("payload_control", {})["send_tools"] = True
+        activate_scoped_tools_for_turn(merged_config_dict, reason="plan_first", session_id=session_id)
     if t_opts.get("revise_plan_id"):
         merged_config_dict["_turn_plan_only"] = True
         merged_config_dict["_turn_revise_plan_id"] = str(t_opts["revise_plan_id"])
-        merged_config_dict.setdefault("payload_control", {})["send_tools"] = True
+        rev_plan = None
+        try:
+            from hecos.core.action_plans import get_action_plan_manager
+            rev_plan = get_action_plan_manager().resolve_plan(plan_id=str(t_opts["revise_plan_id"]), source_id=session_id or "")
+        except Exception:
+            rev_plan = None
+        activate_scoped_tools_for_turn(merged_config_dict, reason="revise_plan", session_id=session_id, plan=rev_plan)
     if t_opts.get("execute_plan_id"):
         merged_config_dict["_turn_execute_plan"] = str(t_opts["execute_plan_id"])
         if int(t_opts.get("execute_step_index") or 0) > 0:
             merged_config_dict["_turn_single_step_index"] = int(t_opts["execute_step_index"])
-        merged_config_dict.setdefault("payload_control", {})["send_tools"] = True
+        exec_plan = None
+        try:
+            from hecos.core.action_plans import get_action_plan_manager
+            exec_plan = get_action_plan_manager().resolve_plan(plan_id=str(t_opts["execute_plan_id"]), source_id=session_id or "")
+        except Exception:
+            exec_plan = None
+        activate_scoped_tools_for_turn(merged_config_dict, reason="execute_plan", session_id=session_id, plan=exec_plan)
     if t_opts.get("fast_code"):
         merged_config_dict["_turn_fast_code"] = True
-        merged_config_dict.setdefault("payload_control", {})["send_tools"] = True
+        activate_scoped_tools_for_turn(merged_config_dict, reason="fast_code", session_id=session_id, module_name="EXECUTOR")
 
     if any(t_opts.get(k) for k in ("plan_only", "revise_plan_id", "execute_plan_id", "fast_code")):
         _chat_log.info(

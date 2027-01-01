@@ -139,6 +139,11 @@ def execute_slash_command(
     new_done = update_image_turn_counters(
         output_val, is_image_call, image_limit, images_already_done, sm
     )
+    if sm is not None:
+        try:
+            sm.last_command = str(raw_command or "").strip().split()[0]
+        except Exception:
+            pass
     return {"id": call_id, "output": output_val, "tag": "SLASH_COMMAND"}, new_done
 
 

@@ -29,7 +29,48 @@ _EXECUTED_SLASH_CMD_RE = re.compile(
 )
 
 
-def _build_self_awareness(config: dict, personality_name: str, user_text: str) -> str:
+def _build_session_preset_line(config: dict, session_id=None) -> str:
+    """Return concise Global Preset & effective Payload Control status lines for self-awareness."""
+    gp_id = str((config or {}).get("active_global_preset") or "").strip()
+    gp_name = str((config or {}).get("active_global_preset_name") or "").strip()
+    if (not gp_id or not gp_name) and session_id:
+        try:
+            from hecos.core.global_presets import get_active_soul
+            active_soul = get_active_soul(session_id)
+            if active_soul is not None:
+                gp_id = gp_id or str(getattr(active_soul.meta, "id", "") or "").strip()
+                gp_name = gp_name or str(getattr(active_soul.meta, "name", "") or "").strip()
+        except Exception:
+            pass
+
+    if gp_id and gp_name:
+        gp_label = f"{gp_name} ({gp_id})"
+    elif gp_name or gp_id:
+        gp_label = gp_name or gp_id
+    else:
+        gp_label = "Base Configuration (no Global Preset)"
+
+    pctrl = ((config or {}).get("payload_control") or {}) if isinstance(config, dict) else {}
+    disable_all = bool((config or {}).get("disable_tools", False))
+    tools_on = (not disable_all) and bool(pctrl.get("send_tools", True))
+    slash_on = (not disable_all) and bool(pctrl.get("send_slash_commands", True))
+    sel_mode = str(pctrl.get("tool_selection_mode") or "all").strip().lower()
+    if tools_on:
+        if sel_mode == "custom":
+            sel_cnt = len(pctrl.get("selected_tools") or [])
+            tools_desc = f"ON (custom: {sel_cnt} selected)"
+        else:
+            tools_desc = "ON (all)"
+    else:
+        tools_desc = "OFF"
+    slash_desc = "ON" if slash_on else "OFF"
+    return (
+        f"- Active Global Preset: {gp_label}\n"
+        f"- Session Payload Controls: JSON Tools = {tools_desc} | Direct Slash Commands (/) = {slash_desc}\n"
+    )
+
+
+def _build_self_awareness(config: dict, personality_name: str, user_text: str, session_id=None) -> str:
     try:
         active_plugins = get_active_tags_safe()
         souls_count = len([d for d in os.listdir(PERSONAS_DIR) if os.path.isdir(os.path.join(PERSONAS_DIR, d))])
@@ -38,8 +79,9 @@ def _build_self_awareness(config: dict, personality_name: str, user_text: str) -
         block = f"\n{translator.t('structural_self_awareness')}\n"
         block += f"{translator.t('awareness_desc')}\n"
         block += f"- {translator.t('current_soul', name=personality_name)}\n"
+        block += _build_session_preset_line(config, session_id=session_id)
         block += f"- Total personality modules available: {souls_count}\n"
-        block += f"- Active Action Modules: {', '.join(active_plugins) if active_plugins else 'none'}\n"
+        block += f"- System Installed Action Modules (may be restricted by preset): {', '.join(active_plugins) if active_plugins else 'none'}\n"
         block += f"- Core Subsystems: {core_count} integrated modules\n"
         if personality_name.lower() == "hecos_system_soul":
             block += f"{translator.t('admin_structure_hint')}\n"
@@ -85,11 +127,25 @@ def _build_history_block(
                 if not include_thinking and msg:
                     msg = re.sub(r"<think>.*?</think>", "", msg, flags=re.DOTALL).strip()
 
-                # Strip executed slash commands & [[IMG:...]] tags from assistant history
-                # so the model does not echo or repeat them unprompted.
+                # Replace executed slash commands & [[IMG:...]] tags in assistant history
+                # with a compact non-triggering marker so the model remembers real tool
+                # calls occurred (preventing plain-text hallucination imitation) without
+                # echoing raw /img or [[IMG:...]] syntax.
                 if role != "user" and msg:
+                    img_tags = re.findall(r"\[\[IMG:[^\]]+\]\]", msg)
+                    img_cmds = re.findall(r"(?m)^\s*/(?:img|image|photo|foto)(?:\s+.*)?$", msg)
+                    img_count = len(img_tags) if img_tags else len(img_cmds)
                     msg = _EXECUTED_SLASH_CMD_RE.sub("", msg).strip()
                     msg = re.sub(r"\[\[IMG:[^\]]+\]\]", "", msg).strip()
+                    if img_count > 0:
+                        marker_tpl = "[Generated {count} image(s) via IMAGE_GEN tool]"
+                        try:
+                            from hecos.hpm.image_gen.defaults import DEFAULT_IMAGE_GEN_HISTORY_MARKER
+                            marker_tpl = DEFAULT_IMAGE_GEN_HISTORY_MARKER
+                        except Exception:
+                            pass
+                        marker = marker_tpl.format(count=img_count)
+                        msg = f"{marker}\n{msg}".strip() if msg else marker
 
                 if msg:
                     norm_role = "user" if role == "user" else "assistant"
@@ -142,7 +198,7 @@ def load_memory_context(
         "" if is_incognito
         else (brain_interface.get_context(config, dynamic_name=clean_name, user_id=user_id) if cog.get("include_identity_context", True) else "")
     )
-    self_awareness = _build_self_awareness(config, personality_name, user_text) if cog.get("include_self_awareness", True) else ""
+    self_awareness = _build_self_awareness(config, personality_name, user_text, session_id=session_id) if cog.get("include_self_awareness", True) else ""
     history_block = _build_history_block(config, user_id, session_id, clean_name, backend_config)
     rag_context_block = "" if is_incognito else _retrieve_rag_context(config, user_text, user_id)
 

@@ -239,6 +239,77 @@
           </label>
         </div>
       </div>
+
+      <div class="card">
+        <div class="card-title"><i class="fas fa-highlighter" style="margin-right:8px; color:var(--accent);"></i> Semantic Chat Highlighting</div>
+        <p class="muted" style="font-size:12.5px; margin-bottom:14px;">
+          Visually highlights commands, dynamic Hecos modules/tools, placeholders, and your custom keywords inside AI replies — without modifying the prompt or using extra tokens.
+        </p>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            Enable Semantic Highlighting
+            <div class="toggle-sub">Master switch for inline syntax colors in chat replies (links and numbered lists stay styled).</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="hh-hl-enabled" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            Highlight Visual Style
+            <div class="toggle-sub">Choose how commands, modules, and placeholders look — updates open chat tabs immediately.</div>
+          </div>
+          <select id="hh-hl-style" class="config-input" style="width:190px; padding:5px 8px; font-size:12px;">
+            <option value="syntax">IDE Syntax (Python-style)</option>
+            <option value="subtle">Subtle Underline</option>
+            <option value="badges">Soft Badges (Pills)</option>
+          </select>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            Direct Slash Commands (<code style="color:#67e8f9;">/store</code>, <code style="color:#67e8f9;">/find_pkg</code>, <code style="color:#67e8f9;">/img</code>)
+            <div class="toggle-sub">Highlights standalone <code>/command</code> tokens as clickable cyan pills (click inserts into chat input).</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="hh-hl-slash" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            Modules &amp; Tool Calls (<code style="color:#c4b5fd;">IMAGE_GEN</code>, <code style="color:#c4b5fd;">COMPANION_CTRL</code>, <code style="color:#c4b5fd;">TAG__fn</code>)
+            <div class="toggle-sub">Automatically detects dynamic installed HPM/Core module tags and <code>TAG__method</code> identifiers.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="hh-hl-modules" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            Placeholders (<code style="color:#fcd34d;">&lt;Global_Presets&gt;</code>, <code style="color:#fcd34d;">&lt;city&gt;</code>)
+            <div class="toggle-sub">Highlights angle-bracket template tokens in subtle amber.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="hh-hl-placeholders" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="field" style="margin-top:12px;">
+          <label for="hh-hl-custom" style="font-size:12px; font-weight:600; display:block; margin-bottom:5px;">
+            Custom Highlight Keywords <span class="muted" style="font-weight:400;">(comma-separated)</span>
+          </label>
+          <input type="text" id="hh-hl-custom" class="config-input" placeholder="e.g. Urania 9800 GP, Admin, Hecos, urania_9800_gp" style="width:100%; font-size:12px;">
+          <div class="toggle-sub" style="margin-top:4px;">Any word or phrase listed here will be softly highlighted in emerald inside AI prose.</div>
+        </div>
+      </div>
     </div>
 
     <!-- ═══ PANE 2: CONTROLS & UI AUDIO ════════════════════════════════════ -->
@@ -276,6 +347,21 @@
             <input type="checkbox" id="hh-qc-float-default">
             <span class="slider"></span>
           </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            Quick Controls Skin
+            <div class="toggle-sub">Choose the visual style of the Quick Controls remote (docked, floating, and multi-monitor pop-out). Updates live.</div>
+          </div>
+          <select id="hh-qc-skin-select" class="config-input" style="width:205px; padding:5px 8px; font-size:12px;">
+            <option value="modern">Modern Hecos (Glass)</option>
+            <option value="industrial">Industrial PLC (Compact)</option>
+            <option value="cockpit">Tactical Avionics (Sharp)</option>
+            <option value="classic">Classic Legacy</option>
+            <option value="retro80s">Retro 80s Deck</option>
+            <option value="minimal">Minimal Flat</option>
+          </select>
         </div>
       </div>
 

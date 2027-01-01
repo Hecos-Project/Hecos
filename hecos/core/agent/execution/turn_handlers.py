@@ -117,6 +117,7 @@ def handle_plain_text_turn(
         retries_state=retries_state,
         images=images,
         agent_context=agent_context,
+        image_gen_failed=bool(state_manager and getattr(state_manager, "image_gen_failed", False)),
     )
     effective_notice = file_notice or prior_notice
 

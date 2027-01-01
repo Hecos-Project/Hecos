@@ -3,8 +3,9 @@
         <div class="sf-section sf-payload-section">
             <div class="sf-section-header" style="justify-content: space-between;">
                 <span><i class="fas fa-toolbox"></i> PAYLOAD &amp; TOOLS CONTROL {{ sf_tip('Surgical control over what enters the LLM prompt on every turn: tool schemas, Soul directives, memory history, and reasoning tags. Great for reducing token usage and latency.', 'Payload & Tools Control') }}</span>
-                <div style="display: flex; gap: 8px; align-items: center;">
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
                     <span id="sf-payload-summary" class="sf-inline-summary">Tools ON · Soul ON · Mem ON</span>
+                    <span id="sf-payload-budget-pill" title="Estimated prompt usage vs active context window (num_ctx). Open Payload Inspector for full breakdown." style="display:none; font-size:10.5px; font-weight:700; font-family:monospace; padding:2px 8px; border-radius:999px; border:1px solid var(--border); background:var(--bg2); white-space:nowrap;"></span>
                     <button type="button" class="sf-drawer-toggle" id="sf-toggle-payload-btn"
                         onclick="window.sfToggleDrawer('sf-payload-drawer', this)" title="Toggle Payload Fine Tuning">
                         <i class="fas fa-sliders-h sf-drawer-icon"></i>
@@ -30,6 +31,24 @@
                         </div>
                         <div class="sf-switch">
                             <input type="checkbox" id="sf-payload-tools" checked onchange="window.sfDirty(); if(window.sfOnToolsToggle) window.sfOnToolsToggle(this.checked);">
+                            <span class="sf-slider"></span>
+                        </div>
+                    </label>
+
+                    <label class="sf-toggle-row">
+                        <div class="sf-toggle-info">
+                            <div class="sf-toggle-icon"><i class="fas fa-bolt"></i></div>
+                            <div class="sf-toggle-text">
+                                <span class="sf-toggle-title">
+                                    Direct Slash Commands (/)
+                                    {{ sf_tip('Sends a lightweight catalog of direct /slash commands (e.g. /img, /search, /weather) independently of JSON tool schemas. Ideal with Function Calling OFF to save thousands of tokens while keeping real actions working.', 'Direct Slash Commands') }}
+                                    <span class="sf-toggle-badge" id="sf-payload-slash-badge">Lightweight</span>
+                                </span>
+                                <span class="sf-toggle-desc">Independent of JSON schemas. Turn <strong>Tools OFF + Slash ON</strong> for ultra-fast mode (~150 tokens instead of thousands). Turn both OFF for pure chat.</span>
+                            </div>
+                        </div>
+                        <div class="sf-switch">
+                            <input type="checkbox" id="sf-payload-slash" checked onchange="window.sfDirty(); if(window.sfOnSlashToggle) window.sfOnSlashToggle(this.checked);">
                             <span class="sf-slider"></span>
                         </div>
                     </label>

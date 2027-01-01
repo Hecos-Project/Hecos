@@ -72,6 +72,24 @@ def merge_session_config(global_config: dict, session_id: str = None, extra_draf
     except Exception as e:
         logger.error(f"[SESSION_CONFIG] Error merging soul for session {session_id}: {e}")
 
+    # ── 1b. Apply Persistent Quick Controls Payload Lock (if enabled) ──
+    try:
+        import json, os
+        from hecos.core.constants import CONFIG_DATA_DIR
+        qc_path = os.path.join(CONFIG_DATA_DIR, "quick_controls_payload.json")
+        if os.path.exists(qc_path):
+            with open(qc_path, "r", encoding="utf-8") as qcf:
+                qc_data = json.load(qcf)
+            if isinstance(qc_data, dict) and qc_data.get("persistent") is True:
+                qc_ov = qc_data.get("overrides")
+                if isinstance(qc_ov, dict) and qc_ov:
+                    allowed = ("send_tools", "send_slash_commands", "send_personality", "send_memory", "enable_thinking")
+                    filtered = {k: bool(qc_ov[k]) for k in allowed if k in qc_ov}
+                    if filtered:
+                        _deep_merge(merged.setdefault("payload_control", {}), filtered)
+    except Exception as e:
+        logger.debug(f"[SESSION_CONFIG] Quick Controls payload lock skipped: {e}")
+
     # ── 2. Apply per-session overrides / draft on top (if any) ──
     if session_id:
         overrides = get_session_config(session_id)

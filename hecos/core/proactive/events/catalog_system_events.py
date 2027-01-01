@@ -30,6 +30,8 @@ EVT_BACKUP_STARTED = "backup.started"
 EVT_BACKUP_COMPLETED = "backup.completed"
 EVT_BACKUP_FAILED = "backup.failed"
 
+EVT_SYS_TOOLS_AUTO_SCOPED = "sys.tools.auto_scoped"
+
 SYSTEM_LIFECYCLE_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
     EVT_SYS_SHUTDOWN: {
         "id": EVT_SYS_SHUTDOWN,
@@ -317,6 +319,30 @@ SYSTEM_LIFECYCLE_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
             "it": "Attenzione {user}: il backup globale è fallito ({error}).",
             "en": "Attention {user}: global backup failed ({error}).",
             "es": "Atención {user}: el respaldo global falló ({error}).",
+        },
+    },
+    EVT_SYS_TOOLS_AUTO_SCOPED: {
+        "id": EVT_SYS_TOOLS_AUTO_SCOPED,
+        "category": "system",
+        "severity": "info",
+        "offline_safe": True,
+        "is_builtin": True,
+        "default_enabled": False,
+        "default_cooldown_sec": 0,
+        "default_channels": ["presenter_feed", "webui_toast"],
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "payload_fields": ["module", "reason", "enabled_tags", "previous_send_tools", "session_id"],
+        "label_en": "Temporary Scoped Tools Activation",
+        "label_it": "Attivazione Temporanea Tool Mirati",
+        "label_es": "Activación Temporal de Herramientas",
+        "description": "Emitted when a module (e.g. ACTION_PLANS) temporarily enables only its required tools for a single turn while Quick Controls Tools is OFF.",
+        "templates": {
+            "it": "{module} richiede i tool ({reason}): attivati temporaneamente {enabled_tags}. Il blocco Tools OFF resta invariato.",
+            "en": "{module} requires tools ({reason}): temporarily enabled {enabled_tags}. Your Tools OFF toggle remains unchanged.",
+            "es": "{module} requiere herramientas ({reason}): habilitadas temporalmente {enabled_tags}. Tu bloqueo Tools OFF no cambia.",
         },
     },
 }
