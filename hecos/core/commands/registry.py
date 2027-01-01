@@ -99,6 +99,13 @@ class CommandRegistry:
         except Exception as e:
             _log.error(f"[HDCS Registry] Error loading Companion commands: {e}")
 
+        try:
+            from .builtins.session_commands import SESSION_COMMANDS
+            for cmd in SESSION_COMMANDS:
+                self._register(cmd)
+        except Exception as e:
+            _log.error(f"[HDCS Registry] Error loading Session commands: {e}")
+
         # 2. Plugin auto-discovery
         try:
             from .discovery import discover_plugin_commands

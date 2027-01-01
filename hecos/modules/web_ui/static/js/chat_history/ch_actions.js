@@ -409,26 +409,50 @@ window.startRenameSession = async function (e, sessionId) {
     
     const originalTitle = titleEl.textContent.trim();
     
-    // Build inline input
+    // Build inline input + voice dictation mic button
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;align-items:center;gap:4px;width:100%;';
+
     const input = document.createElement('input');
     input.type = 'text';
     input.value = originalTitle;
     input.className = 'history-title-input';
-    input.style.cssText = 'width:100%;background:transparent;border:none;border-bottom:1px solid var(--accent,#7c6cf8);outline:none;color:inherit;font:inherit;padding:0;';
-    
+    input.style.cssText = 'flex:1 1 auto;min-width:0;width:100%;background:transparent;border:none;border-bottom:1px solid var(--accent,#7c6cf8);outline:none;color:inherit;font:inherit;padding:0;';
+
+    const micBtn = document.createElement('button');
+    micBtn.type = 'button';
+    micBtn.className = 'history-rename-mic-btn';
+    micBtn.title = window.I18N?.webui_chat_rename_mic_tip || 'Dictate new chat name';
+    micBtn.style.cssText = 'flex-shrink:0;width:20px;height:20px;border:none;border-radius:4px;background:rgba(255,255,255,0.08);color:var(--muted,#94a3b8);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:10px;padding:0;';
+    micBtn.innerHTML = '<i class="fas fa-microphone"></i>';
+
+    wrap.appendChild(input);
+    wrap.appendChild(micBtn);
     titleEl.textContent = '';
-    titleEl.appendChild(input);
+    titleEl.appendChild(wrap);
     input.focus();
     input.select();
-    
+
     let saved = false;
-    
+    let micActive = false;
+    let mediaStream = null;
+    let recorder = null;
+    let audioChunks = [];
+
+    function stopTracks() {
+        if (mediaStream) {
+            try { mediaStream.getTracks().forEach(t => t.stop()); } catch (_) {}
+            mediaStream = null;
+        }
+    }
+
     async function saveRename() {
-        if (saved) return;
+        if (saved || micActive) return;
         saved = true;
+        stopTracks();
         const newTitle = input.value.trim();
         if (newTitle && newTitle !== originalTitle) {
-            const res = await window._historyPost(`/api/chat/sessions/${sessionId}`, { title: newTitle }, 'PATCH');
+            const res = await window._historyPost(`/api/chat/sessions/${sessionId}`, { title: newTitle, source: 'manual' }, 'PATCH');
             if (res.ok) {
                 await window.loadChatSessions();
                 return;
@@ -437,13 +461,113 @@ window.startRenameSession = async function (e, sessionId) {
         // Restore original if cancelled or unchanged
         titleEl.textContent = originalTitle;
     }
-    
+
+    micBtn.addEventListener('mousedown', (ev) => { ev.preventDefault(); ev.stopPropagation(); });
+    micBtn.addEventListener('click', async (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (micActive && recorder) {
+            micBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            try { recorder.stop(); } catch (_) { micActive = false; stopTracks(); }
+            return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            if (typeof window.showToast === 'function') window.showToast('Microphone unavailable in this browser.', 'warning');
+            return;
+        }
+        if (window.HecosAudioBus) {
+            window.HecosAudioBus.stopAll('chat_rename_mic');
+            window.HecosAudioBus.claimMic('chat_rename_mic');
+        }
+        try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        } catch (_) {
+            if (typeof window.showToast === 'function') window.showToast('Microphone permission denied.', 'warning');
+            return;
+        }
+        audioChunks = [];
+        const mime = (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('audio/webm')) ? 'audio/webm' : '';
+        recorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+        micActive = true;
+        micBtn.style.color = '#f87171';
+        micBtn.style.background = 'rgba(239,68,68,0.2)';
+        micBtn.innerHTML = '<i class="fas fa-microphone-lines"></i>';
+        recorder.ondataavailable = (d) => { if (d.data && d.data.size > 0) audioChunks.push(d.data); };
+        recorder.onstop = async () => {
+            stopTracks();
+            try {
+                const rawBlob = new Blob(audioChunks, { type: recorder.mimeType || 'audio/webm' });
+                let sendBlob = rawBlob;
+                if (typeof window._audioBufferToWav === 'function') {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    const ctx = new AudioCtx();
+                    const buf = await ctx.decodeAudioData(await rawBlob.arrayBuffer());
+                    sendBlob = window._audioBufferToWav(buf);
+                    try { ctx.close(); } catch (_) {}
+                }
+                const fd = new FormData();
+                fd.append('audio_file', sendBlob, 'rename.wav');
+                fd.append('language', 'auto');
+                const resp = await fetch('/api/audio/transcribe', { method: 'POST', body: fd });
+                const data = await resp.json();
+                if (data && data.ok && data.text) {
+                    input.value = String(data.text).trim().replace(/[.?!]+$/, '');
+                }
+            } catch (err) {
+                console.warn('[HISTORY] Rename voice transcribe error:', err);
+            } finally {
+                micActive = false;
+                micBtn.style.color = 'var(--muted,#94a3b8)';
+                micBtn.style.background = 'rgba(255,255,255,0.08)';
+                micBtn.innerHTML = '<i class="fas fa-microphone"></i>';
+                input.focus();
+                input.select();
+            }
+        };
+        recorder.start();
+    });
+
     input.addEventListener('keydown', function(ev) {
-        if (ev.key === 'Enter') { ev.preventDefault(); saveRename(); }
-        if (ev.key === 'Escape') { saved = true; titleEl.textContent = originalTitle; }
+        if (ev.key === 'Enter') { ev.preventDefault(); micActive = false; saveRename(); }
+        if (ev.key === 'Escape') { saved = true; micActive = false; stopTracks(); titleEl.textContent = originalTitle; }
         ev.stopPropagation();
     });
-    
-    input.addEventListener('blur', saveRename);
+
+    input.addEventListener('blur', () => {
+        setTimeout(() => { if (!micActive) saveRename(); }, 120);
+    });
     input.addEventListener('click', function(ev) { ev.stopPropagation(); });
+};
+
+window.regenerateChatSessionTitle = async function (e, sessionId) {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    if (!sessionId) return;
+    try {
+        const res = await window._historyPost(`/api/chat/sessions/${sessionId}/auto_title`, { force: true }, 'POST');
+        if (res && res.ok) {
+            if (typeof window.showToast === 'function') window.showToast(`Title updated: ${res.title}`, 'success');
+            if (typeof window.loadChatSessions === 'function') await window.loadChatSessions();
+        } else if (typeof window.showToast === 'function') {
+            window.showToast(res?.reason || res?.error || 'Could not regenerate title.', 'warning');
+        }
+    } catch (err) {
+        console.warn('[HISTORY] regenerateChatSessionTitle error:', err);
+    }
+};
+
+// Live SSE sync when backend renames a session (auto-title, /rename, or voice NL)
+window._hecosSSEHandlers = window._hecosSSEHandlers || {};
+window._hecosSSEHandlers['session_renamed'] = function (ev) {
+    const sid = ev && (ev.session_id || (ev.data && ev.data.session_id));
+    const title = ev && (ev.title || (ev.data && ev.data.title));
+    if (!sid || !title) return;
+    const list = window.chatHistoryState?.sessions;
+    if (Array.isArray(list)) {
+        const match = list.find(s => s && s.id === sid);
+        if (match) match.title = title;
+    }
+    const item = document.querySelector(`.history-item[data-id="${sid}"] .history-title`);
+    if (item && !item.querySelector('input')) {
+        item.textContent = title;
+    }
 };

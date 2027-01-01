@@ -257,6 +257,118 @@
                 hlTimer = setTimeout(_saveChatHlFromUI, 280);
             });
         }
+
+        _initChatTitleSettings();
+    }
+
+    let _ctUnlocked = false;
+    let _ctDefaultPhrases = [];
+
+    async function _initChatTitleSettings() {
+        const modeEl = document.getElementById('ct-auto-mode');
+        if (!modeEl) return;
+        try {
+            const [cfgRes, soulsRes] = await Promise.all([
+                fetch('/api/chat/title/config', { cache: 'no-store' }).catch(() => null),
+                fetch('/api/souls', { cache: 'no-store' }).catch(() => null),
+            ]);
+            const presetSel = document.getElementById('ct-ai-preset');
+            if (soulsRes && soulsRes.ok && presetSel) {
+                const sd = await soulsRes.json();
+                presetSel.innerHTML = '<option value="">Use Active Chat Model</option>';
+                if (sd && Array.isArray(sd.souls)) {
+                    sd.souls.forEach((s) => {
+                        const opt = document.createElement('option');
+                        opt.value = s.meta?.id || '';
+                        opt.textContent = s.meta?.name || s.meta?.id || '';
+                        if (opt.value) presetSel.appendChild(opt);
+                    });
+                }
+            }
+            if (cfgRes && cfgRes.ok) {
+                const d = await cfgRes.json();
+                if (d && d.ok && d.config) {
+                    _ctDefaultPhrases = Array.isArray(d.default_phrases) ? d.default_phrases : [];
+                    _applyChatTitleConfigToUI(d.config);
+                }
+            }
+        } catch (err) {
+            console.debug('[HomePanel] Chat title config load skipped:', err);
+        }
+
+        ['ct-auto-mode', 'ct-trigger-after', 'ct-max-len', 'ct-ai-preset', 'ct-emit-presenter', 'ct-nl-enabled'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('change', _saveChatTitleConfig);
+        });
+        const ta = document.getElementById('ct-trigger-phrases');
+        if (ta) {
+            let ctTimer = null;
+            ta.addEventListener('input', () => {
+                if (!_ctUnlocked) return;
+                clearTimeout(ctTimer);
+                ctTimer = setTimeout(_saveChatTitleConfig, 420);
+            });
+        }
+    }
+
+    function _applyChatTitleConfigToUI(cfg) {
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = String(v); };
+        const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = v !== false; };
+        setVal('ct-auto-mode', cfg.auto_title_mode || 'smart_local');
+        setVal('ct-trigger-after', cfg.trigger_after || 'first_exchange');
+        setVal('ct-max-len', cfg.max_length || 48);
+        setVal('ct-ai-preset', cfg.ai_preset_id || '');
+        setChk('ct-emit-presenter', cfg.emit_presenter_event);
+        setChk('ct-nl-enabled', cfg.nl_rename_enabled);
+        const ta = document.getElementById('ct-trigger-phrases');
+        if (ta) ta.value = Array.isArray(cfg.trigger_phrases) ? cfg.trigger_phrases.join('\n') : '';
+    }
+
+    async function _saveChatTitleConfig(extraPayload) {
+        const ta = document.getElementById('ct-trigger-phrases');
+        const body = Object.assign({
+            auto_title_mode: document.getElementById('ct-auto-mode')?.value || 'smart_local',
+            trigger_after: document.getElementById('ct-trigger-after')?.value || 'first_exchange',
+            max_length: parseInt(document.getElementById('ct-max-len')?.value || '48', 10) || 48,
+            ai_preset_id: document.getElementById('ct-ai-preset')?.value || '',
+            emit_presenter_event: Boolean(document.getElementById('ct-emit-presenter')?.checked),
+            nl_rename_enabled: Boolean(document.getElementById('ct-nl-enabled')?.checked),
+            trigger_phrases: ta ? ta.value : '',
+        }, extraPayload || {});
+        try {
+            const res = await fetch('/api/chat/title/config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+            const d = await res.json();
+            if (d && d.ok && d.config) {
+                if (extraPayload && extraPayload.reset_phrases) _applyChatTitleConfigToUI(d.config);
+                if (typeof window.showToast === 'function') window.showToast('Chat title settings saved.', 'success');
+            }
+        } catch (err) {
+            console.warn('[HomePanel] Chat title config save error:', err);
+        }
+    }
+
+    function toggleChatTitleLock() {
+        _ctUnlocked = !_ctUnlocked;
+        const ta = document.getElementById('ct-trigger-phrases');
+        const btn = document.getElementById('ct-unlock-btn');
+        if (ta) {
+            ta.readOnly = !_ctUnlocked;
+            ta.style.opacity = _ctUnlocked ? '1' : '0.82';
+            if (_ctUnlocked) ta.focus();
+        }
+        if (btn) {
+            btn.innerHTML = _ctUnlocked
+                ? '<i class="fas fa-lock-open"></i> Lock'
+                : '<i class="fas fa-lock"></i> Unlock Edit';
+        }
+    }
+
+    function resetChatTitlePhrases() {
+        _saveChatTitleConfig({ reset_phrases: true });
     }
 
     if (_bc) {
@@ -280,6 +392,8 @@
         setQcSkin,
         setAllTopbarPills,
         openQuickControlsPopout,
+        toggleChatTitleLock,
+        resetChatTitlePhrases,
         init: initHomePanel,
     };
 

@@ -156,6 +156,12 @@ def _run_inference(sess: dict, session_id: str, user_message: str, history: list
             return
 
         emit_exchange_events(session_id, user_message, full_text)
+        if not incognito and not (cancel_event is not None and cancel_event.is_set()):
+            try:
+                from hecos.core.chat_title import maybe_auto_rename_session_async
+                maybe_auto_rename_session_async(session_id, user_message, full_text, active_cfg_mgr.config)
+            except Exception as _at_err:
+                _chat_log.debug(f"[INFERENCE] Auto-title skipped: {_at_err}")
         tts_completed = handle_tts_delivery(
             sess, session_id, sender_tab_id, full_text, clean_voice,
             active_cfg_mgr, incognito, _last_activity, _maybe_generate_tts,

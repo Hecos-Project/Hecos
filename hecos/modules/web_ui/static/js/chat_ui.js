@@ -288,14 +288,22 @@ window.refreshStatus = async function() {
     // Compact topbar pill 1: Hecos Server reachability (tooltip carries details, no text clutter)
     const serverPill = document.getElementById('tb-server-pill');
     const tbDot = document.getElementById('tb-status-dot');
-    if (window._lastServerOnline === false && window.Presenter && typeof window.Presenter.notify === 'function') {
+    let storedOfflineTs = 0;
+    try { storedOfflineTs = Number(sessionStorage.getItem('hecos_was_offline_ts') || 0); } catch (_) {}
+    const wasOffline = (window._lastServerOnline === false) || (storedOfflineTs > 0);
+    if (wasOffline && window.Presenter && typeof window.Presenter.notify === 'function') {
+        const elapsedSec = storedOfflineTs > 0 ? Math.max(1, Math.round((Date.now() - storedOfflineTs) / 1000)) : 0;
+        const durLabel = elapsedSec > 0 ? ` (after ${elapsedSec}s)` : '';
         window.Presenter.notify({
             type: 'system_status',
-            text: 'Hecos Server is back Online.',
+            text: `Hecos Server is back Online${durLabel}.`,
             title: 'Server Monitor',
             duration: 5000,
             persist: false,
         });
+        try { sessionStorage.removeItem('hecos_was_offline_ts'); } catch (_) {}
+    } else if (storedOfflineTs > 0 && !(window.Presenter && typeof window.Presenter.notify === 'function')) {
+        // Keep flag until Presenter finishes booting so recovery notice isn't lost on refresh
     }
     window._lastServerOnline = true;
     const isServerOnline = true; // We just got a valid /hecos/status response
@@ -413,14 +421,21 @@ window.refreshStatus = async function() {
     if (!window._originalTitle) window._originalTitle = document.title;
     document.title = `(${window._offlineCount}) Restarting... | ${window._originalTitle.replace(/^\(\d+\) Restarting\.\.\. \| /, '')}`;
 
-    if (window._lastServerOnline !== false && window.Presenter && typeof window.Presenter.notify === 'function') {
-        window.Presenter.notify({
-            type: 'system_warning',
-            text: 'Hecos Server offline or restarting — retrying...',
-            title: 'Server Monitor',
-            duration: 6000,
-            persist: false,
-        });
+    if (window._lastServerOnline !== false) {
+        try {
+            if (!sessionStorage.getItem('hecos_was_offline_ts')) {
+                sessionStorage.setItem('hecos_was_offline_ts', String(Date.now()));
+            }
+        } catch (_) {}
+        if (window.Presenter && typeof window.Presenter.notify === 'function') {
+            window.Presenter.notify({
+                type: 'system_warning',
+                text: 'Hecos Server offline or restarting — retrying...',
+                title: 'Server Monitor',
+                duration: 6000,
+                persist: false,
+            });
+        }
     }
     window._lastServerOnline = false;
     const serverPill = document.getElementById('tb-server-pill');

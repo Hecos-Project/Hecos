@@ -272,6 +272,26 @@ class CommandInterceptor:
         """
         testo_pulito = user_text.strip()
         if not testo_pulito.startswith("/"):
+            # Transparent, user-configurable NL / voice chat rename trigger (zero LLM)
+            try:
+                from hecos.core.chat_title import match_nl_rename_phrase, rename_session_and_notify
+                extracted_title = match_nl_rename_phrase(testo_pulito)
+                if extracted_title is not None:
+                    sid = getattr(agent, "session_id", None) or ""
+                    if not extracted_title:
+                        return True, tr(
+                            "⚠️ Dimmi o scrivi il nuovo nome dopo il comando (es. *cambia nome chat Test foto*).",
+                            "⚠️ Say or type the new chat name after the trigger phrase (e.g. *rename chat Photo test*).",
+                        )
+                    res = rename_session_and_notify(sid, extracted_title, source="voice_nl")
+                    if res.get("ok"):
+                        return True, tr(
+                            f"✅ Chat rinominata in: **`{res.get('title')}`**",
+                            f"✅ Chat renamed to: **`{res.get('title')}`**",
+                        )
+                    return True, f"⚠️ {res.get('error') or 'Could not rename chat'}"
+            except Exception as _rt_err:
+                logger.debug(f"[DIRECT] NL chat rename skipped: {_rt_err}")
             return False, None
 
         cmd_verb = testo_pulito.split()[0]

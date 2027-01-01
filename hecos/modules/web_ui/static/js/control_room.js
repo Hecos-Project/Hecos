@@ -195,6 +195,31 @@ window.controlRoom = (function () {
             });
         }
 
+        let _dragResizeRaf = 0;
+        let _pendingDragWidth = 0;
+
+        function flushDragLayout() {
+            _dragResizeRaf = 0;
+            const newWidth = _pendingDragWidth;
+            if (!newWidth) return;
+            const threshold = window.innerWidth * 0.375;
+            const col = newWidth < threshold ? 1 : 2;
+            panel.classList.toggle('mode-1col', col === 1);
+            if (window._gsGrid) {
+                if (window._gsGrid.getColumn() !== col) {
+                    window._gsGrid.column(col, 'moveScale');
+                    const btnSpan = document.querySelector('#room-width-btn span');
+                    if (btnSpan) btnSpan.textContent = col + 'x';
+                }
+                if (typeof window._gsGrid.onParentResize === 'function') {
+                    window._gsGrid.onParentResize();
+                }
+            }
+            if (window.controlRoomPages && typeof window.controlRoomPages.updateScrollArrows === 'function') {
+                window.controlRoomPages.updateScrollArrows();
+            }
+        }
+
         function onMouseMove(e) {
             // panel expands to the right, so moving mouse right increases width
             const deltaX = e.clientX - startX;
@@ -210,6 +235,7 @@ window.controlRoom = (function () {
             }
             
             if (newWidth === 0) {
+                _pendingDragWidth = 0;
                 if (_isOpen) close();
             } else {
                 panel.style.width = newWidth + 'px';
@@ -220,23 +246,9 @@ window.controlRoom = (function () {
                     if (btn) btn.classList.add('active');
                     localStorage.setItem(STORAGE_KEY, '1');
                 }
-                
-                // Dynamically update columns based on width
-                const threshold = window.innerWidth * 0.375;
-                let col = newWidth < threshold ? 1 : 2;
-                panel.classList.toggle('mode-1col', col === 1);
-                if (window._gsGrid) {
-                    if (window._gsGrid.getColumn() !== col) {
-                        window._gsGrid.column(col, 'moveScale');
-                        const btnSpan = document.querySelector('#room-width-btn span');
-                        if (btnSpan) btnSpan.textContent = col + 'x';
-                    }
-                    if (typeof window._gsGrid.onParentResize === 'function') {
-                        window._gsGrid.onParentResize();
-                    }
-                }
-                if (window.controlRoomPages && typeof window.controlRoomPages.updateScrollArrows === 'function') {
-                    window.controlRoomPages.updateScrollArrows();
+                _pendingDragWidth = newWidth;
+                if (!_dragResizeRaf) {
+                    _dragResizeRaf = requestAnimationFrame(flushDragLayout);
                 }
             }
         }

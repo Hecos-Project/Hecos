@@ -128,10 +128,53 @@ def rename_session(session_id):
         new_title = data.get("title", "").strip()
         if not new_title:
             return jsonify({"ok": False, "error": "title required"}), 400
-        ok = _sm().rename_session(session_id, new_title)
-        return jsonify({"ok": ok})
+        from hecos.core.chat_title import rename_session_and_notify
+        res = rename_session_and_notify(session_id, new_title, source=str(data.get("source") or "manual"))
+        return jsonify(res), (200 if res.get("ok") else 404)
     except Exception as e:
         logger.error(f"[HISTORY] rename_session error: {e}")
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@history_bp.route("/api/chat/sessions/<session_id>/auto_title", methods=["POST"])
+def auto_title_session(session_id):
+    """Auto-generate or regenerate a session title. Body: {force?, mode?}"""
+    try:
+        from flask import current_app
+        from hecos.core.chat_title import auto_rename_session_now
+        from hecos.config.session_config_manager import merge_session_config
+        data = request.get_json(silent=True) or {}
+        force = bool(data.get("force", True))
+        mode = str(data.get("mode") or "").strip().lower() or None
+        cfg_mgr = current_app.config.get("CONFIG_MANAGER")
+        base_cfg = merge_session_config(cfg_mgr.config, session_id) if (cfg_mgr and getattr(cfg_mgr, "config", None)) else {}
+        res = auto_rename_session_now(session_id, base_config=base_cfg, mode_override=mode, force=force)
+        return jsonify(res)
+    except Exception as e:
+        logger.error(f"[HISTORY] auto_title_session error: {e}")
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@history_bp.route("/api/chat/title/config", methods=["GET", "POST"])
+def chat_title_config_route():
+    """Read or update Chat Title & Auto-Rename settings (Hecos-Home -> Conversations)."""
+    try:
+        from hecos.core.chat_title import (
+            DEFAULT_TRIGGER_PHRASES,
+            get_chat_title_config,
+            save_chat_title_config,
+        )
+        if request.method == "POST":
+            data = request.get_json(silent=True) or {}
+            saved = save_chat_title_config(data)
+            return jsonify({"ok": True, "config": saved, "default_phrases": DEFAULT_TRIGGER_PHRASES})
+        return jsonify({
+            "ok": True,
+            "config": get_chat_title_config(),
+            "default_phrases": DEFAULT_TRIGGER_PHRASES,
+        })
+    except Exception as e:
+        logger.error(f"[HISTORY] chat_title_config error: {e}")
         return jsonify({"ok": False, "error": str(e)}), 500
 
 

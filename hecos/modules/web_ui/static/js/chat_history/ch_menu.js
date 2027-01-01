@@ -136,6 +136,11 @@
             _tr('webui_chat_rename', 'Rename'),
             'rename'
         ));
+        rows.push(_buildMenuItemHtml(
+            'fas fa-wand-magic-sparkles',
+            _tr('webui_chat_auto_title', 'Regenerate title'),
+            'auto_title'
+        ));
         rows.push('<div class="ch-ctx-sep"></div>');
 
         if (isNormal) {
@@ -204,6 +209,8 @@
             window.HecosChatExport.exportSessionById(sessionId);
         } else if (action === 'rename' && typeof window.startRenameSession === 'function') {
             window.startRenameSession(fakeEvent, sessionId);
+        } else if (action === 'auto_title' && typeof window.regenerateChatSessionTitle === 'function') {
+            window.regenerateChatSessionTitle(fakeEvent, sessionId);
         } else if (action === 'archive' && typeof window.archiveChatSession === 'function') {
             window.archiveChatSession(fakeEvent, sessionId, true);
         } else if (action === 'restore' && typeof window.archiveChatSession === 'function') {

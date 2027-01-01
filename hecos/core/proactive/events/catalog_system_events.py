@@ -31,6 +31,7 @@ EVT_BACKUP_COMPLETED = "backup.completed"
 EVT_BACKUP_FAILED = "backup.failed"
 
 EVT_SYS_TOOLS_AUTO_SCOPED = "sys.tools.auto_scoped"
+EVT_SYS_CHAT_RENAMED = "sys.chat.renamed"
 
 SYSTEM_LIFECYCLE_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
     EVT_SYS_SHUTDOWN: {
@@ -343,6 +344,30 @@ SYSTEM_LIFECYCLE_EVENT_CATALOG: Dict[str, Dict[str, Any]] = {
             "it": "{module} richiede i tool ({reason}): attivati temporaneamente {enabled_tags}. Il blocco Tools OFF resta invariato.",
             "en": "{module} requires tools ({reason}): temporarily enabled {enabled_tags}. Your Tools OFF toggle remains unchanged.",
             "es": "{module} requiere herramientas ({reason}): habilitadas temporalmente {enabled_tags}. Tu bloqueo Tools OFF no cambia.",
+        },
+    },
+    EVT_SYS_CHAT_RENAMED: {
+        "id": EVT_SYS_CHAT_RENAMED,
+        "category": "system",
+        "severity": "info",
+        "offline_safe": True,
+        "is_builtin": True,
+        "default_enabled": False,
+        "default_cooldown_sec": 0,
+        "default_channels": ["presenter_feed"],
+        "trigger_type": "bus_event",
+        "trigger_config": {},
+        "context_action": "none",
+        "action_params": {},
+        "payload_fields": ["session_id", "title", "source"],
+        "label_en": "Chat Session Renamed",
+        "label_it": "Chat Rinominata",
+        "label_es": "Chat Renombrado",
+        "description": "Emitted when a chat session is renamed manually, via voice/command, or automatically.",
+        "templates": {
+            "it": "Chat rinominata ({source}): '{title}'.",
+            "en": "Chat renamed ({source}): '{title}'.",
+            "es": "Chat renombrado ({source}): '{title}'.",
         },
     },
 }

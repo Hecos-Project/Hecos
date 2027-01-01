@@ -483,6 +483,94 @@
           </label>
         </div>
       </div>
+
+      <!-- ═══ CHAT TITLE & AUTO-RENAME CARD ═══ -->
+      <div class="card" style="margin-top:14px;">
+        <div class="card-title">
+          <i class="fas fa-pen-to-square" style="margin-right:8px; color:var(--accent);"></i>
+          Chat Title &amp; Auto-Rename
+        </div>
+        <p class="muted" style="font-size:12.5px; margin-bottom:16px;">
+          Automatically rename new conversations (zero-LLM smart titles or GPT/Gemini-style background AI) and configure transparent voice/text trigger phrases for instant renaming via <code>/rename</code> or speech.
+        </p>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="ct-auto-mode">Auto-Title Mode</label>
+            <select id="ct-auto-mode" class="config-input">
+              <option value="smart_local">Smart Local (Zero LLM · Instant)</option>
+              <option value="ai">AI Summary (GPT / Gemini style · Background)</option>
+              <option value="off">Off (Keep default timestamp title)</option>
+            </select>
+            <div class="field-help">Never overwrites chats you already renamed manually.</div>
+          </div>
+
+          <div class="field">
+            <label for="ct-trigger-after">Auto-Rename After</label>
+            <select id="ct-trigger-after" class="config-input">
+              <option value="first_message">1st User Message</option>
+              <option value="first_exchange">1st Complete Exchange (Recommended)</option>
+              <option value="second_exchange">2nd Complete Exchange</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top:10px;">
+          <div class="field">
+            <label for="ct-max-len">Max Title Length (chars)</label>
+            <input type="number" id="ct-max-len" class="config-input" min="16" max="100" value="48">
+          </div>
+
+          <div class="field">
+            <label for="ct-ai-preset">Optional Preset for AI Auto-Title</label>
+            <select id="ct-ai-preset" class="config-input">
+              <option value="">Use Active Chat Model</option>
+            </select>
+            <div class="field-help">Only used when Auto-Title Mode is set to AI Summary.</div>
+          </div>
+        </div>
+
+        <div class="toggle-row" style="margin-top:10px;">
+          <div class="toggle-info">
+            Log Rename Events in Presenter
+            <div class="toggle-sub">Shows a discreet <code>[SYS]</code> line in the Presenter feed when a chat is renamed automatically or by command.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="ct-emit-presenter" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-info">
+            Natural-Language / Voice Rename Triggers
+            <div class="toggle-sub">Say or type a configured prefix followed by the new name (e.g. <em>"cambia nome chat Test foto"</em>) to rename instantly with zero LLM tokens.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="ct-nl-enabled" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="field" style="margin-top:12px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+            <label for="ct-trigger-phrases" style="margin:0;">Trigger Phrases (one per line)</label>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="ct-unlock-btn"
+                      onclick="window.HecosHomePanel && window.HecosHomePanel.toggleChatTitleLock()">
+                <i class="fas fa-lock"></i> Unlock Edit
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm"
+                      onclick="window.HecosHomePanel && window.HecosHomePanel.resetChatTitlePhrases()">
+                <i class="fas fa-rotate-left"></i> Reset Default
+              </button>
+            </div>
+          </div>
+          <textarea id="ct-trigger-phrases" class="config-input" rows="4" readonly
+                    style="font-family:var(--font-mono, ui-monospace, monospace); font-size:12px; opacity:0.82;"></textarea>
+          <div class="field-help">Transparent and editable: unlock to customize or add phrases in any language (also works alongside <code>/rename</code>, <code>/rinomina</code>, <code>/title</code>).</div>
+        </div>
+      </div>
     </div>
 
   </div>
