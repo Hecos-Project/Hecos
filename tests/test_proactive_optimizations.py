@@ -448,7 +448,8 @@ def test_vlog_storage_filters_and_webcam_pro_autonomous_controls(tmp_path):
 
     fake_vc = SimpleNamespace(get_config=lambda: fake_cfg)
     with patch.object(plugin, "_dispatch_widget", side_effect=_fake_dispatch), \
-         patch("hecos.hpm.webcam_feed_pro.main._get_vision_core_helpers", return_value=(lambda: fake_vc, lambda _p: None)):
+         patch("hecos.modules.web_ui.extensions.vision_core.main.get_vision_core", return_value=fake_vc), \
+         patch("hecos.modules.web_ui.extensions.vision_core.main.update_vision_core_sections", side_effect=lambda _p: None):
         r_start = plugin.recording_control(action="start", vlog=True, title="Nota vocale")
         assert "✅" in r_start
         assert dispatched[-1][0] == "recording"

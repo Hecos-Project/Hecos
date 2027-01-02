@@ -418,16 +418,23 @@ def test_proactive_engine_end_to_end_template_composition(tmp_path):
     assert _strip_thinking_tags("<think>plan</think>\nSYNCHRONIZED\n**Sistema online, Admin!**") == "Sistema online, Admin!"
 
     # Verify disabled rule preview works when user clicks Test button explicitly
-    res_prev = engine.trigger_test_event("companion.wellbeing.late_night", dry_run=True, ignore_rule_disabled=True)
-    assert res_prev["ok"] is True
-    assert res_prev["delivered"] is True
-    assert res_prev["event"]["text"]
+    # (isolate from live user session_paused DND switch)
+    from hecos.core.proactive.config import store as _cmp_store
+    _orig_load = _cmp_store.load_companion_config
+    _unpaused_cfg = cfg.model_copy(deep=True)
+    _unpaused_cfg.session_paused = False
+    with patch("hecos.core.proactive.engine.load_companion_config", return_value=_unpaused_cfg), \
+         patch("hecos.core.proactive.config.store.load_companion_config", return_value=_unpaused_cfg):
+        res_prev = engine.trigger_test_event("companion.wellbeing.late_night", dry_run=True, ignore_rule_disabled=True)
+        assert res_prev["ok"] is True
+        assert res_prev["delivered"] is True
+        assert res_prev["event"]["text"]
 
-    # Verify once-per-boot startup check-in fires once and does not spam (dry_run for fast CI)
-    res_boot1 = engine.trigger_startup_checkin(from_browser=True, dry_run=True)
-    assert res_boot1["ok"] is True
-    res_boot2 = engine.trigger_startup_checkin(from_browser=True, dry_run=True)
-    assert res_boot2.get("already_announced") is True
+        # Verify once-per-boot startup check-in fires once and does not spam (dry_run for fast CI)
+        res_boot1 = engine.trigger_startup_checkin(from_browser=True, dry_run=True)
+        assert res_boot1["ok"] is True
+        res_boot2 = engine.trigger_startup_checkin(from_browser=True, dry_run=True)
+        assert res_boot2.get("already_announced") is True
 
 
 def test_multilanguage_spoken_resolver_and_creative_live_anti_repetition():

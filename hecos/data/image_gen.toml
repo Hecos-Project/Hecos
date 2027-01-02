@@ -10,7 +10,7 @@ aspect_ratio = "3:4"
 width = 896
 height = 1152
 seed = -1
-last_seed = 1441513292
+last_seed = 422569846
 sampler = "euler"
 scheduler = "simple"
 guidance_scale = 2.5
@@ -36,6 +36,11 @@ horde_nsfw = true
 horde_worker_blacklist = "admin"
 cloud_enabled = false
 routing_override = "When calling IMAGE_GEN__generate_image or /img, always leave provider and model empty so the user's configured preset is used. Write descriptive English photography prompts in natural prose (60-110 words): specify camera/lens (e.g. candid 35mm film photo or 85mm f/2 portrait), authentic directional lighting, natural candid pose, real environment depth, fabric textures, and natural human skin texture with subtle pores and light imperfections. NEVER use CGI/3D buzzwords ('hyper-realistic', 'photorealistic', 'flawless skin', 'smooth synthetic skin', '8k', 'masterpiece') and never write numeric codes (like '9800') inside the visual prompt."
+anti_hallucination_guard_enabled = true
+anti_hallucination_prompt = "[SYSTEM GUARD — IMAGE_GEN]: The user asked for one or more images/photos (or your reply implied images were generated/sent), but NO `IMAGE_GEN__generate_image` tool call or `/img` command was executed in this turn — so NO image actually exists!\nDo NOT claim you generated or sent images in plain text, and NEVER invent fake file paths or URLs.\nInvoke `IMAGE_GEN__generate_image(prompt=...)` (leaving `provider` and `model` empty so the active preset is used) OR emit `/img <detailed visual prompt>` on its own line NOW."
+trigger_phrases = "foto, fotografie, fotografia, immagine, immagini, selfie, ritratto, ritratti, illustrazione, illustrazioni, disegno, disegni, scatto, scatti, photo, photos, picture, pictures, image, images, portrait, portraits, mandami una foto, fammi una foto, generami una foto, fammi vedere una foto"
+default_per_turn_limit = 1
+max_images_per_turn = 20
 
 [image_gen.presets."flux 3 klein v1"]
 provider = "swarmui"

@@ -392,13 +392,16 @@ def flow_dict_to_event_and_rule(flow_dict: Dict[str, Any]) -> Tuple[Dict[str, An
         comp["cooldown_sec"] if comp.get("cooldown_sec") is not None
         else (_trig_obj.get("cooldown_sec") if _trig_obj.get("cooldown_sec") is not None else 15)
     )
+    raw_desc = str(flow_dict.get("description") or "").strip()
+    if len(raw_desc) > 320:
+        raw_desc = raw_desc[:319].rstrip() + "…"
     ev_dict = {
         "id": topic,
         "category": str(comp.get("category") or "other"),
         "severity": sev,
-        "label_en": str(flow_dict.get("name") or topic),
-        "label_it": str(flow_dict.get("name") or topic),
-        "description": str(flow_dict.get("description") or ""),
+        "label_en": str(flow_dict.get("name") or topic)[:120],
+        "label_it": str(flow_dict.get("name") or topic)[:120],
+        "description": raw_desc,
         "trigger_type": t_type,
         "trigger_config": t_cfg,
         "match_filter": mf,

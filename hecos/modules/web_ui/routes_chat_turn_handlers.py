@@ -92,6 +92,8 @@ def try_deliver_flow_input(user_msg: str) -> bool:
         explicit_text = user_msg[6:].strip() if user_msg.lower().startswith("@flow ") else None
         delivered = False
         for run_id, entry in pending:
+            if not entry.get("accept_chat", True):
+                continue
             mode = entry.get("intercept_mode", "auto")
             priority = entry.get("multi_run_priority", "first")
             if mode == "api_only":

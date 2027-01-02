@@ -27,5 +27,14 @@
     "webui_drive_code_panel_tip": "Mostrar / Ocultar columna del editor Monaco",
     "webui_drive_split_resize_tip": "Arrastra para redimensionar el editor",
     "webui_drive_close_code_panel_tip": "Cerrar panel de código",
-    "webui_drive_split_empty_hint": "Selecciona un archivo de código o texto a la izquierda para verlo y editarlo en vivo."
+    "webui_drive_split_empty_hint": "Selecciona un archivo de código o texto a la izquierda para verlo y editarlo en vivo.",
+    "webui_drive_sort": "Ordenar",
+    "webui_drive_sort_by": "Ordenar por",
+    "webui_drive_sort_newest": "Más reciente",
+    "webui_drive_sort_oldest": "Más antiguo",
+    "webui_drive_sort_newest_short": "Reciente",
+    "webui_drive_sort_oldest_short": "Antiguo",
+    "webui_drive_sort_type": "Tipo",
+    "webui_drive_sort_name": "Nombre",
+    "webui_drive_sort_size": "Tamaño"
 }
