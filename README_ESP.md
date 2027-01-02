@@ -230,15 +230,21 @@ Hecos está diseñado para una experiencia profesional de "descargar y jugar".
 - En tu primera ejecución, Hecos inicializa automáticamente sus archivos de configuración dentro de `hecos/config/data/` (`system.yaml`, `audio.yaml`, `companion.yaml`, `vision.yaml`, etc.).
 - **Consejo profesional**: Usa el **Editor de Enrutamiento** y los paneles de la Control Room integrados en la WebUI para ajustar la configuración de forma segura sin editar archivos YAML manualmente.
 
-### 🔐 Login & Autenticación
-Hecos requiere autenticación obligatoria. El inicio de sesión predeterminado por primera vez es:
-- **Username:** `admin`
-- **Password:** `hecos`
+### 🔐 Primer Acceso (en el Navegador), URL y Login
+Hecos funciona **directamente dentro de tu navegador** (es una aplicación web local que corre en tu PC, no una ventana de escritorio tradicional).
+
+1. Inicia Hecos (desde **Hecos Tray** o con uno de los lanzadores de arriba).
+2. Abre tu navegador y entra en:
+   - **Home:** `http://localhost:7070/home` *(o `http://localhost:7070` — usa `https://` si activaste Hecos PKI)*
+   - **Nota:** `localhost` equivale simplemente a la **dirección IP de tu propio PC** (`127.0.0.1`). También puedes entrar usando tu IP local (por ejemplo `http://192.168.1.X:7070/home`): funciona exactamente igual, tanto desde este PC como desde otros dispositivos de tu red.
+3. Inicia sesión con las credenciales predeterminadas:
+   - **Username:** `admin`
+   - **Password:** `hecos`
 
 Recomendamos encarecidamente cambiar la contraseña de inmediato desde la pestaña **Usuarios** dentro del Panel de Configuración.
 
 **Recuperación de Contraseña:**
-Si te quedas fuera, elimina `hecos/memory/users.db` (o consulta la [GitHub Wiki](https://github.com/Hecos-Project/Hecos/wiki) para instrucciones de recuperación) para restablecer las credenciales predeterminadas.
+Si te quedas fuera, elimina `hecos/memory/users.db` (o consulta la [GitHub Wiki](https://github.com/Hecos-Project/Hecos/wiki/17_multiuser_es) para instrucciones de recuperación) para restablecer las credenciales predeterminadas.
 
 ### 🛡️ Modo Silencioso (Sin Ventanas)
 Si deseas que Hecos se ejecute completamente en segundo plano sin ventanas de terminal visibles, usa el repositorio complementario **Hecos Tray**:

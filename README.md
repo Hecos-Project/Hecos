@@ -228,15 +228,21 @@ Hecos is designed for a professional "download-and-play" experience.
 - On your first run, Hecos automatically initializes its configuration files inside `hecos/config/data/` (`system.yaml`, `audio.yaml`, `companion.yaml`, `vision.yaml`, etc.).
 - **Pro Tip**: Use the built-in **Routing Editor** and Control Room panels inside the WebUI to safely adjust settings without touching YAML files manually.
 
-### 🔐 Login & Authentication
-Hecos requires mandatory Auth. The default first-time login is:
-- **Username:** `admin`
-- **Password:** `hecos`
+### 🔐 First Access (Browser), URL & Login
+Hecos runs **inside your web browser** (it is a local web application running on your PC, not a traditional standalone window).
+
+1. Start Hecos (via **Hecos Tray** or one of the launchers above).
+2. Open your browser and go to:
+   - **Home:** `http://localhost:7070/home` *(or `http://localhost:7070` — use `https://` if Hecos PKI is enabled)*
+   - **Note:** `localhost` simply means **this same PC's IP address** (`127.0.0.1`). If you access Hecos via your local LAN IP (for example `http://192.168.1.X:7070/home`), it works the exact same way — both from this PC and from other devices on your network.
+3. Sign in with the default first-time credentials:
+   - **Username:** `admin`
+   - **Password:** `hecos`
 
 We strongly recommend changing the password immediately from the **Users Tab** inside the Configuration Panel.
 
 **Password Recovery:**
-If you get locked out, remove `hecos/memory/users.db` (or check the [GitHub Wiki](https://github.com/Hecos-Project/Hecos/wiki) for recovery instructions) to reset the default credentials.
+If you get locked out, remove `hecos/memory/users.db` (or check the [GitHub Wiki](https://github.com/Hecos-Project/Hecos/wiki/17_multiuser_en) for recovery instructions) to reset the default credentials.
 
 ### 🛡️ Stealth Mode (Windowless)
 If you want Hecos to run completely in the background without any visible terminal windows, use the companion **Hecos Tray** repository:

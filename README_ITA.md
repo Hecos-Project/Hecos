@@ -230,15 +230,21 @@ Hecos è progettato per un'esperienza professionale "scarica e gioca".
 - Al primo avvio, Hecos inizializza automaticamente i file di configurazione in `hecos/config/data/` (`system.yaml`, `audio.yaml`, `companion.yaml`, `vision.yaml`, ecc.).
 - **Consiglio da esperto**: Usa il **Routing Editor** e i pannelli della Control Room integrati nella WebUI per modificare in sicurezza le impostazioni senza toccare manualmente i file YAML.
 
-### 🔐 Login & Autenticazione
-Hecos richiede l'autenticazione obbligatoria. Il login predefinito al primo avvio è:
-- **Username:** `admin`
-- **Password:** `hecos`
+### 🔐 Primo Accesso (nel Browser), Indirizzo & Login
+Hecos funziona **direttamente dentro il tuo browser** (è una web app locale che gira sul tuo PC, non una finestra desktop tradizionale).
+
+1. Avvia Hecos (da **Hecos Tray** oppure con uno dei launcher sopra).
+2. Apri il browser e vai su:
+   - **Home:** `http://localhost:7070/home` *(oppure `http://localhost:7070` — usa `https://` se hai attivato Hecos PKI)*
+   - **Nota:** `localhost` corrisponde semplicemente all'**indirizzo IP del tuo stesso PC** (`127.0.0.1`). Puoi aprire Hecos anche usando il tuo IP locale (es. `http://192.168.1.X:7070/home`): funziona esattamente allo stesso modo, sia dal PC sia da altri dispositivi sulla stessa rete.
+3. Accedi con le credenziali predefinite di primo avvio:
+   - **Username:** `admin`
+   - **Password:** `hecos`
 
 Consigliamo caldamente di modificare la password immediatamente dal pannello **Utenti** all'interno delle impostazioni di configurazione.
 
 **Ripristino Password:**
-Se rimani chiuso fuori, elimina `hecos/memory/users.db` (o consulta la [GitHub Wiki](https://github.com/Hecos-Project/Hecos/wiki) per le istruzioni di ripristino) per riportare le credenziali predefinite.
+Se rimani chiuso fuori, elimina `hecos/memory/users.db` (o consulta la [GitHub Wiki](https://github.com/Hecos-Project/Hecos/wiki/17_multiuser_it) per le istruzioni di ripristino) per riportare le credenziali predefinite.
 
 ### 🛡️ Modalità Stealth (Senza Finestre)
 Se desideri che Hecos giri completamente in background senza alcuna finestra di terminale visibile, usa il repository dedicato **Hecos Tray**:
